@@ -650,3 +650,9 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 @media (prefers-reduced-motion: reduce) { .full, .sheet-host[data-leaving] > .full { animation: none; } }
 .dk-menu { display: flex; flex-direction: column; } .dk-menu .ui-row { width: 100%; text-align: left; justify-content: flex-start; }
 .dk-menu .ui-row-title { flex: 1; }
+/* Reconcile (sheets/Small.tsx): the question and three choices, the chosen one the only wash. */
+.rc-q { font-size: 13px; color: #c9cbcf; margin-top: 16px; }
+.rc-pick { display: flex; gap: 6px; margin-top: 8px; }
+.rc-pick button { flex: 1; padding: 9px 0; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rc-pick button[aria-pressed="true"] { background: rgba(255,255,255,.18); }
+.rc-pick small { font-size: 10px; color: var(--muted); }
