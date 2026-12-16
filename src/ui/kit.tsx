@@ -1,13 +1,14 @@
 import { JSX, Show, createSignal } from "solid-js";
 import { X } from "lucide-solid";
 
-// A sheet: full-height panel over the day with a title bar and an optional sticky footer.
-export function Sheet(p: { title: string; onClose: () => void; children: JSX.Element; foot?: JSX.Element; bare?: boolean }) {
-  return <div class={`sheet ${p.bare ? "bare" : ""}`} role="dialog" aria-label={p.title}>
+// Full-screen only for processes (making a new food); quick actions use `bottom`: a sheet over the day, tap outside to close.
+export function Sheet(p: { title: string; onClose: () => void; children: JSX.Element; foot?: JSX.Element; bare?: boolean; bottom?: boolean; tall?: boolean }) {
+  return <><Show when={p.bottom}><div class="scrim" onClick={p.onClose} /></Show><div class={`sheet ${p.bare ? "bare" : ""} ${p.bottom ? "bottom" : ""} ${p.tall ? "tall" : ""}`} role="dialog" aria-label={p.title}>
+    <Show when={p.bottom}><div class="grab" /></Show>
     <div class="sheet-hdr"><b>{p.title}</b><button class="icon-btn" aria-label="Close" onClick={p.onClose}><X size={22} /></button></div>
     <div class="sheet-body">{p.children}</div>
     <Show when={p.foot}><div class="sheet-foot">{p.foot}</div></Show>
-  </div>;
+  </div></>;
 }
 
 export function Spinner() { return <span class="spinner" role="status" aria-label="Working" />; }

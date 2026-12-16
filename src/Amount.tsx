@@ -30,7 +30,7 @@ export default function Amount(p: { food?: Food; entry?: Entry; meal?: Meal }) {
     close(); toast(`Removed ${start.name}`, () => putEvent(meal));
   };
 
-  return <Sheet title={start.name} onClose={close} foot={<div class="row-btns">
+  return <Sheet title={start.name} onClose={close} bottom foot={<div class="row-btns">
     <Show when={editing}><button class="btn danger" onClick={remove}>Remove</button></Show>
     <button class="btn primary block" disabled={!(num(n())! > 0)} onClick={save}>{editing ? "Save" : "Add to day"}</button>
   </div>}>

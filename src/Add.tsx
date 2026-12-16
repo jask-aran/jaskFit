@@ -13,7 +13,7 @@ export function Add() {
     const s = q().trim().toLowerCase();
     return [...state.foods].filter((f) => !s || `${f.name} ${f.brand ?? ""}`.toLowerCase().includes(s)).sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0)).slice(0, 60);
   });
-  return <Sheet title="Add food" onClose={close}>
+  return <Sheet title="Add food" onClose={close} bottom tall>
     <label class="search"><Search size={18} /><input class="input" placeholder="Search your foods" value={q()} onInput={(e) => setQ(e.currentTarget.value)} autofocus /></label>
     <div class="row-btns">
       <button class="btn" onClick={() => setSheet({ name: "scan" })}><ScanBarcode size={18} />Scan</button>

@@ -34,7 +34,7 @@ export default function Scan() {
     setBusy(); if (code) lookup(code); else setErr("No barcode found in that photo.");
   };
 
-  return <Sheet title="Scan barcode" onClose={close} bare>
+  return <Sheet title="Scan barcode" onClose={close} bare bottom>
     <Show when={camKey() + 1} keyed>
       <LiveCam class="scan-cam" onCode={lookup} fallback={<div class="cam-off">
         <Camera size={28} />

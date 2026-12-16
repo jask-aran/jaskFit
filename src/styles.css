@@ -78,6 +78,15 @@ p { margin: 0 0 12px; }
 .sheet-foot { padding: 10px 20px calc(14px + var(--safe-b)); border-top: 1px solid var(--line); }
 .sheet-foot .btn { height: 54px; }
 
+.scrim { position: absolute; inset: 0; z-index: 9; background: rgba(0,0,0,.55); animation: fade .2s; }
+@keyframes fade { from { opacity: 0; } }
+.sheet.bottom { top: auto; max-height: 88%; background: #1f2023; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.5); animation: rise .25s cubic-bezier(.2,.8,.2,1); }
+.sheet.bottom.tall { height: 82%; }
+@keyframes rise { from { transform: translateY(100%); } }
+.sheet.bottom .sheet-hdr { padding-top: 0; min-height: 48px; }
+.grab { width: 40px; height: 4px; border-radius: 9px; background: rgba(255,255,255,.2); margin: 8px auto 2px; flex: none; }
+.sheet.bottom .scan-cam { flex: none; height: 300px; margin: 0 16px; border-radius: 16px; }
+
 /* Amount */
 .qty { display: flex; flex-direction: column; gap: 12px; margin: 8px 0 20px; }
 .input.big { height: 72px; font-size: 36px; text-align: center; }
