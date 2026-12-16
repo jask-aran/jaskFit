@@ -69,7 +69,7 @@ export default function Trends() {
         </svg>
       </Tile>
       <Tile wide title="Weight" period={pLabel()} value={currentKg(state.events)?.toFixed(1) ?? "None"} unitText={currentKg(state.events) ? "kg" : undefined}
-        tag={change() !== undefined ? <span data-dir={change()! <= 0 ? "down" : "up"}>{sign(change()!)} kg</span> : undefined}
+        tag={change() !== undefined ? <span data-good={g()?.targetKg !== undefined && currentKg(state.events) !== undefined && Math.abs(change()!) >= 0.05 && (g()!.targetKg! < currentKg(state.events)! ? change()! < 0 : change()! > 0) ? "" : undefined}>{sign(change()!)} kg</span> : undefined}
         action={<Button variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); open({ name: "weigh" }); }}><Plus size={15} /> Weigh in</Button>}>
         <Show when={wPath()} fallback={<div class="tile-empty">Two weigh-ins draw the trend</div>}>
           <svg class="wline" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
