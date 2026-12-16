@@ -1,6 +1,6 @@
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import type { Event, Workout, WorkoutSet } from "./types";
-import { dateKey } from "./calendar";
+import { dateKey, isDateKey } from "./calendar";
 
 export function readSet(value: unknown): WorkoutSet {
   const v = record(value, "exercise set");
@@ -24,6 +24,7 @@ export function readWorkout(value: unknown): Workout {
   const v = record(value, "workout");
   if (v.kind !== "workout") throw new Error("Expected a workout");
   const at = timestamp(v.at), activeMs = numberIn(v.activeMs, "active duration");
+  if (!Number.isSafeInteger(activeMs)) throw new Error("Invalid active duration");
   const base = {
     kind: "workout" as const, id: identifier(v.id), name: text(v.name, "workout name"), at, activeMs,
     sets: uniqueIds(list(v.sets, "sets").map(readSet), "set"),
@@ -34,6 +35,13 @@ export function readWorkout(value: unknown): Workout {
     if (ms - at < activeMs) throw new Error("Workout duration exceeds elapsed time");
     return ms;
   };
+  // A clock has exactly one boundary. Reject conflicting imported states
+  // instead of silently choosing one of two possible timelines.
+  if ((v.status !== "running" && v.since !== undefined) ||
+      (v.status !== "paused" && v.pausedAt !== undefined) ||
+      (v.status !== "completed" && (v.endedAt !== undefined || v.reportedKcal !== undefined))) {
+    throw new Error("Conflicting workout state");
+  }
   switch (v.status) {
     case "running": return { ...base, status: "running", since: boundary(v.since) };
     case "paused": return { ...base, status: "paused", pausedAt: boundary(v.pausedAt) };
@@ -52,22 +60,34 @@ export function readWorkout(value: unknown): Workout {
 export const workouts = (events: Event[]) => events.filter((e): e is Workout => e.kind === "workout")
   .sort((a, b) => a.at - b.at);
 export function activeWorkout(events: Event[]) {
-  const open = workouts(events).filter(w => w.status !== "completed");
-  if (open.length > 1) throw new Error("Only one workout can be in progress");
-  return open[0];
+  let open: Exclude<Workout, { status: "completed" }> | undefined;
+  for (const e of events) {
+    if (e.kind !== "workout" || e.status === "completed") continue;
+    if (open) throw new Error("Only one workout can be in progress");
+    open = e;
+  }
+  return open;
 }
 export const activeDuration = (w: Workout, now = Date.now()) => w.status === "running"
   ? w.activeMs + Math.max(0, now - w.since) : w.activeMs;
 
+export function workoutsBetween(events: Event[], from: string, through: string) {
+  if (!isDateKey(from) || !isDateKey(through) || through < from) throw new Error("Invalid workout date range");
+  return workouts(events).filter(w => {
+    const date = dateKey(w.at);
+    return date >= from && date <= through;
+  });
+}
+
 // Only completed sessions count towards training history. Reported energy
 // stays separate from food and maintenance, which already includes activity.
 export function trainingSummary(events: Event[], from: string, through: string) {
-  const sessions = workouts(events).filter(w => w.status === "completed" && dateKey(w.at) >= from && dateKey(w.at) <= through);
+  const sessions = workoutsBetween(events, from, through).filter(w => w.status === "completed");
   const totals = { sessions: sessions.length, activeMs: 0, workingSets: 0, reps: 0, volumeKg: 0,
     cardioSec: 0, distanceM: 0, reportedKcal: 0, energyReports: 0 };
   for (const w of sessions) {
     totals.activeMs += w.activeMs;
-    if (w.status === "completed" && w.reportedKcal !== undefined) {
+    if (w.reportedKcal !== undefined) {
       totals.reportedKcal += w.reportedKcal;
       totals.energyReports++;
     }
@@ -86,10 +106,11 @@ export function trainingSummary(events: Event[], from: string, through: string) 
 }
 
 export function exerciseHistory(events: Event[], exercise: string) {
-  const name = exercise.trim().toLowerCase();
+  const normalise = (s: string) => text(s, "exercise").replace(/\s+/g, " ").toLowerCase();
+  const name = normalise(exercise);
   return workouts(events).flatMap(w => {
     if (w.status !== "completed") return [];
-    const sets = w.sets.filter(s => s.exercise.toLowerCase() === name);
+    const sets = w.sets.filter(s => normalise(s.exercise) === name);
     if (!sets.length) return [];
     return [{ workoutId: w.id, at: w.at, sets }];
   });

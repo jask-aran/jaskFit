@@ -62,6 +62,7 @@ function logRows(docs: Documents, previous?: Snapshot) {
     origins.set(e.id, key);
     events.push(e);
   }
+  activeWorkout(events);
   events.sort((a, b) => a.at - b.at);
   Object.freeze(events);
   return { rows, events, origins };
@@ -125,6 +126,9 @@ function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) 
   for (const e of uniqueIds(changes.events ?? [], "event")) {
     const old = events.get(e.id);
     if (old && old.kind !== e.kind) throw new Error("An event id cannot change kind");
+    if (old?.kind === "workout" && e.kind === "workout" && old.status === "completed" && e.status !== "completed") {
+      throw new Error("Cannot reopen a completed workout");
+    }
     if (sameJson(old, e)) continue;
     remove(e.id);
     const slot = daySlot(e);

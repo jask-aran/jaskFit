@@ -39,10 +39,11 @@ export type GoalPeriod = {
 // An explicit day-level decision takes precedence over the inference made
 // from meals. With no event the estimator infers coverage from the log.
 export type IntakeStatus = { id: string; kind: "intakeStatus"; at: number; status: "complete" | "partial" };
-export type WorkoutSet = { id: string; exercise: string } & (
+export type ExerciseSet = { exercise: string } & (
   | { kind: "strength"; reps: number; loadKg: number; warmup?: boolean; rir?: number }
   | { kind: "cardio"; durationSec: number; distanceM?: number }
 );
+export type WorkoutSet = ExerciseSet & { id: string };
 // activeMs is time already banked. Only running sessions have a live clock.
 // No background timer is required to survive a reload or an app suspension.
 export type Workout = {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { at, day, localStore, meal, weigh } from "./fixtures.mjs";
 import { activeDuration, activeWorkout, trainingSummary, exerciseHistory, personalRecords, readWorkout } from "../src/domain/workout.ts";
-import { beginWorkout, transitionWorkout } from "../src/machines/workout.ts";
+import { beginWorkout, manualWorkout, transitionWorkout } from "../src/machines/workout.ts";
 import { dayView, expenditure } from "../src/domain/calc.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 
@@ -69,4 +69,58 @@ test("time transitions reject backwards clocks, duplicate actions and impossible
     { ...run, distanceM: NaN }, { ...run, durationSec: 0 }, { ...set, kind: "unknown" }]) {
     assert.throws(() => transitionWorkout(w, { type: "putSet", set: invalid }));
   }
+});
+
+test("a finished workout can be entered later while a separate clock is running", async () => {
+  const store = await localStore();
+  const live = await store.startWorkout("Bike", at(4));
+  const manual = await store.recordWorkout({ name: "Weights", at: at(0, 23), durationSec: 7200,
+    sets: [set, { ...set, exercise: "Front  Squat", loadKg: 60 }, run], reportedKcal: 0, notes: "First week" });
+  assert.equal(manual.status, "completed");
+  assert.equal(manual.endedAt, at(1, 1));
+  assert.equal(new Set(manual.sets.map(s => s.id)).size, 3);
+  assert.equal(manualWorkout({ name: "Earlier", durationSec: 90 }, at(0)).at, at(0) - 90000);
+  await store.startStore();
+  assert.equal(activeWorkout(store.state.events).id, live.id);
+  assert.equal(personalRecords(store.state.events, "front squat").heaviestKg, 60);
+  const summary = trainingSummary(store.state.events, day(0), day(0));
+  assert.equal(summary.volumeKg, 1040);
+  assert.equal(summary.energyReports, 1);
+  assert.equal(trainingSummary(store.state.events, day(1), day(4)).sessions, 0);
+  await assert.rejects(store.cancelWorkout(manual.id), /already completed/);
+  await store.cancelWorkout(live.id);
+  await assert.rejects(store.cancelWorkout(live.id), /not found/);
+  const copy = JSON.parse(store.exportData());
+  const clean = await localStore();
+  await clean.importData(copy);
+  assert.deepEqual(clean.state.events, [manual]);
+  assert.equal(activeWorkout(clean.state.events), undefined);
+});
+
+test("unknown commands, stale active backups and impossible clocks leave the workout intact", async () => {
+  const store = await localStore();
+  const live = await store.startWorkout("Walk", at(0));
+  const baseline = store.exportData();
+  for (const action of [null, { type: "bogus" }, { type: "pause" }, { type: "notes", text: 42 },
+    { type: "removeSet" }, { type: "putSet", set: {} }, { type: "finish", at: at(1), reportedKcal: -2 }]) {
+    await assert.rejects(store.updateWorkout(live.id, action));
+    assert.equal(store.exportData(), baseline);
+  }
+  for (const bad of [{ ...live, activeMs: 0.5 }, { ...live, pausedAt: at(1) }, { ...live, reportedKcal: 100 }]) {
+    await assert.rejects(store.importData({ events: [bad] }), /duration|state/);
+  }
+  await assert.rejects(store.recordWorkout({ name: "Ride", durationSec: -1 }), /duration/);
+  await assert.rejects(store.recordWorkout({ name: "", durationSec: 30 }), /name/);
+  assert.throws(() => trainingSummary([], day(1), day(0)), /range/);
+  assert.throws(() => trainingSummary([], "2026-02-31", day(0)), /range/);
+  const draft = { type: "putSet", set: { ...set } };
+  const saving = store.updateWorkout(live.id, draft);
+  draft.set.loadKg = 999;
+  await saving;
+  assert.equal(activeWorkout(store.state.events).sets[0].loadKg, 70);
+  const finished = await store.updateWorkout(live.id, { type: "finish", at: at(1) });
+  await assert.rejects(store.importData(JSON.parse(baseline)), /reopen/);
+  await assert.rejects(store.putEvent(live), /reopen/);
+  await store.startStore();
+  assert.deepEqual(store.state.events, [finished]);
 });
