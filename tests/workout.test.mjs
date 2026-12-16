@@ -42,9 +42,13 @@ test("running and paused workouts survive reload, exclude paused time, and count
   assert.equal(personalRecords(events, "run").furthestM, 1500);
   assert.equal(exerciseHistory(events, " SQUAT ")[0].sets.length, 2);
   await act({ type: "putSet", set: { ...set, loadKg: 75 } });
-  assert.equal(trainingSummary(events, day(0), day(0)).volumeKg, 600);
+  assert.equal(trainingSummary(events, day(0), day(0)).volumeKg, 560);
+  assert.equal(trainingSummary(store.state.events, day(0), day(0)).volumeKg, 600);
+  await store.startStore();
+  assert.equal(trainingSummary(store.state.events, day(0), day(0)).volumeKg, 600);
   await act({ type: "removeSet", id: "b" });
-  assert.equal(exerciseHistory(events, "Run").length, 0);
+  assert.equal(exerciseHistory(events, "Run").length, 1);
+  assert.equal(exerciseHistory(store.state.events, "Run").length, 0);
   await assert.rejects(act({ type: "resume", at: at(1, 4) }), /already completed/);
   const log = [weigh(0), meal(0, 2600)];
   assert.deepEqual(expenditure(events.concat(log), DEFAULT_SETTINGS, day(1)), expenditure(log, DEFAULT_SETTINGS, day(1)));

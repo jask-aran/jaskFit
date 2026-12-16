@@ -237,3 +237,42 @@ test("onboarding and initial weight commit together and retry without a fabricat
   assert.equal(store.state.settings.onboarded, true);
   assert.deepEqual(store.state.events, []);
 });
+
+test("a new snapshot shares unchanged days and libraries without mutating a held reading", async () => {
+  const store = await localStore();
+  await store.putEvents([weigh(0), weigh(1)]);
+  const before = store.state.events;
+  const { energyOn, diary } = await import("../src/store/derived.ts");
+  const on = energyOn(), dates = diary();
+  await store.putFood(food());
+  const foods = store.state.foods;
+  assert.equal(store.state.events, before);
+  await store.saveSettings({ unit: "kJ" });
+  assert.equal(store.state.events, before);
+  assert.equal(store.state.foods, foods);
+  assert.equal(energyOn(), on);
+  assert.equal(diary(), dates);
+  await store.putEvent(weigh(1, 92));
+  assert.notEqual(energyOn(), on);
+  assert.equal(diary().day(day(1)).weigh.kg, 92);
+  assert.equal(store.state.events[0], before[0]);
+  assert.notEqual(store.state.events[1], before[1]);
+  assert.equal(before[1].kg, 80);
+  assert.equal(store.state.events[1].kg, 92);
+  assert.equal(store.state.foods, foods);
+  assert.throws(() => store.state.events.push(weigh(2)), TypeError);
+  assert.throws(() => { foods[0].per.kcal = 0; }, TypeError);
+  await store.startStore();
+  assert.equal(store.state.events[1].kg, 92);
+  assert.equal(store.state.foods[0].per.kcal, 200);
+});
+
+test("returned workout records cannot be used to bypass the next transaction", async () => {
+  const store = await localStore();
+  const w = await store.startWorkout("Walk", at(0));
+  w.name = "accidental mutation";
+  await store.putEvent(weigh(1));
+  await store.startStore();
+  assert.equal(store.state.events[0].name, "Walk");
+  assert.equal(JSON.parse(store.exportData()).events[0].name, "Walk");
+});

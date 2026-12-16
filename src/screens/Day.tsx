@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
 import { toast } from "../ui/kit";
-import { BANDS, bandOf, weighIns, dateKey, addDays, parseKey, mealTitle, mealTotal, uid, gramsFromSplit, PRESETS } from "../domain/calc";
+import { BANDS, bandOf, dateKey, addDays, parseKey, mealTitle, mealTotal, uid, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { Seg, Page } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
@@ -52,7 +52,10 @@ export default function Day() {
   const through = () => date() < today() ? date() : today();
   const history = createMemo(() => weightTrend().filter(w => w.date <= through()));
   const kg = () => history().at(-1)?.trend;
-  const lastW = createMemo(() => weighIns(state.events).filter(w => dateKey(w.at) <= through()).at(-1));
+  const lastW = createMemo(() => {
+    const latest = history().at(-1);
+    return latest && diary().day(latest.date).weigh;
+  });
   const photoUrl = createPhotoUrl(() => lastW()?.photos[0]);
   const tr = createMemo(() => {
     const last = history().at(-1);

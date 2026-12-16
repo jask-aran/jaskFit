@@ -207,8 +207,7 @@ type Frame = Point & {
 // One chronological pass shared by Day, goal reviews and every point in
 // Trends. Weigh-ins anchor local dates. A pair on the 1st and 8th uses the
 // seven completed days from the 1st up to, but excluding, the 8th.
-function calculate(events: Event[], settings: Settings, previous: Frame[]) {
-  const weights = trend(weighIns(events));
+function calculate(events: Event[], settings: Settings, previous: Frame[], weights = trend(weighIns(events))) {
   const intake = dailyIntakes(events, settings, weights);
   const points: Point[] = [];
   let prior: Measurement | undefined;
@@ -305,8 +304,8 @@ export function energyHistory(events: Event[], settings: Settings) {
 // cross-session global estimates are required by the numerical model.
 export function createEnergyEstimator() {
   let previous: Frame[] = [];
-  return (events: Event[], settings: Settings) => {
-    const result = calculate(events, settings, previous);
+  return (events: Event[], settings: Settings, weights?: ReturnType<typeof trend>) => {
+    const result = calculate(events, settings, previous, weights);
     previous = result.history;
     return result.on;
   };

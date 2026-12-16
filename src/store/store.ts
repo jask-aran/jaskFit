@@ -1,5 +1,4 @@
 import { batch, createSignal } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { identifier } from "../domain/parse";
@@ -11,11 +10,20 @@ import { messageOf } from "../services/host";
 import { claudeBackend, localBackend, type Backend } from "./backend";
 import { decode, plan, type Changes, type Snapshot } from "./documents";
 
-type State = LogData & { loaded: boolean };
-const [state, setState] = createStore<State>({
-  events: [], foods: [], recipes: [], settings: { ...DEFAULT_SETTINGS }, loaded: false,
-});
-export { state };
+// Publish immutable collections in one batch. Readers retain the actual
+// revision they opened, even when a later snapshot edits the same record.
+const [events, setEvents] = createSignal<Event[]>([]);
+const [foods, setFoods] = createSignal<Food[]>([]);
+const [recipes, setRecipes] = createSignal<Recipe[]>([]);
+const [settings, setSettings] = createSignal<Settings>({ ...DEFAULT_SETTINGS });
+const [loaded, setLoaded] = createSignal(false);
+export const state: Readonly<LogData & { loaded: boolean }> = {
+  get events() { return events(); },
+  get foods() { return foods(); },
+  get recipes() { return recipes(); },
+  get settings() { return settings(); },
+  get loaded() { return loaded(); },
+};
 
 type StoreStatus =
   | { phase: "loading"; backend: "starting" | Backend["name"]; note?: string }
@@ -29,11 +37,11 @@ let generation = 0;
 
 function publish(next: Snapshot) {
   batch(() => {
-    setState("events", reconcile(next.events, { key: "id" }));
-    setState("foods", reconcile(next.foods, { key: "id" }));
-    setState("recipes", reconcile(next.recipes, { key: "id" }));
-    setState("settings", reconcile(next.settings));
-    setState("loaded", true);
+    setEvents(next.events);
+    setFoods(next.foods);
+    setRecipes(next.recipes);
+    setSettings(next.settings);
+    setLoaded(true);
   });
 }
 function ready(backend: Backend) {
@@ -44,7 +52,13 @@ export async function startStore(provided?: Backend) {
   const version = ++generation;
   session?.stop();
   session = undefined;
-  setState("loaded", false);
+  batch(() => {
+    setLoaded(false);
+    setEvents([]);
+    setFoods([]);
+    setRecipes([]);
+    setSettings({ ...DEFAULT_SETTINGS });
+  });
   setStoreStatus({ phase: "loading", backend: "starting" });
   const slow = setTimeout(() => {
     if (version === generation) setStoreStatus(s => ({ ...s, note: "Still connecting to your saved data…" }));
@@ -66,7 +80,7 @@ export async function startStore(provided?: Backend) {
         if (session !== active) return;
         clearTimeout(slow);
         try {
-          const current = decode(docs);
+          const current = decode(docs, active.current);
           active.current = current;
           publish(current);
           ready(backend);

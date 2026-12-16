@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { uid } from "../domain/id";
 import { identifier } from "../domain/parse";
 import { member, method } from "./host";
@@ -53,8 +53,9 @@ export async function resolvePhoto(photo: Photo): Promise<Photo | undefined> {
 // its bytes must never replace the new day's photo.
 export function createPhotoUrl(source: () => Photo | undefined) {
   const [url, setUrl] = createSignal<string>();
+  const current = createMemo(source);
   createEffect(() => {
-    const photo = source();
+    const photo = current();
     setUrl(undefined);
     if (!photo) return;
     let disposed = false;

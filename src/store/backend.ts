@@ -8,6 +8,8 @@ export type DocMap = Map<string, Record<string, unknown>>;
 export type Documents = Record<Collection, DocMap>;
 export type Write = { collection: Collection; id: string; data: Record<string, unknown> | null };
 type Listener = { snapshot: (docs: Documents) => void; error: (message: string) => void };
+// Snapshot identity is meaningful. Replace changed documents and maps,
+// including when a remote subscription delivers an update.
 export interface Backend {
   name: "claude-db" | "local";
   start(on: Listener): () => void;
@@ -20,7 +22,9 @@ function apply(docs: Documents, changes: Write[]): Documents {
   for (const { collection, id, data } of changes) {
     if (result[collection] === docs[collection]) result[collection] = new Map(docs[collection]);
     if (data === null) result[collection].delete(id);
-    else result[collection].set(id, data);
+    // A store method may return its new record to the caller. Keep that
+    // caller's reference out of the next persistent document snapshot.
+    else result[collection].set(id, structuredClone(data));
   }
   return result;
 }

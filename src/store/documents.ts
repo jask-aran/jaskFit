@@ -7,7 +7,11 @@ import type { Event, Food, Recipe } from "../domain/types";
 import { activeWorkout } from "../domain/workout";
 import type { DocMap, Documents, Write } from "./backend";
 
-export type Snapshot = LogData & { docs: Documents; origins: Map<string, string> };
+export type Snapshot = LogData & {
+  docs: Documents;
+  origins: Map<string, string>;
+  rows: Map<string, Event[]>;
+};
 export type Changes = Partial<LogData> & {
   deleteEvents?: string[];
   deleteFoods?: string[];
@@ -22,26 +26,57 @@ function library<T extends { id: string }>(docs: DocMap, read: (row: unknown) =>
   });
 }
 
-export function decode(docs: Documents): Snapshot {
-  const events: Event[] = [];
-  // Keep the actual document key. Recomputing it from the current timezone
-  // can leave a second copy behind after travel.
-  const origins = new Map<string, string>();
+// Only freeze canonical copies made by the readers. Never freeze a caller's
+// draft. This lets the store safely share unchanged rows across revisions.
+function immutable<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) immutable(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function logRows(docs: Documents, previous?: Snapshot) {
+  if (previous && previous.docs.root === docs.root) {
+    return { rows: previous.rows, events: previous.events, origins: previous.origins };
+  }
+  const rows = new Map<string, Event[]>();
+  let changed = false;
   for (const [key, doc] of docs.root) {
     if (key !== "goals" && !key.startsWith("day-")) continue;
-    const values = key === "goals" ? list(doc.list, "goal list") : list(doc.events, "day log");
-    for (const raw of values) {
-      const e = key === "goals" ? readGoal(raw) : readEvent(raw);
-      if (origins.has(e.id)) throw new Error("Duplicate event id in saved data");
-      origins.set(e.id, key);
-      events.push(e);
-    }
+    const cached = previous?.docs.root.get(key) === doc ? previous.rows.get(key) : undefined;
+    if (cached) { rows.set(key, cached); continue; }
+    changed = true;
+    const entries = key === "goals" ? list(doc.list, "goal list").map(readGoal) : list(doc.events, "day log").map(readEvent);
+    rows.set(key, immutable(entries));
+  }
+  if (!changed && previous && rows.size === previous.rows.size) {
+    return { rows: previous.rows, events: previous.events, origins: previous.origins };
+  }
+
+  // Keep actual document keys across timezone changes.
+  const events: Event[] = [];
+  const origins = new Map<string, string>();
+  for (const [key, entries] of rows) for (const e of entries) {
+    if (origins.has(e.id)) throw new Error("Duplicate event id in saved data");
+    origins.set(e.id, key);
+    events.push(e);
   }
   events.sort((a, b) => a.at - b.at);
-  const settings = readSettings(docs.root.get("settings") ?? {});
-  const foods = library(docs.foods, readFood);
-  const recipes = resolveRecipes(library(docs.recipes, readRecipe), foods);
-  return { docs, origins, events, foods, recipes, settings };
+  Object.freeze(events);
+  return { rows, events, origins };
+}
+
+export function decode(docs: Documents, previous?: Snapshot): Snapshot {
+  const log = logRows(docs, previous);
+  const raw = docs.root.get("settings");
+  const settings = previous && previous.docs.root.get("settings") === raw
+    ? previous.settings : immutable(readSettings(raw ?? {}));
+  const foods = previous && previous.docs.foods === docs.foods
+    ? previous.foods : immutable(library(docs.foods, readFood));
+  const recipes = previous && previous.docs.recipes === docs.recipes && foods === previous.foods
+    ? previous.recipes : immutable(resolveRecipes(library(docs.recipes, readRecipe), foods));
+  return { docs, ...log, settings, foods, recipes };
 }
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);

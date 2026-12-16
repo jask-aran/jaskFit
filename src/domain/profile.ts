@@ -41,6 +41,13 @@ export function profileOn(settings: Settings, date: string): Profile {
 const equal = (a: Profile, b: Profile) => a.activity === b.activity && a.sex === b.sex && a.age === b.age &&
   a.heightCm === b.heightCm && a.bodyFat === b.bodyFat;
 
+export function sameProfiles(a: Settings, b: Settings) {
+  if (!equal(a, b)) return false;
+  const left = a.profileHistory ?? [], right = b.profileHistory ?? [];
+  return left.length === right.length &&
+    left.every((v, i) => v.before === right[i].before && equal(v.profile, right[i].profile));
+}
+
 // Only changes to formula inputs affect earlier estimates. Consecutive
 // keystrokes on one day coalesce, including a return to yesterday's values.
 export function reviseProfile(current: Settings, next: Settings, day: string, hasPast: boolean): Settings {
