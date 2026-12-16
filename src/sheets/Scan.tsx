@@ -59,9 +59,8 @@ export default function Scan(p: { target?: Target }) {
   const busy = () => ["decoding", "local", "web", "reading"].includes(st());
   const status = () => ({ decoding: "Looking for a barcode…", local: `Barcode ${ctx().code}`, web: `Looking up ${ctx().code}…`, reading: ctx().code ? "Reading the label…" : "Reading the photo…" } as Record<string, string>)[st()];
 
-  return <><div class="scrim" onClick={back} /><div class="scan-sheet frost" role="dialog" aria-label="Scan">
-    <div class="grab" />
-    <div class="bhdr"><button class="icon-btn" aria-label="Back" onClick={back}><ChevronLeft size={22} /></button><b>{target() === "library" ? "Add to your foods" : target() === "cook" ? "Scan ingredient" : target() === "meal" ? "Scan item" : "Quick scan"}</b><span /></div>
+  return <div class="full scan-full" role="dialog" aria-label="Scan">
+    <div class="bhdr"><button class="icon-btn" aria-label="Back" onClick={back}><ChevronLeft size={22} /></button><b>{target() === "library" ? "Add to your foods" : target() === "cook" ? "Scan ingredient" : target() === "meal" ? "Scan item" : "Quick scan"}</b><div /></div>
     <div class="body" style={{ "padding-bottom": "12px" }}>
       <Switch>
         <Match when={st() === "waiting"}><span /></Match>
@@ -88,5 +87,5 @@ export default function Scan(p: { target?: Target }) {
         <span style={{ width: "44px" }} />
       </div>
     </LiveCam>
-  </div></>;
+  </div>;
 }

@@ -81,9 +81,7 @@ input, select, textarea { font-size: 16px; }
 .frost { background: var(--frost); border: 1px solid var(--frost-stroke); backdrop-filter: blur(24px) saturate(1.2); -webkit-backdrop-filter: blur(24px) saturate(1.2); box-shadow: var(--frost-hi); }
 
 /* Sheets: frost, from the bottom. Full sheets cover the screen with a back header. */
-.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.5); z-index: 30; animation: fade .2s ease; }
 .sheet { position: absolute; left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); max-height: calc(100% - 40px - var(--safe-t)); overflow-y: auto; border-radius: 28px; padding: 10px 18px 18px; z-index: 31; animation: rise .32s var(--ease); background: rgba(38,39,43,.9); }
-.sheet .grab { width: 36px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); margin: 0 auto 12px; }
 .full { position: absolute; inset: 0; z-index: 31; background: var(--bg); display: flex; flex-direction: column; animation: arrive var(--duration-gentle) var(--ease-arrive); }
 .full .body { flex: 1; overflow-y: auto; padding: 4px 20px calc(24px + var(--safe-b)); }
 .full .foot { padding: 12px 20px calc(14px + var(--safe-b)); border-top: 1px solid rgba(255,255,255,.06); }
@@ -115,12 +113,10 @@ input.chip[type=time] { font-family: var(--mono); font-size: 13px; color-scheme:
 .when input[type=time] { height: 36px; border-radius: 999px; background: rgba(255,255,255,.05); color: var(--fg); border: 0; padding: 0 12px; font-family: var(--mono); font-size: 13px; color-scheme: dark; }
 .seg.wide button { white-space: nowrap; }
 .panel { position: absolute; left: 8px; right: 8px; top: calc(36px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); z-index: 31; border-radius: 28px; display: flex; flex-direction: column; overflow: hidden; background: #222327; animation: rise .32s var(--ease); }
-.panel .bhdr { padding-top: 6px; }
 .panel .body { flex: 1; overflow-y: auto; padding: 0 18px 20px; }
 .panel .foot { padding: 12px 14px 14px; }
 .picker { margin-top: 12px; padding: 12px; border-radius: 18px; background: rgba(0,0,0,.18); animation: fade .2s ease; }
 .picker .input { background: rgba(0,0,0,.2); }
-.panel + .scrim, .panel ~ .scrim { background: rgba(0,0,0,.35); }
 /* The overlay grows up from where the menu sat, so choosing an action reads as the same surface expanding. */
 .panel { animation: grow .38s var(--ease); transform-origin: 50% 100%; }
 @keyframes grow { from { clip-path: inset(62% 0 0 0 round 28px); } to { clip-path: inset(0 0 0 0 round 28px); } }
@@ -367,17 +363,12 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .rh-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--c), var(--p)); }
 .rh-bar i[data-over] { background: var(--warn); }
 /* Cook: light "when it's done" pinned above Finish */
-.scan-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: min(78dvh, 640px); z-index: 40; border-radius: 26px 26px 0 0; display: flex; flex-direction: column; overflow: hidden; padding-bottom: var(--safe-b); animation: up .22s var(--ease, ease-out); }
-.scan-sheet .bhdr { padding-top: 4px; }
-.scan-sheet .body { flex: none; max-height: 45%; overflow-y: auto; }
-.scan-sheet .scan-cam { flex: 1; min-height: 240px; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 .fe-bar { justify-content: flex-start; }
 .fe-round { width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center; cursor: pointer; }
 /* Fridge: compact rows */
 .wg-cam { height: 300px; border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
 .wg-add { width: 88px; height: 116px; flex: none; border-radius: 12px; border: 1px dashed rgba(255,255,255,.25); display: grid; place-items: center; color: var(--muted); }
-.scan-sheet { background: var(--panel, #222327); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Recipe yield field and unit select in entry rows */
 
@@ -390,12 +381,8 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .markup-toggle[data-on] { background: #fff; color: #111; }
 
 /* No slideovers: every sheet, panel and builder is a full screen over the tabs; nothing dims or floats. */
-.scrim { display: none !important; }
 .dk-scrim { background: transparent; }
-.sheet, .panel, .plusmenu, .scan-sheet { position: absolute !important; inset: 0 !important; max-height: none !important; border-radius: 0 !important; background: var(--bg) !important; animation: none !important; padding-top: var(--safe-t); box-shadow: none !important; }
-.sheet .grab, .plusmenu .grab, .scan-sheet .grab { display: none; }
-
-/* Add food (sheets/AddFood.tsx): the live camera on top, then search or the new-ingredient form. */
+.sheet, .panel, .plusmenu, /* Add food (sheets/AddFood.tsx): the live camera on top, then search or the new-ingredient form. */
 .addfood .af-cam-wrap { padding: 0 16px; }
 .af-cam { position: relative; height: 220px; border-radius: 18px; overflow: hidden; background: #000; }
 .af-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -673,3 +660,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .fe-v input { width: 7ch; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font-size: 15px; padding: 0; }
 .fe-v small { font-size: 12px; color: var(--muted); min-width: 3ch; }
 .fe-warn { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: #c9cbcf; margin-top: 10px; }
+/* Scanner (sheets/Scan.tsx): a full screen; what was found on top, the live camera card filling the rest. */
+.scan-full .body { flex: none; max-height: 45%; padding-bottom: 12px; }
+.scan-full .scan-cam { flex: 1; min-height: 240px; max-height: none; }
