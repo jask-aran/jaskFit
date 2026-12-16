@@ -72,28 +72,27 @@ export function Month() {
       const to = goalTo(state.events, g); const a = g.from > gridFrom() ? g.from : gridFrom(); const b0 = to ? addDays(to, -1) : end; const b = b0 < end ? b0 : end;
       if (a > b) continue; let i = daysBetween(gridFrom(), a); const j = daysBetween(gridFrom(), b); let firstSeg = true;
       while (i <= j) { const r = Math.floor(i / 7); const c1 = Math.min(j, r * 7 + 6) % 7;
-        out.push({ r, c0: i % 7, c1, label: firstSeg ? (g.mode === "byDate" && g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) : "", cur: !to || to > today() });
+        out.push({ r, c0: i % 7, c1, label: (g.mode === "byDate" && g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) + (firstSeg && g.mode === "byDate" ? ` · ${E(g.kcal).replace(/ .*/, "")}` : ""), cur: !to || to > today() });
         firstSeg = false; i = r * 7 + 7; }
     }
     return out;
   });
   const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const RH = 68;
+  const RH = 76;
   return <div class="screen">
     <div class="hdr"><DateNav title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} onPrev={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)) }); }} onNext={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)) }); }} /><ZoomPill v="month" /></div>
     <RangeHeader days={cells().filter((d) => parseKey(d.date).getMonth() === month())} />
     <div style={{ padding: "12px 12px 0" }}>
-      <Show when={spans().find((x) => x.label)}>{(g) => <button class="mo-leg" onClick={() => open({ name: "goals" })}><i />{g().label}</button>}</Show>
       <div style={{ display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))" }}><For each={["M", "T", "W", "T", "F", "S", "S"]}>{(x) => <div class="lbl" style={{ "text-align": "center", "font-size": "9.5px", "padding-bottom": "6px" }}>{x}</div>}</For></div>
       <div style={{ position: "relative", display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))", "grid-auto-rows": `${RH}px`, "border-top": "1px solid var(--border)" }}>
         <For each={cells()}>{(d) => { const dd = parseKey(d.date); const inM = dd.getMonth() === month(); const isT = d.date === today(); const isSel = d.date === date(); const over = d.target && d.total.kcal > d.target.kcal; const w = d.target ? Math.min(1, d.total.kcal / d.target.kcal) * 34 : Math.min(1, d.total.kcal / 2500) * 34; const tot = d.total.p * 4 + d.total.c * 4 + d.total.f * 9 || 1;
-          return <button onClick={() => send({ type: "DATE", date: d.date })} style={{ position: "relative", "border-bottom": "1px solid var(--border)", "padding-top": "4px", background: isSel && !isT ? "var(--tint)" : "none", "border-radius": isSel ? "8px" : "0" }} aria-label={dd.toDateString()}>
+          return <button class="mo-cell" onClick={() => send({ type: "DATE", date: d.date })} style={{ position: "relative", "border-bottom": "1px solid var(--border)", "padding-top": "4px", background: isSel && !isT ? "var(--tint)" : "none", "border-radius": isSel ? "8px" : "0" }} aria-label={dd.toDateString()}>
             <div style={{ display: "flex", "justify-content": "center" }}><span style={{ width: "22px", height: "22px", "border-radius": "999px", display: "grid", "place-items": "center", "font-size": "12.5px", background: isT ? "var(--fg)" : "none", color: isT ? "#16171a" : !inM || d.date > today() ? "var(--faint)" : "var(--fg)", "font-weight": isT ? 600 : 400 }}>{dd.getDate()}</span></div>
             <Show when={d.meals.length}><div class="mono mo-k" data-over={over ? "" : undefined}>{(d.total.kcal / 1000).toFixed(1)}k</div>
               <div class="mo-bar"><i style={{ width: `${w * d.total.p * 4 / tot}px`, background: "var(--p)" }} /><i style={{ width: `${w * d.total.c * 4 / tot}px`, background: "var(--c)" }} /><i style={{ width: `${w * d.total.f * 9 / tot}px`, background: "var(--f)" }} /></div></Show>
             <Show when={photoDays().has(d.date)}><span style={{ position: "absolute", top: "6px", right: "6px", width: "4px", height: "4px", "border-radius": "999px", background: "var(--muted)" }} /></Show>
           </button>; }}</For>
-        <For each={spans()}>{(s) => <div class="mo-goal" data-cur={s.cur ? "" : undefined} style={{ left: `calc(${s.c0} * 100% / 7 + 4px)`, width: `calc(${s.c1 - s.c0 + 1} * 100% / 7 - 8px)`, top: `${s.r * RH + RH - 6}px` }} />}</For>
+        <For each={spans()}>{(s) => <button class="mo-goal" data-cur={s.cur ? "" : undefined} onClick={() => open({ name: "goals" })} style={{ left: `calc(${s.c0} * 100% / 7 + 4px)`, width: `calc(${s.c1 - s.c0 + 1} * 100% / 7 - 8px)`, top: `${s.r * RH + RH - 25}px` }}>{s.label}</button>}</For>
       </div>
     </div>
     <div class="section">
