@@ -656,3 +656,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .rc-pick button { flex: 1; padding: 9px 0; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .rc-pick button[aria-pressed="true"] { background: rgba(255,255,255,.18); }
 .rc-pick small { font-size: 10px; color: var(--muted); }
+.bd .dl-empty { text-align: left; width: 100%; }
+.dl-again { display: flex; justify-content: space-between; width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); border-radius: 8px; font-size: 13px; color: var(--muted); }
+.dl-again .mono { font-size: 12px; } .dl-again:active { background: rgba(255,255,255,.05); }

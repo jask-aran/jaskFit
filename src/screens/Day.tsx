@@ -1,12 +1,13 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
-import { state, saveSettings } from "../store/store";
-import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal } from "../domain/calc";
+import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
+import { toast } from "../ui/kit";
+import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal, uid } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { Seg } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
-import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
+import { macrosOf, entryUnits, fmtQty, isDish, copy } from "../domain/entry";
 
 export function ZoomPill(p: { v: "day" | "week" | "month" }) {
   return <Seg label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
@@ -42,6 +43,9 @@ export default function Day() {
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
   const atBand = (name: string) => { const b = BANDS.find((x) => x.name === name)!; const t = new Date(d()); t.setHours(Math.floor(b.at), (b.at % 1) * 60); return t.getTime(); };
+  // Yesterday's meals in a band, offered on an empty band today as one tap to log the same again.
+  const yesterday = (name: string) => dayView(state.events, addDays(date(), -1)).meals.filter((m) => bandOf(m.at).name === name);
+  const again = async (name: string) => { const ms = yesterday(name); const m: Meal = { id: uid(), kind: "meal", at: atBand(name), items: ms.flatMap((x) => x.items.map(copy)) }; await putEvent(m); toast(`Logged ${mealTitle(m)} again · ${E(mealTotal(m).kcal)}`, () => deleteEvent(m)); };
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
@@ -79,7 +83,8 @@ export default function Day() {
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
         <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
         <div class="dl-items">
-          <For each={b().items} fallback={<div class="dl-empty">Nothing yet</div>}>{(i) => i.kind === "meal"
+          <For each={b().items} fallback={<Show when={yesterday(name).length} fallback={<button class="dl-empty" onClick={() => open({ name: "meal", at: atBand(name) })}>Nothing yet</button>}>
+            <button class="dl-again" onClick={() => again(name)}><span>Again: {yesterday(name).map(mealTitle).join(", ")}</span><span class="mono">{E(yesterday(name).reduce((t, m) => t + mealTotal(m).kcal, 0)).replace(/ .*/, "")}</span></button></Show>}>{(i) => i.kind === "meal"
             ? <For each={i.m.items}>{(e) => <button class="dl-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
                 <span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
                 <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><MacroRing m={macrosOf(e)} /></button>}</For>
