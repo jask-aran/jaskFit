@@ -293,7 +293,13 @@ function calculate(events: Event[], settings: Settings, previous: Frame[], weigh
       evidenceAge: observation && day - observation.through,
     };
   };
-  return { history, on };
+  // Same-day coverage is useful for reviewing the diary, but must never
+  // enter the maintenance estimate until a later weigh-in anchors it.
+  const intakeOn = (date: string) => {
+    const day = intake.get(dayNumber(date));
+    return { kcal: day?.kcal ?? 0, status: day?.status ?? "missing" };
+  };
+  return { history, on: Object.assign(on, { intake: intakeOn }) };
 }
 
 export function energyHistory(events: Event[], settings: Settings) {

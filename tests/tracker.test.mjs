@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { tracker } from "../src/services/tracker.ts";
+import { at, day, localStore, meal, weigh } from "./fixtures.mjs";
+
+test("the in-page API exposes only validated commands and detached training results", async () => {
+  const store = await localStore();
+  const { workouts } = tracker;
+  assert.ok(Object.isFrozen(tracker) && Object.isFrozen(workouts));
+  const initial = tracker.maintenance(day(1));
+  const w = await workouts.start("Chest", at(0));
+  const afterSet = await workouts.addSet(w.id, { kind: "strength", exercise: "Bench", loadKg: 80, reps: 6 });
+  afterSet.sets[0].loadKg = 1;
+  const live = workouts.active(at(0, 8));
+  assert.equal(live.durationMs, 3600000);
+  assert.equal(live.sets[0].loadKg, 80);
+  assert.throws(() => { live.sets[0].loadKg = 1; }, TypeError);
+  await workouts.update(w.id, { type: "finish", at: at(0, 8), reportedKcal: 340 });
+  await store.startStore();
+  assert.equal(workouts.active(), undefined);
+  assert.equal(workouts.list(day(0))[0].name, "Chest");
+  assert.equal(workouts.history("bench").length, 1);
+  assert.equal(workouts.records("BENCH").heaviestKg, 80);
+  assert.equal(workouts.summary(day(0)).volumeKg, 480);
+  assert.throws(() => workouts.list("yesterday"), /range/);
+  assert.throws(() => workouts.records(" "), /exercise/);
+  assert.deepEqual(tracker.maintenance(day(1)), initial);
+  assert.deepEqual(tracker.intake(day(0)), { kcal: 0, status: "missing" });
+});
+
+test("coverage commands show exactly which days can contribute to maintenance", async () => {
+  const store = await localStore();
+  await store.putEvents([weigh(0), meal(0, 400), weigh(1), meal(1, 3000), weigh(2)]);
+  assert.deepEqual(tracker.intake(day(0)), { kcal: 400, status: "partial" });
+  assert.deepEqual(tracker.intake(day(1)), { kcal: 3000, status: "inferred" });
+  const past = tracker.maintenance(day(0));
+  await tracker.setIntakeStatus(day(0), "complete");
+  assert.equal(tracker.intake(day(0)).status, "complete");
+  assert.deepEqual(tracker.maintenance(day(0)), past);
+  assert.equal(tracker.maintenance(day(1)).confirmedDays, 1);
+  await tracker.setIntakeStatus(day(1), "partial");
+  assert.equal(tracker.intake(day(1)).status, "partial");
+  assert.equal(tracker.maintenance(day(2)).partialDays, 1);
+  await tracker.setIntakeStatus(day(1), "auto");
+  const view = tracker.intake(day(1));
+  view.status = "partial";
+  assert.equal(tracker.intake(day(1)).status, "inferred");
+  await assert.rejects(tracker.setIntakeStatus(day(1), "full"), /Invalid intake status/);
+  assert.throws(() => tracker.maintenance("2026-02-30"), /Invalid diary date/);
+  await store.startStore();
+  assert.equal(tracker.intake(day(0)).status, "complete");
+});

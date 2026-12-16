@@ -278,9 +278,13 @@ export function cancelWorkout(id: string) {
   });
 }
 
-export function exportData() {
+export function savedLog(): Readonly<LogData> {
   if (!session?.current) throw new Error("Saved data is unavailable");
   const { settings, events, foods, recipes } = session.current;
+  return { settings, events, foods, recipes };
+}
+export function exportData() {
+  const { settings, events, foods, recipes } = savedLog();
   return JSON.stringify({ version: 1, settings, events, foods, recipes }, null, 1);
 }
 export function importData(value: unknown) {

@@ -219,6 +219,41 @@ async function weigh() {
   return "Attached a synthetic 1×1 PNG to a corrected weigh-in";
 }
 
+async function training() {
+  const { assert, events } = fixture;
+  const api = window.jaskFit, w = api.workouts;
+  const at = new Date(2026, 4, 1, 8).getTime(), day = "2026-05-01";
+  const start = await w.start("Mixed", at);
+  await w.addSet(start.id, { exercise: "Squat", kind: "strength", reps: 6, loadKg: 75 });
+  await w.update(start.id, { type: "pause", at: at + 600000 });
+  assert(w.active().durationMs === 600000 && events("workout").length === 1, "Clock or sets lost");
+  assert(w.summary(day).sessions === 0, "Paused workout entered totals");
+  await api.setIntakeStatus(day, "partial");
+  assert(api.intake(day).status === "partial", "Missing explicit intake decision");
+  return "Started and paused a workout through the production API";
+}
+
+async function finishTraining() {
+  const { assert, events } = fixture;
+  const api = window.jaskFit, w = api.workouts;
+  const live = w.active(), day = "2026-05-01";
+  assert(live.status === "paused" && live.sets.length === 1, "Reload lost paused state");
+  assert(api.intake(day).status === "partial", "Reload lost intake coverage");
+  await api.setIntakeStatus(day, "auto");
+  const before = JSON.stringify(api.maintenance("2026-05-02"));
+  await w.update(live.id, { type: "resume", at: live.at + 900000 });
+  await w.addSet(live.id, { exercise: "Bike", kind: "cardio", durationSec: 600, distanceM: 3000 });
+  await w.update(live.id, { type: "finish", at: live.at + 1500000, reportedKcal: 200 });
+  await w.record({ name: "Walk", at: live.at + 3600000, durationSec: 900 });
+  const totals = w.summary(day);
+  assert(!w.active() && totals.sessions === 2 && totals.activeMs === 2100000, "Incorrect time or count");
+  assert(w.records("Squat").heaviestKg === 75 && totals.volumeKg === 450, "Missing strength record");
+  assert(w.history("Bike")[0].sets[0].distanceM === 3000 && totals.reportedKcal === 200, "Missing cardio totals");
+  assert(events("meal").length === 2 && api.intake(day).status === "missing", "Training created food");
+  assert(JSON.stringify(api.maintenance("2026-05-02")) === before, "Training energy counted twice");
+  return "Resumed after reload, finished and backfilled training. The 200 kcal report left maintenance unchanged";
+}
+
 async function verifyReload() {
   const { assert, until, byLabel, click, events, log, home, top } = fixture;
   await home();
@@ -240,8 +275,9 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, competingSave, recipes, weigh]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, competingSave, recipes, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
+  console.log(await evaluate(finishTraining));
   console.log(await evaluate(verifyReload));
 });
