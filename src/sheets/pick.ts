@@ -26,6 +26,10 @@ export function pickEntries(es: Entry[], target: Target) {
   if (target === "meal") { es.forEach(addItem); backToEditor(); return; }
   resetMeal({ at: logTime() }); es.forEach(addItem); replace({ name: "meal", keep: true });
 }
+// Add without leaving: Add food stays open so several foods go in on one trip.
+export function addTo(es: Entry[], target: "meal" | "cook") {
+  if (target === "cook") setDraft("ingredients", (l) => [...l, ...es]); else es.forEach(addItem);
+}
 // A food goes in at its first unit (one serving) if it has one, else 100 g / 100 ml.
 // Adding to your foods (the library): save it and open it, so you can check the numbers.
 export function pickFood(food: Food, target: Target) {

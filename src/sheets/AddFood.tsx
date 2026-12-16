@@ -5,13 +5,16 @@ import { ChevronLeft, Search, Camera, Check, BookOpen, Refrigerator } from "luci
 import { state, putFood } from "../store/store";
 import { fridge, cookPer100, uid, KJ } from "../domain/calc";
 import { fromRecipe, perLabel } from "../domain/entry";
+import type { Entry } from "../domain/types";
 import { back, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { NumInput, Seg, Spinner } from "../ui/kit";
-import { pickFood, pickEntries } from "./pick";
+import { addTo } from "./pick";
+import { fromFood, fromCook, macrosOf } from "../domain/entry";
+import { toast } from "../ui/kit";
 import type { Base, Food } from "../domain/types";
 
 // Add food: the one screen for putting a food item into a meal (target "meal") or an ingredient into a recipe or cook
@@ -33,7 +36,14 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const recipes = createMemo(() => forMeal ? state.recipes.filter((r) => has(r.name)).slice(0, 8) : []);
   const leftovers = createMemo(() => forMeal ? fridge(state.events).filter((x) => has(x.cook.name)) : []);
 
-  const add = (f: Food) => pickFood(f, p.target);
+  // Everything added on this trip: a count per source on its row, and a total in the foot.
+  const [added, setAdded] = createSignal<Entry[]>([]);
+  const n = (id: string) => added().filter((e) => (e.src as { id?: string }).id === id).length;
+  const put = (e: Entry) => { addTo([e], p.target); setAdded((l) => [...l, e]); toast(`Added ${e.name}`); };
+  const add = (f: Food) => { putFood({ ...f, usedAt: Date.now() }); put(fromFood(f)); };
+  // A fridge portion goes in at what you last had of that cook, else a quarter of the pot, never more than is left.
+  const usual = (cookId: string, potG: number, left: number) => { let last: number | undefined; for (const e of state.events) if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cookId) last = it.amt; return Math.min(left, Math.round(last ?? potG / 4)); };
+  const total = () => added().reduce((t, e) => t + macrosOf(e).kcal, 0);
   const onCode = async (code: string) => {
     if (busy() || draft()) return;
     const mine = state.foods.find((f) => f.barcode === code);
@@ -66,7 +76,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     const food: Food = { id: uid(), name: d.name.trim(), barcode: d.barcode, base: d.base, source: "mine", usedAt: Date.now(),
       per: { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 },
       units: d.base !== "serving" && d.serving ? [{ label: `serving (${d.serving} ${d.base})`, amt: d.serving }] : [] };
-    await putFood(food); add(food);
+    await putFood(food); add(food); setDraft(null); setNote();
   };
 
   return <div class="full addfood" role="dialog" aria-label={forMeal ? "Add food" : "Add ingredient"}>
@@ -89,12 +99,12 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and dishes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
         <Show when={leftovers().length || recipes().length}><div class="lbl">Dishes</div></Show>
         <Show when={leftovers().length}>
-          <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => open({ name: "eatCook", cookId: x.cook.id, target: "meal" })} lead={<Refrigerator />} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={`${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
+          <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => put(fromCook(x.cook, usual(x.cook.id, x.cook.cookedG, x.left)))} lead={<Refrigerator />} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={n(x.cook.id) ? "added" : `${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
         <Show when={recipes().length}>
-          <div class="list"><For each={recipes()}>{(r) => <Row element="button" onClick={() => pickEntries([fromRecipe(r)], "meal")} lead={<BookOpen />} label={r.name} detail={`Recipe · ${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}`} meta={`${E(fromRecipe(r).per.kcal)}/100 g`} />}</For></div></Show>
+          <div class="list"><For each={recipes()}>{(r) => <Row element="button" onClick={() => put(fromRecipe(r))} lead={<BookOpen />} label={r.name} detail={`Recipe · ${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}`} meta={n(r.id) ? `added${n(r.id) > 1 ? ` ×${n(r.id)}` : ""}` : `${E(fromRecipe(r).per.kcal)}/100 g`} />}</For></div></Show>
         <div class="lbl">{ql() ? "Ingredients" : "Recent ingredients"}</div>
         <Show when={foods().length} fallback={<div class="faint af-empty">{state.foods.length ? "No match. Scan its barcode or label." : "Nothing saved yet. Scan a barcode or a label."}</div>}>
-          <div class="list"><For each={foods()}>{(f) => <Row element="button" onClick={() => add(f)} label={f.name} detail={f.brand} meta={`${E(f.per.kcal)}/${perLabel(f.base)}`} />}</For></div>
+          <div class="list"><For each={foods()}>{(f) => <Row element="button" onClick={() => add(f)} label={f.name} detail={f.brand} meta={n(f.id) ? `added${n(f.id) > 1 ? ` ×${n(f.id)}` : ""}` : `${E(f.per.kcal)}/${perLabel(f.base)}`} />}</For></div>
         </Show>
       </>}>
         <div class="af-form">
@@ -111,6 +121,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         </div>
       </Show>
     </div>
+    <Show when={!draft() && added().length}><div class="foot"><Button variant="primary" size="lg" class="block" onClick={back}>Done · {added().length} added · {E(total())}</Button></div></Show>
     <Show when={draft()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!ok()} onClick={save}><Check size={18} /> Save and add</Button></div></Show>
   </div>;
 }

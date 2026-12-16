@@ -941,3 +941,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .list > * + * { border-top: 0; }
 .ui-row[data-density="list"] { width: 100%; text-align: left; }
 .ui-row[data-density="list"] > .ui-row-title { flex: 1; }
+/* The meal's time, inline in its header label: just the digits, no picker glyph. */
+.meal-time { background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; padding: 0; width: 6.2ch; color-scheme: dark; }
+.meal-time::-webkit-calendar-picker-indicator { display: none; }
