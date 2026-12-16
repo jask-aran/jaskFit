@@ -3,7 +3,7 @@ import { Show, createMemo, createSignal, onMount } from "solid-js";
 import { Trash2, CookingPot } from "lucide-solid";
 import { state, putRecipe, deleteRecipe } from "../store/store";
 import { uid } from "../domain/calc";
-import { sumOf, rawG, copy, cookPer100 } from "../domain/entry";
+import { sumOf, rawG, cloneEntry, cookPer100 } from "../domain/entry";
 import { close, open, replace, E, unit } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { toast } from "../ui/kit";
@@ -26,10 +26,11 @@ export default function Recipe(p: { recipeId?: string }) {
     draft.ingredients.every(i => i.amt > 0 && Number.isFinite(i.amt)) &&
     (draft.cookedG === undefined || (Number.isFinite(draft.cookedG) && draft.cookedG > 0)) &&
     (serves() === undefined || (Number.isFinite(serves()) && (serves() ?? 0) > 0));
+  const recipeId = existing?.id ?? uid();
   function commit(cook: boolean) {
     if (!ok()) return;
     const old = existing;
-    const r: R = { id: old?.id ?? uid(), name: draft.name.trim(), ingredients: draft.ingredients.map(copy),
+    const r: R = { id: recipeId, name: draft.name.trim(), ingredients: draft.ingredients.map(cloneEntry),
       yieldG: draft.cookedG, serves: serves() };
     return submit(() => putRecipe(r, old ?? "absent"), () => {
       if (cook) replace({ name: "cook", recipeId: r.id });

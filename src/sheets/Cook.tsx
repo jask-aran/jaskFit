@@ -2,8 +2,8 @@ import { Row } from "@/components/ui/row";
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { Trash2 } from "lucide-solid";
 import { state, putEvent, deleteEvent, saveCook } from "../store/store";
-import { uid, cookRemaining, oneItemMeal, ofGrams } from "../domain/calc";
-import { cookPer100, sumOf, rawG, fromCook, copy } from "../domain/entry";
+import { cookRemaining, grams, ofGrams } from "../domain/calc";
+import { cookPer100, sumOf, rawG } from "../domain/entry";
 import { addItem } from "./mealDraft";
 import { back, close, open, E, unit, toU } from "../ctx";
 import { createSheetSubmission } from "./submit";
@@ -11,7 +11,8 @@ import { toast } from "../ui/kit";
 import { Items, Figures, BHead, Commit } from "./Builder";
 import { Switch } from "../ui/kit";
 import { draft, setDraft, resetDraft } from "./draft";
-import type { Cook as CookT, Recipe } from "../domain/types";
+import { canFinishCook, createCookPlan } from "../machines/cook";
+import type { Cook as CookT } from "../domain/types";
 
 // A cook: raw ingredients in, weigh the pot, done. It lands in the fridge; save it as a recipe and/or eat some now.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
@@ -28,28 +29,18 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const tot = createMemo(() => sumOf(draft.ingredients));
   const per = createMemo(() => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG ?? raw() }));
   const eaten = () => existing ? existing.cookedG - cookRemaining(existing, state.events) : 0;
-  const canFinish = () => !busy() && draft.name.trim() && draft.ingredients.length > 0 &&
-    draft.ingredients.every(i => Number.isFinite(i.amt) && i.amt > 0) &&
-    Number.isFinite(draft.cookedG) && (draft.cookedG ?? 0) > 0 &&
-    Number.isFinite(draft.eatNowG ?? 0) && (draft.eatNowG ?? 0) >= 0 && (draft.eatNowG ?? 0) <= (draft.cookedG ?? 0);
+  const plan = createCookPlan();
+  const canFinish = () => !busy() && canFinishCook(draft, eaten());
   const finish = () => {
     if (!canFinish()) return;
-    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.map(copy), cookedG: draft.cookedG! };
-    let template: Recipe | undefined;
-    if (draft.saveRecipe) {
-      const id = draft.recipeId ?? uid();
-      template = { ...recipe(), id, name: cook.name, ingredients: cook.ingredients.map(copy), yieldG: cook.cookedG };
-      cook.recipeId = id;
-    }
     const editing = !!existing;
-    const item = draft.eatNowG && !editing ? fromCook(cook, draft.eatNowG) : undefined;
-    const events = item && !p.forMeal ? [cook, oneItemMeal(Date.now(), item)] : [cook];
+    const { cook, template, events, item } = plan(draft, recipe(), !!p.forMeal);
     return submit(() => saveCook(events, template, { cook: existing, recipe: recipe() }), () => {
       if (p.forMeal) {
         if (item) addItem(item);
         back();
         toast(!item ? `${cook.name} → fridge` : item.amt < cook.cookedG
-          ? `Added ${item.amt} g, ${cook.cookedG - item.amt} g to the fridge` : `Added ${cook.name}`);
+          ? `Added ${item.amt} g, ${grams(cook.cookedG - item.amt)} g to the fridge` : `Added ${cook.name}`);
       } else {
         close();
         toast(editing ? "Cook updated" : item ? `Logged ${item.amt} g, rest to the fridge` : `${cook.name} → fridge`);
@@ -62,7 +53,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     if (c) return submit(() => deleteEvent(c), () => { close(); toast(`Deleted ${c.name}`, () => putEvent(c, "absent")); });
   };
   const eatG = () => Math.min(draft.eatNowG ?? 0, draft.cookedG ?? 0);
-  const restG = () => Math.max(0, (draft.cookedG ?? 0) - eatG());
+  const restG = () => Math.max(0, grams((draft.cookedG ?? 0) - eaten() - eatG()));
   const close2 = () => { if (!existing) resetDraft(); back(); };
   const sub = () => [`fridge ${restG().toLocaleString()} g`, draft.saveRecipe && !existing ? (recipe() ? "recipe updated" : "recipe saved") : "", eatG() ? `${p.forMeal ? "meal" : "logged"} ${E(ofGrams(per(), eatG()).kcal)}` : ""].filter(Boolean).join(" · ");
   const verb = () => existing ? "Save cook" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh the pot when it's done" : p.forMeal && eatG() ? `Add ${eatG()} g to the meal` : "Finish cook";

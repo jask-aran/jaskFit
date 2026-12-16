@@ -210,14 +210,20 @@ export async function deleteRecipe(id: string, original?: Recipe) {
 }
 export async function saveCook(events: Event[], recipe?: Recipe, original?: { cook?: Cook; recipe?: Recipe }) {
   const next = events.map(readEvent), template = recipe && readRecipe(recipe);
+  const pot = next[0];
+  if (pot?.kind !== "cook" || next.slice(1).some(e => e.kind !== "meal")) throw new Error("Expected a cook and its meals");
   const cook = original?.cook && readEvent(original.cook);
   const previous = original?.recipe && readRecipe(original.recipe);
   await transact(current => {
     if (original) {
       for (const e of next) checkRevision(current.events, e.id, e.kind === "cook" ? cook ?? "absent" : "absent", e.kind);
-      if (template) checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
+      // The host may have acknowledged this exact template on a prior
+      // attempt before the pot write failed. Reuse it on retry.
+      if (template && !sameJson(current.recipes.find(r => r.id === template.id), template)) {
+        checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
+      }
     }
-    return { changes: { events: next, recipes: template ? [template] : undefined }, result: undefined };
+    return { changes: { events: next, recipes: template ? [template] : undefined, batchDay: dateKey(pot.at) }, result: undefined };
   });
 }
 

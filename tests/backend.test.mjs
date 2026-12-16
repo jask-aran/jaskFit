@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { claudeBackend } from "../src/store/backend.ts";
 import { startStore, state, storeStatus, putEvent, deleteEvent, deleteEvents, reconcileCook, saveCook, saveSettings, saveGoal, exportData } from "../src/store/store.ts";
+import { createCookPlan, makeDraft } from "../src/machines/cook.ts";
 import { openGoal } from "../src/machines/goal.ts";
 import { fridge } from "../src/domain/fridge.ts";
 import { dayView } from "../src/domain/diary.ts";
@@ -252,4 +253,31 @@ test("a split between two dates is one hosted write including on failure and Und
   await deleteEvents(made);
   assert.equal(fridge(state.events)[0].left, 100);
   assert.equal(root.docs.size, 1);
+});
+
+test("retrying a hosted cook reuses its template and stores a midnight portion with its pot", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const draft = { ...makeDraft({ kind: "blank" }), name: "Oats", at: at(0, 23),
+    ingredients: [fromFood(food())], cookedG: 400, eatNowG: 125.5 };
+  const plan = createCookPlan();
+  const first = plan(draft, undefined, false, at(1, 0));
+  root.failId = "day-" + day(0);
+  await assert.rejects(saveCook(first.events, first.template, {}), /Only 1 of 2/);
+  assert.equal(recipes.docs.size, 1);
+  assert.equal(state.events.length, 0);
+  const second = plan(draft, undefined, false, at(1, 1));
+  assert.deepEqual(second.template, first.template);
+  assert.deepEqual(second.cook, first.cook);
+  assert.equal(second.events[1].id, first.events[1].id);
+  root.failId = "day-" + day(1);
+  await saveCook(second.events, second.template, {});
+  assert.equal(recipes.docs.size, 1);
+  assert.equal(root.docs.size, 1);
+  assert.equal(root.docs.get("day-" + day(0)).events.length, 2);
+  await startStore(await claudeBackend());
+  root.emit(); foods.emit(); recipes.emit();
+  assert.equal(fridge(state.events)[0].left, 274.5);
+  assert.equal(dayView(state.events, day(0)).meals.length, 0);
+  assert.equal(dayView(state.events, day(1)).meals[0].items[0].src.id, first.cook.id);
 });

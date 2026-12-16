@@ -3,7 +3,7 @@ import { Trash2, ChevronDown, CookingPot, Copy, BookOpen } from "lucide-solid";
 import { diary } from "../store/derived";
 import { state, putEvent, deleteEvent, putRecipe } from "../store/store";
 import { BANDS, bandOf, mealTotal, mealTitle, uid, remainingAfterMeal, dateKey, withMeal, cookBalance } from "../domain/calc";
-import { copy } from "../domain/entry";
+import { cloneEntry, copy } from "../domain/entry";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { toast } from "../ui/kit";
@@ -23,7 +23,7 @@ export default function Meal(p: { mealId?: string; items?: MealT["items"]; at?: 
   const existing = p.mealId ? state.events.find((e): e is MealT => e.kind === "meal" && e.id === p.mealId) : undefined;
   onMount(() => {
     const m = existing;
-    resetMeal(m ? { id: m.id, at: m.at, items: m.items.map(i => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }
+    resetMeal(m ? { id: m.id, at: m.at, items: m.items.map(cloneEntry) }
       : { at: p.at ?? logTime(), items: p.items ?? [] });
   });
   const tot = createMemo(() => mealTotal(meal));
@@ -39,7 +39,7 @@ export default function Meal(p: { mealId?: string; items?: MealT["items"]; at?: 
     if (!valid()) return;
     const editing = !!existing;
     const m: MealT = { id: meal.id ?? uid(), kind: "meal", at: meal.at,
-      items: meal.items.map(i => ({ ...i, src: { ...i.src }, per: { ...i.per } })) };
+      items: meal.items.map(cloneEntry) };
     return submit(() => putEvent(m, existing ?? "absent"), () => {
       close();
       toast(`${editing ? "Saved" : "Logged"} ${mealTitle(m)} · ${E(mealTotal(m).kcal)} ${unit()}`,

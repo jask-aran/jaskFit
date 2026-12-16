@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allocation, fridge, reconciliationEvents } from "../src/domain/fridge.ts";
+import { canFinishCook, createCookPlan, makeDraft } from "../src/machines/cook.ts";
 import { dayView } from "../src/domain/diary.ts";
 import { fromFood } from "../src/domain/entry.ts";
 import { at, day, food, localStore } from "./fixtures.mjs";
@@ -58,4 +59,23 @@ test("only the first adjustment based on a given balance can be committed", asyn
   await store.putEvent({ ...pot, name: "Corrected" });
   await assert.rejects(store.reconcileCook(pot, 80, 50, split, at(1)), /cook has changed/);
   assert.equal(fridge(store.state.events)[0].left, 80);
+});
+
+test("a portion going to a meal stays in the open draft until the meal commits", async () => {
+  const store = await localStore();
+  const draft = { ...makeDraft({ kind: "blank" }), name: "Soup", at: at(0),
+    ingredients: pot.ingredients, cookedG: 100, eatNowG: 40 };
+  const plan = createCookPlan();
+  const result = plan(draft, undefined, true, at(0));
+  assert.equal(result.events.length, 1);
+  assert.equal(result.item.src.id, result.cook.id);
+  await store.saveCook(result.events, result.template, {});
+  assert.equal(fridge(store.state.events)[0].left, 100);
+  assert.equal(dayView(store.state.events, day(0)).total.kcal, 0);
+  await store.putEvent({ id: "open", kind: "meal", at: at(0), items: [result.item] });
+  assert.equal(fridge(store.state.events)[0].left, 60);
+  const edit = makeDraft({ kind: "cook", cook: result.cook });
+  assert.equal(canFinishCook({ ...edit, cookedG: 39 }, 40), false);
+  assert.equal(canFinishCook({ ...edit, cookedG: 40 }, 40), true);
+  assert.throws(() => plan({ ...draft, eatNowG: 101 }, undefined, false), /Incomplete cook/);
 });

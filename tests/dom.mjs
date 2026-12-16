@@ -257,6 +257,38 @@ async function unitConversions() {
   return "Converted 0.75 serving to 150 g to 37.5% and back without loss";
 }
 
+async function cookForMeal() {
+  const { assert, byLabel, type, click, button, sheet, top, home, events, until, open } = fixture;
+  open({ name: "meal" });
+  await sheet("Add meal");
+  click(button("Cook something"));
+  await sheet("New cook");
+  click(button("Porridge"));
+  type("Cook name", "Meal prep");
+  type("Cooked weight", "300");
+  type("Eat now grams", "75");
+  click(top().querySelector(".commit"));
+  await sheet("Add meal");
+  const cook = events("cook").find(c => c.name === "Meal prep");
+  assert(cook && byLabel("Meal prep amount").value === "75", "Lost portion in the parent draft");
+  assert(events("meal").length === 2, "Draft portion already logged");
+  click(byLabel("Back"));
+  await home();
+  click(byLabel("Fridge"));
+  const card = await until(() => [...document.querySelectorAll(".kt-item")].find(row =>
+    row.innerText.includes("Meal prep")), "Cooked pot in Fridge");
+  assert(card.innerText.includes("300 / 300 g left"), "Cancelled meal deducted fridge inventory");
+  const discard = [...card.querySelectorAll("button")].find(b => b.textContent.includes("Threw out"));
+  click(discard);
+  discard.click();
+  await until(() => !card.isConnected, "Empty pot to leave Fridge");
+  const waste = events("discard").filter(d => d.cookId === cook.id);
+  assert(waste.length === 1 && waste[0].g === 300, "Double tap lost or duplicated waste");
+  click(byLabel("Home"));
+  await until(() => document.querySelector(".dayscreen"), "Day after checking Fridge");
+  return "Cancelled a meal draft, kept all 300 g in the pot and verified double-tapping discard saved once";
+}
+
 async function weigh() {
   const { assert, until, byLabel, click, type, sheet, home, top, events } = fixture;
   click(byLabel("Previous day"));
@@ -343,7 +375,7 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, competingSave, goals, recipes, unitConversions, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, competingSave, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

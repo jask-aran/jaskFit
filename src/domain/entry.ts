@@ -85,12 +85,15 @@ export function fromRecipe(r: Recipe): Entry {
     per: cookPer100({ ingredients: r.ingredients, cookedG }), amt: r.serves ? unit.amt : cookedG,
   }, unit);
 }
-export const fromCook = (c: Cook, g: number): Entry => ({ id: uid(), name: c.name, src: { kind: "cook", id: c.id }, base: "g", per: cookPer100(c), amt: g });
+export const fromCook = (c: Cook, g: number, id = uid()): Entry => ({ id, name: c.name, src: { kind: "cook", id: c.id }, base: "g", per: cookPer100(c), amt: g });
 // Quick add: an estimate with no source, e.g. a restaurant meal. One serving of exactly the macros given.
 export const quickAdd = (name: string, m: Macros): Entry => ({ id: uid(), name: name || "Quick add", src: { kind: "quick" }, base: "serving", per: { ...m }, amt: 1 });
 export const quick = (name: string, per100g: Macros, g: number): Entry => ({ id: uid(), name, src: { kind: "quick" }, base: "g", per: { ...per100g }, amt: g });
 export const withQty = (e: Entry, n: number, u: Unit): Entry => withUnit({ ...e, amt: n * u.amt }, u);
-export const copy = (e: Entry): Entry => ({ ...e, id: uid(), src: { ...e.src }, per: { ...e.per } });
+// Editing an entry preserves its identity. Adding another occurrence
+// within a list needs a distinct id.
+export const cloneEntry = (e: Entry): Entry => ({ ...e, src: { ...e.src }, per: { ...e.per } });
+export const copy = (e: Entry): Entry => ({ ...cloneEntry(e), id: uid() });
 
 export const oneItemMeal = (at: number, it: Entry): Meal => ({ id: uid(), kind: "meal", at, items: [it] });
 
