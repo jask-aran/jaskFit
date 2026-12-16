@@ -663,3 +663,13 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .wk-bar { position: relative; display: flex; height: 3px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; }
 .wk-bar i { display: block; height: 100%; }
 .wk-k { font-size: 14px; text-align: right; } .wk-k small { color: var(--muted); font-size: 11.5px; } .wk-k[data-over] { color: var(--warn); }
+/* Food item (sheets/FoodEdit.tsx), as the board's Label screen: a nutrition panel of rows, value on the right. */
+.fe-per { margin-top: 14px; }
+.fe-tab { margin-top: 10px; }
+.fe-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-top: 1px solid rgba(255,255,255,.06); font-size: 14.5px; }
+.fe-row:first-child { border-top: 0; }
+.fe-row > input { flex: 1; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font: inherit; font-size: 14px; min-width: 0; }
+.fe-v { display: flex; align-items: baseline; gap: 4px; }
+.fe-v input { width: 7ch; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font-size: 15px; padding: 0; }
+.fe-v small { font-size: 12px; color: var(--muted); min-width: 3ch; }
+.fe-warn { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: #c9cbcf; margin-top: 10px; }
