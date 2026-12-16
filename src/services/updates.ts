@@ -1,43 +1,63 @@
-// In-app updates for the installed app: on launch and whenever it comes back to the foreground, check the
-// release manifest, download a newer web bundle in the background, and offer a restart into it.
-// Native code changes still need a new APK; everything in src/ ships this way.
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 import { App } from "@capacitor/app";
+import { createUpdater, OFFER_MS, UPDATE_URL, updateReceipt } from "../machines/update";
+import { messageOf } from "./host";
 import { toast } from "../ui/kit";
 
 declare const __BUNDLE__: string;
 export const BUNDLE = __BUNDLE__;
-// jaskFit's own channel (jaskfit/ in the bucket): the old Calorie tracker app reads version.json at the root and is
-// left alone.
-export const UPDATE_URL = "https://calorie-tracker-updates.jaskarann-singhh.workers.dev/jaskfit";
+const RECEIPT = "jf.updating";
 
-// checksum: sha256 of the zip, hex. The updater refuses a download without one.
-type Manifest = { version: string; url: string; checksum: string; notes?: string };
-let busy = false;
-
-async function check() {
-  if (busy) return; busy = true;
+function showReceipt() {
   try {
-    const m: Manifest = await (await fetch(`${UPDATE_URL}/version.json`, { cache: "no-store" })).json();
-    // Versions are UTC timestamps (YYYY.MM.DD-HHMMSS), so newer sorts later; never step back to an older one.
-    if (!m?.version || BUNDLE === "dev" || m.version <= BUNDLE) return;
-    const list = (await CapacitorUpdater.list()).bundles;
-    const have = list.find((b) => b.version === m.version && b.status === "success");
-    const b = have ?? await CapacitorUpdater.download({ url: m.url.startsWith("http") ? m.url : `${UPDATE_URL}/${m.url}`, version: m.version, checksum: m.checksum });
-    // Applied only when you tap Restart, so switching apps never reloads a half-made meal or cook.
-    toast(m.notes ? `Update ready: ${m.notes}` : "Update ready", () => { localStorage.setItem("jf.updating", JSON.stringify({ from: BUNDLE, notes: m.notes ?? "" })); CapacitorUpdater.set({ id: b.id }); }, "Restart", 10000);
-  } catch { /* offline or no manifest: try again next time */ }
-  finally { busy = false; }
+    const raw = localStorage.getItem(RECEIPT);
+    if (!raw) return;
+    localStorage.removeItem(RECEIPT);
+    const receipt = updateReceipt(raw, BUNDLE);
+    if (receipt) toast(receipt.notes ? `Updated: ${receipt.notes}` : "Updated");
+  } catch { /* A missing receipt cannot prevent the next check. */ }
 }
 
-export async function startUpdates() {
-  if (!Capacitor.isNativePlatform()) return;
-  // Tells the updater this bundle booted fine; a bundle that never says so is rolled back.
+const updater = createUpdater({
+  current: BUNDLE,
+  now: Date.now,
+  async manifest(signal) {
+    const response = await fetch(UPDATE_URL + "/version.json", {
+      cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    });
+    if (!response.ok) throw new Error("Release manifest unavailable");
+    return response.json();
+  },
+  list: async () => (await CapacitorUpdater.list()).bundles,
+  download: ({ url, checksum, version }) => CapacitorUpdater.download({ url, checksum, version }),
+  offer: (notes, restart) => toast(notes ? `Update ready: ${notes}` : "Update ready", restart, "Restart", OFFER_MS),
+  async apply({ manifest, id }) {
+    const receipt = { from: BUNDLE, to: manifest.version, notes: manifest.notes };
+    try { localStorage.setItem(RECEIPT, JSON.stringify(receipt)); } catch { /* best effort */ }
+    try { await CapacitorUpdater.set({ id }); }
+    catch (error) {
+      try { localStorage.removeItem(RECEIPT); } catch { /* verified against the running version at boot */ }
+      throw error;
+    }
+  },
+  failed: message => toast("Could not restart: " + message),
+});
+
+let started: Promise<void> | undefined;
+async function start() {
+  // A bundle that never reports readiness is rolled back by the native app.
   await CapacitorUpdater.notifyAppReady();
-  // After Restart the reload is near-instant, so say that it happened (once).
-  const u = localStorage.getItem("jf.updating");
-  if (u) { localStorage.removeItem("jf.updating"); const { from, notes } = JSON.parse(u); if (from !== BUNDLE) toast(notes ? `Updated: ${notes}` : "Updated"); }
-  check();
-  App.addListener("resume", check);
+  showReceipt();
+  if (BUNDLE === "dev") return;
+  void updater.check();
+  const listener = await App.addListener("resume", updater.check);
+  if (import.meta.hot) import.meta.hot.dispose(() => { updater.stop(); void listener.remove(); });
+}
+export function startUpdates() {
+  if (!Capacitor.isNativePlatform()) return;
+  return started ??= start().catch(error => {
+    started = undefined;
+    toast("Could not start updates: " + messageOf(error));
+  });
 }
