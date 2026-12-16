@@ -1,6 +1,32 @@
-// The cook (or recipe) being built survives pushing search/scan sheets on top of it.
-import { createStore } from "solid-js/store";
-import type { Entry } from "../domain/types";
-export type Draft = { id?: string; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG?: number; saveRecipe: boolean; eatNowG?: number };
-export const [draft, setDraft] = createStore<Draft>({ at: Date.now(), name: "", ingredients: [], saveRecipe: true });
-export const resetDraft = (d: Partial<Draft> = {}) => setDraft({ id: undefined, at: Date.now(), name: "", recipeId: undefined, ingredients: [], cookedG: undefined, saveRecipe: true, eatNowG: undefined, ...d });
+import { createStore, reconcile } from "solid-js/store";
+import { copy } from "../domain/entry";
+import type { Cook, Recipe } from "../domain/types";
+
+// A picker edits the draft belonging to the editor below it. All entry
+// points initialise it here, including a direct open from the sheet stack.
+type Start =
+  | { kind: "blank" }
+  | { kind: "recipe"; recipe: Recipe; eatNowG?: number }
+  | { kind: "cook"; cook: Cook };
+type Draft = Pick<Cook, "at" | "name" | "recipeId" | "ingredients"> & {
+  id?: string; cookedG?: number; saveRecipe: boolean; eatNowG?: number;
+};
+
+export function makeDraft(source: Start): Draft {
+  switch (source.kind) {
+    case "blank": return { at: Date.now(), name: "", ingredients: [], saveRecipe: true };
+    case "recipe": {
+      const r = source.recipe;
+      return {
+        at: Date.now(), name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy),
+        cookedG: r.yieldG, eatNowG: source.eatNowG, saveRecipe: false,
+      };
+    }
+    case "cook": {
+      const { id, at, name, recipeId, cookedG, ingredients } = source.cook;
+      return { id, at, name, recipeId, cookedG, ingredients: ingredients.map(copy), saveRecipe: false };
+    }
+  }
+}
+export const [draft, setDraft] = createStore(makeDraft({ kind: "blank" }));
+export const resetDraft = (source: Start = { kind: "blank" }) => setDraft(reconcile(makeDraft(source)));

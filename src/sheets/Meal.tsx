@@ -10,9 +10,6 @@ import { meal, setMeal, resetMeal } from "./mealDraft";
 import { Items, Figures, BHead, Commit } from "./Builder";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { resetDraft } from "./draft";
-import { setPendingPhoto } from "./Scan";
-import { PhotoInput } from "./PhotoButton";
 import type { Meal as MealT, Cook } from "../domain/types";
 
 const recipeYieldOf = (id: string) => { const r = state.recipes.find((x) => x.id === id); return r ? recipeYield(r) : 100; };
@@ -21,9 +18,13 @@ const withTime = (t: number, v: string) => { const d = new Date(t); const [h, m]
 const atHour = (t: number, h: number) => { const d = new Date(t); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
 
 // Add meal (spec N1): no name. A meal type and a time, what it adds up to and what's left today, a numbered list, and a frosted action bar.
-export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }) {
-  const existing = () => p.mealId ? state.events.find((e) => e.id === p.mealId) as MealT | undefined : undefined;
-  onMount(() => { const m = existing(); if (m) resetMeal({ id: m.id, at: m.at, when: "time", items: m.items.map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }); else if (!p.keep) resetMeal({ at: p.at ?? logTime(), when: p.at ? "time" : "Now" }); });
+export default function Meal(p: { mealId?: string; items?: MealT["items"]; at?: number }) {
+  const existing = () => p.mealId ? state.events.find((e): e is MealT => e.kind === "meal" && e.id === p.mealId) : undefined;
+  onMount(() => {
+    const m = existing();
+    resetMeal(m ? { id: m.id, at: m.at, items: m.items.map(i => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }
+      : { at: p.at ?? logTime(), items: p.items ?? [] });
+  });
   const tot = createMemo(() => mealTotal(meal));
   // What's left today once this meal is in: the day's other meals plus this one, against the day's target.
   const day = createMemo(() => diary().day(dateKey(meal.at)));
@@ -45,12 +46,12 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
     .map((id) => state.events.find((e) => e.id === id) as Cook | undefined).filter((c): c is Cook => !!c && cookBalance(c, ev) < 0); };
   const band = () => bandOf(meal.at).name;
   const go = () => open({ name: "add", target: "meal" });
-  const cookNow = () => { resetDraft(); open({ name: "cook", forMeal: true }); };
+  const cookNow = () => open({ name: "cook", forMeal: true });
   return <div class="full bld" role="dialog" aria-label={existing() ? "Meal" : "Add meal"}>
     <BHead onBack={close}
-      label={<>{existing() ? "Meal" : "New meal"} · <input class="meal-time" type="time" aria-label="Time" value={hhmm(meal.at)} onInput={(e) => setMeal({ when: "time", at: withTime(meal.at, e.currentTarget.value) })} /></>}
+      label={<>{existing() ? "Meal" : "New meal"} · <input class="meal-time" type="time" aria-label="Time" value={hhmm(meal.at)} onInput={(e) => setMeal({ at: withTime(meal.at, e.currentTarget.value) })} /></>}
       title={<label class="meal-band">{band()}<ChevronDown size={14} />
-        <select aria-label="Meal type" value={band()} onChange={(e) => { const b = BANDS.find((x) => x.name === e.currentTarget.value)!; setMeal({ when: "time", at: atHour(meal.at, b.at) }); }}><For each={BANDS}>{(b) => <option value={b.name}>{b.name}</option>}</For></select></label>}
+        <select aria-label="Meal type" value={band()} onChange={(e) => { const b = BANDS.find((x) => x.name === e.currentTarget.value)!; setMeal({ at: atHour(meal.at, b.at) }); }}><For each={BANDS}>{(b) => <option value={b.name}>{b.name}</option>}</For></select></label>}
       action={<Show when={existing()}><button aria-label="Delete meal" onClick={del}><Trash2 size={17} /></button></Show>} />
     <div class="bld-scroll">
       <Items head="Food items" items={meal.items} add={go} addLabel="Add food"

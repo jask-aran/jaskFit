@@ -1,6 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { ChevronLeft, Plus, Refrigerator, CookingPot, Ellipsis, Search, Camera } from "lucide-solid";
-import { resetDraft } from "../sheets/draft";
 import { state, putEvent, deleteEvent } from "../store/store";
 import { fridge, cookPer100, ofGrams, oneItemMeal, byRecent } from "../domain/calc";
 import { fromCook, perLabel } from "../domain/entry";

@@ -14,11 +14,12 @@ import type { Cook as CookT, Recipe } from "../domain/types";
 
 // A cook: raw ingredients in, weigh the pot, done. It lands in the fridge; save it as a recipe and/or eat some now.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
-  const existing = () => p.cookId ? state.events.find((e) => e.id === p.cookId) as CookT | undefined : undefined;
+  const existing = () => state.events.find((e): e is CookT => e.kind === "cook" && e.id === p.cookId);
   onMount(() => {
-    const c = existing();
-    if (c) resetDraft({ id: c.id, at: c.at, name: c.name, recipeId: c.recipeId, ingredients: c.ingredients.map(copy), cookedG: c.cookedG, saveRecipe: false });
-    else if (p.recipeId) { const r = state.recipes.find((x) => x.id === p.recipeId); if (r) resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); }
+    const c = existing(), r = state.recipes.find(x => x.id === p.recipeId);
+    if (c) resetDraft({ kind: "cook", cook: c });
+    else if (r) resetDraft({ kind: "recipe", recipe: r, eatNowG: p.forMeal ? r.yieldG : undefined });
+    else resetDraft();
   });
   const raw = createMemo(() => rawG(draft.ingredients));
   const tot = createMemo(() => sumOf(draft.ingredients));
@@ -63,7 +64,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     <div class="bld-scroll">
       <Show when={!existing() && !recipe() && !draft.ingredients.length && state.recipes.length}>
         <div class="lbl it-head"><span>Cook again</span></div>
-        <div class="list" style={{ padding: "0 20px" }}><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: draft.eatNowG, saveRecipe: false }); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG.toLocaleString()} g` : ""}`} />}</For></div>
+        <div class="list" style={{ padding: "0 20px" }}><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ kind: "recipe", recipe: r, eatNowG: draft.eatNowG }); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG.toLocaleString()} g` : ""}`} />}</For></div>
       </Show>
       <Items head="Ingredients · as weighed" items={draft.ingredients} add={() => open({ name: "add", target: "cook" })} addLabel="Add ingredient"
         onChange={(i, e) => setDraft("ingredients", i, e)} onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))} />

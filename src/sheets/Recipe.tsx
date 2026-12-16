@@ -8,15 +8,16 @@ import { close, open, replace, E, unit } from "../ctx";
 import { toast } from "../ui/kit";
 import { draft, setDraft, resetDraft } from "./draft";
 import { Items, Figures, BHead, Commit } from "./Builder";
-import { setPendingPhoto } from "./Scan";
-import { PhotoInput } from "./PhotoButton";
 import type { Recipe as R } from "../domain/types";
 
 // Add recipe (spec N2): the Add meal screen without a meal type or time. A recipe has a name; you don't have to cook to make one.
 export default function Recipe(p: { recipeId?: string }) {
   const existing = () => p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
   const [serves, setServes] = createSignal<number | undefined>(existing()?.serves);
-  onMount(() => { const r = existing(); resetDraft(r ? { name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG } : {}); });
+  onMount(() => {
+    const recipe = existing();
+    resetDraft(recipe ? { kind: "recipe", recipe } : { kind: "blank" });
+  });
   const tot = createMemo(() => sumOf(draft.ingredients));
   const raw = () => rawG(draft.ingredients);
   const ok = () => draft.name.trim() && draft.ingredients.some(i => i.amt > 0) &&

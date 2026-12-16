@@ -4,7 +4,6 @@ import { Frost } from "@/components/ui/frost";
 import { Menu, Section, Item } from "@/components/ui/popover";
 import { haptic } from "@/components/ui/haptics";
 import { send, open, view, sheets } from "../ctx";
-import { resetDraft } from "../sheets/draft";
 
 // Conduit's frosted pills: one pill of pages with a sliding thumb, and the plus in its own bubble.
 // The plus is each page's own menu: on Home it opens the add overlay; elsewhere a short list of that page's actions.
@@ -17,7 +16,7 @@ const PAGES = [
 ] as const;
 type Page = (typeof PAGES)[number]["v"];
 
-const cook = () => { resetDraft(); open({ name: "cook" }); };
+const cook = () => open({ name: "cook" });
 // Add food is the fastest way to log one thing: a meal in the band closest to now, with Add food already open on it.
 const ADD = [
   { label: "Add food", icon: Apple, run: () => { open({ name: "meal", at: Date.now() }); open({ name: "add", target: "meal" }); } },
