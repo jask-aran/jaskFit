@@ -8,7 +8,9 @@ import { toast } from "../ui/kit";
 
 declare const __BUNDLE__: string;
 export const BUNDLE = __BUNDLE__;
-export const UPDATE_URL = "https://calorie-tracker-updates.jaskarann-singhh.workers.dev";
+// jaskFit's own channel (jaskfit/ in the bucket): the old Calorie tracker app reads version.json at the root and is
+// left alone.
+export const UPDATE_URL = "https://calorie-tracker-updates.jaskarann-singhh.workers.dev/jaskfit";
 
 type Manifest = { version: string; url: string; notes?: string };
 let busy = false;

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 const config: CapacitorConfig = {
-  appId: "app.calorietracker.personal",
-  appName: "Calorie tracker",
+  appId: "app.jaskfit",
+  appName: "jaskFit",
   webDir: "dist",
   android: { backgroundColor: "#131416" },
   plugins: {
