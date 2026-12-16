@@ -2,7 +2,8 @@ import { createStore, reconcile } from "solid-js/store";
 import { createSignal } from "solid-js";
 import type { Event, Food, Recipe, Settings, GoalPeriod } from "../domain/types";
 import { DEFAULT_SETTINGS } from "../domain/types";
-import { dateKey, normalizeMeal } from "../domain/calc";
+import { dateKey } from "../domain/calc";
+import { migrateEvent, migrateFood, migrateRecipe } from "../domain/entry";
 import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
 
 type State = { events: Event[]; foods: Food[]; recipes: Recipe[]; settings: Settings; loaded: boolean };
@@ -16,7 +17,7 @@ let rootDocs: DocMap = new Map();
 const fromRoot = (docs: DocMap) => {
   rootDocs = docs;
   const events: Event[] = [];
-  for (const [id, d] of docs) if (id.startsWith("day-")) for (const e of ((d.events as Event[]) ?? [])) events.push(e.kind === "meal" ? normalizeMeal(e) : e);
+  for (const [id, d] of docs) if (id.startsWith("day-")) for (const e of ((d.events as Event[]) ?? [])) events.push(migrateEvent(e) as Event);
   const goals = ((docs.get("goals")?.list as GoalPeriod[]) ?? []);
   events.push(...goals);
   events.sort((a, b) => a.at - b.at);
@@ -32,8 +33,8 @@ export async function startStore() {
   setStoreStatus({ backend: backend.name, note: backend.name === "local" ? "Saved on this device only" : undefined });
   backend.start({
     root: (d) => { clearTimeout(timer); fromRoot(d); },
-    foods: (d) => setState("foods", reconcile([...d.values()] as Food[], { key: "id" })),
-    recipes: (d) => setState("recipes", reconcile([...d.values()] as Recipe[], { key: "id" })),
+    foods: (d) => setState("foods", reconcile([...d.values()].map(migrateFood), { key: "id" })),
+    recipes: (d) => setState("recipes", reconcile([...d.values()].map(migrateRecipe) as Recipe[], { key: "id" })),
     error: (m) => setStoreStatus((s) => ({ ...s, note: m })),
   });
 }

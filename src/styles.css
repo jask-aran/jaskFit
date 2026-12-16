@@ -698,3 +698,13 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .bld-name { overflow: visible; }
 .fr-acts .btn.sm.primary { background: var(--fg); color: #16171a; }
 .scan-sheet { background: var(--panel, #222327); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Recipe yield field and unit select in entry rows */
+.am-yield { display: flex; align-items: baseline; gap: 2px; }
+.am-yield input { width: 100%; max-width: 92px; background: none; border: 0; border-bottom: 1px dashed rgba(255,255,255,.25); color: var(--fg); font-size: 22px; font-weight: 600; outline: none; padding: 0; }
+.am-yield small { color: rgba(255,255,255,.55); font-size: 12px; white-space: nowrap; }
+.bld-unit { background: none; border: 0; color: rgba(255,255,255,.6); font: inherit; font-size: 12px; max-width: 74px; text-overflow: ellipsis; padding: 0 0 0 2px; outline: none; appearance: none; -webkit-appearance: none; text-decoration: underline dotted rgba(255,255,255,.3); }
+.bld-unit option { background: #222327; color: var(--fg); }
+
+.list .row .main .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .row .main { min-width: 0; }

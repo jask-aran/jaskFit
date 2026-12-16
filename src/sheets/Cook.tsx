@@ -1,7 +1,8 @@
 import { For, Show, createMemo, onMount } from "solid-js";
 import { Plus, Trash2 } from "lucide-solid";
 import { state, putEvent, putRecipe, deleteEvent } from "../store/store";
-import { cookPer100, ingredientTotals, ofGrams, uid, cookRemaining, oneItemMeal } from "../domain/calc";
+import { uid, cookRemaining, oneItemMeal } from "../domain/calc";
+import { cookPer100, sumOf, rawG, fromCook, copy } from "../domain/entry";
 import { addItem } from "./mealDraft";
 import { back, close, open, E, unit } from "../ctx";
 import { SwitchRow, toast } from "../ui/kit";
@@ -16,28 +17,28 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const existing = () => p.cookId ? state.events.find((e) => e.id === p.cookId) as CookT | undefined : undefined;
   onMount(() => {
     const c = existing();
-    if (c) resetDraft({ id: c.id, at: c.at, name: c.name, recipeId: c.recipeId, ingredients: c.ingredients.map((i) => ({ ...i })), cookedG: c.cookedG, saveRecipe: false });
-    else if (p.recipeId) { const r = state.recipes.find((x) => x.id === p.recipeId); if (r) resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map((i) => ({ ...i })), saveRecipe: false }); }
+    if (c) resetDraft({ id: c.id, at: c.at, name: c.name, recipeId: c.recipeId, ingredients: c.ingredients.map(copy), cookedG: c.cookedG, saveRecipe: false });
+    else if (p.recipeId) { const r = state.recipes.find((x) => x.id === p.recipeId); if (r) resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); }
     setPicking(draft.ingredients.length ? null : "cook");
   });
-  const raw = createMemo(() => draft.ingredients.reduce((s, i) => s + (i.g || 0), 0));
-  const tot = createMemo(() => ingredientTotals(draft.ingredients));
+  const raw = createMemo(() => rawG(draft.ingredients));
+  const tot = createMemo(() => sumOf(draft.ingredients));
   const per = createMemo(() => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG ?? raw() }));
   const recipe = () => draft.recipeId ? state.recipes.find((r) => r.id === draft.recipeId) : undefined;
   const eaten = () => existing() ? existing()!.cookedG - cookRemaining(existing()!, state.events) : 0;
   const canFinish = () => draft.name.trim() && draft.ingredients.length && (draft.cookedG ?? 0) > 0;
   const finish = async () => {
-    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.map((i) => ({ ...i })), cookedG: draft.cookedG!, done: true };
+    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), cookedG: draft.cookedG!, done: true };
     if (draft.saveRecipe) {
       // Saving (or updating) the recipe stores what was actually cooked this time.
       const rid = draft.recipeId ?? uid();
-      await putRecipe({ id: rid, name: cook.name, ingredients: cook.ingredients, lastCookedG: cook.cookedG });
+      await putRecipe({ id: rid, name: cook.name, ingredients: cook.ingredients.map(copy), yieldG: cook.cookedG });
       cook.recipeId = rid;
-    } else if (recipe()) await putRecipe({ ...recipe()!, lastCookedG: cook.cookedG });
+    }
     await putEvent(cook);
     if (draft.eatNowG && !existing()) {
-      const item = { name: cook.name, g: Math.min(draft.eatNowG, cook.cookedG), per100: cookPer100(cook), ref: { type: "cook" as const, id: cook.id } };
-      if (p.forMeal) { addItem(item); back(); toast(`Added ${item.g} g, rest to the fridge`); resetDraft(); return; }
+      const item = fromCook(cook, Math.min(draft.eatNowG, cook.cookedG));
+      if (p.forMeal) { addItem(item); back(); toast(item.amt < cook.cookedG ? `Added ${item.amt} g, ${cook.cookedG - item.amt} g to the fridge` : `Added ${cook.name}`); resetDraft(); return; }
       await putEvent(oneItemMeal(Date.now(), item));
     }
     if (p.forMeal) { back(); toast(`${cook.name} → fridge`); resetDraft(); return; }
@@ -50,19 +51,19 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     foot={<><div class="ck-done">
       <span class="lbl">When it's done</span>
       <div class="ck-f">
-        <label><span>Cooked</span><GramField label="Cooked weight" value={draft.cookedG} placeholder={String(recipe()?.lastCookedG ?? (Math.round(raw()) || ""))} onInput={(v) => setDraft("cookedG", v)} /></label>
-        <Show when={!existing()}><label><span>Eat now</span><GramField label="Eat now grams" value={draft.eatNowG} onInput={(v) => setDraft("eatNowG", v)} /></label>
+        <label><span>Cooked</span><GramField label="Cooked weight" value={draft.cookedG} placeholder={String(recipe()?.yieldG ?? (Math.round(raw()) || ""))} onInput={(v) => setDraft("cookedG", v)} /></label>
+        <Show when={!existing()}><label><span>{p.forMeal ? "Eat" : "Eat now"}</span><GramField label="Eat now grams" value={draft.eatNowG} onInput={(v) => setDraft("eatNowG", v)} /></label>
           <button class="ck-rec" aria-pressed={draft.saveRecipe} onClick={() => setDraft("saveRecipe", !draft.saveRecipe)}><span>{recipe() ? "Update recipe" : "Save recipe"}</span><i /></button></Show>
       </div>
       <Show when={(draft.cookedG ?? 0) > 0}><span class="ck-per mono">{E(per().kcal)} {unit()}/100 g</span></Show>
-    </div><button class="btn primary block" disabled={!canFinish()} onClick={finish}>{existing() ? "Save" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh it when it's done" : draft.eatNowG ? `Finish · eat ${draft.eatNowG} g` : "Finish · to the fridge"}</button></>}>
+    </div><button class="btn primary block" disabled={!canFinish()} onClick={finish}>{existing() ? "Save" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh it when it's done" : p.forMeal ? (draft.eatNowG ? `Add ${draft.eatNowG} g to meal` : "Finish · to the fridge") : draft.eatNowG ? `Finish · eat ${draft.eatNowG} g` : "Finish · to the fridge"}</button></>}>
     <Show when={draft.ingredients.length}><Totals m={tot()} note={`${Math.round(raw())} g raw`} /></Show>
     <Show when={!existing() && !recipe() && !draft.ingredients.length && state.recipes.length}>
       <div class="lbl" style={{ "margin-top": "18px" }}>Cook again</div>
-      <div class="list"><For each={state.recipes.slice(0, 4)}>{(r) => <button class="row tap" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map((i) => ({ ...i })), saveRecipe: false }); setPicking(null); }}><span class="main">{r.name}<div class="sub">{r.ingredients.length} ingredients{r.lastCookedG ? ` · ${r.lastCookedG} g cooked` : ""}</div></span></button>}</For></div>
+      <div class="list"><For each={state.recipes.slice(0, 4)}>{(r) => <button class="row tap" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); setPicking(null); }}><span class="main">{r.name}<div class="sub">{r.ingredients.length} ingredients{r.yieldG ? ` · makes ${r.yieldG} g` : ""}</div></span></button>}</For></div>
     </Show>
-    <Lines items={draft.ingredients.map((i) => ({ ...i }))}
-      onGrams={(i, g) => setDraft("ingredients", i, "g", g)}
+    <Lines items={draft.ingredients}
+      onChange={(i, e) => setDraft("ingredients", i, e)}
       onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))}
       after={<Show when={picking() === "cook"} fallback={<button class="pk-add" onClick={() => setPicking("cook")}><Plus size={18} />Add ingredient</button>}><Picker target="cook" canClose={draft.ingredients.length > 0} /></Show>} />
     <Show when={existing() && eaten() > 0}><div class="muted" style={{ "font-size": "13px", "margin-top": "10px" }}>{Math.round(eaten())} g already eaten or thrown out. Changes apply to what's left.</div></Show>

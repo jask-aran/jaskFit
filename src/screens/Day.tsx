@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { Clock, List, Plus, Refrigerator, TrendingUp, CookingPot } from "lucide-solid";
 import { state, saveSettings } from "../store/store";
-import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle } from "../domain/calc";
+import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { DateNav, Seg } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
@@ -12,7 +12,7 @@ export function ZoomPill(p: { v: "day" | "week" | "month" }) {
 }
 // A thin P/C/F proportion bar: a glance at what a meal was made of.
 function MiniMacro(p: { m: Meal }) {
-  const x = () => p.m.items.reduce((a, i) => ({ p: a.p + i.per100.p * i.g / 100 * 4, c: a.c + i.per100.c * i.g / 100 * 4, f: a.f + i.per100.f * i.g / 100 * 9 }), { p: 0, c: 0, f: 0 });
+  const x = () => { const t = mealTotal(p.m); return { p: t.p * 4, c: t.c * 4, f: t.f * 9 }; };
   return <span class="mini-mac"><i style={{ flex: x().p, background: "var(--p)" }} /><i style={{ flex: x().c, background: "var(--c)" }} /><i style={{ flex: x().f, background: "var(--f)" }} /></span>;
 }
 const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -43,7 +43,7 @@ function Timeline(p: { items: TItem[]; bands: { name: string; from: number; to: 
     <For each={Array.from({ length: 23 }, (_, i) => i + 1)}>{(h) => <><div class="tl-line" style={{ top: `${h * PXH}px` }} /><Show when={!bandAt(h)}><div class="tl-h mono" style={{ top: `${h * PXH - 6}px` }}>{lab(h)}</div></Show></>}</For>
     <div class="tl-hit" onClick={tapAt} />
     <For each={groups()}>{(g) => <div class="tl-ev" style={{ top: `${g.y}px` }}><For each={g.items}>{(i, k) => i.kind === "meal"
-      ? <button class="tl-row" onClick={() => open({ name: "meal", mealId: i.m!.id })}><span class="main"><b>{mealTitle(i.m!)}</b><Show when={i.m!.items.length > 1 || i.m!.name}><span class="sub">{i.m!.items.map((x) => x.name).join(", ")}</span></Show></span><span class="tl-kc"><span class="mono k">{E(mealKcal(i.m!)).replace(/ .*/, "")}</span><MiniMacro m={i.m!} /></span></button>
+      ? <button class="tl-row" onClick={() => open({ name: "meal", mealId: i.m!.id })}><span class="main"><b>{mealTitle(i.m!)}</b><Show when={i.m!.items.length > 1}><span class="sub">{i.m!.items.map((x) => x.name).join(", ")}</span></Show></span><span class="tl-kc"><span class="mono k">{E(mealKcal(i.m!)).replace(/ .*/, "")}</span><MiniMacro m={i.m!} /></span></button>
       : <button class="tl-row cook" onClick={() => open({ name: "cook", cookId: i.c!.id })}><span class="main"><b>{i.c!.name}</b><span class="sub">{i.c!.done ? `Cooked ${i.c!.cookedG} g · fridge` : "Cooking"}</span></span><CookingPot size={15} class="faint" /></button>}</For></div>}</For>
     <Show when={p.isToday}><div class="tl-now" style={{ top: `${hrsOf(now()) * PXH}px` }}><span class="mono">{t(now())}</span></div></Show>
   </div>;
@@ -66,7 +66,7 @@ export default function Day() {
   const Entry = (p: { i: Item; showTime: boolean }) => p.i.kind === "meal"
     ? <button class="row tap" style={{ "align-items": "flex-start" }} onClick={() => open({ name: "meal", mealId: (p.i as any).m.id })}>
         <Show when={p.showTime}><span class="mono faint" style={{ "font-size": "11.5px", width: "38px", "padding-top": "3px" }}>{t(p.i.at)}</span></Show>
-        <span class="main"><div>{mealTitle((p.i as any).m)}</div><Show when={(p.i as any).m.items.length > 1 || (p.i as any).m.name}><div class="sub" style={{ overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>{(p.i as any).m.items.map((x: any) => x.name).join(", ")}</div></Show></span>
+        <span class="main"><div>{mealTitle((p.i as any).m)}</div><Show when={(p.i as any).m.items.length > 1}><div class="sub" style={{ overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>{(p.i as any).m.items.map((x: any) => x.name).join(", ")}</div></Show></span>
         <span class="val" style={{ "padding-top": "2px" }}>{E(mealKcal((p.i as any).m))}</span></button>
     : <button class="row tap" onClick={() => open({ name: "cook", cookId: (p.i as any).c.id })}>
         <Show when={p.showTime}><span class="mono faint" style={{ "font-size": "11.5px", width: "38px" }}>{t(p.i.at)}</span></Show>

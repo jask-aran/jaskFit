@@ -2,9 +2,9 @@ import { For, Show, createSignal, type JSX } from "solid-js";
 import { X } from "lucide-solid";
 import { E, unit } from "../ctx";
 import { MacroLine } from "../ui/kit";
-import { ofGrams } from "../domain/calc";
-import { ServingChips } from "./ServingChips";
-import type { Macros } from "../domain/types";
+import { state } from "../store/store";
+import { macrosOf, entryUnits, qtyOf, withQty, perLabel } from "../domain/entry";
+import type { Entry, Macros } from "../domain/types";
 
 // Shared pieces of the meal and cook builders, so both read as the same kind of list.
 
@@ -26,19 +26,25 @@ export function Totals(p: { m: Macros; note?: string }) {
   </div>;
 }
 
-export type Line = { name: string; g: number; per100: Macros; foodId?: string; tag?: string; fixed?: string };
-// The item list. Tapping a row opens it to show its serving sizes; grams are always editable in place.
-export function Lines(p: { numbered?: boolean; items: Line[]; onGrams: (i: number, g: number, serving?: string) => void; onRemove: (i: number) => void; after: JSX.Element }) {
+// The entry list: name, macros, an amount in any of the source's units, and energy. Tap a row for Remove.
+export function Lines(p: { numbered?: boolean; items: Entry[]; onChange: (i: number, e: Entry) => void; onRemove: (i: number) => void; after: JSX.Element }) {
   const [open, setOpen] = createSignal(-1);
   return <div class="bld-list">
-    <For each={p.items}>{(it, i) => <div class="bld-row" classList={{ open: open() === i() }}>
-      <div class="bld-line" onClick={(e) => { if ((e.target as HTMLElement).closest("input,button")) return; setOpen(open() === i() ? -1 : i()); }}>
-        <Show when={p.numbered}><span class="bld-n mono">{i() + 1}</span></Show><span class="nm"><span class="t">{it.name}<Show when={it.tag}><span class="faint"> · {it.tag}</span></Show></span><MacroLine m={ofGrams(it.per100, it.g || 0)} /></span>
-        <Show when={!it.fixed} fallback={<span class="mg">{it.fixed}</span>}><span class="mg"><input class="mono" inputmode="decimal" type="number" value={it.g} aria-label={`${it.name} grams`} onInput={(e) => p.onGrams(i(), Number(e.currentTarget.value) || 0)} />g</span></Show>
-        <span class="mono kc">{E(ofGrams(it.per100, it.g || 0).kcal)}</span>
-      </div>
-      <Show when={open() === i()}><div class="bld-more"><ServingChips foodId={it.foodId} g={it.g} onPick={(l, g) => p.onGrams(i(), g, l)} /><button class="bld-rm" onClick={() => { setOpen(-1); p.onRemove(i()); }}><X size={14} /> Remove</button></div></Show>
-    </div>}</For>
+    <For each={p.items}>{(it, i) => {
+      const units = () => entryUnits(it, state.foods);
+      const q = () => qtyOf(it, units());
+      return <div class="bld-row" classList={{ open: open() === i() }}>
+        <div class="bld-line" onClick={(e) => { if ((e.target as HTMLElement).closest("input,button,select")) return; setOpen(open() === i() ? -1 : i()); }}>
+          <Show when={p.numbered}><span class="bld-n mono">{i() + 1}</span></Show>
+          <span class="nm"><span class="t">{it.name}<Show when={it.src.kind === "cook"}><span class="faint"> · fridge</span></Show></span><MacroLine m={macrosOf(it)} /></span>
+          <span class="mg"><input class="mono" inputmode="decimal" type="number" value={q().n} aria-label={`${it.name} amount`} onInput={(e) => p.onChange(i(), withQty(it, Number(e.currentTarget.value) || 0, q().unit))} />
+            <Show when={units().length > 1} fallback={<span>{q().unit.label}</span>}>
+              <select class="bld-unit" aria-label={`${it.name} unit`} value={q().unit.label} onChange={(e) => { const u = units().find((x) => x.label === e.currentTarget.value)!; const base = u.amt === 1 && u.label === units()[0].label; p.onChange(i(), withQty(it, base ? Math.round(it.amt) || (it.base === "serving" ? 1 : 100) : 1, u)); }}>
+                <For each={units()}>{(u) => <option value={u.label}>{u.label}</option>}</For></select></Show></span>
+          <span class="mono kc">{E(macrosOf(it).kcal)}</span>
+        </div>
+        <Show when={open() === i()}><div class="bld-more"><span class="faint mono" style={{ "font-size": "12px", flex: 1 }}>{E(it.per.kcal)} {unit()} per {perLabel(it.base)}{q().unit.amt !== 1 ? ` · 1 ${q().unit.label} = ${Math.round(q().unit.amt * 10) / 10} ${it.base}` : ""}</span><button class="bld-rm" onClick={() => { setOpen(-1); p.onRemove(i()); }}><X size={14} /> Remove</button></div></Show>
+      </div>; }}</For>
     {p.after}
   </div>;
 }

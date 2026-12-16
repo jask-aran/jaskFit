@@ -1,5 +1,6 @@
 // Vision + lookup adapter. In the artifact it uses the `sample` capability (Claude); on own infra swap in Gemini etc.
-import type { Macros, Serving } from "../domain/types";
+import type { Macros } from "../domain/types";
+type Serving = { label: string; g: number };
 
 export type FoodGuess = { name: string; brand?: string; per100: Macros; servings: Serving[]; note?: string };
 export type ScanRead =

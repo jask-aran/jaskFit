@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
 import { state, putEvent, deleteEvent, putFood } from "../store/store";
+import { fromCook } from "../domain/entry";
 import { cookPer100, cookRemaining, ofGrams, uid, currentKg, goalOn, dateKey, oneItemMeal, trend, weighIns } from "../domain/calc";
 import { addItem } from "./mealDraft";
 import type { Target } from "../machines/app";
@@ -19,9 +20,9 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   const left = () => cook() ? cookRemaining(cook()!, state.events) : 0;
   const [g, setG] = createSignal<number | undefined>();
   const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
-  const log = async () => { const c = cook()!; const item = { name: c.name, g: g()!, per100: per(), ref: { type: "cook" as const, id: c.id } };
+  const log = async () => { const c = cook()!; const item = fromCook(c, g()!);
     if (p.target === "meal") { addItem(item); back(); return; }
-    const m = oneItemMeal(logTime(), item); await putEvent(m); close(); toast(`Logged ${item.g} g ${c.name}`, () => deleteEvent(m)); };
+    const m = oneItemMeal(logTime(), item); await putEvent(m); close(); toast(`Logged ${item.amt} g ${c.name}`, () => deleteEvent(m)); };
   return <Sheet label="Eat from fridge" onClose={close}><Show when={cook()}>
     <div class="sheet-title"><b>{cook()!.name}</b><span class="mono muted" style={{ "font-size": "13px" }}>{left()} g left</span></div>
     <div class="seg wide"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: Math.round(left() * k) }))}>{(o) => <button aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l}</button>}</For></div>
@@ -44,7 +45,7 @@ export function Reconcile(p: { cookId: string }) {
   const apply = async (mode: "ate" | "threw" | "split") => {
     const c = cook()!; const made: (Meal | Discard)[] = [];
     const a = mode === "ate" ? diff() : mode === "threw" ? 0 : ateG(); const t = diff() - a;
-    if (a > 0) made.push(oneItemMeal(logTime(), { name: c.name, g: a, per100: cookPer100(c), ref: { type: "cook", id: c.id } }));
+    if (a > 0) made.push(oneItemMeal(logTime(), fromCook(c, a)));
     if (t > 0) made.push({ id: uid(), kind: "discard", at: Date.now(), cookId: c.id, g: t, reason: "reconcile" });
     for (const m of made) await putEvent(m); close(); toast(`Fridge updated · ${actual()} g left`, () => made.forEach((m) => deleteEvent(m)));
   };

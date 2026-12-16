@@ -1,4 +1,6 @@
-import type { Cook, Event, GoalPeriod, Ingredient, Macros, Meal, MealItem, Settings, WeighIn, Discard } from "./types";
+import type { Cook, Entry, Event, GoalPeriod, Macros, Meal, Settings, WeighIn, Discard } from "./types";
+import { sumOf, macrosOf, cookPer100 } from "./entry";
+export { cookPer100 };
 
 export const KCAL_PER_KG = 7700;
 export const KJ = 4.184;
@@ -14,16 +16,10 @@ export const addDays = (k: string, n: number) => { const d = parseKey(k); d.setD
 export const daysBetween = (a: string, b: string) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 864e5);
 export const weekStart = (k: string) => { const d = parseKey(k); const off = (d.getDay() + 6) % 7; return addDays(k, -off); };
 
-// Cooks: ingredients are raw; the cooked pot weight maps them to per-gram of the cooked food.
-export const ingredientTotals = (ings: Ingredient[]) => ings.reduce((s, i) => add(s, ofGrams(i.per100, i.g)), zero());
-export const cookPer100 = (c: Pick<Cook, "ingredients" | "cookedG">): Macros => {
-  const t = ingredientTotals(c.ingredients); const g = c.cookedG || c.ingredients.reduce((s, i) => s + i.g, 0) || 1;
-  return scale(t, 100 / g);
-};
 export const cookRemaining = (cook: Cook, events: Event[]) => {
   let left = cook.cookedG;
   for (const e of events) {
-    if (e.kind === "meal") for (const it of e.items) if (it.ref?.type === "cook" && it.ref.id === cook.id) left -= it.g;
+    if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cook.id) left -= it.amt;
     if (e.kind === "discard" && e.cookId === cook.id) left -= e.g;
   }
   return Math.max(0, Math.round(left));
@@ -92,9 +88,7 @@ export const rangeView = (events: Event[], from: string, days: number) => Array.
 export const fmtE = (kcal: number, unit: "kcal" | "kJ") => Math.round(unit === "kJ" ? kcal * KJ : kcal).toLocaleString("en-AU");
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-export const itemTotal = (it: MealItem) => ofGrams(it.per100, it.g);
-export const mealTotal = (m: Meal) => m.items.reduce((s, it) => add(s, itemTotal(it)), zero());
-export const mealTitle = (m: Meal) => m.name || (m.items.length === 1 ? m.items[0].name : bandOf(m.at).name);
-export const oneItemMeal = (at: number, it: Omit<MealItem, "id">): Meal => ({ id: uid(), kind: "meal", at, items: [{ id: uid(), ...it }] });
-// Meals saved before items existed were a single food: read them as a one-item meal.
-export const normalizeMeal = (m: any): Meal => m.items ? m : { id: m.id, kind: "meal", at: m.at, items: [{ id: m.id + "-0", name: m.name, g: m.g, per100: m.per100, ref: m.ref, serving: m.serving }] };
+export const itemTotal = (it: Entry) => macrosOf(it);
+export const mealTotal = (m: Pick<Meal, "items">) => sumOf(m.items);
+export const mealTitle = (m: Meal) => m.items.length === 1 ? m.items[0].name : bandOf(m.at).name;
+export const oneItemMeal = (at: number, it: Entry): Meal => ({ id: uid(), kind: "meal", at, items: [it] });

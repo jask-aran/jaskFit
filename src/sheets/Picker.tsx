@@ -9,7 +9,8 @@ import { estimateText, aiAvailable } from "../services/ai";
 import { pickFood, setPicking, pickQuery, setPickQuery } from "./pick";
 import { setPendingPhoto } from "./Scan";
 import { PhotoInput } from "./PhotoButton";
-import type { Food } from "../domain/types";
+import type { Food, Macros } from "../domain/types";
+import { perLabel } from "../domain/entry";
 
 // The one way to add a food item, embedded inline in the meal and cook builders.
 export function Picker(p: { target: "meal" | "cook"; canClose?: boolean; only?: "fridge" | "recipes" }) {
@@ -20,9 +21,9 @@ export function Picker(p: { target: "meal" | "cook"; canClose?: boolean; only?: 
   const inFridge = createMemo(() => p.target !== "cook" ? fridge(state.events).filter((x) => !ql() || x.cook.name.toLowerCase().includes(ql())) : []);
   const [ai, setAi] = createSignal(false); aiAvailable().then(setAi);
   const [busy, setBusy] = createSignal(false); const [err, setErr] = createSignal("");
-  const [est, setEst] = createSignal<{ name: string; g: number; per100: Food["per100"] }[]>([]);
+  const [est, setEst] = createSignal<{ name: string; g: number; per100: Macros }[]>([]);
   const describe = async () => { setBusy(true); setErr(""); try { setEst(await estimateText(q())); } catch (e: any) { setErr(e?.message ?? "Couldn't estimate"); } setBusy(false); };
-  const useEst = async (it: { name: string; g: number; per100: Food["per100"] }) => { const f: Food = { id: uid(), name: it.name, per100: it.per100, servings: [{ label: "portion", g: Math.round(it.g) }], source: "estimate" }; await putFood(f); pickFood(f, p.target); };
+  const useEst = async (it: { name: string; g: number; per100: Macros }) => { const f: Food = { id: uid(), name: it.name, base: "g", per: it.per100, units: [{ label: `portion (${Math.round(it.g)} g)`, amt: Math.round(it.g) }], source: "estimate" }; await putFood(f); pickFood(f, p.target); };
   // Typed from the Plus menu: search for it, and if none of your foods match, have Claude estimate it straight away.
   onMount(async () => { const t = pickQuery(); if (!t) return; setPickQuery(""); setQ(t); if (!foods().length && await aiAvailable()) describe(); });
   const recipes = createMemo(() => p.target === "meal" ? state.recipes.filter((r) => !ql() || r.name.toLowerCase().includes(ql())).slice(0, 5) : []);
@@ -36,9 +37,9 @@ export function Picker(p: { target: "meal" | "cook"; canClose?: boolean; only?: 
       <div class="list"><For each={inFridge()}>{(x) => <button class="row tap" onClick={() => open({ name: "eatCook", cookId: x.cook.id, target: p.target })}><span class="main">{x.cook.name}<div class="sub">{x.left} g left</div></span><span class="val">{E(cookPer100(x.cook).kcal)}/100 g</span></button>}</For></div></Show>
     <Show when={show("foods") && foods().length}><div class="lbl">{ql() ? "Your foods" : "Recent"}</div>
       <div class="list"><For each={foods().slice(0, ql() ? 40 : 6)}>{(f) =>
-        <button class="row tap" onClick={() => pickFood(f, p.target)}><span class="main">{f.name}<Show when={f.brand}><div class="sub">{f.brand}</div></Show></span><span class="val">{E(f.per100.kcal)}/100 g</span><Plus size={16} class="add" /></button>}</For></div></Show>
+        <button class="row tap" onClick={() => pickFood(f, p.target)}><span class="main">{f.name}<Show when={f.brand}><div class="sub">{f.brand}</div></Show></span><span class="val">{E(f.per.kcal)}/{perLabel(f.base)}</span><Plus size={16} class="add" /></button>}</For></div></Show>
     <Show when={show("recipes") && recipes().length}><div class="lbl">Recipes</div>
-      <div class="list"><For each={recipes()}>{(r) => <button class="row tap" onClick={() => open({ name: "cook", recipeId: r.id, forMeal: true })}><span class="main">{r.name}<div class="sub">Cook it again · {r.ingredients.length} ingredients</div></span><CookingPot size={16} class="add" /></button>}</For></div></Show>
+      <div class="list"><For each={recipes()}>{(r) => <button class="row tap" onClick={() => open({ name: "cook", recipeId: r.id, forMeal: true })}><span class="main">{r.name}<div class="sub">{r.yieldG ? `Makes ${r.yieldG} g · ` : ""}{r.ingredients.length} ingredient{r.ingredients.length === 1 ? "" : "s"}</div></span><CookingPot size={16} class="add" /></button>}</For></div></Show>
     <Show when={show("extra") && q().trim() && ai()}>
       <div class="lbl">Not in your foods?</div>
       <Show when={!est().length} fallback={<div class="list"><For each={est()}>{(it) => <button class="row tap" onClick={() => useEst(it)}><span class="main">{it.name}<div class="sub">~{Math.round(it.g)} g · estimate</div></span><span class="val">{E(ofGrams(it.per100, it.g).kcal)}</span><Plus size={16} class="add" /></button>}</For></div>}>

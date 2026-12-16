@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-j
 import { Plus, Trash2, Search, ScanBarcode, Camera, Refrigerator, BookOpen, Check, ChevronDown } from "lucide-solid";
 import { state, putEvent, deleteEvent } from "../store/store";
 import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey } from "../domain/calc";
+import { copy } from "../domain/entry";
 import { close, open, E, unit, logTime } from "../ctx";
 import { toast } from "../ui/kit";
 import { Picker } from "./Picker";
@@ -21,19 +22,19 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
   const existing = () => p.mealId ? state.events.find((e) => e.id === p.mealId) as MealT | undefined : undefined;
   const [only, setOnly] = createSignal<"fridge" | "recipes" | undefined>();
   const [menu, setMenu] = createSignal(false);
-  onMount(() => { const m = existing(); if (m) resetMeal({ id: m.id, at: m.at, when: "time", name: "", items: m.items.map((i) => ({ ...i })) }); else if (!p.keep) resetMeal({ at: p.at ?? logTime(), when: p.at ? "time" : "Now" }); setPicking(null); });
+  onMount(() => { const m = existing(); if (m) resetMeal({ id: m.id, at: m.at, when: "time", items: m.items.map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }); else if (!p.keep) resetMeal({ at: p.at ?? logTime(), when: p.at ? "time" : "Now" }); setPicking(null); });
   onCleanup(() => setPicking(null));
-  const tot = createMemo(() => mealTotal({ items: meal.items } as MealT));
+  const tot = createMemo(() => mealTotal(meal));
   // What's left today once this meal is in: the day's other meals plus this one, against the day's target.
   const day = createMemo(() => dayView(state.events.filter((e) => e.id !== meal.id), dateKey(meal.at)));
   const left = () => { const t = day().target; if (!t) return undefined; const d = day().total, m = tot();
     return { kcal: t.kcal - d.kcal - m.kcal, p: t.p - d.p - m.p, c: t.c - d.c - m.c, f: t.f - d.f - m.f }; };
   const recent = createMemo(() => { const seen = new Set<string>(); return (state.events.filter((e) => e.kind === "meal") as MealT[]).sort((a, b) => b.at - a.at)
     .filter((m) => { const k = m.items.map((i) => i.name).join("|"); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4); });
-  const addFrom = (m: MealT) => setMeal("items", (l) => [...l, ...m.items.map((i) => ({ ...i, id: uid() }))]);
+  const addFrom = (m: MealT) => setMeal("items", (l) => [...l, ...m.items.map(copy)]);
   const pick = (o?: "fridge" | "recipes") => { setMenu(false); setOnly(o); setPicking("meal"); };
   const save = async () => {
-    const m: MealT = { id: meal.id ?? uid(), kind: "meal", at: meal.at, items: meal.items.filter((i) => i.g > 0).map((i) => ({ ...i })) };
+    const m: MealT = { id: meal.id ?? uid(), kind: "meal", at: meal.at, items: meal.items.filter((i) => i.amt > 0).map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) };
     if (!m.items.length) { if (existing()) { await deleteEvent(existing()!); close(); } return; }
     await putEvent(m); close(); toast(`${existing() ? "Saved" : "Logged"} ${mealTitle(m)} · ${E(tot().kcal)} ${unit()}`, existing() ? undefined : () => deleteEvent(m));
   };
@@ -60,8 +61,8 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
       <Show when={left()}>{(l) => <div class="am-s"><span class="lbl">Left today</span><b class="mono" data-neg={neg(l().kcal) ? "" : undefined}>{E(Math.abs(l().kcal)).replace(/ .*/, "")}<small> {neg(l().kcal) ? "over" : unit()}</small></b>
         <span class="am-mac"><i class="p">P {Math.round(l().p)}</i><i class="c">C {Math.round(l().c)}</i><i class="f">F {Math.round(l().f)}</i></span></div>}</Show>
     </div>
-    <Lines numbered items={meal.items.map((i) => ({ ...i, foodId: i.ref?.type === "food" ? i.ref.id : undefined, tag: i.ref?.type === "cook" ? "fridge" : undefined, fixed: i.serving === "portion" ? "portion" : undefined }))}
-      onGrams={(i, g, l) => setMeal("items", i, { g, serving: l && l !== "100 g" ? l : undefined })}
+    <Lines numbered items={meal.items}
+      onChange={(i, e) => setMeal("items", i, e)}
       onRemove={(i) => setMeal("items", (l) => l.filter((_, j) => j !== i))}
       after={<Show when={picking() === "meal"} fallback={<div class="am-addwrap">
           <button class="pk-add" aria-expanded={menu()} onClick={() => setMenu(!menu())}><Plus size={18} />Add</button>

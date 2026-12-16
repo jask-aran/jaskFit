@@ -1,15 +1,15 @@
 // Quick scan: one camera flow does everything. A code read live from the camera, or a photo → barcode? → your foods → web → else read the photo itself.
 import { setup, assign, fromPromise } from "xstate";
 import type { Food } from "../domain/types";
-import type { FoodGuess, ScanRead } from "../services/ai";
+import type { ScanRead } from "../services/ai";
 
-type Ctx = { photo?: Blob; code?: string; food?: Food; guess?: FoodGuess; read?: ScanRead; error?: string };
+type Ctx = { photo?: Blob; code?: string; food?: Food; guess?: Food; read?: ScanRead; error?: string };
 export const scanMachine = setup({
   types: { context: {} as Ctx, events: {} as { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "RETRY" } | { type: "LABEL" } },
   actors: {
     decode: fromPromise<string | null, Blob>(async () => null),
     local: fromPromise<Food | null, string>(async () => null),
-    web: fromPromise<FoodGuess | null, string>(async () => null),
+    web: fromPromise<Food | null, string>(async () => null),
     read: fromPromise<ScanRead, Blob>(async () => ({ kind: "unknown", note: "" })),
   },
 }).createMachine({

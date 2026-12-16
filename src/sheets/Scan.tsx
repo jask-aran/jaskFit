@@ -4,26 +4,30 @@ import { Camera, ChevronLeft, ImagePlus } from "lucide-solid";
 import { scanMachine } from "../machines/scan";
 import { state, putEvent, putFood, deleteEvent } from "../store/store";
 import { decodeBarcode, shrink } from "../services/barcode";
-import { lookupBarcode, readPhoto, type FoodGuess } from "../services/ai";
+import { lookupBarcode, readPhoto, aiAvailable, type FoodGuess } from "../services/ai";
+import { offLookup } from "../services/off";
+import { quick, macrosOf } from "../domain/entry";
 import { back, close, open, replace, E, unit } from "../ctx";
 import { ofGrams, uid } from "../domain/calc";
-import { pickFood, pickItems } from "./pick";
+import { pickFood, pickEntries } from "./pick";
 import { PhotoInput } from "./PhotoButton";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { Spinner, toast, NumInput } from "../ui/kit";
-import type { Food, Meal } from "../domain/types";
+import type { Food, Macros, Meal } from "../domain/types";
 import type { Target } from "../machines/app";
 
 let pending: File | undefined, pendingCode: string | undefined;
 export const setPendingPhoto = (f: File) => { pending = f; };
 export const setPendingCode = (c: string) => { pendingCode = c; };
-const toFood = (g: FoodGuess, source: Food["source"], barcode?: string): Food => ({ id: uid(), name: g.name, brand: g.brand, barcode, per100: g.per100, servings: (g.servings ?? []).filter((s) => s.g > 0), source });
+const toFood = (g: FoodGuess, source: Food["source"], barcode?: string): Food => ({ id: uid(), name: g.name, brand: g.brand, barcode, base: "g", per: g.per100, units: (g.servings ?? []).filter((s) => s.g > 0).map((s) => ({ label: s.label, amt: s.g })), source });
+// Open Food Facts first; Claude only where it exists (the artifact).
+const webLookup = async (code: string): Promise<Food | null> => { try { const f = await offLookup(code, uid()); if (f) return f; } catch {} if (!(await aiAvailable())) return null; const g = await lookupBarcode(code); return g ? toFood(g, "web", code) : null; };
 
 export default function Scan(p: { target?: Target }) {
   const actor = createActor(scanMachine.provide({ actors: {
     decode: fromPromise(({ input }) => decodeBarcode(input)),
     local: fromPromise(async ({ input }) => state.foods.find((f) => f.barcode === input) ?? null),
-    web: fromPromise(({ input }) => lookupBarcode(input)),
+    web: fromPromise(({ input }) => webLookup(input)),
     read: fromPromise(async ({ input }) => readPhoto(await shrink(input), state.foods.map((f) => ({ id: f.id, name: f.name })))),
   } })).start();
   const [s, setS] = createSignal(actor.getSnapshot());
@@ -39,15 +43,15 @@ export default function Scan(p: { target?: Target }) {
   const food = createMemo<Food | undefined>(() => {
     const c = ctx();
     if (st() === "found") return c.food;
-    if (st() === "guessed" && c.guess) return toFood(c.guess, "web", c.code);
+    if (st() === "guessed" && c.guess) return c.guess;
     if (st() === "read" && c.read?.kind === "label") return toFood(c.read.food, "label", c.code);
     const r = c.read;
     if (st() === "read" && r?.kind === "product") return (r.libraryId && state.foods.find((f) => f.id === r.libraryId)) || toFood(r.food, "estimate", c.code);
   });
-  const [items, setItems] = createSignal<{ name: string; g: number; per100: Food["per100"] }[]>([]);
+  const [items, setItems] = createSignal<{ name: string; g: number; per100: Macros }[]>([]);
   const mealItems = createMemo(() => { const r = ctx().read; if (st() === "read" && r?.kind === "meal") { setItems(r.items); return true; } return false; });
   // A plate lands as several items in the same list.
-  const logPlate = () => pickItems(items().filter((i) => i.g > 0), target());
+  const logPlate = () => pickEntries(items().filter((i) => i.g > 0).map((i) => quick(i.name, i.per100, i.g)), target());
   let picked = false;
   createEffect(() => { const f = food(); if (f && !picked) { picked = true; pickFood(f, target()); } });
   const busy = () => ["decoding", "local", "web", "reading"].includes(st());
