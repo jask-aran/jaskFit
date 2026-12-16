@@ -16,14 +16,21 @@ export const addDays = (k: string, n: number) => { const d = parseKey(k); d.setD
 export const daysBetween = (a: string, b: string) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 864e5);
 export const weekStart = (k: string) => { const d = parseKey(k); const off = (d.getDay() + 6) % 7; return addDays(k, -off); };
 
-export const cookRemaining = (cook: Cook, events: Event[]) => {
+// What's left in a pot: its cooked weight less what meals took and what was thrown out. cookBalance can go below zero
+// (a meal asking for more than is there); cookRemaining is what the fridge shows.
+export const cookRemaining = (cook: Cook, events: Event[]) => Math.max(0, cookBalance(cook, events));
+export const cookBalance = (cook: Cook, events: Event[]) => {
   let left = cook.cookedG;
   for (const e of events) {
     if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cook.id) left -= it.amt;
     if (e.kind === "discard" && e.cookId === cook.id) left -= e.g;
   }
-  return Math.max(0, Math.round(left));
+  return Math.round(left);
 };
+// The log as it would be with the open meal saved: its saved copy (if any) swapped for what's on screen. The fridge
+// worked out from this counts portions already in the meal, so two taps can't take the same last 100 g.
+export const withMeal = (events: Event[], m: { id?: string; at: number; items: Meal["items"] }): Event[] =>
+  [...events.filter((e) => e.id !== m.id), { id: m.id ?? "open-meal", kind: "meal", at: m.at, items: m.items }];
 export const fridge = (events: Event[]) => events.filter((e): e is Cook => e.kind === "cook" && e.cookedG > 0 && (e as { done?: boolean }).done !== false)
   .map((c) => ({ cook: c, left: cookRemaining(c, events), ageDays: Math.floor((Date.now() - c.at) / 864e5) }))
   .filter((x) => x.left > 0).sort((a, b) => b.cook.at - a.cook.at);

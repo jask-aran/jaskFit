@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { Trash2, ChevronDown, CookingPot, Copy, BookOpen } from "lucide-solid";
 import { state, putEvent, deleteEvent, putRecipe } from "../store/store";
-import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey } from "../domain/calc";
+import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey, withMeal, cookBalance } from "../domain/calc";
 import { copy, macrosOf, recipeYield } from "../domain/entry";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { toast } from "../ui/kit";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/controls";
 import { resetDraft } from "./draft";
 import { setPendingPhoto } from "./Scan";
 import { PhotoInput } from "./PhotoButton";
-import type { Meal as MealT } from "../domain/types";
+import type { Meal as MealT, Cook } from "../domain/types";
 
 const recipeYieldOf = (id: string) => { const r = state.recipes.find((x) => x.id === id); return r ? recipeYield(r) : 100; };
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
@@ -40,6 +40,9 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
   // A logged meal can be had again today (a copy, now) or kept as a recipe to name and reuse.
   const again = async () => { const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: meal.items.filter((i) => i.amt > 0).map(copy) }; await putEvent(n); close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); };
   const asRecipe = async () => { const items = meal.items.filter((i) => i.amt > 0); const r = { id: uid(), name: mealTitle({ ...existing()!, items }), ingredients: items.map(copy) }; await putRecipe(r); close(); open({ name: "recipe", recipeId: r.id }); };
+  // A fridge dish can't take more than its pot has left (counting the rest of this meal).
+  const short = () => { const ev = withMeal(state.events, meal); return [...new Set(meal.items.filter((i) => i.src.kind === "cook").map((i) => (i.src as { id: string }).id))]
+    .map((id) => state.events.find((e) => e.id === id) as Cook | undefined).filter((c): c is Cook => !!c && cookBalance(c, ev) < 0); };
   const band = () => bandOf(meal.at).name;
   const go = () => open({ name: "add", target: "meal" });
   const cookNow = () => { resetDraft(); open({ name: "cook", forMeal: true }); };
@@ -65,7 +68,7 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
     </div>
     <div class="bld-foot">
       <Show when={left()}>{(l) => <Row label="Left today" meta={<span style={l().kcal < 0 ? { color: "var(--warn)" } : undefined}>{E(Math.abs(l().kcal))}{l().kcal < 0 ? " over" : ""}</span>} />}</Show>
-      <Commit onClick={save} disabled={!meal.items.length && !existing()} label={existing() ? "Save meal" : "Log meal"} sub={meal.items.length ? `${meal.items.length} item${meal.items.length > 1 ? "s" : ""} · ${E(tot().kcal)} · ${band().toLowerCase()}` : undefined} />
+      <Commit onClick={save} disabled={(!meal.items.length && !existing()) || short().length > 0} label={existing() ? "Save meal" : "Log meal"} sub={short().length ? `More ${short()[0].name} than is left` : meal.items.length ? `${meal.items.length} item${meal.items.length > 1 ? "s" : ""} · ${E(tot().kcal)} · ${band().toLowerCase()}` : undefined} />
     </div>
   </div>;
 }

@@ -26,7 +26,7 @@ async function check() {
     const have = list.find((b) => b.version === m.version && b.status === "success");
     const b = have ?? await CapacitorUpdater.download({ url: m.url.startsWith("http") ? m.url : `${UPDATE_URL}/${m.url}`, version: m.version, checksum: m.checksum });
     // Applied only when you tap Restart, so switching apps never reloads a half-made meal or cook.
-    toast(m.notes ? `Update ready: ${m.notes}` : "Update ready", () => CapacitorUpdater.set({ id: b.id }), "Restart", 10000);
+    toast(m.notes ? `Update ready: ${m.notes}` : "Update ready", () => { localStorage.setItem("jf.updating", JSON.stringify({ from: BUNDLE, notes: m.notes ?? "" })); CapacitorUpdater.set({ id: b.id }); }, "Restart", 10000);
   } catch { /* offline or no manifest: try again next time */ }
   finally { busy = false; }
 }
@@ -35,6 +35,9 @@ export async function startUpdates() {
   if (!Capacitor.isNativePlatform()) return;
   // Tells the updater this bundle booted fine; a bundle that never says so is rolled back.
   await CapacitorUpdater.notifyAppReady();
+  // After Restart the reload is near-instant, so say that it happened (once).
+  const u = localStorage.getItem("jf.updating");
+  if (u) { localStorage.removeItem("jf.updating"); const { from, notes } = JSON.parse(u); if (from !== BUNDLE) toast(notes ? `Updated: ${notes}` : "Updated"); }
   check();
   App.addListener("resume", check);
 }

@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { ChevronLeft, Search, Camera, Check } from "lucide-solid";
 import { state, putFood } from "../store/store";
-import { fridge, cookPer100, uid, KJ, byRecent } from "../domain/calc";
+import { fridge, cookPer100, uid, KJ, byRecent, withMeal } from "../domain/calc";
+import { meal } from "./mealDraft";
 import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
 import { GENERIC } from "../domain/generic";
 import type { Entry } from "../domain/types";
@@ -44,7 +45,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const [quickD, setQuickD] = createSignal<Quick | null>(null);
   const setQ2 = (patch: Partial<Quick>) => setQuickD((d) => ({ ...d!, ...patch }));
   const addQuick = () => { const d = quickD()!; put(quickAdd(d.name.trim(), { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 })); setQuickD(null); setQ(""); };
-  const leftovers = createMemo(() => forMeal ? fridge(state.events).filter((x) => has(x.cook.name)) : []);
+  const leftovers = createMemo(() => forMeal ? fridge(withMeal(state.events, meal)).filter((x) => has(x.cook.name)) : []);
 
   // Everything added on this trip: a count per source on its row, and a total in the foot.
   const [added, setAdded] = createSignal<Entry[]>([]);

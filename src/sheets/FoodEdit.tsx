@@ -7,7 +7,7 @@ import { uid, KJ } from "../domain/calc";
 import { back, replace, open, unit } from "../ctx";
 import type { Target } from "../machines/app";
 import { pickFood } from "./pick";
-import { Full, NumInput, toast } from "../ui/kit";
+import { Full, NumInput, toast, Seg } from "../ui/kit";
 import type { Base, Food, Unit } from "../domain/types";
 import { perLabel } from "../domain/entry";
 
@@ -30,7 +30,7 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     <div class="lbl">Name</div>
     <Input placeholder="e.g. Greek yoghurt" value={name()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Name" style={{ "margin-top": "6px" }} />
     <div class="fe-per">
-      <div class="chips"><For each={[{ v: "g" as Base, l: "per 100 g" }, { v: "ml" as Base, l: "per 100 ml" }, { v: "serving" as Base, l: "per serving" }]}>{(o) => <button class="chip" aria-pressed={base() === o.v} onClick={() => setBase(o.v)}>{o.l}</button>}</For></div>
+      <Seg class="fe-base" label="Macros per" value={base()} onChange={setBase} options={[{ v: "g" as Base, label: "per 100 g" }, { v: "ml" as Base, label: "per 100 ml" }, { v: "serving" as Base, label: "per serving" }]} />
     </div>
     <div class="fe-tab">
       <Fig label="Energy" unit={unit()} value={kcal()} onInput={setKcal} />

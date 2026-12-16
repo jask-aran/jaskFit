@@ -62,7 +62,6 @@ input, select, textarea { font-size: 16px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
 
 /* Rows: grouped by space and hairlines, no boxes. Chosen = the one wash. */
-.list > * + * { border-top: 1px solid rgba(255,255,255,.06); }
 .row { display: flex; align-items: center; gap: 12px; padding: 11px 0; width: 100%; text-align: left; }
 .row.tap { margin: 0 -10px; padding-inline: 10px; width: calc(100% + 20px); border-radius: 10px; }
 .row.tap:active, .row[aria-selected="true"] { background: var(--tint); }
@@ -124,7 +123,7 @@ input.chip[type=time] { font-family: var(--mono); font-size: 13px; color-scheme:
 /* Day: the summary stays put; only the timeline (or meal list) scrolls beneath it. */
 .dayscreen { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .dayscreen > .hdr, .dayscreen > .section { flex: none; }
-.dayscroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; margin-top: 12px; border-top: 1px solid rgba(255,255,255,.06); padding-bottom: calc(110px + var(--safe-b)); }
+.dayscroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; margin-top: 12px; padding-bottom: calc(110px + var(--safe-b)); }
 /* Plus menu */
 /* Builders (meal, cook) */
 /* Inline picker: a search row at the end of the list, results below it, no box. */
@@ -142,7 +141,6 @@ html, body { font-size: 16px; }
 
 /* Grouped lists */
 .list { background: var(--card); border-radius: 18px; padding: 0 16px; }
-.list > * + * { border-top: 1px solid var(--line); }
 .list:empty { display: none; }
 .row { padding: 13px 0; min-height: 52px; }
 .row.tap { margin: 0 -16px; padding-inline: 16px; width: calc(100% + 32px); border-radius: 0; }
@@ -256,7 +254,7 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .mini-mac { display: flex; width: 34px; height: 3px; border-radius: 2px; overflow: hidden; gap: 1px; }
 .mini-mac i { display: block; min-width: 0; }
 /* Day compact summary */
-.dsum { padding: 22px 20px 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.dsum { padding: 22px 20px 14px; }
 .dsum-top { display: flex; align-items: baseline; gap: 6px; }
 .dsum-big { font-size: 40px; font-weight: 500; line-height: 1; }
 .dsum-big[data-over] { color: var(--warn); }
@@ -364,8 +362,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 
 /* The day list (screens/Day.tsx), as on the design board. */
 .dayscroll { padding: 0 20px calc(110px + var(--safe-b)); }
-.dl { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.07); }
-.dl:first-child { border-top: 0; }
+.dl { display: flex; gap: 12px; padding: 12px 0; }
 .dl-band { width: 76px; flex: none; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding-top: 4px; }
 .dl-band .mono { font-size: 13px; color: var(--muted); } .dl-band span:last-child { font-size: 13px; color: var(--faint); margin-top: 2px; }
 .dl-items { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -396,7 +393,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-mrow { display: flex; justify-content: space-between; align-items: baseline; } .bd-mrow .mono { font-size: 11px; color: var(--muted); }
 .bd-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 6px; overflow: hidden; } .bd-bar i { display: block; height: 100%; border-radius: 2px; }
 .bd .dayscroll { flex: 1; overflow-y: auto; padding: 16px 20px calc(110px + var(--safe-b)); }
-.bd .dl { gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.bd .dl { gap: 12px; padding: 8px 0; }
 .bd .dl-band { width: 52px; padding-top: 6px; } .bd .dl-band .mono { font-size: 11px; color: var(--muted); line-height: 1.3; } .bd .dl-band span:last-child { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .bd .dl-items { gap: 2px; }
 .bd .dl-row { padding: 6px 8px; margin: 0 -8px; border-radius: 8px; width: calc(100% + 16px); gap: 8px; }
@@ -408,7 +405,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* ── The design board's component sheet (project/Components.dc.html), applied app-wide. Later rules win. ── */
 /* Lists: one-line rows grouped by a label and space, a hairline between. No row boxes. */
 .list { background: none; border-radius: 0; padding: 0; }
-.list > * + * { border-top: 1px solid rgba(255,255,255,.06); }
 .row { padding: 9px 0; min-height: 0; gap: 10px; font-size: 14px; }
 .row.tap { margin: 0 -10px; padding-inline: 10px; width: calc(100% + 20px); border-radius: 8px !important; }
 .row.tap:active { background: rgba(255,255,255,.07); }
@@ -455,18 +451,18 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .full .foot { border-top: 0; padding: 12px 20px calc(16px + var(--safe-b)); }
 /* Kitchen (screens/Kitchen.tsx), to project/Kitchen.dc.html. */
 .kt-list { padding: 0 20px; }
-.kt-item { padding: 12px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.kt-item { padding: 12px 0; }
 .kt-head { display: flex; justify-content: space-between; width: 100%; text-align: left; font-size: 14px; font-weight: 500; }
 .kt-head .mono { font-size: 12px; color: var(--muted); font-weight: 400; }
 .kt-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; } .kt-bar i { display: block; height: 100%; background: var(--fg); border-radius: 3px; }
 .kt-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--muted); }
 .kt-warn { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9cbcf; } .kt-warn .dot { width: 7px; height: 7px; } .kt-warn button { text-decoration: underline; font-size: 12px; color: #c9cbcf; }
 .kt-acts { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; } .kt-acts button { padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,.08); font-size: 12px; }
-.kt-row { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 14px; gap: 10px; }
+.kt-row { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; padding: 9px 0; font-size: 14px; gap: 10px; }
 .kt-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kt-row .mono { font-size: 12px; color: var(--muted); flex: none; }
 .kt-rr { display: flex; align-items: center; gap: 10px; } .kt-cook { height: 26px; padding: 0 10px; border-radius: 8px; background: rgba(255,255,255,.08); font-size: 12px; }
-.kt-empty { font-size: 13px; color: var(--faint); padding: 9px 0; border-top: 1px solid rgba(255,255,255,.06); } .kt-empty span { color: var(--muted); }
+.kt-empty { font-size: 13px; color: var(--faint); padding: 9px 0; } .kt-empty span { color: var(--muted); }
 .kt-search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.07); background: #131416; color: var(--muted); margin-bottom: 6px; }
 .kt-search input { flex: 1; background: none; border: 0; outline: none; font-size: 14px; color: var(--fg); } .kt-search button { color: var(--muted); display: flex; }
 /* Goals (sheets/Goals.tsx), to project/Goals.dc.html. */
@@ -503,7 +499,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ui-row[data-density="list"] .ui-row-detail { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
 .ui-row[data-density="list"] .ui-row-meta { font-family: var(--font-data); color: var(--muted-foreground); }
 /* Conduit lists group by heading and space: no hairline between rows. */
-.list > * + * { border-top: 0; }
 .ui-row[data-density="list"] { width: 100%; text-align: left; }
 .ui-row[data-density="list"] > .ui-row-title { flex: 1; }
 /* The meal's time, inline in its header label: just the digits, no picker glyph. */
@@ -522,21 +517,20 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bld-acts { margin: 16px 20px 0; display: flex; gap: 8px; }
 .it-head { margin: 20px 20px 6px; display: flex; justify-content: space-between; }
 .it-list { padding: 0 20px; }
-.it-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.it-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
 .it-name { flex: 1; min-width: 0; font-size: 14px; } .it-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .it-name small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .it-amt { font-size: 14px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.07); background: var(--well); display: flex; align-items: baseline; gap: 3px; color: var(--muted); }
 .it-amt input { background: none; border: 0; color: var(--fg); font: inherit; padding: 0; text-align: right; outline: none; }
 .it-kc { width: 44px; text-align: right; font-size: 13px; color: var(--muted); }
 .it-x { width: 18px; display: flex; justify-content: center; color: var(--faint); }
-.it-add { display: block; width: 100%; text-align: left; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 14px; color: var(--muted); }
-.figs { margin: 12px 20px 0; padding: 16px; border-radius: 16px; background: rgba(255,255,255,.05); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.it-add { display: block; width: 100%; text-align: left; padding: 10px 0; font-size: 14px; color: var(--muted); }
+.figs { margin: 20px 20px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
 .figs .mono { font-size: 18px; } .figs .lbl { margin-top: 3px; }
 .bld-foot { padding: 12px 20px calc(20px + var(--safe-b)); }
-.bld-foot .ui-row { border-top: 1px solid rgba(255,255,255,.06); }
 .commit { height: 52px !important; flex-direction: column; gap: 0 !important; margin-top: 8px; }
 .commit small { font-size: 10px; font-weight: 400; opacity: .7; }
-.pot { margin: 12px 20px 0; padding: 16px; border-radius: 16px; background: rgba(255,255,255,.05); }
+.pot { margin: 20px 20px 0; }
 .pot-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .pot-top small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .pot-g { font-size: 22px; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.07); background: var(--well); display: flex; align-items: baseline; gap: 4px; color: var(--muted); }
@@ -573,8 +567,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .wg-step button:active { background: rgba(255,255,255,.14); }
 /* Week (screens/Calendar.tsx): seven day rows; the bar's filled length is kcal against target, split by macro. */
 .wk-list { padding: 8px 20px 0; }
-.wk-day { display: grid; grid-template-columns: 52px 1fr 104px; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.06); }
-.wk-day:first-child { border-top: 0; }
+.wk-day { display: grid; grid-template-columns: 52px 1fr 104px; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 0; }
 .wk-d { display: flex; flex-direction: column; } .wk-d b { font-size: 15px; font-weight: 500; } .wk-d .mono { font-size: 11px; color: var(--muted); }
 .wk-day[data-today] .wk-d b { color: var(--fg); } .wk-day[data-today] .wk-d .mono { color: var(--fg); }
 .wk-day[data-future] { opacity: .45; }
@@ -586,8 +579,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Food item (sheets/FoodEdit.tsx), as the board's Label screen: a nutrition panel of rows, value on the right. */
 .fe-per { margin-top: 14px; }
 .fe-tab { margin-top: 10px; }
-.fe-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-top: 1px solid rgba(255,255,255,.06); font-size: 14.5px; }
-.fe-row:first-child { border-top: 0; }
+.fe-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; font-size: 14.5px; }
 .fe-row > input { flex: 1; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font: inherit; font-size: 14px; min-width: 0; }
 .fe-v { display: flex; align-items: baseline; gap: 4px; }
 .fe-v input { width: 7ch; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font-size: 15px; padding: 0; }
@@ -680,3 +672,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-by { position: relative; } .gl2-by input[type=date] { position: absolute; inset: 0; opacity: 0; font-size: 16px; }
 .gl2-big input, .gl2-now input { color: var(--fg) !important; }
 .gl2-big input { font-size: 52px !important; height: auto !important; line-height: 1.1; }
+
+/* Conduit DESIGN.md: rows have no dividers; groups are a heading and space. */
+.it-row, .fe-row, .wk-day, .kt-row { padding-top: 8px; padding-bottom: 8px; }
+
+.fe-base { margin-top: 10px; } .fe-base .ui-seg { width: 100%; }
