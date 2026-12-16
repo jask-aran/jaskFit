@@ -5,3 +5,4 @@ android/app/release.keystore
 *.keystore
 keystore.properties
 release/
+.local/
