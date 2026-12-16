@@ -176,6 +176,51 @@ test("another tab cannot silently overwrite the log", async () => {
   assert.equal(store.state.events.length, 3);
 });
 
+test("a write waiting for another tab rejects even when the storage event wins the race", async () => {
+  const disk = instrumented(), store = await localStore(disk);
+  await store.putEvent(weigh(0));
+  let sync;
+  window.addEventListener = (type, cb) => { if (type === "storage") sync = cb; };
+  await store.startStore();
+  const requested = Promise.withResolvers(), acquired = Promise.withResolvers();
+  window.navigator = { locks: { async request(name, save) {
+    requested.resolve(name);
+    await acquired.promise;
+    return save();
+  } } };
+  const slow = store.putEvent(meal(0, 400));
+  assert.equal(await requested.promise, "cal.v1");
+  const other = JSON.parse(disk.getItem("cal.v1"));
+  other.root["day-" + day(0)].events.push(meal(0, 300));
+  disk.setItem("cal.v1", JSON.stringify(other));
+  sync({ key: "cal.v1" });
+  acquired.resolve();
+  await assert.rejects(slow, /another tab/);
+  assert.equal(disk.count, 2);
+  assert.equal(dayView(store.state.events, day(0)).total.kcal, 300);
+  await store.putEvent(meal(0, 400));
+  await store.startStore();
+  assert.equal(dayView(store.state.events, day(0)).total.kcal, 700);
+});
+
+test("a queued lock cannot write through a disconnected local backend", async () => {
+  const disk = instrumented(), store = await localStore(disk);
+  const requested = Promise.withResolvers(), acquired = Promise.withResolvers();
+  window.navigator = { locks: { async request(name, save) {
+    requested.resolve(name);
+    await acquired.promise;
+    return save();
+  } } };
+  const slow = store.putEvent(weigh(0));
+  await requested.promise;
+  await store.startStore();
+  acquired.resolve();
+  await assert.rejects(slow, /not connected/);
+  assert.equal(disk.count, 0);
+  assert.deepEqual(store.state.events, []);
+  assert.equal(store.storeStatus().phase, "ready");
+});
+
 test("corrupt local storage is never treated as an empty log", async () => {
   for (const raw of ["{", "null", "{}", '{"root":{"day-2026-01-02":{"events":[{"kind":"nope"}]}}}']) {
     const disk = memoryStorage();

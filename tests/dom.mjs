@@ -87,14 +87,15 @@ async function meals() {
   click(button("Save meal"));
   window.__app.send({ type: "BACK" });
   window.__app.send({ type: "OPEN", sheet: { name: "weigh" } });
-  await new Promise(resolve => setTimeout(resolve, 0));
+  // The commit can wait for an origin-wide Web Lock. Observe its
+  // consequence instead of assuming a single task is enough.
+  await until(() => document.querySelector(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
   assert(byLabel("Weight in kg"), "A late save closed a new editor");
   click(byLabel("Back"));
   await home();
   const edited = events("meal")[0];
   assert(events("meal").length === 1 && initial.id === edited.id, "Edit made a new record");
   assert(edited.items[0].amt === 0.5, "Edit was not saved");
-  await until(() => document.querySelector(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
   return "Logged a 520 kcal meal, edited it to half and checked the 260 kcal day total";
 }
 
@@ -117,6 +118,29 @@ async function staleEdit() {
   await home();
   await until(() => document.querySelector(".bd-big")?.textContent.trim() === "130", "130 kcal after external edit");
   return "Simulated a storage event from a second tab. The open draft and newer saved meal both survived";
+}
+
+async function competingSave() {
+  const { assert, until, byLabel, type, click, button, sheet, home, events, log } = fixture;
+  click(document.querySelector(".dl-row"));
+  await sheet("Meal");
+  type("Lunch fixture amount", "0.75");
+  await navigator.locks.request("cal.v1", async () => {
+    click(button("Save meal"));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const { pending } = await navigator.locks.query();
+    assert(pending.some(lock => lock.name === "cal.v1"), "Write bypassed the held Web Lock");
+    const other = log();
+    Object.values(other.root).flatMap(doc => doc.events ?? []).find(e => e.kind === "meal").items[0].amt = 0.5;
+    const newValue = JSON.stringify(other);
+    localStorage.setItem("cal.v1", newValue);
+    window.dispatchEvent(new StorageEvent("storage", { key: "cal.v1", newValue }));
+  });
+  await until(() => document.body.innerText.includes("Data changed in another tab"), "queued save conflict");
+  assert(events("meal")[0].items[0].amt === 0.5, "Queued write overwrote a newer save");
+  click(byLabel("Back"));
+  await home();
+  return "Held the Web Lock, applied a competing update and verified queued writes recheck the original log";
 }
 
 async function recipes() {
@@ -216,7 +240,7 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, recipes, weigh]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, competingSave, recipes, weigh]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(verifyReload));

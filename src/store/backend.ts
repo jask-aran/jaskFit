@@ -66,19 +66,30 @@ export function localBackend(): Backend {
       return () => { window.removeEventListener?.("storage", sync); listener = undefined; };
     },
     async commit(changes) {
-      // Check for a write from another tab before replacing its entire log.
-      if (localStorage.getItem(KEY) !== raw) {
-        reload();
-        throw new Error("Data changed in another tab. Check the current log and retry.");
+      // Capture the exact revision used for planning before waiting for
+      // another tab. A storage event can arrive while the lock is queued.
+      const basedOn = raw, owner = listener;
+      function save() {
+        if (!owner || listener !== owner) throw new Error("Storage not connected");
+        const latest = localStorage.getItem(KEY);
+        if (latest !== basedOn || raw !== basedOn) {
+          if (latest !== raw) reload();
+          throw new Error("Data changed in another tab. Check the current log and retry.");
+        }
+        const next = apply(docs, changes);
+        const encoded = JSON.stringify(Object.fromEntries(collections.map(k => [k, Object.fromEntries(next[k])])));
+        // Quota errors leave both snapshots untouched. Related edits,
+        // including moving a meal across midnight, land in one write.
+        localStorage.setItem(KEY, encoded);
+        raw = encoded;
+        docs = next;
+        owner.snapshot(docs);
       }
-      const next = apply(docs, changes);
-      const encoded = JSON.stringify(Object.fromEntries(collections.map(k => [k, Object.fromEntries(next[k])])));
-      // Quota errors leave both snapshots untouched. Related edits, including
-      // moving a meal across midnight, land in one localStorage write.
-      localStorage.setItem(KEY, encoded);
-      raw = encoded;
-      docs = next;
-      listener?.snapshot(docs);
+      // The Web Locks API serialises the compare-and-write across tabs.
+      // Older WebViews still get the last-moment revision check.
+      const locks = window.navigator?.locks;
+      if (locks) await locks.request(KEY, save);
+      else save();
     },
   };
 }
