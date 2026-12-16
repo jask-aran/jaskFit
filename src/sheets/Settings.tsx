@@ -6,10 +6,10 @@ import { state, saveSettings, completeOnboarding, importData as mergeBackup, exp
 import { messageOf } from "../services/host";
 import { diary, energyOn } from "../store/derived";
 import { currentKg, goals, goalOn, goalTo, parseKey } from "../domain/calc";
-import { back, close, open, E, unit, today, replace, currentSheet } from "../ctx";
+import { back, close, open, E, unit, today, replace } from "../ctx";
 import { BUNDLE } from "../services/updates";
 import { Full, NumInput, Seg, toast, Page } from "../ui/kit";
-import { createSubmission } from "../machines/submission";
+import { createSheetSubmission } from "./submit";
 import type { Activity, GoalPeriod } from "../domain/types";
 
 const ACT: { v: Activity; t: string; s: string }[] = [
@@ -29,7 +29,7 @@ const copyData = async () => {
 };
 
 export default function Settings(p: { first?: boolean }) {
-  const { busy, submit } = createSubmission(currentSheet());
+  const { busy, submit } = createSheetSubmission();
   const previous = currentKg(state.events);
   const [kg, setKg] = createSignal<number | undefined>(previous === undefined ? undefined : Math.round(previous * 10) / 10);
   const done = () => submit(() => completeOnboarding(kg()), () => {

@@ -109,3 +109,11 @@ test("a rejected editor write unlocks retry before the success handler can run",
   await gate.submit(async () => "saved", onSuccess);
   assert.equal(result, "saved");
 });
+
+test("a sheet handles a save conflict once and remains open for retry", async () => {
+  const messages = [];
+  const gate = createSubmission(() => true, error => messages.push(error.message));
+  await gate.submit(async () => { throw new Error("conflict"); }, () => assert.fail("ran the success handler"));
+  assert.deepEqual(messages, ["conflict"]);
+  assert.equal(gate.busy(), false);
+});

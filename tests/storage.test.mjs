@@ -63,8 +63,10 @@ test("moving an event, replacing a goal, undoing and reloading use atomic local 
   await store.putEvent(second);
   assert.equal(store.state.events.filter(e => e.kind === "goal").length, 1);
   assert.equal(goalOn(store.state.events, day(1)).kcal, 2400);
-  // A stale handle can still remove by id after a day change.
-  await store.deleteEvents([initial, second]);
+  // A stale Undo must leave both the moved item and the other record intact.
+  await assert.rejects(store.deleteEvents([initial, second]), /meal has changed/);
+  assert.equal(store.state.events.length, 3);
+  await store.deleteEvents([moved, second]);
   await store.startStore();
   assert.deepEqual(store.state.events.map(e => e.id), ["w0"]);
   assert.equal(disk.count, 4);
@@ -109,6 +111,55 @@ test("queued writes see earlier actions, including a failed action and simultane
   assert.equal(store.state.events.find(e => e.id === session.id).sets.length, 3);
   assert.equal(store.state.settings.unit, "kJ");
   assert.equal(store.state.settings.age, 42);
+});
+
+test("stale meal edits, deletes and undo cannot overwrite another revision", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  const initial = meal(0, 400);
+  await store.putEvent(initial, "absent");
+  const opened = store.state.events[0];
+  const updated = { ...opened, at: at(0, 15) };
+  const outcomes = await Promise.allSettled([
+    store.putEvent(updated, opened),
+    store.putEvent({ ...opened, at: at(0, 17) }, opened),
+    store.deleteEvent(opened),
+  ]);
+  assert.deepEqual(outcomes.map(o => o.status), ["fulfilled", "rejected", "rejected"]);
+  assert.equal(store.state.events[0].at, updated.at);
+  await store.deleteEvent(updated);
+  await assert.rejects(store.putEvent(updated, opened), /meal has changed/);
+  await store.putEvent(initial, "absent");
+  await assert.rejects(store.putEvent(updated, "absent"), /meal has changed/);
+  await store.startStore();
+  assert.equal(store.state.events[0].at, initial.at);
+  assert.equal(disk.count, 4);
+});
+
+test("a conflicting library revision cancels the whole cook save before writing", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  const r = recipe("oats", fromFood(food()));
+  await store.putFood(food());
+  await store.putRecipe(r);
+  const openedFood = store.state.foods[0], openedRecipe = store.state.recipes[0];
+  await store.putFood(food(250), openedFood);
+  await assert.rejects(store.putFood(food(300), openedFood), /food has changed/);
+  await assert.rejects(store.deleteFood("food", openedFood), /food has changed/);
+  await assert.rejects(store.putRecipe(r, openedRecipe), /recipe has changed/);
+  await assert.rejects(store.deleteRecipe(r.id, openedRecipe), /recipe has changed/);
+  await assert.rejects(store.saveCook([pot, portion(50)], r, { recipe: openedRecipe }), /recipe has changed/);
+  assert.equal(disk.count, 3);
+  assert.equal(store.state.events.length, 0);
+  const refreshed = store.state.recipes[0];
+  await store.saveCook([pot, portion(50)], refreshed, { recipe: refreshed });
+  const saved = store.state.events.find(e => e.kind === "cook");
+  await store.saveCook([{ ...saved, cookedG: 200 }], undefined, { cook: saved });
+  await assert.rejects(store.saveCook([saved], undefined, { cook: saved }), /cook has changed/);
+  await store.startStore();
+  assert.equal(fridge(store.state.events)[0].left, 150);
+  assert.equal(sumOf(store.state.recipes[0].ingredients).kcal, 250);
+  assert.equal(disk.count, 5);
 });
 
 test("another tab cannot silently overwrite the log", async () => {

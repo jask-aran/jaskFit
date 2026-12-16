@@ -4,9 +4,9 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { state, putEvents, saveSettings } from "../store/store";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goalOn, goalHistory, minimumBudget, daysBetween, addDays, parseKey, uid } from "../domain/calc";
-import { back, close, E, unit, today, toU, fromU, currentSheet } from "../ctx";
+import { back, close, E, unit, today, toU, fromU } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
-import { createSubmission } from "../machines/submission";
+import { createSheetSubmission } from "./submit";
 import GoalChart from "../ui/GoalChart";
 import type { GoalPeriod, WeighIn } from "../domain/types";
 
@@ -16,7 +16,7 @@ export default function Goals() {
   // One screen, as the design board's New goal period (project/Goals.dc.html): the target, what that needs a day, then
   // the split of that budget into macros, and the goal history. Your current weight is set here too: starting the
   // goal records it as a weigh-in when you change it (or have none yet).
-  const { busy, submit } = createSubmission(currentSheet());
+  const { busy, submit } = createSheetSubmission();
   const base = energyOn()(today());
   const hadKg = currentKg(state.events, today());
   const [kgNow, setKgNow] = createSignal<number | undefined>(hadKg !== undefined ? Math.round(hadKg * 10) / 10 : undefined);

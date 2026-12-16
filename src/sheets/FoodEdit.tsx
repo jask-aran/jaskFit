@@ -4,9 +4,9 @@ import { For, Show, createSignal, Index } from "solid-js";
 import { Trash2, Plus } from "lucide-solid";
 import { state, putFood, deleteFood } from "../store/store";
 import { uid, KJ } from "../domain/calc";
-import { back, currentSheet, unit } from "../ctx";
+import { back, unit } from "../ctx";
 import type { Target } from "../machines/app";
-import { createSubmission } from "../machines/submission";
+import { createSheetSubmission } from "./submit";
 import { pickFood } from "./pick";
 import { Full, NumInput, toast, Seg } from "../ui/kit";
 import type { Base, Food, Unit } from "../domain/types";
@@ -14,7 +14,7 @@ import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
 export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string }) {
-  const { busy, submit } = createSubmission(currentSheet());
+  const { busy, submit } = createSheetSubmission();
   const orig = p.foodId ? state.foods.find((f) => f.id === p.foodId) : undefined;
   const [name, setName] = createSignal(orig?.name ?? p.name0 ?? ""); const [brand, setBrand] = createSignal(orig?.brand ?? "");
   const [barcode, setBarcode] = createSignal(orig?.barcode ?? p.barcode ?? "");
@@ -28,14 +28,14 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
   const save = () => {
     if (!ok()) return;
     const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { kcal: (kcal() ?? 0) / k, p: pr() ?? 0, c: c() ?? 0, f: f() ?? 0 }, units: servs().filter((s) => s.label && s.amt > 0) };
-    return submit(() => putFood(food), () => {
+    return submit(() => putFood(food, orig ?? "absent"), () => {
       if (p.then) return pickFood(food, p.then);
       back();
       toast("Saved to your foods");
     });
   };
   const del = () => {
-    if (orig) return submit(() => deleteFood(orig.id), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig)); });
+    if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
   return <Full title={orig ? "Food" : "New food"} onBack={back} action={orig ? <button class="icon-btn" aria-label="Delete food" onClick={del}><Trash2 size={18} /></button> : undefined}
     foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(kcal() ?? 0)} ${unit()} per ${perLabel(base())}` : undefined} />}>

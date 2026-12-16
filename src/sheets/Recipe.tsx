@@ -4,8 +4,8 @@ import { Trash2, CookingPot } from "lucide-solid";
 import { state, putRecipe, deleteRecipe } from "../store/store";
 import { uid } from "../domain/calc";
 import { sumOf, rawG, copy, cookPer100 } from "../domain/entry";
-import { close, open, replace, E, unit, currentSheet } from "../ctx";
-import { createSubmission } from "../machines/submission";
+import { close, open, replace, E, unit } from "../ctx";
+import { createSheetSubmission } from "./submit";
 import { toast } from "../ui/kit";
 import { draft, setDraft, resetDraft } from "./draft";
 import { Items, Figures, BHead, Commit } from "./Builder";
@@ -13,11 +13,11 @@ import type { Recipe as R } from "../domain/types";
 
 // Add recipe (spec N2): the Add meal screen without a meal type or time. A recipe has a name; you don't have to cook to make one.
 export default function Recipe(p: { recipeId?: string }) {
-  const { busy, submit } = createSubmission(currentSheet());
-  const existing = () => p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
-  const [serves, setServes] = createSignal<number | undefined>(existing()?.serves);
+  const { busy, submit } = createSheetSubmission();
+  const existing = p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
+  const [serves, setServes] = createSignal<number | undefined>(existing?.serves);
   onMount(() => {
-    const recipe = existing();
+    const recipe = existing;
     resetDraft(recipe ? { kind: "recipe", recipe } : { kind: "blank" });
   });
   const tot = createMemo(() => sumOf(draft.ingredients));
@@ -28,10 +28,10 @@ export default function Recipe(p: { recipeId?: string }) {
     (serves() === undefined || (Number.isFinite(serves()) && (serves() ?? 0) > 0));
   function commit(cook: boolean) {
     if (!ok()) return;
-    const old = existing();
+    const old = existing;
     const r: R = { id: old?.id ?? uid(), name: draft.name.trim(), ingredients: draft.ingredients.map(copy),
       yieldG: draft.cookedG, serves: serves() };
-    return submit(() => putRecipe(r), () => {
+    return submit(() => putRecipe(r, old ?? "absent"), () => {
       if (cook) replace({ name: "cook", recipeId: r.id });
       else { close(); toast(`${old ? "Saved" : "Added"} ${r.name}`); }
     });
@@ -39,15 +39,15 @@ export default function Recipe(p: { recipeId?: string }) {
   const save = () => commit(false);
   const cookNow = () => commit(true);
   const per = () => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG });
-  const cooked = () => existing() ? state.events.filter((e) => e.kind === "cook" && e.recipeId === existing()!.id).length : 0;
+  const cooked = () => existing ? state.events.filter((e) => e.kind === "cook" && e.recipeId === existing.id).length : 0;
   const del = () => {
-    const r = existing();
-    if (r) return submit(() => deleteRecipe(r.id), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r)); });
+    const r = existing;
+    if (r) return submit(() => deleteRecipe(r.id, r), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r, "absent")); });
   };
-  return <div class="full bld" role="dialog" aria-label={existing() ? "Recipe" : "Add recipe"}>
-    <BHead onBack={close} label={existing() ? `Recipe${cooked() ? ` · cooked ${cooked()}×` : ""}` : "New recipe"}
+  return <div class="full bld" role="dialog" aria-label={existing ? "Recipe" : "Add recipe"}>
+    <BHead onBack={close} label={existing ? `Recipe${cooked() ? ` · cooked ${cooked()}×` : ""}` : "New recipe"}
       title={<input placeholder="Recipe name" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Recipe name" />}
-      action={<Show when={existing()}><button aria-label="Delete recipe" onClick={del}><Trash2 size={17} /></button></Show>} />
+      action={<Show when={existing}><button aria-label="Delete recipe" onClick={del}><Trash2 size={17} /></button></Show>} />
     <div class="bld-scroll">
       <Items head="Ingredients · raw" items={draft.ingredients} add={() => open({ name: "add", target: "cook" })} addLabel="Add ingredient"
         onChange={(i, e) => setDraft("ingredients", i, e)} onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))} />
@@ -60,8 +60,8 @@ export default function Recipe(p: { recipeId?: string }) {
       </div></Show>
     </div>
     <div class="bld-foot">
-      <Show when={existing()}><Button variant="secondary" size="lg" class="block" onClick={cookNow}><CookingPot size={16} /> Cook it now</Button></Show>
-      <Commit onClick={save} disabled={!ok()} label={existing() ? "Save recipe" : "Add recipe"} sub={ok() ? `${draft.ingredients.length} ingredient${draft.ingredients.length > 1 ? "s" : ""} · ${E(tot().kcal)}` : undefined} />
+      <Show when={existing}><Button variant="secondary" size="lg" class="block" onClick={cookNow}><CookingPot size={16} /> Cook it now</Button></Show>
+      <Commit onClick={save} disabled={!ok()} label={existing ? "Save recipe" : "Add recipe"} sub={ok() ? `${draft.ingredients.length} ingredient${draft.ingredients.length > 1 ? "s" : ""} · ${E(tot().kcal)}` : undefined} />
     </div>
   </div>;
 }

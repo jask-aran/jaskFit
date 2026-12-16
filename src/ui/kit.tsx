@@ -1,3 +1,4 @@
+import { messageOf } from "../services/host";
 import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
 import { Row } from "@/components/ui/row";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Field as CField, Input } from "@/components/ui/controls";
@@ -40,5 +41,8 @@ export function Spinner() { return <span role="status" aria-label="Working"><CSp
 // Toasts are Conduit's notifications (DESIGN.md: a toast goes through the notifications adapter). An undo, or any one
 // action, rides on it as its button.
 export const toast = (text: string, undo?: () => void, action = "Undo", ms = 4000) =>
-  ctoast(text, { duration: ms, ...(undo ? { action: { label: action, onClick: () => undo() } } : {}) });
+  ctoast(text, { duration: ms, ...(undo ? { action: { label: action, onClick: async () => {
+    try { await undo(); } catch (error) { reportSaveError(error); }
+  } } } : {}) });
+export const reportSaveError = (error: unknown) => toast("Couldn't save: " + messageOf(error));
 export const Toast = () => <NotificationToaster />;

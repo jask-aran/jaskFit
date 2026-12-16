@@ -98,6 +98,27 @@ async function meals() {
   return "Logged a 520 kcal meal, edited it to half and checked the 260 kcal day total";
 }
 
+async function staleEdit() {
+  const { assert, until, byLabel, type, click, button, sheet, top, home, events, log } = fixture;
+  click(document.querySelector(".dl-row"));
+  await sheet("Meal");
+  type("Lunch fixture amount", "0.75");
+  const fromAnotherTab = log();
+  const saved = Object.values(fromAnotherTab.root).flatMap(doc => doc.events ?? []).find(e => e.kind === "meal");
+  saved.items[0].amt = 0.25;
+  const newValue = JSON.stringify(fromAnotherTab);
+  localStorage.setItem("cal.v1", newValue);
+  window.dispatchEvent(new StorageEvent("storage", { key: "cal.v1", newValue }));
+  click(button("Save meal"));
+  await until(() => document.body.innerText.includes("meal has changed"), "edit conflict notice");
+  assert(top() !== document && byLabel("Lunch fixture amount").value === "0.75", "Conflict lost the draft");
+  assert(events("meal")[0].items[0].amt === 0.25, "Old draft overwrote the other tab");
+  click(byLabel("Back"));
+  await home();
+  await until(() => document.querySelector(".bd-big")?.textContent.trim() === "130", "130 kcal after external edit");
+  return "Simulated a storage event from a second tab. The open draft and newer saved meal both survived";
+}
+
 async function recipes() {
   const { assert, until, byLabel, type, click, button, sheet, top, home, log, events, open } = fixture;
   open({ name: "recipe" });
@@ -195,7 +216,7 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, recipes, weigh]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, recipes, weigh]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(verifyReload));

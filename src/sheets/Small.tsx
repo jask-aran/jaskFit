@@ -14,12 +14,12 @@ import { Full, NumInput, Sheet, toast, Spinner } from "../ui/kit";
 import { PhotoInput } from "./PhotoButton";
 import { savePhoto, createPhotoUrl } from "../services/photos";
 import { diary, weightTrend } from "../store/derived";
-import { createSubmission } from "../machines/submission";
+import { createSheetSubmission } from "./submit";
 import { createWeighIn } from "../machines/weigh";
 import type { Cook, Discard, Meal } from "../domain/types";
 
 export function EatCook(p: { cookId: string; target?: Target }) {
-  const { busy, submit } = createSubmission(currentSheet());
+  const { busy, submit } = createSheetSubmission();
   const cook = () => state.events.find((e): e is Cook => e.kind === "cook" && e.id === p.cookId);
   const left = () => cook() ? cookRemaining(cook()!, state.events) : 0;
   const [g, setG] = createSignal<number | undefined>();
@@ -48,7 +48,7 @@ export function EatCook(p: { cookId: string; target?: Target }) {
 
 // After not tracking exactly: weigh what's actually left, then say where the difference went.
 export function Reconcile(p: { cookId: string }) {
-  const { busy, submit } = createSubmission(currentSheet());
+  const { busy, submit } = createSheetSubmission();
   const cook = () => state.events.find((e): e is Cook => e.kind === "cook" && e.id === p.cookId);
   const thinks = () => cook() ? cookRemaining(cook()!, state.events) : 0;
   const [actual, setActual] = createSignal<number | undefined>();

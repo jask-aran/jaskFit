@@ -4,7 +4,7 @@ import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData
 import { identifier } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
-import { DEFAULT_SETTINGS, type Event, type Food, type Recipe, type Settings, type WeighIn } from "../domain/types";
+import { DEFAULT_SETTINGS, type Cook, type Event, type Food, type Recipe, type Settings, type WeighIn } from "../domain/types";
 import { beginWorkout, transitionWorkout, type WorkoutAction } from "../machines/workout";
 import { messageOf } from "../services/host";
 import { claudeBackend, localBackend, type Backend } from "./backend";
@@ -118,9 +118,27 @@ function transact<T>(prepare: (data: Snapshot) => { changes: Changes; result: T 
   return operation;
 }
 
+// Editors keep the actual version they opened. Check it against the latest
+// snapshot inside the queue, after any previous write or subscription update.
+// "absent" protects insert-only actions such as Undo after a deletion.
+type Expected<T> = T | "absent";
+function checkRevision<T extends { id: string }>(rows: T[], id: string, expected: Expected<T> | undefined, label: string) {
+  if (expected === undefined) return;
+  const saved = rows.find(r => r.id === id);
+  if (expected === "absent" ? !!saved : JSON.stringify(saved) !== JSON.stringify(expected)) {
+    throw new Error("This " + label + " has changed. Reopen it before saving.");
+  }
+}
 const write = (changes: Changes) => transact(() => ({ changes, result: undefined }));
 export async function putEvents(events: Event[]) { await write({ events: events.map(readEvent) }); }
-export const putEvent = (event: Event) => putEvents([event]);
+export async function putEvent(event: Event, original?: Expected<Event>) {
+  const next = readEvent(event);
+  const expected = original && original !== "absent" ? readEvent(original) : original;
+  await transact(current => {
+    checkRevision(current.events, next.id, expected, next.kind);
+    return { changes: { events: [next] }, result: undefined };
+  });
+}
 
 // Compare the unedited snapshot with the latest reading at commit time.
 // A draft from a second tab must not silently replace a newer measurement.
@@ -138,11 +156,19 @@ export async function saveWeighIn(value: WeighIn, original?: WeighIn) {
     return { changes: { events: [next] }, result: undefined };
   });
 }
-export async function deleteEvents(events: Event[]) { await write({ deleteEvents: events.map(e => identifier(e.id)) }); }
-export const deleteEvent = (event: Event) => deleteEvents([event]);
-export async function putFood(food: Food) {
-  const next = readFood(food);
+export async function deleteEvents(events: Event[]) {
+  const expected = events.map(readEvent);
   await transact(current => {
+    for (const event of expected) checkRevision(current.events, event.id, event, event.kind);
+    return { changes: { deleteEvents: expected.map(e => e.id) }, result: undefined };
+  });
+}
+export const deleteEvent = (event: Event) => deleteEvents([event]);
+export async function putFood(food: Food, original?: Expected<Food>) {
+  const next = readFood(food);
+  const expected = original && original !== "absent" ? readFood(original) : original;
+  await transact(current => {
+    checkRevision(current.foods, next.id, expected, "food");
     const old = current.foods.find(f => f.id === next.id);
     if (next.barcode && old?.barcode !== next.barcode && current.foods.some(f => f.barcode === next.barcode)) {
       throw new Error("This barcode already belongs to a saved food");
@@ -159,11 +185,39 @@ export async function saveScannedFood(food: Food) {
     return saved ? { changes: {}, result: saved } : { changes: { foods: [next] }, result: next };
   });
 }
-export async function deleteFood(id: string) { await write({ deleteFoods: [identifier(id)] }); }
-export async function putRecipe(recipe: Recipe) { await write({ recipes: [readRecipe(recipe)] }); }
-export async function deleteRecipe(id: string) { await write({ deleteRecipes: [identifier(id)] }); }
-export async function saveCook(events: Event[], recipe?: Recipe) {
-  await write({ events: events.map(readEvent), recipes: recipe ? [readRecipe(recipe)] : undefined });
+export async function deleteFood(id: string, original?: Food) {
+  const key = identifier(id), expected = original && readFood(original);
+  await transact(current => {
+    checkRevision(current.foods, key, expected, "food");
+    return { changes: { deleteFoods: [key] }, result: undefined };
+  });
+}
+export async function putRecipe(recipe: Recipe, original?: Expected<Recipe>) {
+  const next = readRecipe(recipe);
+  const expected = original && original !== "absent" ? readRecipe(original) : original;
+  await transact(current => {
+    checkRevision(current.recipes, next.id, expected, "recipe");
+    return { changes: { recipes: [next] }, result: undefined };
+  });
+}
+export async function deleteRecipe(id: string, original?: Recipe) {
+  const key = identifier(id), expected = original && readRecipe(original);
+  await transact(current => {
+    checkRevision(current.recipes, key, expected, "recipe");
+    return { changes: { deleteRecipes: [key] }, result: undefined };
+  });
+}
+export async function saveCook(events: Event[], recipe?: Recipe, original?: { cook?: Cook; recipe?: Recipe }) {
+  const next = events.map(readEvent), template = recipe && readRecipe(recipe);
+  const cook = original?.cook && readEvent(original.cook);
+  const previous = original?.recipe && readRecipe(original.recipe);
+  await transact(current => {
+    if (original) {
+      for (const e of next) checkRevision(current.events, e.id, e.kind === "cook" ? cook ?? "absent" : "absent", e.kind);
+      if (template) checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
+    }
+    return { changes: { events: next, recipes: template ? [template] : undefined }, result: undefined };
+  });
 }
 
 export function saveSettings(patch: Partial<Omit<Settings, "profileHistory">>, at = Date.now()) {
