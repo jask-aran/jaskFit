@@ -24,7 +24,7 @@ export const cookRemaining = (cook: Cook, events: Event[]) => {
   }
   return Math.max(0, Math.round(left));
 };
-export const fridge = (events: Event[]) => events.filter((e): e is Cook => e.kind === "cook" && e.done)
+export const fridge = (events: Event[]) => events.filter((e): e is Cook => e.kind === "cook" && e.cookedG > 0 && (e as { done?: boolean }).done !== false)
   .map((c) => ({ cook: c, left: cookRemaining(c, events), ageDays: Math.floor((Date.now() - c.at) / 864e5) }))
   .filter((x) => x.left > 0).sort((a, b) => b.cook.at - a.cook.at);
 

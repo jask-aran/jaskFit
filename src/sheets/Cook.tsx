@@ -29,7 +29,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const eaten = () => existing() ? existing()!.cookedG - cookRemaining(existing()!, state.events) : 0;
   const canFinish = () => draft.name.trim() && draft.ingredients.length && (draft.cookedG ?? 0) > 0;
   const finish = async () => {
-    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), cookedG: draft.cookedG!, done: true };
+    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), cookedG: draft.cookedG! };
     if (draft.saveRecipe) {
       // Saving (or updating) the recipe stores what was actually cooked this time.
       const rid = draft.recipeId ?? uid();
