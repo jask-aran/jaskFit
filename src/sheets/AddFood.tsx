@@ -84,11 +84,12 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     <div class="body">
       <Show when={note()}><div class="notice"><span class="dot warn" />{note()}</div></Show>
       <Show when={draft()} fallback={<>
-        <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and recipes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
-        <Show when={leftovers().length}><div class="lbl">Leftovers</div>
-          <div class="list"><For each={leftovers()}>{(x) => <button class="row tap" onClick={() => open({ name: "eatCook", cookId: x.cook.id, target: "meal" })}><Refrigerator size={16} class="faint" /><span class="main">{x.cook.name}<div class="sub">{x.left} g left</div></span><span class="val">{E(cookPer100(x.cook).kcal)}/100 g</span></button>}</For></div></Show>
-        <Show when={recipes().length}><div class="lbl">Recipes</div>
-          <div class="list"><For each={recipes()}>{(r) => <button class="row tap" onClick={() => pickEntries([fromRecipe(r)], "meal")}><BookOpen size={16} class="faint" /><span class="main">{r.name}<div class="sub">{r.ingredients.length} ingredient{r.ingredients.length === 1 ? "" : "s"}</div></span><span class="val">{E(fromRecipe(r).per.kcal)}/100 g</span></button>}</For></div></Show>
+        <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and dishes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
+        <Show when={leftovers().length || recipes().length}><div class="lbl">Dishes</div></Show>
+        <Show when={leftovers().length}>
+          <div class="list"><For each={leftovers()}>{(x) => <button class="row tap" onClick={() => open({ name: "eatCook", cookId: x.cook.id, target: "meal" })}><Refrigerator size={16} class="faint" /><span class="main">{x.cook.name}<div class="sub">From the fridge · {x.left} g left</div></span><span class="val">{E(cookPer100(x.cook).kcal)}/100 g</span></button>}</For></div></Show>
+        <Show when={recipes().length}>
+          <div class="list"><For each={recipes()}>{(r) => <button class="row tap" onClick={() => pickEntries([fromRecipe(r)], "meal")}><BookOpen size={16} class="faint" /><span class="main">{r.name}<div class="sub">Recipe · {r.ingredients.length} ingredient{r.ingredients.length === 1 ? "" : "s"}</div></span><span class="val">{E(fromRecipe(r).per.kcal)}/100 g</span></button>}</For></div></Show>
         <div class="lbl">{ql() ? "Ingredients" : "Recent ingredients"}</div>
         <Show when={foods().length} fallback={<div class="faint af-empty">{state.foods.length ? "No match. Scan its barcode or label." : "Nothing saved yet. Scan a barcode or a label."}</div>}>
           <div class="list"><For each={foods()}>{(f) => <button class="row tap" onClick={() => add(f)}><span class="main">{f.name}<Show when={f.brand}><div class="sub">{f.brand}</div></Show></span><span class="val">{E(f.per.kcal)}/{perLabel(f.base)}</span></button>}</For></div>

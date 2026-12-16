@@ -715,7 +715,8 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .markup-toggle[data-on] { background: #fff; color: #111; }
 
 /* No slideovers: every sheet, panel and builder is a full screen over the tabs; nothing dims or floats. */
-.scrim, .dk-scrim { display: none !important; }
+.scrim { display: none !important; }
+.dk-scrim { background: transparent; }
 .sheet, .panel, .plusmenu, .scan-sheet { position: absolute !important; inset: 0 !important; max-height: none !important; border-radius: 0 !important; background: var(--bg) !important; animation: none !important; padding-top: var(--safe-t); box-shadow: none !important; }
 .sheet .grab, .plusmenu .grab, .scan-sheet .grab { display: none; }
 
