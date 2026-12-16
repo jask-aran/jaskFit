@@ -663,3 +663,4 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Scanner (sheets/Scan.tsx): a full screen; what was found on top, the live camera card filling the rest. */
 .scan-full .body { flex: none; max-height: 45%; padding-bottom: 12px; }
 .scan-full .scan-cam { flex: 1; min-height: 240px; max-height: none; }
+.set-tick { width: 18px; display: inline-flex; justify-content: flex-end; color: var(--fg); }

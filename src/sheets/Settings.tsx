@@ -1,3 +1,4 @@
+import { Check } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { Show, createSignal } from "solid-js";
@@ -41,7 +42,7 @@ export default function Settings(p: { first?: boolean }) {
       <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => saveSettings({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
     </div>
     <div class="lbl" style={{ "margin-top": "22px" }}>Activity</div>
-    <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })} label={a.t} meta={a.s} />)}</div>
+    <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })} label={a.t} meta={a.s} end={<span class="set-tick">{s().activity === a.v ? <Check size={16} /> : null}</span>} />)}</div>
     <div class="muted" style={{ "font-size": "13px", "margin-top": "10px" }}>Estimated maintenance <span class="mono" style={{ color: "var(--fg)" }}>{E(formulaTdee(s(), kg() ?? 75))} {unit()}</span> · {s().bodyFat ? "Katch-McArdle" : "Mifflin-St Jeor"}</div>
     <Show when={!p.first}>
       <div class="lbl" style={{ "margin-top": "26px" }}>Data</div>
