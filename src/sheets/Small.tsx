@@ -54,7 +54,7 @@ export function Reconcile(p: { cookId: string }) {
   const apply = async () => {
     const c = cook()!; const made: (Meal | Discard)[] = []; const a = ateG(), t = gone() - a;
     if (a > 0) made.push(oneItemMeal(at(), fromCook(c, a)));
-    if (t > 0) made.push({ id: uid(), kind: "discard", at: Date.now(), cookId: c.id, g: t, reason: "reconcile" });
+    if (t > 0) made.push({ id: uid(), kind: "discard", at: Date.now(), cookId: c.id, g: t });
     for (const m of made) await putEvent(m); close(); toast(`Fridge updated · ${actual()} g left`, () => made.forEach((m) => deleteEvent(m)));
   };
   const label = () => actual() === undefined ? "Weigh what's left" : gone() === 0 ? (actual()! > thinks() ? "More than expected" : "Nothing missing") : ateG() ? `Log ${E(ofGrams(per(), ateG()).kcal)} to ${dayName(day())}` : `Throw out ${gone()} g`;

@@ -35,7 +35,7 @@ export default function Goals() {
   const [kgNow, setKgNow] = createSignal<number | undefined>(hadKg !== undefined ? Math.round(hadKg * 10) / 10 : undefined);
   const m = createMemo(() => { const x = maintenance(state.events, state.settings, today()); const kg = kgNow() ?? x.kg; return x.adaptive ? { ...x, kg } : { ...x, kg, kcal: formulaTdee(state.settings, kg), formula: formulaTdee(state.settings, kg) }; });
   const cur = () => goals(state.events).filter((g) => g.from <= today()).pop();
-  const [mode, setMode] = createSignal<"byDate" | "byIntake">(cur()?.mode ?? "byDate");
+  const [mode, setMode] = createSignal<"byDate" | "byIntake">(cur() && !cur()!.targetKg ? "byIntake" : "byDate");
   const [targetKg, setTargetKg] = createSignal<number | undefined>(cur()?.targetKg ?? Math.round((base.kg - 5) * 10) / 10);
   const [rate, setRate] = createSignal(0.75); // % of body weight per week
   const targetDate = () => dateKey(parseKey(today()).getTime() + Math.max(1, Math.round(Math.abs((targetKg() ?? m().kg) - m().kg) / (m().kg * rate() / 100) * 7)) * 864e5);
@@ -43,7 +43,7 @@ export default function Goals() {
   const warn = () => kcal() < minKcal() ? `Under the ${E(minKcal())} minimum` : pace() < -m().kg * 0.01 ? "Faster than 1% a week" : undefined;
   const SAFE = [0.5, 1] as const, RMAX = 1.5; // losing 0.5–1% of body weight a week is the usual safe range
   const safe = () => tk() > m().kg || (rate() >= SAFE[0] && rate() <= SAFE[1]);
-  const [intake, setIntake] = createSignal<number | undefined>(cur()?.mode === "byIntake" ? cur()?.kcal : undefined);
+  const [intake, setIntake] = createSignal<number | undefined>(cur() && !cur()!.targetKg ? cur()!.kcal : undefined);
   const [split, setSplit] = createSignal<{ p: number; c: number; f: number }>(cur()?.split ?? { ...PRESETS.Protein });
   const tk = () => targetKg() ?? m().kg;
   const holding = () => Math.abs(tk() - m().kg) < 0.2;
@@ -56,7 +56,7 @@ export default function Goals() {
   // Dragging a boundary on the split bar moves the macros either side of it.
   let bar!: HTMLDivElement;
   const drag = (which: 0 | 1) => (e: PointerEvent) => { e.preventDefault(); const move = (ev: PointerEvent) => { const r = bar.getBoundingClientRect(); const x = Math.round(Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100))); setSplit((s) => which === 0 ? (() => { const p = Math.max(5, Math.min(x, s.p + s.c - 5)); return { p, c: s.p + s.c - p, f: s.f }; })() : (() => { const pc = Math.max(s.p + 5, Math.min(x, 95)); return { p: s.p, c: pc - s.p, f: 100 - pc }; })()); }; const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); }; addEventListener("pointermove", move); addEventListener("pointerup", up); };
-  const start = async () => { const k = kgNow(); if (k && (hadKg === undefined || Math.abs(k - hadKg) >= 0.05)) { const w: WeighIn = { id: uid(), kind: "weigh", at: Date.now(), kg: k, photos: [] }; await putEvent(w); } const byDate = mode() === "byDate" && !holding(); const gp: GoalPeriod = { id: uid(), kind: "goal", at: Date.now(), from: today(), mode: mode(), targetKg: byDate ? tk() : undefined, targetDate: byDate ? targetDate() : undefined, kcal: Math.round(kcal()), split: split() }; await putEvent(gp); close(); toast("New goal started"); };
+  const start = async () => { const k = kgNow(); if (k && (hadKg === undefined || Math.abs(k - hadKg) >= 0.05)) { const w: WeighIn = { id: uid(), kind: "weigh", at: Date.now(), kg: k, photos: [] }; await putEvent(w); } const byDate = mode() === "byDate" && !holding(); const gp: GoalPeriod = { id: uid(), kind: "goal", at: Date.now(), from: today(), targetKg: byDate ? tk() : undefined, targetDate: byDate ? targetDate() : undefined, kcal: Math.round(kcal()), split: split() }; await putEvent(gp); close(); toast("New goal started"); };
   const history = createMemo(() => goals(state.events).slice().reverse().map((gp) => { const to = goalTo(state.events, gp); const tr = trend(weighIns(state.events)).filter((w) => dateKey(w.at) >= gp.from && (!to || dateKey(w.at) < to)); const actual = tr.length > 1 ? (tr[tr.length - 1].trend - tr[0].trend) / Math.max(1, (tr[tr.length - 1].at - tr[0].at) / 6048e5) : undefined; return { gp, to, actual, target: paceFor(m().kcal, gp.kcal) }; }));
   const sign = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(2);
   const prev = () => cur();
@@ -140,7 +140,7 @@ export default function Goals() {
       <div class="gl2-h" style={{ "padding-top": "20px" }}><span class="lbl">Goal history</span><span class="mono" style={{ "font-size": "10px", color: "var(--faint)" }}>actual vs target kg/wk</span></div>
       <For each={history()}>{(h, i) => <div class="gl2-hi">
         <Show when={i() < history().length - 1}><span class="gl2-line" /></Show><span class="gl2-dot" data-on={i() === 0 && !h.to ? "" : undefined} />
-        <div><div class="gl2-hn" data-on={i() === 0 && !h.to ? "" : undefined}>{h.gp.mode === "byDate" && h.gp.targetKg ? `${h.gp.targetKg} kg${h.gp.targetDate ? " by " + parseKey(h.gp.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `Eat ${E(h.gp.kcal)}`}</div><div class="mono gl2-hd">{fmtD(h.gp.from)} → {h.to ? fmtD(h.to) : ""} · {E(h.gp.kcal).replace(/ .*/, "")}</div></div>
+        <div><div class="gl2-hn" data-on={i() === 0 && !h.to ? "" : undefined}>{h.gp.targetKg ? `${h.gp.targetKg} kg${h.gp.targetDate ? " by " + parseKey(h.gp.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `Eat ${E(h.gp.kcal)}`}</div><div class="mono gl2-hd">{fmtD(h.gp.from)} → {h.to ? fmtD(h.to) : ""} · {E(h.gp.kcal).replace(/ .*/, "")}</div></div>
         <div class="mono gl2-ha">{h.actual !== undefined ? `${h.actual.toFixed(1)} / ${h.target.toFixed(1)}` : "no data yet"}</div>
       </div>}</For>
     </Show>

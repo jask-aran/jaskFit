@@ -69,7 +69,7 @@ function Fields(p: { first?: boolean; kg?: number; setKg?: (v: number | undefine
 export function SettingsPage() {
   const all = () => goals(state.events).slice().reverse();
   const cur = () => goalOn(state.events, today());
-  const name = (g: GoalPeriod) => g.mode === "byDate" && g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
+  const name = (g: GoalPeriod) => g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
   const span = (g: GoalPeriod) => { const to = goalTo(state.events, g); const f = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }); return to ? `${f(g.from)} – ${f(to)}` : `since ${f(g.from)}`; };
   return <Page title="Settings">
     <div class="set-body">

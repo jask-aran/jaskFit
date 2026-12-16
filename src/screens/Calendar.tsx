@@ -46,7 +46,7 @@ export function Month() {
       const to = goalTo(state.events, g); const a = g.from > gridFrom() ? g.from : gridFrom(); const b0 = to ? addDays(to, -1) : end; const b = b0 < end ? b0 : end;
       if (a > b) continue; let i = daysBetween(gridFrom(), a); const j = daysBetween(gridFrom(), b); let firstSeg = true;
       while (i <= j) { const r = Math.floor(i / 7); const c1 = Math.min(j, r * 7 + 6) % 7;
-        out.push({ r, c0: i % 7, c1, label: (g.mode === "byDate" && g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) + (firstSeg && g.mode === "byDate" ? ` · ${E(g.kcal).replace(/ .*/, "")}` : ""), cur: !to || to > today() });
+        out.push({ r, c0: i % 7, c1, label: (g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) + (firstSeg && g.targetKg ? ` · ${E(g.kcal).replace(/ .*/, "")}` : ""), cur: !to || to > today() });
         firstSeg = false; i = r * 7 + 7; }
     }
     return out;

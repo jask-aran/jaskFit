@@ -57,7 +57,7 @@ export const rawG = (es: Entry[]) => es.reduce((s, e) => s + (e.base === "servin
 export const cookPer100 = (c: { ingredients: Entry[]; cookedG?: number }): Macros => scale(sumOf(c.ingredients), 100 / (c.cookedG || rawG(c.ingredients) || 1));
 
 // Old data (before entries): foods had per100 + servings, items had g + per100 + ref.
-export const migrateFood = (f: any): Food => f.base ? f : ({ id: f.id, name: f.name, brand: f.brand, barcode: f.barcode, base: "g", per: f.per100 ?? zero(), units: (f.servings ?? []).filter((s: any) => s.g > 0).map((s: any) => ({ label: s.label, amt: s.g })), source: f.source ?? "mine", usedAt: f.usedAt });
+export const migrateFood = (f: any): Food => f.base ? f : ({ id: f.id, name: f.name, brand: f.brand, barcode: f.barcode, base: "g", per: f.per100 ?? zero(), units: (f.servings ?? []).filter((s: any) => s.g > 0).map((s: any) => ({ label: s.label, amt: s.g })) });
 export const migrateEntry = (i: any): Entry => i.src ? i : ({ id: i.id ?? id(), name: i.name, src: i.ref ? { kind: i.ref.type, id: i.ref.id } : i.foodId ? { kind: "food", id: i.foodId } : { kind: "quick" }, base: "g", per: i.per100 ?? zero(), amt: i.g ?? 0, unit: i.serving && i.serving !== "100 g" && i.serving !== "portion" ? i.serving : undefined });
 export const migrateEvent = (e: any) => {
   if (e.kind === "meal") return { id: e.id, kind: "meal", at: e.at, items: (e.items ?? [{ id: e.id + "-0", name: e.name, g: e.g, per100: e.per100, ref: e.ref, serving: e.serving }]).map(migrateEntry) };

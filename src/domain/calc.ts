@@ -53,6 +53,11 @@ export const trend = (ws: WeighIn[]) => { const out: { at: number; kg: number; t
       const guess = level + rate * dt, next = guess + a * (w.kg - guess); rate = rate + b * ((next - level) / dt - rate); level = next; }
     last = w.at; out.push({ at: w.at, kg: w.kg, trend: level });
   } return out; };
+// When each food was last eaten or cooked with (newest wins: events are in time order). Recent lists sort by it.
+export const usedAt = (events: Event[]) => { const m = new Map<string, number>();
+  for (const e of events) if (e.kind === "meal" || e.kind === "cook") for (const i of e.kind === "meal" ? e.items : e.ingredients) if (i.src.kind === "food") m.set(i.src.id, e.at);
+  return m; };
+export const byRecent = (events: Event[]) => { const m = usedAt(events); return (a: { id: string; name: string }, b: { id: string; name: string }) => (m.get(b.id) ?? 0) - (m.get(a.id) ?? 0) || a.name.localeCompare(b.name); };
 export const currentKg = (events: Event[]) => { const tr = trend(weighIns(events)); return tr.length ? tr[tr.length - 1].trend : undefined; };
 
 // What you burn a day, learned from your own log. Over the last four weeks: average intake on days you logged, less

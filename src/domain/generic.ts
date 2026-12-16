@@ -1,6 +1,6 @@
 // Common foods, bundled so search finds them with no network. Per 100 g (100 ml for milk), approximate reference
 // values. Staples that change weight when cooked come as a raw / cooked pair, so either can be weighed.
-// Tapping one copies it into your foods (source "estimate"), where it can be corrected like any other.
+// Tapping one copies it into your foods, where it can be corrected like any other.
 import type { Food } from "./types";
 
 type G = [name: string, kcal: number, p: number, c: number, f: number, base?: "ml"];
@@ -42,5 +42,5 @@ const LIST: G[] = [
 
 export const GENERIC: Food[] = LIST.map(([name, kcal, p, c, f, base]) => ({
   id: "gen-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, ""),
-  name, base: base ?? "g", per: { kcal, p, c, f }, units: [], source: "estimate",
+  name, base: base ?? "g", per: { kcal, p, c, f }, units: [],
 }));

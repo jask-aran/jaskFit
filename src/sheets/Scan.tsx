@@ -21,9 +21,9 @@ import type { Target } from "../machines/app";
 let pending: File | undefined, pendingCode: string | undefined;
 export const setPendingPhoto = (f: File) => { pending = f; };
 export const setPendingCode = (c: string) => { pendingCode = c; };
-const toFood = (g: FoodGuess, source: Food["source"], barcode?: string): Food => ({ id: uid(), name: g.name, brand: g.brand, barcode, base: "g", per: g.per100, units: (g.servings ?? []).filter((s) => s.g > 0).map((s) => ({ label: s.label, amt: s.g })), source });
+const toFood = (g: FoodGuess, barcode?: string): Food => ({ id: uid(), name: g.name, brand: g.brand, barcode, base: "g", per: g.per100, units: (g.servings ?? []).filter((s) => s.g > 0).map((s) => ({ label: s.label, amt: s.g })) });
 // Open Food Facts first; Claude only where it exists (the artifact).
-const webLookup = async (code: string): Promise<Food | null> => { try { const f = await offLookup(code, uid()); if (f) return f; } catch {} if (!(await aiAvailable())) return null; const g = await lookupBarcode(code); return g ? toFood(g, "web", code) : null; };
+const webLookup = async (code: string): Promise<Food | null> => { try { const f = await offLookup(code, uid()); if (f) return f; } catch {} if (!(await aiAvailable())) return null; const g = await lookupBarcode(code); return g ? toFood(g, code) : null; };
 
 export default function Scan(p: { target?: Target }) {
   const actor = createActor(scanMachine.provide({ actors: {
@@ -46,9 +46,9 @@ export default function Scan(p: { target?: Target }) {
     const c = ctx();
     if (st() === "found") return c.food;
     if (st() === "guessed" && c.guess) return c.guess;
-    if (st() === "read" && c.read?.kind === "label") return toFood(c.read.food, "label", c.code);
+    if (st() === "read" && c.read?.kind === "label") return toFood(c.read.food, c.code);
     const r = c.read;
-    if (st() === "read" && r?.kind === "product") return (r.libraryId && state.foods.find((f) => f.id === r.libraryId)) || toFood(r.food, "estimate", c.code);
+    if (st() === "read" && r?.kind === "product") return (r.libraryId && state.foods.find((f) => f.id === r.libraryId)) || toFood(r.food, c.code);
   });
   const [items, setItems] = createSignal<{ name: string; g: number; per100: Macros }[]>([]);
   const mealItems = createMemo(() => { const r = ctx().read; if (st() === "read" && r?.kind === "meal") { setItems(r.items); return true; } return false; });

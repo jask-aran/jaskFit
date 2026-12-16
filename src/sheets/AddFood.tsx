@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { ChevronLeft, Search, Camera, Check } from "lucide-solid";
 import { state, putFood } from "../store/store";
-import { fridge, cookPer100, uid, KJ } from "../domain/calc";
+import { fridge, cookPer100, uid, KJ, byRecent } from "../domain/calc";
 import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
 import { GENERIC } from "../domain/generic";
 import type { Entry } from "../domain/types";
@@ -33,12 +33,12 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
 
   const ql = () => q().trim().toLowerCase();
   const has = (s: string) => !ql() || s.toLowerCase().includes(ql());
-  const foods = createMemo(() => state.foods.filter((f) => has(`${f.name} ${f.brand ?? ""}`)).sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0)).slice(0, ql() ? 40 : 8));
+  const foods = createMemo(() => state.foods.filter((f) => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).slice(0, ql() ? 40 : 8));
   // Recipes can be dishes in a meal and ingredients of a cook or another recipe (a batch of sauce in a bowl).
   const recipes = createMemo(() => state.recipes.filter((r) => has(r.name)).slice(0, 8));
   // Common foods (domain/generic.ts) once you type: the ones you haven't already saved.
   const generic = createMemo(() => ql() ? GENERIC.filter((g) => has(g.name) && !state.foods.some((f) => f.id === g.id)).slice(0, 12) : []);
-  const addGeneric = async (g: Food) => { const f = { ...g, usedAt: Date.now() }; await putFood(f); put(fromFood(f)); };
+  const addGeneric = async (g: Food) => { const f = { ...g }; await putFood(f); put(fromFood(f)); };
   // Quick add: a name and the energy (macros if you know them), for a meal you can't weigh.
   type Quick = { name: string; kcal?: number; p?: number; c?: number; f?: number };
   const [quickD, setQuickD] = createSignal<Quick | null>(null);
@@ -50,7 +50,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const [added, setAdded] = createSignal<Entry[]>([]);
   const n = (id: string) => added().filter((e) => (e.src as { id?: string }).id === id).length;
   const put = (e: Entry) => { addTo([e], p.target); setAdded((l) => [...l, e]); toast(`Added ${e.name}`); };
-  const add = (f: Food) => { putFood({ ...f, usedAt: Date.now() }); put(fromFood(f)); };
+  const add = (f: Food) => { put(fromFood(f)); };
   // A fridge portion goes in at what you last had of that cook, else a quarter of the pot, never more than is left.
   const usual = (cookId: string, potG: number, left: number) => { let last: number | undefined; for (const e of state.events) if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cookId) last = it.amt; return Math.min(left, Math.round(last ?? potG / 4)); };
   const total = () => added().reduce((t, e) => t + macrosOf(e).kcal, 0);
@@ -83,7 +83,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const ok = () => !!draft()?.name.trim() && draft()?.kcal !== undefined;
   const save = async () => {
     const d = draft()!;
-    const food: Food = { id: uid(), name: d.name.trim(), barcode: d.barcode, base: d.base, source: "mine", usedAt: Date.now(),
+    const food: Food = { id: uid(), name: d.name.trim(), barcode: d.barcode, base: d.base,
       per: { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 },
       units: d.base !== "serving" && d.serving ? [{ label: `serving (${d.serving} ${d.base})`, amt: d.serving }] : [] };
     await putFood(food); add(food); setDraft(null); setNote();

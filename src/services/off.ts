@@ -21,12 +21,12 @@ export async function offLookup(code: string, id: string): Promise<Food | null> 
     const units: Unit[] = [];
     if (sq) units.push({ label: `serving (${r1(sq)} ${base})`, amt: sq });
     if (pq && pq !== sq) units.push({ label: sq ? `pack (${r1(pq / sq)} serv)` : `pack (${r1(pq)} ${base})`, amt: pq });
-    return { id, name, brand, barcode: code, base, per: { kcal: kcal100, p: num(n.proteins_100g) ?? 0, c: num(n.carbohydrates_100g) ?? 0, f: num(n.fat_100g) ?? 0 }, units, source: "web" };
+    return { id, name, brand, barcode: code, base, per: { kcal: kcal100, p: num(n.proteins_100g) ?? 0, c: num(n.carbohydrates_100g) ?? 0, f: num(n.fat_100g) ?? 0 }, units };
   }
   // Only per-serving numbers: the food's base is the serving.
   if (kcalS !== undefined) {
     const units: Unit[] = pq && sq ? [{ label: `pack (${r1(pq / sq)} serv)`, amt: pq / sq }] : [];
-    return { id, name, brand, barcode: code, base: "serving", per: { kcal: kcalS, p: num(n.proteins_serving) ?? 0, c: num(n.carbohydrates_serving) ?? 0, f: num(n.fat_serving) ?? 0 }, units, source: "web" };
+    return { id, name, brand, barcode: code, base: "serving", per: { kcal: kcalS, p: num(n.proteins_serving) ?? 0, c: num(n.carbohydrates_serving) ?? 0, f: num(n.fat_serving) ?? 0 }, units };
   }
   return null;
 }

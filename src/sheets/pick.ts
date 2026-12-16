@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import { BANDS, parseKey } from "../domain/calc";
-import { putFood } from "../store/store";
+import { putFood, state } from "../store/store";
 import { logTime, date, backToEditor, replace } from "../ctx";
 import { addItem, resetMeal } from "./mealDraft";
 import { setDraft } from "./draft";
@@ -34,6 +34,6 @@ export function addTo(es: Entry[], target: "meal" | "cook") {
 // Adding to your foods (the library): save it and open it, so you can check the numbers.
 export function pickFood(food: Food, target: Target) {
   if (target === "library") { putFood(food); setPicking(null); replace({ name: "food", foodId: food.id }); toast(`Saved ${food.name} to your foods`); return; }
-  putFood({ ...food, usedAt: Date.now() });
+  if (!state.foods.some((f) => f.id === food.id)) putFood(food);
   pickEntries([fromFood(food)], target);
 }

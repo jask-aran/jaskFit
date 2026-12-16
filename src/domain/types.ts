@@ -9,8 +9,7 @@ export type Macros = { kcal: number; p: number; c: number; f: number };
 // "slice" = 30 on a g food, "pack" = 4 on a serving food.
 export type Base = "g" | "ml" | "serving";
 export type Unit = { label: string; amt: number };
-export type FoodSource = "mine" | "label" | "web" | "estimate";
-export type Food = { id: string; name: string; brand?: string; barcode?: string; base: Base; per: Macros; units: Unit[]; source: FoodSource; usedAt?: number };
+export type Food = { id: string; name: string; brand?: string; barcode?: string; base: Base; per: Macros; units: Unit[] };
 
 // An Entry is any amount of anything, wherever it appears: a food item in a meal, an ingredient in a cook or recipe.
 // It says where it came from and keeps a copy of that source's macros, so editing a food later never rewrites history.
@@ -28,10 +27,11 @@ export type Recipe = { id: string; name: string; ingredients: Entry[]; yieldG?: 
 // weight less what meals took from it and what was thrown out (Discard).
 export type Meal = { id: string; kind: "meal"; at: number; items: Entry[] };
 export type Cook = { id: string; kind: "cook"; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG: number };
-export type Discard = { id: string; kind: "discard"; at: number; cookId: string; g: number; reason: "threw" | "reconcile" };
+export type Discard = { id: string; kind: "discard"; at: number; cookId: string; g: number };
 export type WeighIn = { id: string; kind: "weigh"; at: number; kg: number; photos: string[] };
 // A goal runs from its day until the next one starts: a daily budget and how it splits into macros (percent of energy).
-export type GoalPeriod = { id: string; kind: "goal"; at: number; from: string; mode: "byDate" | "byIntake"; targetKg?: number; targetDate?: string; kcal: number; split: { p: number; c: number; f: number } };
+// With a target weight (and date) it was set as "weight by date"; without one, as "set my intake".
+export type GoalPeriod = { id: string; kind: "goal"; at: number; from: string; targetKg?: number; targetDate?: string; kcal: number; split: { p: number; c: number; f: number } };
 export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod;
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
