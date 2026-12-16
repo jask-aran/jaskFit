@@ -2,12 +2,12 @@
 @font-face { font-family: "Paper Mono"; src: url("./fonts/PaperMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 :root {
   color-scheme: dark;
-  --frame: #0e0f11; --bg: #1b1c1f; --well: #131416; --card: #232428; --fg: #ebecee; --muted: #9a9ca1; --faint: #6f7176;
+  --bg: var(--background); --well: #131416; --fg: var(--foreground); --muted: var(--muted-foreground); --faint: #6f7176;
   --tint: rgba(255,255,255,.07); --tint2: rgba(255,255,255,.12); --border: rgba(255,255,255,.07);
   --frost: rgba(44,45,49,.72); --frost-stroke: rgba(255,255,255,.18); --frost-hi: inset 0 1px 0 rgba(255,255,255,.22), 0 12px 32px rgba(0,0,0,.45);
   --destructive: #e5484d; --live: #4caf62; --warn: #e0b04a;
   --p: #ef7d62; --c: #e6b84a; --f: #b493f0;
-  --sans: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --sans: var(--font-sans); --mono: var(--font-data), ui-monospace, SFMono-Regular, monospace;
   --r: 12px; --pill: 44px; --ease: cubic-bezier(.2,.8,.2,1);
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -281,7 +281,7 @@ input.chip[type=time] { font-family: var(--mono); font-size: 13px; color-scheme:
 
 /* ===== Design pass: depth, grouping and readable type =====
    One ground, raised cards for groups, rows inset in them; labels are sentence-case headings, not tracked mono eyebrows. */
-:root { --bg: #1b1c1f; --card: #232428; --card-hi: #2a2b2f; --line: rgba(255,255,255,.06); }
+:root { --card-hi: #2a2b2f; --line: rgba(255,255,255,.06); }
 html, body { font-size: 16px; }
 .section > .lbl:first-child, .lbl + .list { margin-top: 8px; }
 

@@ -1,4 +1,5 @@
 import { render } from "solid-js/web";
+import "./conduit";
 import "./styles.css";
 import App from "./App";
 import { startStore } from "./store/store";
