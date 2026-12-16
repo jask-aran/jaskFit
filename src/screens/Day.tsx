@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
 import { state, saveSettings } from "../store/store";
 import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { DateNav, Seg, MacroBars } from "../ui/kit";
+import { Seg } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";

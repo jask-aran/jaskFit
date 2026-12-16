@@ -1,3 +1,4 @@
+import { Commit } from "./Builder";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
@@ -24,14 +25,13 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   const log = async () => { const c = cook()!; const item = fromCook(c, g()!);
     if (p.target === "meal") { addItem(item); back(); return; }
     const m = oneItemMeal(logTime(), item); await putEvent(m); close(); toast(`Logged ${item.amt} g ${c.name}`, () => deleteEvent(m)); };
-  return <Sheet label="Eat from fridge" onClose={close}><Show when={cook()}>
-    <div class="sheet-title"><b>{cook()!.name}</b><span class="mono muted" style={{ "font-size": "13px" }}>{left()} g left</span></div>
-    <div class="seg wide"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: Math.round(left() * k) }))}>{(o) => <button aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l}</button>}</For></div>
+  return <Sheet label="Eat from fridge" onClose={close} foot={<Commit onClick={log} disabled={!g()} label={p.target === "meal" ? "Add to meal" : "Log it"} sub={g() ? `${g()} g · ${E(ofGrams(per(), g()!).kcal)} · ${Math.max(0, left() - g()!)} g stays` : undefined} />}><Show when={cook()}>
+    <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · {left()} g left</div>
+    <div class="chips"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: Math.round(left() * k) }))}>{(o) => <button class="chip" aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l} · {o.g} g</button>}</For></div>
     <div style={{ display: "flex", gap: "12px", "align-items": "center", "margin-top": "14px" }}>
       <div style={{ width: "140px" }}><NumInput label="Grams" value={g()} unit="g" onInput={setG} autofocus /></div>
       <div style={{ flex: 1, "text-align": "right" }}><span class="mono" style={{ "font-size": "28px" }}>{E(ofGrams(per(), g() ?? 0).kcal)}</span><span class="muted"> {unit()}</span></div>
     </div>
-    <Button variant="primary" size="lg" class="block" style={{ "margin-top": "16px" }} disabled={!g()} onClick={log}>{p.target === "meal" ? "Add to meal" : "Log"}</Button>
   </Show></Sheet>;
 }
 
@@ -51,7 +51,7 @@ export function Reconcile(p: { cookId: string }) {
     for (const m of made) await putEvent(m); close(); toast(`Fridge updated · ${actual()} g left`, () => made.forEach((m) => deleteEvent(m)));
   };
   return <Sheet label="Weigh what's left" onClose={close}><Show when={cook()}>
-    <div class="sheet-title"><b>{cook()!.name}</b></div>
+    <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name}</div>
     <div class="grid2">
       <div class="stat"><div class="lbl">App thinks</div><div class="v">{thinks()} g</div></div>
       <div><div class="lbl" style={{ "margin-bottom": "4px" }}>Actually left</div><NumInput label="Actually left" value={actual()} unit="g" onInput={setActual} autofocus /></div>
@@ -78,8 +78,10 @@ export function Weigh() {
   const dl = (days: number) => { const t = tr(); const last = t[t.length - 1]; const a = t.find((x) => x.at >= last.at - days * 864e5) ?? t[0]; return last.trend - a.trend; };
   const fmtD = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1);
   const step = (d: number) => setKg((k) => Math.round(((k ?? 70) + d) * 10) / 10);
-  return <Sheet label="Weigh-in" onClose={close}>
-    <div class="sheet-title"><b>Weigh-in</b><Show when={goal()?.targetKg}><button class="muted" style={{ "font-size": "13px" }} onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg</button></Show></div>
+  // A change is good when it heads toward the goal weight (down when losing, up when gaining); otherwise plain.
+  const good = (d: number) => { const t = goal()?.targetKg, now = tr()[tr().length - 1]?.trend; return t === undefined || now === undefined || Math.abs(d) < 0.05 ? undefined : (t < now ? d < 0 : d > 0) ? "" : undefined; };
+  return <Sheet label="Weigh-in" onClose={close} foot={<Commit onClick={save} disabled={!kg()} label={date() !== dateKey(Date.now()) ? "Save to this day" : "Save weigh-in"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
+    <div class="lbl" style={{ display: "flex", "justify-content": "flex-end", "margin-bottom": "8px" }}><Show when={goal()?.targetKg}><button class="muted" style={{ "font-size": "13px" }} onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg</button></Show></div>
     <div style={{ display: "flex", "align-items": "center", "justify-content": "center", gap: "14px", margin: "8px 0 4px" }}>
       <button class="round lg" aria-label="Minus 0.1" onClick={() => step(-0.1)}><Minus size={20} /></button>
       <input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" style={{ width: "150px", background: "none", border: 0, "text-align": "center", "font-size": "52px", outline: "none" }} />
@@ -90,8 +92,8 @@ export function Weigh() {
       <div class="wg-chart"><Spark vals={tr().slice(-30).map((x) => x.trend)} h={56} /></div>
       <div class="wg-stats">
         <div><span class="lbl">Trend</span><b class="mono">{tr()[tr().length - 1].trend.toFixed(1)}</b></div>
-        <div><span class="lbl">7 days</span><b class="mono" data-dir={dl(7) <= 0 ? "down" : "up"}>{fmtD(dl(7))}</b></div>
-        <div><span class="lbl">30 days</span><b class="mono" data-dir={dl(30) <= 0 ? "down" : "up"}>{fmtD(dl(30))}</b></div>
+        <div><span class="lbl">7 days</span><b class="mono" data-good={good(dl(7))}>{fmtD(dl(7))}</b></div>
+        <div><span class="lbl">30 days</span><b class="mono" data-good={good(dl(30))}>{fmtD(dl(30))}</b></div>
       </div>
     </Show>
     <div class="lbl" style={{ margin: "18px 0 8px" }}>Progress photos</div>
@@ -109,6 +111,5 @@ export function Weigh() {
         <button aria-label="Remove photo" onClick={() => setPhotos((l) => l.filter((x) => x !== id))} class="frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>}</For>
       <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
     </div>
-    <Button variant="primary" size="lg" class="block" style={{ "margin-top": "18px" }} disabled={!kg()} onClick={save}>Save{date() !== dateKey(Date.now()) ? " to this day" : ""}</Button>
   </Sheet>;
 }
