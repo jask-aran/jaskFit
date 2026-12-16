@@ -1,0 +1,8 @@
+// Serves in-app update bundles from R2: version.json says which bundle is current, bundles/<version>.zip holds it.
+{
+  "name": "calorie-tracker-updates",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false,
+  "r2_buckets": [{ "binding": "B", "bucket_name": "calorie-tracker-updates" }]
+}

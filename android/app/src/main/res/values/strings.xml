@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Calorie tracker</string>
+    <string name="title_activity_main">Calorie tracker</string>
+    <string name="package_name">app.calorietracker.personal</string>
+    <string name="custom_url_scheme">app.calorietracker.personal</string>
+</resources>

@@ -1,0 +1,37 @@
+// In-app updates for the installed app: on launch and whenever it comes back to the foreground, check the
+// release manifest, download a newer web bundle in the background, and offer a restart into it.
+// Native code changes still need a new APK; everything in src/ ships this way.
+import { Capacitor } from "@capacitor/core";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
+import { App } from "@capacitor/app";
+import { toast } from "../ui/kit";
+
+declare const __BUNDLE__: string;
+export const BUNDLE = __BUNDLE__;
+export const UPDATE_URL = "https://calorie-tracker-updates.jaskarann-singhh.workers.dev";
+
+type Manifest = { version: string; url: string; notes?: string };
+let busy = false;
+
+async function check() {
+  if (busy) return; busy = true;
+  try {
+    const m: Manifest = await (await fetch(`${UPDATE_URL}/version.json`, { cache: "no-store" })).json();
+    if (!m?.version || m.version === BUNDLE) return;
+    const list = (await CapacitorUpdater.list()).bundles;
+    const have = list.find((b) => b.version === m.version && b.status === "success");
+    const b = have ?? await CapacitorUpdater.download({ url: m.url.startsWith("http") ? m.url : `${UPDATE_URL}/${m.url}`, version: m.version });
+    // Applied on the next background too, so a restart never interrupts something half-typed.
+    await CapacitorUpdater.next({ id: b.id });
+    toast(m.notes ? `Update ready: ${m.notes}` : "Update ready", () => CapacitorUpdater.set({ id: b.id }), "Restart", 10000);
+  } catch { /* offline or no manifest: try again next time */ }
+  finally { busy = false; }
+}
+
+export async function startUpdates() {
+  if (!Capacitor.isNativePlatform()) return;
+  // Tells the updater this bundle booted fine; a bundle that never says so is rolled back.
+  await CapacitorUpdater.notifyAppReady();
+  check();
+  App.addListener("resume", check);
+}

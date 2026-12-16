@@ -1,0 +1,75 @@
+import { createStore, reconcile } from "solid-js/store";
+import { createSignal } from "solid-js";
+import type { Event, Food, Recipe, Settings, GoalPeriod } from "../domain/types";
+import { DEFAULT_SETTINGS } from "../domain/types";
+import { dateKey, normalizeMeal } from "../domain/calc";
+import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
+
+type State = { events: Event[]; foods: Food[]; recipes: Recipe[]; settings: Settings; loaded: boolean };
+const [state, setState] = createStore<State>({ events: [], foods: [], recipes: [], settings: DEFAULT_SETTINGS, loaded: false });
+export { state };
+export const [storeStatus, setStoreStatus] = createSignal<{ backend: string; note?: string }>({ backend: "starting" });
+
+let backend: Backend;
+let rootDocs: DocMap = new Map();
+
+const fromRoot = (docs: DocMap) => {
+  rootDocs = docs;
+  const events: Event[] = [];
+  for (const [id, d] of docs) if (id.startsWith("day-")) for (const e of ((d.events as Event[]) ?? [])) events.push(e.kind === "meal" ? normalizeMeal(e) : e);
+  const goals = ((docs.get("goals")?.list as GoalPeriod[]) ?? []);
+  events.push(...goals);
+  events.sort((a, b) => a.at - b.at);
+  setState("events", reconcile(events, { key: "id" }));
+  const s = docs.get("settings") as Partial<Settings> | undefined;
+  setState("settings", { ...DEFAULT_SETTINGS, ...(s ?? {}) });
+  setState("loaded", true);
+};
+
+export async function startStore() {
+  const timer = setTimeout(() => setStoreStatus((s) => ({ ...s, note: "Still connecting to your saved data…" })), 10000);
+  backend = (await claudeBackend()) ?? localBackend();
+  setStoreStatus({ backend: backend.name, note: backend.name === "local" ? "Saved on this device only" : undefined });
+  backend.start({
+    root: (d) => { clearTimeout(timer); fromRoot(d); },
+    foods: (d) => setState("foods", reconcile([...d.values()] as Food[], { key: "id" })),
+    recipes: (d) => setState("recipes", reconcile([...d.values()] as Recipe[], { key: "id" })),
+    error: (m) => setStoreStatus((s) => ({ ...s, note: m })),
+  });
+}
+
+// Events are bucketed by local day. Writing replaces that day's doc from current local state.
+const dayEvents = (key: string) => ((rootDocs.get(`day-${key}`)?.events as Event[]) ?? []);
+const writeDay = (key: string, events: Event[]) => {
+  const id = `day-${key}`; const data = { events };
+  rootDocs.set(id, data); fromRoot(new Map(rootDocs));
+  return events.length ? backend.set("root", id, data) : backend.del("root", id);
+};
+
+export async function putEvent(e: Event) {
+  if (e.kind === "goal") return putGoal(e);
+  const old = state.events.find((x) => x.id === e.id);
+  const k = dateKey(e.at);
+  if (old && old.kind !== "goal" && dateKey(old.at) !== k) await writeDay(dateKey(old.at), dayEvents(dateKey(old.at)).filter((x) => x.id !== e.id));
+  const list = dayEvents(k).filter((x) => x.id !== e.id); list.push(e); list.sort((a, b) => a.at - b.at);
+  await writeDay(k, list);
+}
+export async function deleteEvent(e: Event) {
+  const k = dateKey(e.at);
+  await writeDay(k, dayEvents(k).filter((x) => x.id !== e.id));
+}
+async function putGoal(g: GoalPeriod) {
+  const list = ((rootDocs.get("goals")?.list as GoalPeriod[]) ?? []).filter((x) => x.id !== g.id).concat(g);
+  rootDocs.set("goals", { list }); fromRoot(new Map(rootDocs));
+  await backend.set("root", "goals", { list });
+}
+export async function saveSettings(patch: Partial<Settings>) {
+  const s = { ...state.settings, ...patch }; setState("settings", s);
+  rootDocs.set("settings", s);
+  await backend.set("root", "settings", s);
+}
+export async function putFood(f: Food) { setState("foods", (l) => [...l.filter((x) => x.id !== f.id), f]); await backend.set("foods", f.id, f); }
+export async function deleteFood(id: string) { setState("foods", (l) => l.filter((x) => x.id !== id)); await backend.del("foods", id); }
+export async function putRecipe(r: Recipe) { setState("recipes", (l) => [...l.filter((x) => x.id !== r.id), r]); await backend.set("recipes", r.id, r); }
+export async function deleteRecipe(id: string) { setState("recipes", (l) => l.filter((x) => x.id !== id)); await backend.del("recipes", id); }
+export const backendName = () => backend?.name;
