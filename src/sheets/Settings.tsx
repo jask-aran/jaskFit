@@ -2,14 +2,15 @@ import { Check, ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal } from "solid-js";
-import { state, saveSettings, putEvent, importData as mergeBackup, exportData, storeStatus } from "../store/store";
+import { state, saveSettings, completeOnboarding, importData as mergeBackup, exportData, storeStatus } from "../store/store";
 import { messageOf } from "../services/host";
 import { diary, energyOn } from "../store/derived";
-import { currentKg, uid, goals, goalOn, goalTo, parseKey } from "../domain/calc";
-import { back, close, open, E, unit, today } from "../ctx";
+import { currentKg, goals, goalOn, goalTo, parseKey } from "../domain/calc";
+import { back, close, open, E, unit, today, replace, currentSheet } from "../ctx";
 import { BUNDLE } from "../services/updates";
 import { Full, NumInput, Seg, toast, Page } from "../ui/kit";
-import type { Activity, GoalPeriod, WeighIn } from "../domain/types";
+import { createSubmission } from "../machines/submission";
+import type { Activity, GoalPeriod } from "../domain/types";
 
 const ACT: { v: Activity; t: string; s: string }[] = [
   { v: 1.2, t: "Desk, little exercise", s: "× 1.2" }, { v: 1.375, t: "Light: 1–3 sessions a week", s: "× 1.375" }, { v: 1.55, t: "Moderate: 3–5 a week", s: "× 1.55" },
@@ -28,14 +29,17 @@ const copyData = async () => {
 };
 
 export default function Settings(p: { first?: boolean }) {
-  const s = () => state.settings;
-  const [kg, setKg] = createSignal<number | undefined>(currentKg(state.events) ? Math.round(currentKg(state.events)! * 10) / 10 : undefined);
-  const done = async () => {
-    if ((kg() ?? 0) > 0 && !currentKg(state.events)) { const w: WeighIn = { id: uid(), kind: "weigh", at: Date.now(), kg: kg()!, photos: [] }; await putEvent(w); }
-    if (p.first) { await saveSettings({ onboarded: true }); close(); open({ name: "goals" }); } else { back(); toast("Saved"); }
-  };
-  return <Full title={p.first ? "About you" : "Settings"} onBack={p.first ? () => saveSettings({ onboarded: true }).then(close) : back} close={p.first}
-    foot={<Button variant="primary" size="lg" class="block" onClick={done}>{p.first ? "Next: set a goal" : "Done"}</Button>}>
+  const { busy, submit } = createSubmission(currentSheet());
+  const previous = currentKg(state.events);
+  const [kg, setKg] = createSignal<number | undefined>(previous === undefined ? undefined : Math.round(previous * 10) / 10);
+  const done = () => submit(() => completeOnboarding(kg()), () => {
+    if (p.first) replace({ name: "goals" });
+    else { back(); toast("Saved"); }
+  });
+  const exit = () => p.first ? submit(() => completeOnboarding(), close) : back();
+  const invalid = () => kg() !== undefined && (!Number.isFinite(kg()) || (kg() ?? 0) <= 0);
+  return <Full title={p.first ? "About you" : "Settings"} onBack={exit} close={p.first}
+    foot={<Button variant="primary" size="lg" class="block" disabled={busy() || invalid()} onClick={done}>{p.first ? "Next: set a goal" : "Done"}</Button>}>
     <Fields first={p.first} kg={kg()} setKg={setKg} copy={copyData} importData={importData} />
   </Full>;
 }

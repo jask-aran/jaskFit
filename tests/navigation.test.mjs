@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createActor } from "xstate";
+import { createSubmission } from "../src/machines/submission.ts";
 import { appMachine, VIEWS } from "../src/machines/app.ts";
 import { addDays } from "../src/domain/calendar.ts";
 import { fromFood } from "../src/domain/entry.ts";
@@ -78,4 +79,33 @@ test("editor drafts never inherit an old id, recipe, clock, or quantity", () => 
   resetMeal({ at: at(1), items: [] });
   assert.equal(meal.id, undefined);
   assert.equal(meal.items.length, 0);
+});
+
+test("Save, Delete and a late completion cannot race or navigate away from a reopened sheet", async () => {
+  const editor = {};
+  let current = editor, writes = 0, navigations = 0;
+  const gate = createSubmission(() => current === editor);
+  const pending = Promise.withResolvers();
+  const save = gate.submit(() => { writes++; return pending.promise; }, () => navigations++);
+  assert.ok(gate.busy());
+  await gate.submit(async () => { writes++; }, () => navigations++);
+  assert.equal(writes, 1);
+  current = {};
+  pending.resolve();
+  await save;
+  assert.equal(navigations, 0);
+  assert.equal(gate.busy(), false);
+  await gate.submit(async () => { writes++; }, () => navigations++);
+  assert.equal(writes, 1);
+});
+
+test("a rejected editor write unlocks retry before the success handler can run", async () => {
+  const gate = createSubmission(() => true);
+  let result;
+  const onSuccess = v => { result = v; };
+  await assert.rejects(gate.submit(async () => { throw new Error("offline"); }, onSuccess), /offline/);
+  assert.equal(result, undefined);
+  assert.equal(gate.busy(), false);
+  await gate.submit(async () => "saved", onSuccess);
+  assert.equal(result, "saved");
 });

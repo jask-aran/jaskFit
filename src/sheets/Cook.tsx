@@ -5,7 +5,8 @@ import { state, putEvent, deleteEvent, saveCook } from "../store/store";
 import { uid, cookRemaining, oneItemMeal, ofGrams } from "../domain/calc";
 import { cookPer100, sumOf, rawG, fromCook, copy } from "../domain/entry";
 import { addItem } from "./mealDraft";
-import { back, close, open, E, unit, toU } from "../ctx";
+import { back, close, open, E, unit, toU, currentSheet } from "../ctx";
+import { createSubmission } from "../machines/submission";
 import { toast } from "../ui/kit";
 import { Items, Figures, BHead, Commit } from "./Builder";
 import { Switch } from "../ui/kit";
@@ -14,6 +15,7 @@ import type { Cook as CookT, Recipe } from "../domain/types";
 
 // A cook: raw ingredients in, weigh the pot, done. It lands in the fridge; save it as a recipe and/or eat some now.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
+  const { busy, submit } = createSubmission(currentSheet());
   const existing = () => state.events.find((e): e is CookT => e.kind === "cook" && e.id === p.cookId);
   onMount(() => {
     const c = existing(), r = state.recipes.find(x => x.id === p.recipeId);
@@ -26,32 +28,39 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const per = createMemo(() => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG ?? raw() }));
   const recipe = () => draft.recipeId ? state.recipes.find((r) => r.id === draft.recipeId) : undefined;
   const eaten = () => existing() ? existing()!.cookedG - cookRemaining(existing()!, state.events) : 0;
-  const canFinish = () => draft.name.trim() && draft.ingredients.some(i => i.amt > 0) &&
+  const canFinish = () => !busy() && draft.name.trim() && draft.ingredients.length > 0 &&
+    draft.ingredients.every(i => Number.isFinite(i.amt) && i.amt > 0) &&
     Number.isFinite(draft.cookedG) && (draft.cookedG ?? 0) > 0 &&
-    Number.isFinite(draft.eatNowG ?? 0) && (draft.eatNowG ?? 0) >= 0;
-  const finish = async () => {
+    Number.isFinite(draft.eatNowG ?? 0) && (draft.eatNowG ?? 0) >= 0 && (draft.eatNowG ?? 0) <= (draft.cookedG ?? 0);
+  const finish = () => {
     if (!canFinish()) return;
-    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), cookedG: draft.cookedG! };
+    const cook: CookT = { id: draft.id ?? uid(), kind: "cook", at: draft.at, name: draft.name.trim(), recipeId: draft.recipeId, ingredients: draft.ingredients.map(copy), cookedG: draft.cookedG! };
     let template: Recipe | undefined;
     if (draft.saveRecipe) {
       const id = draft.recipeId ?? uid();
       template = { ...recipe(), id, name: cook.name, ingredients: cook.ingredients.map(copy), yieldG: cook.cookedG };
       cook.recipeId = id;
     }
-    const item = draft.eatNowG && !existing() ? fromCook(cook, Math.min(draft.eatNowG, cook.cookedG)) : undefined;
-    await saveCook(item && !p.forMeal ? [cook, oneItemMeal(Date.now(), item)] : [cook], template);
-    if (item && p.forMeal) {
-      addItem(item);
-      back();
-      toast(item.amt < cook.cookedG ? `Added ${item.amt} g, ${cook.cookedG - item.amt} g to the fridge` : `Added ${cook.name}`);
+    const editing = !!existing();
+    const item = draft.eatNowG && !editing ? fromCook(cook, draft.eatNowG) : undefined;
+    const events = item && !p.forMeal ? [cook, oneItemMeal(Date.now(), item)] : [cook];
+    return submit(() => saveCook(events, template), () => {
+      if (p.forMeal) {
+        if (item) addItem(item);
+        back();
+        toast(!item ? `${cook.name} → fridge` : item.amt < cook.cookedG
+          ? `Added ${item.amt} g, ${cook.cookedG - item.amt} g to the fridge` : `Added ${cook.name}`);
+      } else {
+        close();
+        toast(editing ? "Cook updated" : item ? `Logged ${item.amt} g, rest to the fridge` : `${cook.name} → fridge`);
+      }
       resetDraft();
-      return;
-    }
-    if (p.forMeal) { back(); toast(`${cook.name} → fridge`); resetDraft(); return; }
-    close(); toast(existing() ? "Cook updated" : item ? `Logged ${item.amt} g, rest to the fridge` : `${cook.name} → fridge`);
-    resetDraft();
+    });
   };
-  const del = async () => { const c = existing(); if (!c) return; await deleteEvent(c); close(); toast(`Deleted ${c.name}`, () => putEvent(c)); };
+  const del = () => {
+    const c = existing();
+    if (c) return submit(() => deleteEvent(c), () => { close(); toast(`Deleted ${c.name}`, () => putEvent(c)); });
+  };
   const eatG = () => Math.min(draft.eatNowG ?? 0, draft.cookedG ?? 0);
   const restG = () => Math.max(0, (draft.cookedG ?? 0) - eatG());
   const close2 = () => { if (!existing()) resetDraft(); back(); };

@@ -217,3 +217,23 @@ test("a full backup can clear an optional setting, while a partial patch preserv
   await store.startStore();
   assert.equal(store.state.settings.bodyFat, undefined);
 });
+
+test("onboarding and initial weight commit together and retry without a fabricated reading", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  disk.fail = true;
+  await assert.rejects(store.completeOnboarding(81.5, at(0)), /QuotaExceededError/);
+  assert.equal(store.state.settings.onboarded, false);
+  assert.equal(store.state.events.length, 0);
+  disk.fail = false;
+  await Promise.all([store.completeOnboarding(81.5, at(0)), store.completeOnboarding(75, at(0))]);
+  assert.equal(disk.count, 1);
+  await store.startStore();
+  assert.equal(store.state.settings.onboarded, true);
+  assert.equal(store.state.events.length, 1);
+  assert.equal(store.state.events[0].kg, 81.5);
+  await localStore();
+  await store.completeOnboarding();
+  assert.equal(store.state.settings.onboarded, true);
+  assert.deepEqual(store.state.events, []);
+});

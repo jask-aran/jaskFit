@@ -4,8 +4,9 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { state, putEvents, saveSettings } from "../store/store";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goalOn, goalHistory, minimumBudget, daysBetween, addDays, parseKey, uid } from "../domain/calc";
-import { back, close, E, unit, today, toU, fromU } from "../ctx";
+import { back, close, E, unit, today, toU, fromU, currentSheet } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
+import { createSubmission } from "../machines/submission";
 import GoalChart from "../ui/GoalChart";
 import type { GoalPeriod, WeighIn } from "../domain/types";
 
@@ -15,6 +16,7 @@ export default function Goals() {
   // One screen, as the design board's New goal period (project/Goals.dc.html): the target, what that needs a day, then
   // the split of that budget into macros, and the goal history. Your current weight is set here too: starting the
   // goal records it as a weigh-in when you change it (or have none yet).
+  const { busy, submit } = createSubmission(currentSheet());
   const base = energyOn()(today());
   const hadKg = currentKg(state.events, today());
   const [kgNow, setKgNow] = createSignal<number | undefined>(hadKg !== undefined ? Math.round(hadKg * 10) / 10 : undefined);
@@ -43,7 +45,7 @@ export default function Goals() {
   const drag = (which: 0 | 1) => (e: PointerEvent) => { e.preventDefault(); const move = (ev: PointerEvent) => { const r = bar.getBoundingClientRect(); const x = Math.round(Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100))); setSplit((s) => which === 0 ? (() => { const p = Math.max(5, Math.min(x, s.p + s.c - 5)); return { p, c: s.p + s.c - p, f: s.f }; })() : (() => { const pc = Math.max(s.p + 5, Math.min(x, 95)); return { p: s.p, c: pc - s.p, f: 100 - pc }; })()); }; const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); }; addEventListener("pointermove", move); addEventListener("pointerup", up); };
   const valid = () => Number.isFinite(kcal()) && Math.round(kcal()) > 0 && m().kg > 0 &&
     (mode() !== "byDate" || (tk() > 0 && Number.isFinite(tk())));
-  const start = async () => {
+  const start = () => {
     if (!valid()) return;
     const at = Date.now(), from = today(), k = kgNow();
     const initial = {
@@ -57,9 +59,7 @@ export default function Goals() {
       const w: WeighIn = { id: existing?.id ?? uid(), kind: "weigh", at: existing?.at ?? at, kg: k, photos: existing?.photos ?? [] };
       entries.push(w);
     }
-    await putEvents([...entries, gp]);
-    close();
-    toast("New goal started");
+    return submit(() => putEvents([...entries, gp]), () => { close(); toast("New goal started"); });
   };
   const history = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= today())));
   const sign = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(2);
@@ -70,7 +70,7 @@ export default function Goals() {
   // that follow from it, all one size: what to eat a day, what you burn, and the date (pick it and the pace follows).
   return <Full title="New goal" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
-    foot={<Button variant="primary" size="lg" class="block" disabled={!valid()} onClick={start}>Start this goal</Button>}>
+    foot={<Button variant="primary" size="lg" class="block" disabled={busy() || !valid()} onClick={start}>Start this goal</Button>}>
     <div class="gl2-top">
       <Seg label="Goal" value={mode()} onChange={setMode} options={[{ v: "byDate", label: "Weight by date" }, { v: "byIntake", label: "Set my intake" }]} />
       <label class="gl2-now"><span class="lbl">Now</span><input class="mono" inputmode="decimal" type="number" step="0.1" aria-label="Current weight" placeholder={base.kg.toFixed(1)} value={kgNow() ?? ""} onInput={(e) => setKgNow(e.currentTarget.value === "" ? undefined : +e.currentTarget.value)} /><span class="mono">kg</span></label>
