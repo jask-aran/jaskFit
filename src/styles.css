@@ -764,3 +764,27 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dhero-w .mono { font-size: 13.5px; display: block; } .dhero-w .muted { font-size: 11px; }
 .dhero-mac { padding-top: 18px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.06); }
 .gl-now { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+
+/* The day list (screens/Day.tsx), as on the design board. */
+.dayscroll { padding: 0 20px calc(110px + var(--safe-b)); }
+.dl { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.dl:first-child { border-top: 0; }
+.dl-band { width: 76px; flex: none; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding-top: 4px; }
+.dl-band .mono { font-size: 13px; color: var(--muted); } .dl-band span:last-child { font-size: 13px; color: var(--faint); margin-top: 2px; }
+.dl-items { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dl-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; text-align: left; width: 100%; }
+.dl-row:active { opacity: .7; }
+.dl-ring { width: 18px; height: 18px; flex: none; } .dl-ring circle { fill: none; stroke-width: 3; } .dl-ring-bg { stroke: rgba(255,255,255,.08); }
+.dl-ring-sp { width: 18px; flex: none; }
+.dl-n { flex: 1; min-width: 0; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-q { color: var(--muted); }
+.dl-k { font-size: 14px; color: var(--muted); }
+.dl-empty { font-size: 14.5px; color: var(--faint); padding: 7px 0; }
+.dhero-mac .lbl { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em; margin-right: 6px; text-transform: uppercase; font-weight: 400; color: var(--muted); }
+.dhero-mac { border-bottom: 1px solid rgba(255,255,255,.07); margin: 0 20px; padding-left: 0; padding-right: 0; }
+/* The board's sizes for the weight pill; Today appears beside the zoom when you're on another day. */
+.dhero-w { padding: 6px 12px 6px 6px; gap: 8px; }
+.dhero-wi { width: 32px; height: 32px; }
+.dhero-w .mono { font-size: 13px; } .dhero-w .muted { font-size: 10.5px; display: block; }
+.today-btn { width: auto !important; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.hdr-title .lbl { font-family: var(--mono); letter-spacing: .12em; text-transform: uppercase; font-size: 10.5px; }

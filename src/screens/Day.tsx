@@ -6,7 +6,7 @@ import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { DateNav, Seg, MacroBars } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
-import { macrosOf, entryUnits, fmtQty } from "../domain/entry";
+import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 
 export function ZoomPill(p: { v: "day" | "week" | "month" }) {
   return <Seg label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
@@ -19,8 +19,17 @@ function MiniMacro(p: { m: Meal }) {
 const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 
-// MyFitnessPal's order: snacks last, though they're eaten between lunch and dinner.
-const DIARY = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
+const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
+const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
+
+// A food item's energy split as a ring: protein, carbs, fat, by the energy each gives.
+function MacroRing(p: { m: { p: number; c: number; f: number } }) {
+  const r = 7, C = 2 * Math.PI * r;
+  const segs = () => { const e = [p.m.p * 4, p.m.c * 4, p.m.f * 9], t = e[0] + e[1] + e[2] || 1; let at = 0;
+    return e.map((v, k) => { const len = (v / t) * C; const s = { len, at, col: ["var(--p)", "var(--c)", "var(--f)"][k] }; at += len; return s; }); };
+  return <svg class="dl-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r={r} class="dl-ring-bg" />
+    <For each={segs()}>{(s) => <circle cx="9" cy="9" r={r} stroke={s.col} stroke-dasharray={`${Math.max(0, s.len - 0.6)} ${C}`} stroke-dashoffset={-s.at} transform="rotate(-90 9 9)" />}</For></svg>;
+}
 
 export default function Day() {
   const dv = createMemo(() => dayView(state.events, date()));
@@ -49,6 +58,7 @@ export default function Day() {
     <div class="hdr">
       <DateNav title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} />
       <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
+        <Show when={!isToday()}><button class="round today-btn" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
         <ZoomPill v="day" />
       </div>
     </div>
@@ -64,21 +74,23 @@ export default function Day() {
       </div>
       <button class="dhero-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
         <span class="dhero-wi"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={15} color="var(--muted)" />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
-        <span><span class="mono">{kg() ? `${kg()!.toFixed(1)} kg` : "Weigh in"}</span><span class="muted">{kg() ? `trend ${tr() <= 0 ? "↓" : "↑"} ${Math.abs(tr()).toFixed(1)}` : "add first"}</span></span>
+        <span><span class="mono">{kg() ? `${kg()!.toFixed(1)} kg` : "Weigh in"}</span><Show when={kg()}><span class="muted">trend {tr() <= 0 ? "↓" : "↑"} {Math.abs(tr()).toFixed(1)}</span></Show></span>
       </button>
     </div>
     <div class="section dhero-mac"><MacroBars p={dv().total.p} c={dv().total.c} f={dv().total.f} tp={dv().target?.p} tc={dv().target?.c} tf={dv().target?.f} /></div>
-    {/* The diary: every meal sits in Breakfast, Lunch, Dinner or Snacks by its time; each food item is a line. */}
+    {/* The day, as the design board has it: a row per meal (its hours and name on the left), then each food item with
+        a ring of where its energy comes from, its name and its kcal. Meals sit in a row by their time. */}
     <div class="dayscroll">
-      <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <section class="dy">
-        <div class="dy-h"><b>{name === "Snack" ? "Snacks" : name}</b><span class="mono">{b().total ? E(b().total) : ""}</span></div>
-        <For each={b().items}>{(i) => i.kind === "meal"
-          ? <For each={i.m.items}>{(e) => <button class="dy-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
-              <span class="main"><span class="n">{e.name}</span><span class="sub">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></span>
-              <span class="mono k">{E(macrosOf(e).kcal)}</span></button>}</For>
-          : <button class="dy-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="main"><span class="n">{i.c.name}</span><span class="sub">{i.c.done ? `Cooked ${i.c.cookedG} g · fridge` : "Cooking"}</span></span></button>}</For>
-        <button class="dy-add" onClick={() => open({ name: "meal", at: atBand(name) })}>Add food</button>
-      </section>; }}</For>
+      <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
+        <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
+        <div class="dl-items">
+          <For each={b().items} fallback={<div class="dl-empty">Nothing yet</div>}>{(i) => i.kind === "meal"
+            ? <For each={i.m.items}>{(e) => <button class="dl-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
+                <MacroRing m={macrosOf(e)} /><span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
+                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span></button>}</For>
+            : <button class="dl-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-ring-sp" /><span class="dl-n">{i.c.name} → fridge</span><span class="mono dl-k">cook</span></button>}</For>
+        </div>
+      </div>; }}</For>
     </div>
   </div>;
 }
