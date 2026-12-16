@@ -12,14 +12,14 @@ import Scan from "./sheets/Scan";
 import Cook from "./sheets/Cook";
 import { EatCook, Reconcile, Weigh } from "./sheets/Small";
 import Meal from "./sheets/Meal";
+import PlusMenu from "./sheets/PlusMenu";
 import Goals from "./sheets/Goals";
 import Settings from "./sheets/Settings";
 import FoodEdit from "./sheets/FoodEdit";
-import AddFood from "./sheets/AddFood";
 import { Toast, Spinner } from "./ui/kit";
 import type { Sheet } from "./machines/app";
 
-const SHEETS: Record<Sheet["name"], (p: any) => any> = { recipe: Recipe, scan: Scan, meal: Meal, cook: Cook, eatCook: EatCook, reconcile: Reconcile, weigh: Weigh, goals: Goals, settings: Settings, food: FoodEdit, add: AddFood };
+const SHEETS: Record<Sheet["name"], (p: any) => any> = { recipe: Recipe, scan: Scan, meal: Meal, plus: PlusMenu, cook: Cook, eatCook: EatCook, reconcile: Reconcile, weigh: Weigh, goals: Goals, settings: Settings, food: FoodEdit };
 
 export default function App() {
   // First run: profile, then goal.

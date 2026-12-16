@@ -18,35 +18,50 @@ export default function Kitchen(props: { page: "fridge" | "recipes" }) {
   const foods = createMemo(() => [...state.foods].filter((f) => f.name.toLowerCase().includes(q().toLowerCase())).sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0)));
   const ateRest = async (cookId: string) => { const it = items().find((x) => x.cook.id === cookId)!; const m = oneItemMeal(logTime(), fromCook(it.cook, it.left)); await putEvent(m); toast(`Logged the rest · ${E(ofGrams(cookPer100(it.cook), it.left).kcal)} ${unit()}`, () => deleteEvent(m)); };
   const threw = async (cookId: string) => { const it = items().find((x) => x.cook.id === cookId)!; const d: Discard = { id: uid(), kind: "discard", at: Date.now(), cookId, g: it.left, reason: "threw" }; await putEvent(d); toast(`Threw out ${it.left} g`, () => deleteEvent(d)); };
-  const eaten = (cookId: string) => state.events.filter((e) => e.kind === "meal" && e.items.some((x) => x.src.kind === "cook" && x.src.id === cookId)).length;
-  const cooked = (rid: string) => state.events.filter((e) => e.kind === "cook" && e.recipeId === rid).length;
-  const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short" });
-  const ready = () => items().reduce((t, it) => t + ofGrams(cookPer100(it.cook), it.left).kcal, 0);
-  // Laid out to the design board's Kitchen screen (project/Kitchen.dc.html).
+  const [more, setMore] = createSignal<string | null>(null);
   return <div class="screen">
-    <div class="kt-top"><span /><b>{props.page === "fridge" ? "Fridge" : "Recipes"}</b><button class="kt-gear" aria-label="Settings" onClick={() => open({ name: "settings" })}><Gear size={17} /></button></div>
-    <Show when={props.page === "fridge"}>
-      <div class="bh" style={{ "justify-content": "flex-start" }}><b>In the fridge</b><span class="mono">{items().length} · {E(ready())} {unit()} ready</span></div>
-      <div class="kt-list">
-        <For each={items()} fallback={<div class="kt-empty">Nothing yet <span>· finish a cook and the leftovers land here</span></div>}>{(it) => { const per = cookPer100(it.cook); return <div class="kt-item">
-          <button class="kt-head" onClick={() => open({ name: "eatCook", cookId: it.cook.id })}><span>{it.cook.name}</span><span class="mono">{it.ageDays === 0 ? "made today" : `cooked ${day(it.cook.at)}`}</span></button>
-          <div class="kt-bar"><i style={{ width: `${Math.min(100, it.left / it.cook.cookedG * 100)}%` }} /></div>
-          <div class="kt-meta"><span class="mono">{it.left.toLocaleString()} / {it.cook.cookedG.toLocaleString()} g left · {(per.kcal / 100).toFixed(2)} {unit()}/g</span><span>{eaten(it.cook.id) ? `eaten ${eaten(it.cook.id)}×` : "untouched"}</span></div>
-          <Show when={it.ageDays >= 4}><div class="kt-warn"><span class="dot warn" />Day {it.ageDays + 1}. Ate it, or toss? <button onClick={() => ateRest(it.cook.id)}>Ate it</button> · <button onClick={() => threw(it.cook.id)}>Threw out</button></div></Show>
-          <div class="kt-acts"><button onClick={() => open({ name: "eatCook", cookId: it.cook.id })}>Eat some</button><button onClick={() => ateRest(it.cook.id)}>Ate the rest</button><button onClick={() => threw(it.cook.id)}>Threw out</button><button onClick={() => open({ name: "reconcile", cookId: it.cook.id })}>Weigh what's left</button></div>
-        </div>; }}</For>
-      </div>
-      <div class="bh" style={{ "padding-top": "16px" }}><b>My foods</b><button onClick={() => open({ name: "food", name0: q().trim() || undefined })}>+ New</button></div>
-      <div class="kt-list">
-        <div class="kt-search"><Search size={15} /><input placeholder="Search my foods" value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search my foods" /><button aria-label="Scan to add a food" onClick={() => open({ name: "scan", target: "library" })}><Camera size={16} /></button></div>
-        <For each={foods()}>{(f) => <button class="kt-row" onClick={() => open({ name: "food", foodId: f.id })}><span>{f.name}<Show when={f.brand}><span class="muted"> · {f.brand}</span></Show></span><span class="mono">{E(f.per.kcal)}/{perLabel(f.base)}</span></button>}</For>
+    <div class="hdr pg-hdr">
+      <b class="pg-t">{props.page === "fridge" ? "Fridge" : "Recipes"}</b>
+      <button class="round" aria-label="Settings" onClick={() => open({ name: "settings" })}><Gear size={16} /></button>
+    </div>
+    <Show when={props.page === "fridge"}><div class="section" style={{ "padding-top": "8px" }}><Seg label="Fridge" value={sub()} onChange={setSub} class="wide" options={[{ v: "fridge", label: `Leftovers${items().length ? ` · ${items().length}` : ""}` }, { v: "foods", label: `Foods${state.foods.length ? ` · ${state.foods.length}` : ""}` }]} /></div></Show>
+    <Show when={tab() === "fridge"}>
+      <div class="section">
+        <Show when={items().length} fallback={<div class="k-empty"><Refrigerator size={26} /><div>Nothing in the fridge</div><span>Finish a cook and the leftovers land here, weighed.</span><button class="btn sm" onClick={() => { resetDraft(); open({ name: "cook" }); }}><CookingPot size={15} /> Start a cook</button></div>}>
+          <div class="list fr-list"><For each={items()}>{(it) => { const per = cookPer100(it.cook); const left = () => ofGrams(per, it.left); const pct = () => it.left / it.cook.cookedG * 100; return <div class="fr-row" classList={{ open: more() === it.cook.id }}>
+            <button class="fr-main" aria-expanded={more() === it.cook.id} onClick={() => setMore(more() === it.cook.id ? null : it.cook.id)}>
+              <span class="main"><b>{it.cook.name}</b>
+                <span class="sub"><Show when={it.ageDays >= 4}><span class="dot warn" /> </Show>{it.ageDays === 0 ? "Today" : it.ageDays === 1 ? "Yesterday" : `${it.ageDays} days`} · {E(per.kcal)}/100 g</span>
+                <span class="fr-mac mono"><i class="p">P {Math.round(left().p)}</i><i class="c">C {Math.round(left().c)}</i><i class="f">F {Math.round(left().f)}</i></span></span>
+              <span class="fr-r"><span class="mono">{it.left}<small> / {it.cook.cookedG} g</small></span><span class="sub mono">{E(left().kcal)} {unit()}</span><span class="fr-bar"><i style={{ width: `${pct()}%` }} /></span></span>
+            </button>
+            <Show when={more() === it.cook.id}><div class="fr-acts">
+              <button class="btn sm primary" onClick={() => open({ name: "eatCook", cookId: it.cook.id })}>Eat some</button>
+              <button class="btn sm" onClick={() => ateRest(it.cook.id)}>Ate the rest</button>
+              <button class="btn sm" onClick={() => threw(it.cook.id)}>Threw out</button>
+              <button class="btn sm" onClick={() => open({ name: "reconcile", cookId: it.cook.id })}>Weigh it</button>
+              <button class="btn sm" onClick={() => open({ name: "cook", cookId: it.cook.id })}>Edit</button>
+            </div></Show>
+          </div>; }}</For></div>
+        </Show>
       </div>
     </Show>
-    <Show when={props.page === "recipes"}>
-      <div class="bh"><b>Recipes</b><button onClick={() => open({ name: "recipe" })}>+ New</button></div>
-      <div class="kt-list">
-        <For each={[...state.recipes].sort((a, b) => a.name.localeCompare(b.name))} fallback={<div class="kt-empty">Nothing yet</div>}>{(r) => <div class="kt-row" role="button" tabindex="0" onClick={() => open({ name: "recipe", recipeId: r.id })}>
-          <span>{r.name}</span><span class="kt-rr"><span class="mono">{cooked(r.id) ? `cooked ${cooked(r.id)}×` : `${r.ingredients.length} ingredients`}</span><button class="kt-cook" aria-label={`Cook ${r.name}`} onClick={(e) => { e.stopPropagation(); open({ name: "cook", recipeId: r.id }); }}>Cook</button></span></div>}</For>
+    <Show when={tab() === "recipes"}>
+      <div class="section"><div class="list">
+        <For each={[...state.recipes].sort((a, b) => a.name.localeCompare(b.name))}>{(r) => {
+          const per = () => cookPer100({ ingredients: r.ingredients, cookedG: r.yieldG });
+          return <div class="row tap" role="button" tabindex="0" onClick={() => open({ name: "recipe", recipeId: r.id })}><span class="main"><div>{r.name}</div><div class="sub">{r.ingredients.map((i) => i.name).slice(0, 3).join(", ")}{r.ingredients.length > 3 ? ` +${r.ingredients.length - 3}` : ""}</div></span><span class="val">{r.yieldG ? `${r.yieldG} g · ` : ""}{E(per().kcal)}/100 g</span><button class="btn sm" aria-label={`Cook ${r.name}`} onClick={(e) => { e.stopPropagation(); open({ name: "cook", recipeId: r.id }); }}><CookingPot size={14} /> Cook</button></div>; }}</For>
+        <button class="row tap" onClick={() => open({ name: "recipe" })}><Plus size={17} /><span class="main">New recipe</span></button>
+      </div></div>
+    </Show>
+    <Show when={tab() === "foods"}>
+      <div class="section">
+        <div class="pk-field" style={{ "margin-top": "-6px" }}><Search size={18} /><input placeholder="Search, or scan to add" value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search your foods" /><button class="pk-btn" aria-label="Scan to add a food" onClick={() => open({ name: "scan", target: "library" })}><Camera size={17} /></button></div>
+        <div class="list">
+          <For each={foods()}>{(f) => <button class="row tap" onClick={() => open({ name: "food", foodId: f.id })}>
+            <span class="main"><div>{f.name}</div><Show when={f.brand || f.units.length || f.source === "estimate"}><div class="sub">{[f.brand, f.units[0]?.label, f.source === "estimate" && "estimate"].filter(Boolean).join(" · ")}</div></Show></span><span class="val">{E(f.per.kcal)}/{perLabel(f.base)}</span></button>}</For>
+          <button class="row tap" onClick={() => open({ name: "food", name0: q().trim() || undefined })}><Plus size={17} /><span class="main">Add food<div class="sub">Per 100 g, 100 ml or per serving, with its units</div></span></button>
+        </div>
       </div>
     </Show>
   </div>;

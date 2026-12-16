@@ -7,6 +7,7 @@ import { addItem } from "./mealDraft";
 import { back, close, open, E, unit } from "../ctx";
 import { SwitchRow, toast } from "../ui/kit";
 import { BuilderPanel, Totals, Lines, SetRow, GramField } from "./Builder";
+import { Picker } from "./Picker";
 import { picking, setPicking } from "./pick";
 import { draft, setDraft, resetDraft } from "./draft";
 import type { Cook as CookT } from "../domain/types";
@@ -64,7 +65,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     <Lines items={draft.ingredients}
       onChange={(i, e) => setDraft("ingredients", i, e)}
       onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))}
-      after={<button class="pk-add" onClick={() => open({ name: "add", target: "cook" })}><Plus size={18} />Add ingredient</button>} />
+      after={<Show when={picking() === "cook"} fallback={<button class="pk-add" onClick={() => setPicking("cook")}><Plus size={18} />Add ingredient</button>}><Picker target="cook" canClose={draft.ingredients.length > 0} /></Show>} />
     <Show when={existing() && eaten() > 0}><div class="muted" style={{ "font-size": "13px", "margin-top": "10px" }}>{Math.round(eaten())} g already eaten or thrown out. Changes apply to what's left.</div></Show>
     <Show when={existing()}><button class="bld-del" onClick={del}><Trash2 size={15} /> Delete cook</button></Show>
   </BuilderPanel>;

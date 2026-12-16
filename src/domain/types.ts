@@ -10,9 +10,8 @@ export type Food = { id: string; name: string; brand?: string; barcode?: string;
 
 // Every amount of anything (in a meal, a cook, a recipe) is an Entry. It points back at where it came from and keeps
 // a snapshot of that source's macros, so editing a food later never rewrites history.
-// Recipes are a g-base source (macros per 100 g of what the recipe makes), with "whole recipe" as a unit.
 // Cooks are a g-base source (macros per 100 g of the cooked pot). Quick entries are estimates with no source.
-export type Source = { kind: "food"; id: string } | { kind: "recipe"; id: string } | { kind: "cook"; id: string } | { kind: "quick" };
+export type Source = { kind: "food"; id: string } | { kind: "cook"; id: string } | { kind: "quick" };
 export type Entry = { id: string; name: string; src: Source; base: Base; per: Macros; amt: number; unit?: string };
 
 // A recipe is a template with an expected yield. A cook is a time-tagged instance with the actual yield; the fridge
