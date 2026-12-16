@@ -19,12 +19,12 @@ async function check() {
   if (busy) return; busy = true;
   try {
     const m: Manifest = await (await fetch(`${UPDATE_URL}/version.json`, { cache: "no-store" })).json();
-    if (!m?.version || m.version === BUNDLE) return;
+    // Versions are UTC timestamps (YYYY.MM.DD-HHMMSS), so newer sorts later; never step back to an older one.
+    if (!m?.version || BUNDLE === "dev" || m.version <= BUNDLE) return;
     const list = (await CapacitorUpdater.list()).bundles;
     const have = list.find((b) => b.version === m.version && b.status === "success");
     const b = have ?? await CapacitorUpdater.download({ url: m.url.startsWith("http") ? m.url : `${UPDATE_URL}/${m.url}`, version: m.version });
-    // Applied on the next background too, so a restart never interrupts something half-typed.
-    await CapacitorUpdater.next({ id: b.id });
+    // Applied only when you tap Restart, so switching apps never reloads a half-made meal or cook.
     toast(m.notes ? `Update ready: ${m.notes}` : "Update ready", () => CapacitorUpdater.set({ id: b.id }), "Restart", 10000);
   } catch { /* offline or no manifest: try again next time */ }
   finally { busy = false; }

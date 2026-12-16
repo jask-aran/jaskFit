@@ -8,7 +8,7 @@ export default {
     return new Response(obj.body, { headers: {
       "access-control-allow-origin": "*",
       "content-type": key.endsWith(".json") ? "application/json" : "application/zip",
-      "cache-control": key === "version.json" ? "no-store" : "public, max-age=31536000, immutable",
+      "cache-control": key.endsWith("version.json") ? "no-store" : "public, max-age=31536000, immutable",
     } });
   },
 };

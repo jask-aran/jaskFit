@@ -60,7 +60,8 @@ export async function deleteEvent(e: Event) {
   await writeDay(k, dayEvents(k).filter((x) => x.id !== e.id));
 }
 async function putGoal(g: GoalPeriod) {
-  const list = ((rootDocs.get("goals")?.list as GoalPeriod[]) ?? []).filter((x) => x.id !== g.id).concat(g);
+  // One goal per start day: a new goal set on the same day replaces that day's.
+  const list = ((rootDocs.get("goals")?.list as GoalPeriod[]) ?? []).filter((x) => x.id !== g.id && x.from !== g.from).concat(g);
   rootDocs.set("goals", { list }); fromRoot(new Map(rootDocs));
   await backend.set("root", "goals", { list });
 }
@@ -69,15 +70,14 @@ export async function saveSettings(patch: Partial<Settings>) {
   rootDocs.set("settings", s);
   await backend.set("root", "settings", s);
 }
-// Saving a food also refreshes the recipes that use it: a recipe is a template, so it follows the food. Meals and
+// Saving a food also refreshes the recipes that use it (if its base is unchanged: 100 g can't become 100 servings): a recipe is a template, so it follows the food. Meals and
 // cooks keep the numbers they were logged with (what was eaten doesn't change when a label is corrected).
 export async function putFood(f: Food) {
   setState("foods", (l) => [...l.filter((x) => x.id !== f.id), f]); await backend.set("foods", f.id, f);
-  const uses = (e: Entry) => e.src.kind === "food" && e.src.id === f.id && (e.name !== f.name || e.base !== f.base || JSON.stringify(e.per) !== JSON.stringify(f.per));
+  const uses = (e: Entry) => e.src.kind === "food" && e.src.id === f.id && e.base === f.base && (e.name !== f.name || JSON.stringify(e.per) !== JSON.stringify(f.per));
   for (const r of state.recipes.filter((r) => r.ingredients.some(uses)))
     await putRecipe({ ...r, ingredients: r.ingredients.map((e) => uses(e) ? { ...e, name: f.name, base: f.base, per: { ...f.per } } : e) });
 }
 export async function deleteFood(id: string) { setState("foods", (l) => l.filter((x) => x.id !== id)); await backend.del("foods", id); }
 export async function putRecipe(r: Recipe) { setState("recipes", (l) => [...l.filter((x) => x.id !== r.id), r]); await backend.set("recipes", r.id, r); }
 export async function deleteRecipe(id: string) { setState("recipes", (l) => l.filter((x) => x.id !== id)); await backend.del("recipes", id); }
-export const backendName = () => backend?.name;

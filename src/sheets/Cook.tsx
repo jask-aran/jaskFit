@@ -5,11 +5,10 @@ import { state, putEvent, putRecipe, deleteEvent } from "../store/store";
 import { uid, cookRemaining, oneItemMeal, ofGrams } from "../domain/calc";
 import { cookPer100, sumOf, rawG, fromCook, copy } from "../domain/entry";
 import { addItem } from "./mealDraft";
-import { back, close, open, E, unit } from "../ctx";
+import { back, close, open, E, unit, toU } from "../ctx";
 import { toast } from "../ui/kit";
 import { Items, Figures, BHead, Commit } from "./Builder";
 import { Switch } from "../ui/kit";
-import { picking, setPicking } from "./pick";
 import { draft, setDraft, resetDraft } from "./draft";
 import type { Cook as CookT } from "../domain/types";
 
@@ -20,7 +19,6 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     const c = existing();
     if (c) resetDraft({ id: c.id, at: c.at, name: c.name, recipeId: c.recipeId, ingredients: c.ingredients.map(copy), cookedG: c.cookedG, saveRecipe: false });
     else if (p.recipeId) { const r = state.recipes.find((x) => x.id === p.recipeId); if (r) resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); }
-    setPicking(draft.ingredients.length ? null : "cook");
   });
   const raw = createMemo(() => rawG(draft.ingredients));
   const tot = createMemo(() => sumOf(draft.ingredients));
@@ -33,7 +31,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     if (draft.saveRecipe) {
       // Saving (or updating) the recipe stores what was actually cooked this time.
       const rid = draft.recipeId ?? uid();
-      await putRecipe({ id: rid, name: cook.name, ingredients: cook.ingredients.map(copy), yieldG: cook.cookedG });
+      await putRecipe({ ...state.recipes.find((r) => r.id === rid), id: rid, name: cook.name, ingredients: cook.ingredients.map(copy), yieldG: cook.cookedG });
       cook.recipeId = rid;
     }
     await putEvent(cook);
@@ -49,7 +47,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const del = async () => { const c = existing(); if (!c) return; await deleteEvent(c); close(); toast(`Deleted ${c.name}`, () => putEvent(c)); };
   const eatG = () => Math.min(draft.eatNowG ?? 0, draft.cookedG ?? 0);
   const restG = () => Math.max(0, (draft.cookedG ?? 0) - eatG());
-  const close2 = () => { if (!existing()) resetDraft(); setPicking(null); back(); };
+  const close2 = () => { if (!existing()) resetDraft(); back(); };
   const sub = () => [`fridge ${restG().toLocaleString()} g`, draft.saveRecipe && !existing() ? (recipe() ? "recipe updated" : "recipe saved") : "", eatG() ? `${p.forMeal ? "meal" : "logged"} ${E(ofGrams(per(), eatG()).kcal)}` : ""].filter(Boolean).join(" · ");
   const verb = () => existing() ? "Save cook" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh the pot when it's done" : p.forMeal && eatG() ? `Add ${eatG()} g to the meal` : "Finish cook";
   return <div class="full bld" role="dialog" aria-label={existing() ? "Cook" : "New cook"}>
@@ -59,14 +57,14 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     <div class="bld-scroll">
       <Show when={!existing() && !recipe() && !draft.ingredients.length && state.recipes.length}>
         <div class="lbl it-head"><span>Cook again</span></div>
-        <div class="list" style={{ padding: "0 20px" }}><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: draft.eatNowG, saveRecipe: false }); setPicking(null); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG.toLocaleString()} g` : ""}`} />}</For></div>
+        <div class="list" style={{ padding: "0 20px" }}><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: draft.eatNowG, saveRecipe: false }); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG.toLocaleString()} g` : ""}`} />}</For></div>
       </Show>
       <Items head="Ingredients · as weighed" items={draft.ingredients} add={() => open({ name: "add", target: "cook" })} addLabel="Add ingredient"
         onChange={(i, e) => setDraft("ingredients", i, e)} onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))} />
       <Show when={draft.ingredients.length}><div class="pot">
         <div class="pot-top"><div><div class="lbl">Weigh the pot (cooked)</div><small>{Math.round(raw()).toLocaleString()} g went in raw</small></div>
           <label class="mono pot-g"><input inputmode="decimal" aria-label="Cooked weight" value={draft.cookedG ?? ""} placeholder={String(recipe()?.yieldG ?? (Math.round(raw()) || ""))} onInput={(e) => setDraft("cookedG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label></div>
-        <Figures items={[{ v: E(tot().kcal).replace(/ .*/, ""), l: unit() }, { v: (per().kcal / 100).toFixed(2), l: `${unit()}/g` }, { v: (per().p / 100).toFixed(2), l: "P/g", c: "var(--p)" }, { v: `${Math.round(tot().p)}`, l: "P g", c: "var(--p)" }]} />
+        <Figures items={[{ v: E(tot().kcal).replace(/ .*/, ""), l: unit() }, { v: (toU(per().kcal) / 100).toFixed(2), l: `${unit()}/g` }, { v: (per().p / 100).toFixed(2), l: "P/g", c: "var(--p)" }, { v: `${Math.round(tot().p)}`, l: "P g", c: "var(--p)" }]} />
       </div></Show>
       <Show when={existing() && eaten() > 0}><div class="note" style={{ margin: "12px 20px 0" }}>{Math.round(eaten())} g already eaten or thrown out. Changes apply to what's left.</div></Show>
     </div>

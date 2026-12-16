@@ -25,8 +25,8 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
   const log = async () => { const c = cook()!; const item = fromCook(c, g()!);
     if (p.target === "meal") { addItem(item); back(); return; }
-    const m = oneItemMeal(logTime(), item); await putEvent(m); close(); toast(`Logged ${item.amt} g ${c.name}`, () => deleteEvent(m)); };
-  return <Sheet label="Eat from fridge" onClose={close} foot={<Commit onClick={log} disabled={!g()} label={p.target === "meal" ? "Add to meal" : "Log it"} sub={g() ? `${g()} g · ${E(ofGrams(per(), g()!).kcal)} · ${Math.max(0, left() - g()!)} g stays` : undefined} />}><Show when={cook()}>
+    const m = oneItemMeal(Date.now(), item); await putEvent(m); close(); toast(`Logged ${item.amt} g ${c.name}`, () => deleteEvent(m)); };
+  return <Sheet label="Eat from fridge" onClose={close} foot={<Commit onClick={log} disabled={!g() || g()! <= 0 || g()! > left()} label={p.target === "meal" ? "Add to meal" : "Log it"} sub={g() ? `${g()} g · ${E(ofGrams(per(), g()!).kcal)} · ${Math.max(0, left() - g()!)} g stays` : undefined} />}><Show when={cook()}>
     <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · {left()} g left</div>
     <div class="chips"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: Math.round(left() * k) }))}>{(o) => <button class="chip" aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l} · {o.g} g</button>}</For></div>
     <div style={{ display: "flex", gap: "12px", "align-items": "center", "margin-top": "14px" }}>
@@ -49,7 +49,7 @@ export function Reconcile(p: { cookId: string }) {
   const [day, setDay] = createSignal(dateKey(Date.now()));
   const dayName = (k: string) => k === dateKey(Date.now()) ? "Today" : k === addDays(dateKey(Date.now()), -1) ? "Yesterday" : parseKey(k).toLocaleDateString("en-AU", { weekday: "short" });
   const ateG = () => where() === "ate" ? gone() : where() === "threw" ? 0 : Math.min(gone(), ate() ?? 0);
-  const at = () => day() === dateKey(Date.now()) ? logTime() : parseKey(day()).getTime() + 12.5 * 36e5;
+  const at = () => day() === dateKey(Date.now()) ? Date.now() : parseKey(day()).getTime() + 12.5 * 36e5;
   const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
   const apply = async () => {
     const c = cook()!; const made: (Meal | Discard)[] = []; const a = ateG(), t = gone() - a;

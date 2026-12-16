@@ -2,7 +2,7 @@ import { Row } from "@/components/ui/row";
 import { For, Show, createMemo } from "solid-js";
 import { state } from "../store/store";
 import { maintenance, gramsFromSplit, PRESETS, mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
-import { date, send, E, unit, mealKcal, today, open } from "../ctx";
+import { date, send, E, unit, mealKcal, today, open, toU } from "../ctx";
 import { PeriodNav } from "./Day";
 import { Page } from "../ui/kit";
 
@@ -61,7 +61,7 @@ export function Month() {
         <For each={cells()}>{(d) => { const dd = parseKey(d.date); const inM = dd.getMonth() === month(); const isT = d.date === today(); const isSel = d.date === date(); const over = d.target && d.total.kcal > d.target.kcal; const w = d.target ? Math.min(1, d.total.kcal / d.target.kcal) * 34 : Math.min(1, d.total.kcal / 2500) * 34; const tot = d.total.p * 4 + d.total.c * 4 + d.total.f * 9 || 1;
           return <button class="mo-cell" onClick={() => send({ type: "DATE", date: d.date })} style={{ position: "relative", "border-bottom": "1px solid var(--border)", "padding-top": "4px", background: isSel && !isT ? "var(--tint)" : "none", "border-radius": isSel ? "8px" : "0" }} aria-label={dd.toDateString()}>
             <div style={{ display: "flex", "justify-content": "center" }}><span style={{ width: "22px", height: "22px", "border-radius": "999px", display: "grid", "place-items": "center", "font-size": "12.5px", background: isT ? "var(--fg)" : "none", color: isT ? "#16171a" : !inM || d.date > today() ? "var(--faint)" : "var(--fg)", "font-weight": isT ? 600 : 400 }}>{dd.getDate()}</span></div>
-            <Show when={d.meals.length}><div class="mono mo-k" data-over={over ? "" : undefined}>{(d.total.kcal / 1000).toFixed(1)}k</div>
+            <Show when={d.meals.length}><div class="mono mo-k" data-over={over ? "" : undefined}>{(toU(d.total.kcal) / 1000).toFixed(1)}k</div>
               <div class="mo-bar"><i style={{ width: `${w * d.total.p * 4 / tot}px`, background: "var(--p)" }} /><i style={{ width: `${w * d.total.c * 4 / tot}px`, background: "var(--c)" }} /><i style={{ width: `${w * d.total.f * 9 / tot}px`, background: "var(--f)" }} /></div></Show>
             <Show when={photoDays().has(d.date)}><span style={{ position: "absolute", top: "6px", right: "6px", width: "4px", height: "4px", "border-radius": "999px", background: "var(--muted)" }} /></Show>
           </button>; }}</For>

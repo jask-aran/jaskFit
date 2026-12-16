@@ -2,7 +2,7 @@ import { createActor } from "xstate";
 import { createSignal } from "solid-js";
 import { appMachine, type AppEvent, type Sheet } from "./machines/app";
 import { state } from "./store/store";
-import { dateKey, fmtE, mealTotal } from "./domain/calc";
+import { dateKey, fmtE, mealTotal, KJ } from "./domain/calc";
 import type { Meal } from "./domain/types";
 
 export const app = createActor(appMachine).start();
@@ -21,9 +21,18 @@ export const back = () => send({ type: "BACK" });
 export const close = () => send({ type: "CLOSE" });
 // Return to the open meal or cook editor, however many pickers sit on top of it.
 export const backToEditor = () => { while (sheets().length && !["meal", "cook", "recipe"].includes(sheets()[sheets().length - 1].name)) back(); };
-export const today = () => dateKey(Date.now());
+// Today, kept current: checked every minute and when the app comes back. If you were looking at today when the date
+// rolls over, you move with it.
+const [todayKey, setToday] = createSignal(dateKey(Date.now()));
+const tick = () => { const t = dateKey(Date.now()), was = todayKey(); if (t === was) return; setToday(t); if (date() === was) send({ type: "DATE", date: t }); };
+setInterval(tick, 60_000); document.addEventListener("visibilitychange", tick);
+export const today = todayKey;
 export const E = (kcal: number) => fmtE(kcal, state.settings.unit);
 export const unit = () => state.settings.unit;
+// Energy in the display unit, as a number (for inputs, ticks and per-gram figures); fromU reads one back to kcal.
+// Everything stored is kcal; only these and E() know about kJ.
+export const toU = (kcal: number) => state.settings.unit === "kJ" ? kcal * KJ : kcal;
+export const fromU = (v: number) => state.settings.unit === "kJ" ? v / KJ : v;
 export const mealKcal = (m: Meal) => mealTotal(m).kcal;
 // Time to log at: now if viewing today, else the viewed day at the current clock time.
 export const logTime = () => { const now = new Date(); if (date() === dateKey(now)) return now.getTime(); const d = new Date(date() + "T12:00"); d.setHours(now.getHours(), now.getMinutes()); return d.getTime(); };

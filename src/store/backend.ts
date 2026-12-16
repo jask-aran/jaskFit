@@ -45,11 +45,12 @@ export function localBackend(): Backend {
   let mem = read(); for (const k of ["root", "foods", "recipes"]) mem[k] ??= {};
   let listeners: Parameters<Backend["start"]>[0] | undefined;
   const emit = () => { if (!listeners) return; for (const k of ["root", "foods", "recipes"] as const) listeners[k](new Map(Object.entries(mem[k]))); };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} };
+  // A failed save (storage full) throws, so the caller's toast or the global handler says so instead of pretending.
+  const save = () => localStorage.setItem(KEY, JSON.stringify(mem));
   return {
     name: "local",
     start(on) { listeners = on; emit(); },
-    async set(k, id, data) { mem[k][id] = structuredClone(data); save(); emit(); },
+    async set(k, id, data) { mem[k][id] = JSON.parse(JSON.stringify(data)); save(); emit(); },
     async del(k, id) { delete mem[k][id]; save(); emit(); },
   };
 }

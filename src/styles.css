@@ -664,3 +664,5 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ts-ref { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .ts-bar { fill: rgba(255,255,255,.3); }
 .ts-goal { stroke: var(--live); stroke-width: 1; stroke-dasharray: 2 4; opacity: .7; }
+/* Toasts sit above full-screen processes (z 31) and wrap inside the screen. */
+.toast { z-index: 60; max-width: calc(100% - 32px); width: max-content; text-align: center; }

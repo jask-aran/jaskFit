@@ -10,12 +10,6 @@ export function Seg<T extends string>(p: { value: T; options: { v: T; label: str
 export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <CSwitch label={p.label} checked={p.checked} onChange={p.onChange} />;
 }
-export function SwitchRow(p: { checked: boolean; onChange: (v: boolean) => void; title: string; sub?: string }) {
-  return <Row element="label" label={p.title} detail={p.sub} end={<Switch checked={p.checked} onChange={p.onChange} label={p.title} />} />;
-}
-export function Field(p: { label: string; children: JSX.Element; hint?: string }) {
-  return <CField label={p.label}>{p.children}<Show when={p.hint}><span class="sub muted" style={{ "font-size": "12.5px" }}>{p.hint}</span></Show></CField>;
-}
 export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; unit?: string; step?: number; placeholder?: string; label?: string; autofocus?: boolean }) {
   return <div class="input-unit"><Input class="mono" inputmode="decimal" type="number" step={p.step ?? "any"} aria-label={p.label} placeholder={p.placeholder} autofocus={p.autofocus}
     value={p.value ?? ""} onInput={(e) => { const v = e.currentTarget.value; p.onInput(v === "" ? undefined : Number(v)); }} /><Show when={p.unit}><span>{p.unit}</span></Show></div>;

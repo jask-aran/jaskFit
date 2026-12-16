@@ -67,11 +67,11 @@ export const currentKg = (events: Event[]) => { const tr = trend(weighIns(events
 // formula to your own number gradually. A measurement far from the formula (a half-logged week) is held to 60–150%.
 export const WINDOW = 28, FULL = 21;
 export const expenditure = (events: Event[], s: Settings, today: string) => {
-  const kg = currentKg(events) ?? 75; const formula = formulaTdee(s, kg);
+  const upTo = weighIns(events).filter((w) => dateKey(w.at) <= today); const all = trend(upTo);
+  const kg = all.length ? all[all.length - 1].trend : 75; const formula = formulaTdee(s, kg);
   const from = addDays(today, -WINDOW); const days = new Map<string, number>();
   for (const e of events) if (e.kind === "meal") { const k = dateKey(e.at); if (k >= from && k < today) days.set(k, (days.get(k) ?? 0) + mealTotal(e).kcal); }
-  const end = parseKey(today).getTime();
-  const tr = trend(weighIns(events)).filter((x) => dateKey(x.at) >= from && x.at < end + 864e5);
+  const tr = all.filter((x) => dateKey(x.at) >= from);
   const spanDays = tr.length > 1 ? (tr[tr.length - 1].at - tr[0].at) / 864e5 : 0;
   let measured: number | undefined;
   if (days.size && tr.length > 1 && spanDays >= 3) {
@@ -118,7 +118,6 @@ export const rangeView = (events: Event[], from: string, days: number) => Array.
 export const fmtE = (kcal: number, unit: "kcal" | "kJ") => Math.round(unit === "kJ" ? kcal * KJ : kcal).toLocaleString("en-AU");
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-export const itemTotal = (it: Entry) => macrosOf(it);
 export const mealTotal = (m: Pick<Meal, "items">) => sumOf(m.items);
 export const mealTitle = (m: Meal) => m.items.length === 1 ? m.items[0].name : bandOf(m.at).name;
 export const oneItemMeal = (at: number, it: Entry): Meal => ({ id: uid(), kind: "meal", at, items: [it] });

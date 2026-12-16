@@ -4,7 +4,7 @@ import { resetDraft } from "../sheets/draft";
 import { state, putEvent, deleteEvent } from "../store/store";
 import { fridge, cookPer100, ofGrams, oneItemMeal, byRecent } from "../domain/calc";
 import { fromCook, perLabel } from "../domain/entry";
-import { send, open, E, unit, logTime } from "../ctx";
+import { send, open, E, unit, toU } from "../ctx";
 import { Seg, toast, Page } from "../ui/kit";
 import { uid } from "../domain/calc";
 import type { Discard } from "../domain/types";
@@ -16,7 +16,7 @@ export default function Kitchen(props: { page: "fridge" | "recipes" }) {
   const items = createMemo(() => fridge(state.events));
   const [q, setQ] = createSignal("");
   const foods = createMemo(() => [...state.foods].filter((f) => f.name.toLowerCase().includes(q().toLowerCase())).sort(byRecent(state.events)));
-  const ateRest = async (cookId: string) => { const it = items().find((x) => x.cook.id === cookId)!; const m = oneItemMeal(logTime(), fromCook(it.cook, it.left)); await putEvent(m); toast(`Logged the rest · ${E(ofGrams(cookPer100(it.cook), it.left).kcal)} ${unit()}`, () => deleteEvent(m)); };
+  const ateRest = async (cookId: string) => { const it = items().find((x) => x.cook.id === cookId)!; const m = oneItemMeal(Date.now(), fromCook(it.cook, it.left)); await putEvent(m); toast(`Logged the rest · ${E(ofGrams(cookPer100(it.cook), it.left).kcal)} ${unit()}`, () => deleteEvent(m)); };
   const threw = async (cookId: string) => { const it = items().find((x) => x.cook.id === cookId)!; const d: Discard = { id: uid(), kind: "discard", at: Date.now(), cookId, g: it.left }; await putEvent(d); toast(`Threw out ${it.left} g`, () => deleteEvent(d)); };
   const eaten = (cookId: string) => state.events.filter((e) => e.kind === "meal" && e.items.some((x) => x.src.kind === "cook" && x.src.id === cookId)).length;
   const cooked = (rid: string) => state.events.filter((e) => e.kind === "cook" && e.recipeId === rid).length;
@@ -30,7 +30,7 @@ export default function Kitchen(props: { page: "fridge" | "recipes" }) {
         <For each={items()} fallback={<div class="kt-empty">Nothing yet <span>· finish a cook and the leftovers land here</span></div>}>{(it) => { const per = cookPer100(it.cook); return <div class="kt-item">
           <button class="kt-head" onClick={() => open({ name: "eatCook", cookId: it.cook.id })}><span>{it.cook.name}</span><span class="mono">{it.ageDays === 0 ? "made today" : `cooked ${day(it.cook.at)}`}</span></button>
           <div class="kt-bar"><i style={{ width: `${Math.min(100, it.left / it.cook.cookedG * 100)}%` }} /></div>
-          <div class="kt-meta"><span class="mono">{it.left.toLocaleString()} / {it.cook.cookedG.toLocaleString()} g left · {(per.kcal / 100).toFixed(2)} {unit()}/g</span><span>{eaten(it.cook.id) ? `eaten ${eaten(it.cook.id)}×` : "untouched"}</span></div>
+          <div class="kt-meta"><span class="mono">{it.left.toLocaleString()} / {it.cook.cookedG.toLocaleString()} g left · {(toU(per.kcal) / 100).toFixed(2)} {unit()}/g</span><span>{eaten(it.cook.id) ? `eaten ${eaten(it.cook.id)}×` : "untouched"}</span></div>
           <Show when={it.ageDays >= 4}><div class="kt-warn"><span class="dot warn" />Day {it.ageDays + 1}. Ate it, or toss? <button onClick={() => ateRest(it.cook.id)}>Ate it</button> · <button onClick={() => threw(it.cook.id)}>Threw out</button></div></Show>
           <div class="kt-acts"><button onClick={() => open({ name: "eatCook", cookId: it.cook.id })}>Eat some</button><button onClick={() => ateRest(it.cook.id)}>Ate the rest</button><button onClick={() => threw(it.cook.id)}>Threw out</button><button onClick={() => open({ name: "reconcile", cookId: it.cook.id })}>Weigh what's left</button></div>
         </div>; }}</For>

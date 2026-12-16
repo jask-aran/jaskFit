@@ -7,4 +7,3 @@ export async function savePhoto(b: Blob): Promise<string> {
   const r = await a.upload(b); return r.id as string;
 }
 export const photoUrl = (id: string) => id.startsWith("blob:") ? id : `/_blob/${id}`;
-export const photosAvailable = async () => !!(await assets());

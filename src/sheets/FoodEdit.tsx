@@ -1,6 +1,6 @@
 import { Button, Input } from "@/components/ui/controls";
 import { Commit } from "./Builder";
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, Index } from "solid-js";
 import { Trash2, Plus } from "lucide-solid";
 import { state, putFood, deleteFood } from "../store/store";
 import { uid, KJ } from "../domain/calc";
@@ -46,10 +46,10 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
       <label class="fe-row"><span>Barcode</span><input class="mono" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></label>
     </div>
     <div class="lbl" style={{ "margin-top": "24px" }}>Units</div><div class="faint" style={{ "font-size": "12.5px", "margin-top": "2px" }}>{base() === "serving" ? "A pack or box: how many servings it holds" : `A serving, a slice, a pack: how many ${base()} each is`}</div>
-    <For each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "8px", "margin-top": "8px" }}>
-      <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "serving"} value={s.label} onInput={(e) => setServs((l) => l.map((x, j) => j === i() ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
-      <div style={{ width: "110px" }}><NumInput label="Unit amount" value={s.amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i() ? { ...x, amt: v ?? 0 } : x))} /></div>
-      <button class="icon-btn" style={{ width: "40px" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i()))}><Trash2 size={16} /></button></div>}</For>
+    <Index each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "8px", "margin-top": "8px" }}>
+      <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "serving"} value={s().label} onInput={(e) => setServs((l) => l.map((x, j) => j === i ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
+      <div style={{ width: "110px" }}><NumInput label="Unit amount" value={s().amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i ? { ...x, amt: v ?? 0 } : x))} /></div>
+      <button class="icon-btn" style={{ width: "40px" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>}</Index>
     <Button variant="secondary" size="sm" style={{ "margin-top": "10px" }} onClick={() => setServs((l) => [...l, { label: l.length ? "pack" : "serving", amt: 0 }])}><Plus size={15} /> Unit</Button>
   </Full>;
 }

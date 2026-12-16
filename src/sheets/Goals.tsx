@@ -3,28 +3,13 @@ import { Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { state, putEvent, saveSettings } from "../store/store";
 import { maintenance, formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goals, goalTo, daysBetween, parseKey, uid, KJ, trend, weighIns, dateKey } from "../domain/calc";
-import { back, close, E, unit, today } from "../ctx";
+import { back, close, E, unit, today, toU, fromU } from "../ctx";
 import { Full, NumInput, Seg, toast } from "../ui/kit";
 import type { GoalPeriod, WeighIn } from "../domain/types";
 
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const fmtS = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) + " ’" + k.slice(2, 4);
-const STEP = 8; // px per 0.1 kg on the ruler
 
-function Ruler(p: { value: number; min: number; max: number; onChange: (v: number) => void }) {
-  let el!: HTMLDivElement;
-  const n = Math.round((p.max - p.min) * 10);
-  onMount(() => { el.scrollLeft = Math.round((p.value - p.min) * 10) * STEP; });
-  const onScroll = () => { const v = Math.round((p.min + Math.round(el.scrollLeft / STEP) / 10) * 10) / 10; if (v !== p.value) p.onChange(v); };
-  return <div class="ruler-wrap">
-    <div class="ruler" ref={el} onScroll={onScroll} role="slider" aria-label="Target weight" aria-valuenow={p.value} tabindex="0"
-      onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); el.scrollLeft += (e.key === "ArrowLeft" ? -1 : 1) * STEP; } }}>
-      <For each={Array.from({ length: n + 1 }, (_, i) => i)}>{(i) => <span class="tk" data-major={i % 10 === 0 ? "" : undefined} data-half={i % 5 === 0 && i % 10 ? "" : undefined}>
-        <Show when={i % 10 === 0}><b>{Math.round(p.min + i / 10)}</b></Show></span>}</For>
-    </div>
-    <i class="ruler-needle" />
-  </div>;
-}
 
 export default function Goals() {
   // One screen, as the design board's New goal period (project/Goals.dc.html): the target, what that needs a day, then
@@ -47,7 +32,7 @@ export default function Goals() {
   const [split, setSplit] = createSignal<{ p: number; c: number; f: number }>(cur()?.split ?? { ...PRESETS.Protein });
   const tk = () => targetKg() ?? m().kg;
   const holding = () => Math.abs(tk() - m().kg) < 0.2;
-  const kcal = createMemo(() => mode() === "byDate" ? (holding() ? m().kcal : kcalForDate(m().kcal, m().kg, tk(), daysBetween(today(), targetDate()))) : (intake() ? (unit() === "kJ" ? intake()! / KJ : intake()!) : m().kcal));
+  const kcal = createMemo(() => mode() === "byDate" ? (holding() ? m().kcal : kcalForDate(m().kcal, m().kg, tk(), daysBetween(today(), targetDate()))) : (intake() ?? m().kcal));
   const pace = () => paceFor(m().kcal, kcal());
   const g = () => gramsFromSplit(kcal(), split());
   const minKcal = () => state.settings.sex === "f" ? 1200 : 1500;
@@ -97,12 +82,12 @@ export default function Goals() {
   };
   return <Full title="New goal period" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
-    foot={<Button variant="primary" size="lg" class="block" onClick={start}>Start this goal</Button>}>
+    foot={<Button variant="primary" size="lg" class="block" disabled={!(kcal() > 0)} onClick={start}>Start this goal</Button>}>
     <div class="lbl gl2-from">from {fmtS(today()).replace(/ ’.*/, "")}<Show when={prev()}> · previous goal closes {parseKey(dateKey(parseKey(today()).getTime() - 864e5)).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</Show></div>
     <div class="seg gl2-seg"><button aria-pressed={mode() === "byDate"} onClick={() => setMode("byDate")}>Weight by date</button><button aria-pressed={mode() === "byIntake"} onClick={() => setMode("byIntake")}>Set my intake</button></div>
     <div class="gl2-in">
       <div><div class="lbl">Weight now</div><NumInput label="Current weight" value={kgNow()} unit="kg" step={0.1} placeholder={base.kg.toFixed(1)} onInput={setKgNow} /></div>
-      <Show when={mode() === "byDate"} fallback={<div><div class="lbl">Daily intake</div><NumInput label="Daily intake" value={intake()} unit={unit()} placeholder={E(m().kcal).replace(/,/g, "").replace(/ .*/, "")} onInput={setIntake} /></div>}>
+      <Show when={mode() === "byDate"} fallback={<div><div class="lbl">Daily intake</div><NumInput label="Daily intake" value={intake() === undefined ? undefined : Math.round(toU(intake()!))} unit={unit()} placeholder={E(m().kcal).replace(/,/g, "").replace(/ .*/, "")} onInput={(v) => setIntake(v === undefined ? undefined : fromU(v))} /></div>}>
         <div><div class="lbl">Target weight</div><NumInput label="Target weight" value={targetKg()} unit="kg" step={0.1} onInput={setTargetKg} /></div>
       </Show>
     </div>

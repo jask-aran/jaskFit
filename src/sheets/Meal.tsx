@@ -5,7 +5,6 @@ import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey } from "../d
 import { copy, macrosOf, recipeYield } from "../domain/entry";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { toast } from "../ui/kit";
-import { picking, setPicking } from "./pick";
 import { meal, setMeal, resetMeal } from "./mealDraft";
 import { Items, Figures, BHead, Commit } from "./Builder";
 import { Row } from "@/components/ui/row";
@@ -23,10 +22,7 @@ const atHour = (t: number, h: number) => { const d = new Date(t); d.setHours(Mat
 // Add meal (spec N1): no name. A meal type and a time, what it adds up to and what's left today, a numbered list, and a frosted action bar.
 export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }) {
   const existing = () => p.mealId ? state.events.find((e) => e.id === p.mealId) as MealT | undefined : undefined;
-  const [only, setOnly] = createSignal<"fridge" | "recipes" | undefined>();
-  const [menu, setMenu] = createSignal(false);
-  onMount(() => { const m = existing(); if (m) resetMeal({ id: m.id, at: m.at, when: "time", items: m.items.map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }); else if (!p.keep) resetMeal({ at: p.at ?? logTime(), when: p.at ? "time" : "Now" }); setPicking(null); });
-  onCleanup(() => setPicking(null));
+  onMount(() => { const m = existing(); if (m) resetMeal({ id: m.id, at: m.at, when: "time", items: m.items.map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }); else if (!p.keep) resetMeal({ at: p.at ?? logTime(), when: p.at ? "time" : "Now" }); });
   const tot = createMemo(() => mealTotal(meal));
   // What's left today once this meal is in: the day's other meals plus this one, against the day's target.
   const day = createMemo(() => dayView(state.events.filter((e) => e.id !== meal.id), dateKey(meal.at)));
@@ -35,7 +31,6 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
   const recent = createMemo(() => { const seen = new Set<string>(); return (state.events.filter((e) => e.kind === "meal") as MealT[]).sort((a, b) => b.at - a.at)
     .filter((m) => { const k = m.items.map((i) => i.name).join("|"); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4); });
   const addFrom = (m: MealT) => setMeal("items", (l) => [...l, ...m.items.map(copy)]);
-  const pick = (o?: "fridge" | "recipes") => { setMenu(false); setOnly(o); setPicking("meal"); };
   const save = async () => {
     const m: MealT = { id: meal.id ?? uid(), kind: "meal", at: meal.at, items: meal.items.filter((i) => i.amt > 0).map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) };
     if (!m.items.length) { if (existing()) { await deleteEvent(existing()!); close(); } return; }
@@ -43,8 +38,8 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
   };
   const del = async () => { const m = existing()!; await deleteEvent(m); close(); toast("Meal deleted", () => putEvent(m)); };
   // A logged meal can be had again today (a copy, now) or kept as a recipe to name and reuse.
-  const again = async () => { const m = existing()!; const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: m.items.map(copy) }; await putEvent(n); close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); };
-  const asRecipe = async () => { const m = existing()!; const r = { id: uid(), name: mealTitle(m), ingredients: m.items.map(copy) }; await putRecipe(r); close(); open({ name: "recipe", recipeId: r.id }); };
+  const again = async () => { const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: meal.items.filter((i) => i.amt > 0).map(copy) }; await putEvent(n); close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); };
+  const asRecipe = async () => { const items = meal.items.filter((i) => i.amt > 0); const r = { id: uid(), name: mealTitle({ ...existing()!, items }), ingredients: items.map(copy) }; await putRecipe(r); close(); open({ name: "recipe", recipeId: r.id }); };
   const band = () => bandOf(meal.at).name;
   const go = () => open({ name: "add", target: "meal" });
   const cookNow = () => { resetDraft(); open({ name: "cook", forMeal: true }); };

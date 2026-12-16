@@ -4,9 +4,8 @@ import { Trash2, CookingPot } from "lucide-solid";
 import { state, putRecipe, deleteRecipe } from "../store/store";
 import { uid } from "../domain/calc";
 import { sumOf, rawG, copy, cookPer100 } from "../domain/entry";
-import { close, open, E, unit } from "../ctx";
+import { close, open, replace, E, unit } from "../ctx";
 import { toast } from "../ui/kit";
-import { picking, setPicking } from "./pick";
 import { draft, setDraft, resetDraft } from "./draft";
 import { Items, Figures, BHead, Commit } from "./Builder";
 import { setPendingPhoto } from "./Scan";
@@ -17,13 +16,14 @@ import type { Recipe as R } from "../domain/types";
 export default function Recipe(p: { recipeId?: string }) {
   const existing = () => p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
   const [serves, setServes] = createSignal<number | undefined>(existing()?.serves);
-  onMount(() => { const r = existing(); resetDraft(r ? { name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG } : {}); setPicking(null); });
-  onCleanup(() => setPicking(null));
+  onMount(() => { const r = existing(); resetDraft(r ? { name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG } : {}); });
   const tot = createMemo(() => sumOf(draft.ingredients));
   const raw = () => rawG(draft.ingredients);
   const ok = () => draft.name.trim() && draft.ingredients.length;
   const save = async () => { if (!ok()) return; const r: R = { id: existing()?.id ?? uid(), name: draft.name.trim(), ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), yieldG: draft.cookedG || undefined, serves: serves() };
     await putRecipe(r); close(); toast(`${existing() ? "Saved" : "Added"} ${r.name}`); };
+  // Cook it now keeps your edits to the recipe, then the cook takes this screen's place (they share one draft).
+  const cookNow = async () => { if (ok()) await putRecipe({ ...existing()!, name: draft.name.trim(), ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), yieldG: draft.cookedG || undefined, serves: serves() }); replace({ name: "cook", recipeId: existing()!.id }); };
   const per = () => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG });
   const cooked = () => existing() ? state.events.filter((e) => e.kind === "cook" && e.recipeId === existing()!.id).length : 0;
   const del = async () => { const r = existing(); if (!r) return; await deleteRecipe(r.id); close(); toast(`Deleted ${r.name}`, () => putRecipe(r)); };
@@ -43,7 +43,7 @@ export default function Recipe(p: { recipeId?: string }) {
       </div></Show>
     </div>
     <div class="bld-foot">
-      <Show when={existing()}><Button variant="secondary" size="lg" class="block" onClick={() => open({ name: "cook", recipeId: existing()!.id })}><CookingPot size={16} /> Cook it now</Button></Show>
+      <Show when={existing()}><Button variant="secondary" size="lg" class="block" onClick={cookNow}><CookingPot size={16} /> Cook it now</Button></Show>
       <Commit onClick={save} disabled={!ok()} label={existing() ? "Save recipe" : "Add recipe"} sub={ok() ? `${draft.ingredients.length} ingredient${draft.ingredients.length > 1 ? "s" : ""} · ${E(tot().kcal)}` : undefined} />
     </div>
   </div>;

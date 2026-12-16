@@ -7,7 +7,7 @@ import { fridge, cookPer100, uid, KJ, byRecent } from "../domain/calc";
 import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
 import { GENERIC } from "../domain/generic";
 import type { Entry } from "../domain/types";
-import { back, open, E, unit } from "../ctx";
+import { back, open, E, unit, toU } from "../ctx";
 import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
@@ -70,7 +70,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       const r = await readPhoto(await shrink(photo), []);
       if (r.kind === "label" || r.kind === "product") {
         const g = r.food, s = g.servings?.find((x) => x.g > 0);
-        setDraft({ ...d, name: d.name || "", base: "g", kcal: Math.round(g.per100.kcal), p: g.per100.p, c: g.per100.c, f: g.per100.f, serving: s?.g });
+        setDraft({ ...d, name: d.name || "", base: "g", kcal: Math.round(toU(g.per100.kcal)), p: g.per100.p, c: g.per100.c, f: g.per100.f, serving: s?.g });
         setNote(d.name ? undefined : "Read from the label. Give it a name.");
       } else { setDraft(d); setNote("Couldn't read a label in that photo. Type the numbers, or try again."); }
     } catch (e: any) { setDraft(d); setNote(e?.message ?? "Couldn't read the label."); }

@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { state } from "../store/store";
 import { rangeView, addDays, parseKey, dateKey, trend, weighIns, expenditure, goalOn, currentKg } from "../domain/calc";
-import { open, E, unit, today } from "../ctx";
+import { open, E, unit, today, toU } from "../ctx";
 import { Page, Seg } from "../ui/kit";
 
 type R = "1M" | "3M" | "6M" | "1Y";
@@ -39,7 +39,7 @@ export default function Trends() {
   });
   const x = (i: number) => L + i / Math.max(1, n() - 1) * (W - L - RT);
   const y = (v: number) => T + (scale().hi - v) / (scale().hi - scale().lo || 1) * (H - T - B);
-  const fmtV = (v: number) => m() === "weight" ? v.toFixed(1) : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v));
+  const fmtV = (kc: number) => { if (m() === "weight") return kc.toFixed(1); const v = toU(kc); return v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)); };
   const fmtDay = (i: number, long = false) => parseKey(addDays(from(), i)).toLocaleDateString("en-AU", long ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short" });
   const pts = (vals: (number | undefined)[]) => vals.map((v, i) => v === undefined ? "" : `${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean).join(" ");
 
@@ -56,7 +56,9 @@ export default function Trends() {
     }
     if (m() === "burn") return i !== null ? { v: E(burn()[i]), u: unit(), s: fmtDay(i, true) } : { v: E(burn()[n() - 1]), u: unit(), s: `avg ${E(avg(burn())!)}` };
     if (i !== null) return { v: intake(i) === undefined ? "—" : E(intake(i)!), u: unit(), s: `${fmtDay(i, true)} · burn ${E(burn()[i])}` };
-    const a = avg(logged()); return { v: a === undefined ? "—" : E(a), u: unit(), s: a === undefined ? undefined : `${sign(a - avg(burn())!, 0)} a day` };
+    // Balance pairs each logged day's intake with that day's expenditure.
+    const a = avg(logged()), bal = avg(days().flatMap((_, j) => intake(j) === undefined ? [] : [intake(j)! - burn()[j]]));
+    return { v: a === undefined ? "—" : E(a), u: unit(), s: bal === undefined ? undefined : `${sign(toU(bal), 0)} a day` };
   };
 
   let svg!: SVGSVGElement;
