@@ -6,3 +6,4 @@ android/app/release.keystore
 keystore.properties
 release/
 .local/
+.markup/
