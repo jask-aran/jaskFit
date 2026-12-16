@@ -1,7 +1,8 @@
 import { Row } from "@/components/ui/row";
 import { For, Show, createMemo } from "solid-js";
+import { energyOn } from "../store/derived";
 import { state } from "../store/store";
-import { maintenance, gramsFromSplit, PRESETS, mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
+import { gramsFromSplit, PRESETS, mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
 import { date, send, E, unit, mealKcal, today, open, toU } from "../ctx";
 import { PeriodNav } from "./Day";
 import { Page } from "../ui/kit";
@@ -90,8 +91,11 @@ export function RangeHeader(p: { days: ReturnType<typeof rangeView> }) {
   const logged = () => past().filter((d) => d.meals.length);
   const avg = () => logged().length ? logged().reduce((s, d) => s + d.total.kcal, 0) / logged().length : 0;
   // Days with no goal count against maintenance, so a week or month always has a reference.
-  const est = () => maintenance(state.events, state.settings, today()).kcal;
-  const refOf = (d: (typeof p.days)[number]) => d.target ?? { kcal: est(), ...gramsFromSplit(est(), PRESETS.Balanced) };
+  const refOf = (d: (typeof p.days)[number]) => {
+    if (d.target) return d.target;
+    const kcal = energyOn()(d.date).kcal;
+    return { kcal, ...gramsFromSplit(kcal, PRESETS.Balanced) };
+  };
   const tgt = () => past().length ? past().reduce((s, d) => s + refOf(d).kcal, 0) / past().length : undefined;
   const total = () => past().reduce((s, d) => s + d.total.kcal, 0);
   const totT = () => past().reduce((s, d) => s + refOf(d).kcal, 0);

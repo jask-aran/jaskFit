@@ -1,9 +1,10 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
+import { energyOn, weightTrend } from "../store/derived";
 import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
 import { toast } from "../ui/kit";
-import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal, uid, maintenance, gramsFromSplit, PRESETS } from "../domain/calc";
+import { BANDS, bandOf, dayView, weighIns, dateKey, addDays, parseKey, mealTitle, mealTotal, uid, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { Seg, Page } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
@@ -48,11 +49,18 @@ export default function Day() {
   const shownKcal = tween(() => dv().total.kcal);
   const d = () => parseKey(date());
   const isToday = () => date() === today();
-  const kg = createMemo(() => currentKg(state.events));
-  const lastW = createMemo(() => { const ws = weighIns(state.events).filter((w) => w.at <= parseKey(addDays(date(), 1)).getTime()); return ws[ws.length - 1]; });
-  const tr = createMemo(() => { const x = trend(weighIns(state.events)); return x.length > 1 ? x[x.length - 1].trend - x[Math.max(0, x.length - 8)].trend : 0; });
+  const through = () => date() < today() ? date() : today();
+  const history = createMemo(() => weightTrend().filter(w => w.date <= through()));
+  const kg = () => history().at(-1)?.trend;
+  const lastW = createMemo(() => weighIns(state.events).filter(w => dateKey(w.at) <= through()).at(-1));
+  const tr = createMemo(() => {
+    const last = history().at(-1);
+    if (!last) return 0;
+    const since = addDays(last.date, -7);
+    return last.trend - (history().find(w => w.date >= since)?.trend ?? last.trend);
+  });
   // With no goal the day is measured against your maintenance (balanced split), marked as such, so there is always a reference.
-  const ref = createMemo(() => { if (dv().target) return { ...dv().target!, est: false }; const k = maintenance(state.events, state.settings, date()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced), est: true }; });
+  const ref = createMemo(() => { if (dv().target) return { ...dv().target!, est: false }; const k = energyOn()(through()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced), est: true }; });
   const left = () => ref().kcal - dv().total.kcal;
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));

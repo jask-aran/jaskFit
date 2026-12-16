@@ -32,7 +32,10 @@ export type WeighIn = { id: string; kind: "weigh"; at: number; kg: number; photo
 // A goal runs from its day until the next one starts: a daily budget and how it splits into macros (percent of energy).
 // With a target weight (and date) it was set as "weight by date"; without one, as "set my intake".
 export type GoalPeriod = { id: string; kind: "goal"; at: number; from: string; targetKg?: number; targetDate?: string; kcal: number; split: { p: number; c: number; f: number } };
-export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod;
+// An explicit day-level decision takes precedence over the inference made
+// from meals. With no event the estimator infers coverage from the log.
+export type IntakeStatus = { id: string; kind: "intakeStatus"; at: number; status: "complete" | "partial" };
+export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod | IntakeStatus;
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Settings = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number; unit: "kcal" | "kJ"; onboarded: boolean };

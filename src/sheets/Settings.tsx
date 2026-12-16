@@ -3,7 +3,8 @@ import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal } from "solid-js";
 import { state, saveSettings, putEvent, putFood, putRecipe, storeStatus } from "../store/store";
-import { expenditure, currentKg, uid, goals, goalOn, goalTo, parseKey } from "../domain/calc";
+import { energyOn } from "../store/derived";
+import { currentKg, uid, goals, goalOn, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today } from "../ctx";
 import { BUNDLE } from "../services/updates";
 import { Full, NumInput, Seg, toast, Page } from "../ui/kit";
@@ -41,7 +42,7 @@ function Fields(p: { first?: boolean; kg?: number; setKg?: (v: number | undefine
   const s = () => state.settings;
   const kg = () => p.kg; const setKg = (v: number | undefined) => p.setKg?.(v); const copy = p.copy; const importData = p.importData;
   return <>
-    <Show when={p.first}><div class="muted" style={{ "font-size": "14.5px", margin: "4px 0 16px" }}>Used to estimate maintenance until your own log takes over (about two weeks).</div></Show>
+    <Show when={p.first}><div class="muted" style={{ "font-size": "14.5px", margin: "4px 0 16px" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div></Show>
     <div class="grid2">
       <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => saveSettings({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
       <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Age</div><NumInput label="Age" value={s().age} onInput={(v) => v && saveSettings({ age: v })} /></div>
@@ -52,7 +53,7 @@ function Fields(p: { first?: boolean; kg?: number; setKg?: (v: number | undefine
     </div>
     <div class="lbl" style={{ "margin-top": "22px" }}>Activity</div>
     <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })} label={a.t} meta={a.s} end={<span class="set-tick">{s().activity === a.v ? <Check size={16} /> : null}</span>} />)}</div>
-    <div class="list"><Row label="Maintenance" meta={`${E(expenditure(state.events, s(), today()).kcal)} ${unit()}`} /></div>
+    <div class="list"><Row label="Maintenance" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
     <Show when={!p.first}>
       <div class="lbl" style={{ "margin-top": "26px" }}>Data</div>
       <div class="notice"><span class={`dot ${storeStatus().backend === "claude-db" ? "live" : "warn"}`} /><span>{storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : storeStatus().note ?? "Saved on this device only."}</span></div>

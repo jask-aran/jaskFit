@@ -1,0 +1,42 @@
+import { dateKey, daysBetween } from "./calendar";
+import type { Event, WeighIn } from "./types";
+
+export const weighIns = (events: Event[]) => events
+  .filter((e): e is WeighIn => e.kind === "weigh" && Number.isFinite(e.kg) && e.kg > 0 && Number.isFinite(e.at))
+  .sort((a, b) => a.at - b.at);
+
+// Match the weigh-in that Day and the editor show. Multiple measurements or
+// corrections on a single date must never count as independent days.
+export function dailyWeights(ws: WeighIn[]) {
+  const byDay = new Map<string, WeighIn>();
+  for (const w of ws) {
+    const key = dateKey(w.at);
+    const prior = byDay.get(key);
+    if (!prior || prior.at <= w.at) byDay.set(key, w);
+  }
+  return [...byDay.values()].sort((a, b) => a.at - b.at);
+}
+
+// Holt smoothing for display and the formula. Reset the extrapolated rate
+// after a long break rather than projecting an old trajectory indefinitely.
+export function trend(ws: WeighIn[]) {
+  let level = 0, rate = 0, last: string | undefined;
+  return dailyWeights(ws).map(({ at, kg }) => {
+    const date = dateKey(at);
+    const dt = last ? daysBetween(last, date) : 0;
+    if (dt === 0 || dt > 28) {
+      level = kg;
+      rate = 0;
+    } else {
+      const predicted = level + rate * dt;
+      const next = predicted + (1 - 0.9 ** dt) * (kg - predicted);
+      rate += (1 - 0.97 ** dt) * ((next - level) / dt - rate);
+      level = next;
+    }
+    last = date;
+    return { at, date, kg, trend: level };
+  });
+}
+
+export const currentKg = (events: Event[], through = dateKey(Date.now())) =>
+  trend(weighIns(events).filter(w => dateKey(w.at) <= through)).at(-1)?.trend;

@@ -1,0 +1,173 @@
+import { dateKey, dayNumber } from "./calendar";
+import { sumOf } from "./entry";
+import { trend, weighIns } from "./weight";
+import type { Event, IntakeStatus, Settings } from "./types";
+
+export const KCAL_PER_KG = 7700;
+export const WINDOW = 28;
+export const FULL = 21;
+// Policy for ageing a previous estimate during a break in logging.
+export const HALF_LIFE_DAYS = 42;
+
+export const bmr = (s: Settings, kg: number) => s.bodyFat
+  ? 370 + 21.6 * kg * (1 - s.bodyFat / 100)
+  : 10 * kg + 6.25 * s.heightCm - 5 * s.age + (s.sex === "m" ? 5 : -161);
+export const formulaTdee = (s: Settings, kg: number) => Math.round(bmr(s, kg) * s.activity);
+
+type Intake = { kcal: number; first?: number; last?: number; decision?: IntakeStatus };
+export type Coverage = "missing" | "partial" | "inferred" | "complete";
+
+// This is a fallback for unmarked logs, not evidence that every meal was
+// recorded. A single large daily total can be a full day of quick adds.
+// A marked complete day can explicitly record zero intake.
+export function coverage(day: Intake | undefined, formula: number): Coverage {
+  if (day?.decision) return day.decision.status;
+  if (day?.first === undefined || day.last === undefined) return "missing";
+  const spread = day.last - day.first >= 4 * 3600000;
+  return day.kcal >= formula * (spread ? 0.55 : 0.85) ? "inferred" : "partial";
+}
+
+function dailyIntakes(events: Event[]) {
+  const days = new Map<number, Intake>();
+  for (const e of events) {
+    if (e.kind !== "meal" && e.kind !== "intakeStatus") continue;
+    const n = dayNumber(dateKey(e.at));
+    const d = days.get(n) ?? { kcal: 0 };
+    if (e.kind === "meal") {
+      const kcal = sumOf(e.items).kcal;
+      if (!Number.isFinite(kcal) || kcal <= 0) continue;
+      d.kcal += kcal;
+      d.first = Math.min(d.first ?? e.at, e.at);
+      d.last = Math.max(d.last ?? e.at, e.at);
+    } else if (!d.decision || e.at >= d.decision.at) d.decision = e;
+    days.set(n, d);
+  }
+  return days;
+}
+
+type Point = { day: number; group: number; balance: number };
+type Measurement = { through: number; kcal: number; confidence: number; matchedDays: number; weighedDays: number };
+
+function median(values: number[]) {
+  values.sort((a, b) => a - b);
+  const mid = Math.floor(values.length / 2);
+  return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+}
+
+// Theil–Sen slope of cumulative intake minus stored energy. Every slope
+// pairs exactly the same days of intake and weight change. Never span a
+// missing or partial day, and never count a short, isolated weigh-in gap.
+function measure(points: Point[], formula: number): Measurement | undefined {
+  const last = points.at(-1);
+  if (!last) return;
+  const slopes: number[] = [];
+  let matchedDays = 0, weighedDays = 0;
+  for (let start = 0; start < points.length;) {
+    let end = start;
+    while (end + 1 < points.length && points[end + 1].group === points[start].group) end++;
+    const span = points[end].day - points[start].day;
+    if (span >= 3) {
+      matchedDays += span;
+      weighedDays += end - start + 1;
+      const minSpan = Math.max(3, Math.floor(span / 3));
+      for (let i = start; i < end; i++) for (let j = i + 1; j <= end; j++) {
+        const dt = points[j].day - points[i].day;
+        if (dt >= minSpan) slopes.push((points[j].balance - points[i].balance) / dt);
+      }
+    } else if (end === points.length - 1) {
+      // No fresh observation yet. Keep ageing the previous one.
+      return;
+    }
+    start = end + 1;
+  }
+  if (!slopes.length) return;
+  const estimate = median(slopes);
+  const deviation = median(slopes.map(v => Math.abs(v - estimate)));
+  // A blending weight, not a statistical probability. Count distinct dates,
+  // reward longer matched spans, and downweight inconsistent measurements.
+  const confidence = Math.min(1, matchedDays / FULL) * Math.min(1, (weighedDays - 1) / 10)
+    / (1 + (deviation / 500) ** 2);
+  const kcal = Math.min(formula * 1.5, Math.max(formula * 0.6, estimate));
+  return { through: last.day, kcal, confidence, matchedDays, weighedDays };
+}
+
+function decay(m: Measurement, day: number) {
+  return m.confidence * 0.5 ** ((day - m.through) / HALF_LIFE_DAYS);
+}
+
+// Use only the unfilled part of the blend for older evidence. Repeated
+// overlapping windows must not accumulate artificial confidence.
+function combine(previous: Measurement | undefined, fresh: Measurement) {
+  if (!previous) return fresh;
+  const retained = Math.max(0, decay(previous, fresh.through) - fresh.confidence);
+  const confidence = fresh.confidence + retained;
+  const kcal = (fresh.kcal * fresh.confidence + previous.kcal * retained) / confidence;
+  return { ...fresh, kcal, confidence };
+}
+
+// One chronological pass shared by Day, goal reviews and every point in
+// Trends. Weigh-ins anchor local dates. A pair on the 1st and 8th uses the
+// seven completed days from the 1st up to, but excluding, the 8th.
+export function energyHistory(events: Event[], settings: Settings) {
+  const intake = dailyIntakes(events);
+  const weights = trend(weighIns(events));
+  const points: Point[] = [];
+  let prior: Measurement | undefined;
+  let previousDay: number | undefined;
+  let group = 0, cumulative = 0, formula = 0;
+  const history = weights.map(w => {
+    const day = dayNumber(w.date);
+    let contiguous = previousDay !== undefined && day - previousDay <= WINDOW;
+    if (contiguous && previousDay !== undefined) {
+      for (let i = previousDay; i < day; i++) {
+        const d = intake.get(i);
+        const state = coverage(d, formula);
+        if (!d || state === "missing" || state === "partial") { contiguous = false; break; }
+        cumulative += d.kcal;
+      }
+    }
+    if (!contiguous) { group++; cumulative = 0; }
+    formula = formulaTdee(settings, w.trend);
+    points.push({ day, group, balance: cumulative - w.kg * KCAL_PER_KG });
+    while (points.length && points[0].day < day - WINDOW) points.shift();
+    const observation = measure(points, formula);
+    if (observation) prior = combine(prior, observation);
+    previousDay = day;
+    return { day, kg: w.trend, prior };
+  });
+
+  return (date: string) => {
+    const day = dayNumber(date);
+    let lo = 0, hi = history.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (history[mid].day <= day) lo = mid + 1; else hi = mid;
+    }
+    const last = history[lo - 1];
+    const kg = last?.kg ?? 75;
+    const formula = formulaTdee(settings, kg);
+    const observation = last?.prior;
+    const confidence = observation ? decay(observation, day) : 0;
+    const kcal = Math.round(formula + confidence * ((observation?.kcal ?? formula) - formula));
+    let loggedDays = 0, partialDays = 0, confirmedDays = 0;
+    for (let i = day - WINDOW; i < day; i++) {
+      const status = coverage(intake.get(i), formula);
+      if (status !== "missing") loggedDays++;
+      if (status === "partial") partialDays++;
+      if (status === "complete") confirmedDays++;
+    }
+    return {
+      kcal, formula, kg, confidence, loggedDays, partialDays, confirmedDays,
+      measured: observation && Math.round(observation.kcal),
+      matchedDays: observation?.matchedDays ?? 0,
+      weighedDays: observation?.weighedDays ?? 0,
+      evidenceAge: observation && day - observation.through,
+    };
+  };
+}
+export type EnergyHistory = ReturnType<typeof energyHistory>;
+export const expenditure = (events: Event[], settings: Settings, date: string) => energyHistory(events, settings)(date);
+export const maintenance = (events: Event[], settings: Settings, date: string) => {
+  const x = expenditure(events, settings, date);
+  return { ...x, adaptive: x.confidence > 0 ? x.kcal : undefined };
+};

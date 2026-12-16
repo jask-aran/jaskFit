@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
+import { energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
-import { rangeView, addDays, parseKey, dateKey, trend, weighIns, expenditure, goalOn, currentKg } from "../domain/calc";
+import { rangeView, addDays, parseKey, dateKey, daysBetween, goalOn } from "../domain/calc";
 import { open, E, unit, today, toU } from "../ctx";
 import { Page, Seg } from "../ui/kit";
 
@@ -18,16 +19,16 @@ export default function Trends() {
   const [cur, setCur] = createSignal<number | null>(null);
   const n = () => DAYS[r()];
   const from = () => addDays(today(), -(n() - 1));
-  const t0 = () => parseKey(from()).getTime();
   const days = createMemo(() => rangeView(state.events, from(), n()));
   const goal = () => goalOn(state.events, today());
 
-  // Expenditure as it stood on each day (sampled on long ranges, held between samples).
-  const burn = createMemo(() => { const st = Math.max(1, Math.ceil(n() / 60)); const out: number[] = []; let v = 0;
-    for (let i = 0; i < n(); i++) { if (i % st === 0 || i === n() - 1) v = expenditure(state.events, state.settings, addDays(from(), i)).kcal; out.push(v); } return out; });
+  // The same day's burn drives the line, cursor and energy balance at every zoom.
+  const burn = createMemo(() => days().map(d => energyOn()(d.date).kcal));
   const intake = (i: number) => days()[i].meals.length ? days()[i].total.kcal : undefined;
-  const ws = createMemo(() => trend(weighIns(state.events)).filter((w) => w.at >= t0()));
-  const dayOf = (at: number) => Math.min(n() - 1, Math.max(0, Math.floor((at - t0()) / 864e5)));
+  const allWeights = createMemo(() => weightTrend().filter(w => w.date <= today()));
+  const kg = () => allWeights().at(-1)?.trend;
+  const ws = createMemo(() => allWeights().filter(w => w.date >= from()));
+  const dayOf = (at: number) => daysBetween(from(), dateKey(at));
   const trendOn = (i: number) => { let v: number | undefined; for (const w of ws()) if (dayOf(w.at) <= i) v = w.trend; return v; };
 
   // The scale of whichever quantity is shown.
@@ -52,7 +53,7 @@ export default function Trends() {
     if (m() === "weight") {
       if (i !== null) return { v: trendOn(i)?.toFixed(1) ?? "—", u: "kg", s: fmtDay(i, true) };
       const ch = ws().length > 1 ? ws()[ws().length - 1].trend - ws()[0].trend : undefined;
-      return { v: currentKg(state.events)?.toFixed(1) ?? "—", u: "kg", s: ch === undefined ? undefined : `${sign(ch)} kg`, good: ch !== undefined && goal()?.targetKg !== undefined && (goal()!.targetKg! < (currentKg(state.events) ?? 0) ? ch < -0.05 : ch > 0.05) };
+      return { v: kg()?.toFixed(1) ?? "—", u: "kg", s: ch === undefined ? undefined : `${sign(ch)} kg`, good: ch !== undefined && goal()?.targetKg !== undefined && (goal()!.targetKg! < (kg() ?? 0) ? ch < -0.05 : ch > 0.05) };
     }
     if (m() === "burn") return i !== null ? { v: E(burn()[i]), u: unit(), s: fmtDay(i, true) } : { v: E(burn()[n() - 1]), u: unit(), s: `avg ${E(avg(burn())!)}` };
     if (i !== null) return { v: intake(i) === undefined ? "—" : E(intake(i)!), u: unit(), s: `${fmtDay(i, true)} · burn ${E(burn()[i])}` };
@@ -64,8 +65,8 @@ export default function Trends() {
   let svg!: SVGSVGElement;
   const pick = (e: PointerEvent) => { const b = svg.getBoundingClientRect(); const px = (e.clientX - b.left) / b.width * W; setCur(Math.max(0, Math.min(n() - 1, Math.round((px - L) / (W - L - RT) * (n() - 1))))); };
   const last7 = createMemo(() => rangeView(state.events, addDays(today(), -6), 7));
-  const prog = () => { const g = goal(), k = currentKg(state.events); if (!g?.targetKg || k === undefined) return undefined;
-    const all = trend(weighIns(state.events)); const st = all.filter((w) => dateKey(w.at) <= g.from).pop()?.trend ?? all[0]?.trend ?? k; const tot = st - g.targetKg;
+  const prog = () => { const g = goal(), k = kg(); if (!g?.targetKg || k === undefined) return undefined;
+    const all = allWeights(); const st = all.filter((w) => dateKey(w.at) <= g.from).pop()?.trend ?? all[0]?.trend ?? k; const tot = st - g.targetKg;
     return { pct: tot ? Math.max(0, Math.min(1, (st - k) / tot)) : 1, left: Math.abs(k - g.targetKg) }; };
 
   return <Page title="Trends" right={<Seg label="Range" value={r()} onChange={(v) => { setR(v); setCur(null); }} options={(["1M", "3M", "6M", "1Y"] as R[]).map((v) => ({ v, label: v }))} />}>

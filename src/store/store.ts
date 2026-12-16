@@ -2,7 +2,7 @@ import { createStore, reconcile } from "solid-js/store";
 import { createSignal } from "solid-js";
 import type { Event, Food, Recipe, Settings, GoalPeriod } from "../domain/types";
 import { DEFAULT_SETTINGS } from "../domain/types";
-import { dateKey } from "../domain/calc";
+import { dateKey, atHour, isDateKey } from "../domain/calc";
 import { migrateEvent, migrateFood, migrateRecipe } from "../domain/entry";
 import { resolveRecipes } from "../domain/recipes";
 import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
@@ -60,6 +60,13 @@ export async function deleteEvent(e: Event) {
   const k = dateKey(e.at);
   await writeDay(k, dayEvents(k).filter((x) => x.id !== e.id));
 }
+export async function setIntakeStatus(day: string, status: "complete" | "partial" | "auto") {
+  if (!isDateKey(day)) throw new Error("Invalid intake date");
+  const existing = state.events.find(e => e.kind === "intakeStatus" && dateKey(e.at) === day);
+  if (status === "auto") { if (existing) await deleteEvent(existing); return; }
+  await putEvent({ kind: "intakeStatus", id: existing?.id ?? "intake-" + day, at: atHour(day, 12), status });
+}
+
 async function putGoal(g: GoalPeriod) {
   // One goal per start day: a new goal set on the same day replaces that day's.
   const list = ((rootDocs.get("goals")?.list as GoalPeriod[]) ?? []).filter((x) => x.id !== g.id && x.from !== g.from).concat(g);
