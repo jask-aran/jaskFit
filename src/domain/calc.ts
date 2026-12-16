@@ -1,14 +1,13 @@
-import type { Entry, Event, Macros, Meal } from "./types";
+import type { Event, Macros, Meal } from "./types";
 import { sumOf, scale } from "./entry";
 export * from "./goals";
 export * from "./diary";
-import { uid } from "./id";
 
 export * from "./calendar";
 export * from "./energy";
 export * from "./weight";
 export { uid } from "./id";
-export { cookPer100, scale, add, zero } from "./entry";
+export { cookPer100, oneItemMeal, scale, add, zero } from "./entry";
 
 export const KJ = 4.184;
 export const ofGrams = (per100: Macros, g: number) => scale(per100, g / 100);
@@ -34,4 +33,3 @@ export const fmtE = (kcal: number, unit: "kcal" | "kJ") => Math.round(unit === "
 
 export const mealTotal = (m: Pick<Meal, "items">) => sumOf(m.items);
 export const mealTitle = (m: Meal) => m.items.length === 1 ? m.items[0].name : bandOf(m.at).name;
-export const oneItemMeal = (at: number, it: Entry): Meal => ({ id: uid(), kind: "meal", at, items: [it] });

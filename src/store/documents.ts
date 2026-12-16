@@ -13,6 +13,8 @@ export type Snapshot = LogData & {
   rows: Map<string, Event[]>;
 };
 export type Changes = Partial<LogData> & {
+  // Keep linked new events in one hosted document even across midnight.
+  batchDay?: string;
   deleteEvents?: string[];
   deleteFoods?: string[];
   deleteRecipes?: string[];
@@ -141,7 +143,8 @@ function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) 
     // its original storage key on edit. Every diary date comes from e.at.
     // New records and atomic local moves still use a local-day bucket.
     const original = options.backend === "claude-db" ? current.origins.get(e.id) : undefined;
-    const key = original ?? (e.kind === "goal" ? "goals" : "day-" + dateKey(e.at));
+    const batchDay = options.backend === "claude-db" ? changes.batchDay : undefined;
+    const key = original ?? (e.kind === "goal" ? "goals" : "day-" + (batchDay ?? dateKey(e.at)));
     dirty.add(key);
     origins.set(e.id, key);
     events.set(e.id, e);

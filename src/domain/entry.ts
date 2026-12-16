@@ -1,5 +1,5 @@
 // The only place amounts become macros. Everything (meals, cooks, recipes, days) sums entries through `macrosOf`.
-import type { Base, Cook, Entry, Food, Macros, Recipe, Unit } from "./types";
+import type { Base, Cook, Entry, Food, Macros, Meal, Recipe, Unit } from "./types";
 
 import { uid } from "./id";
 
@@ -91,6 +91,8 @@ export const quickAdd = (name: string, m: Macros): Entry => ({ id: uid(), name: 
 export const quick = (name: string, per100g: Macros, g: number): Entry => ({ id: uid(), name, src: { kind: "quick" }, base: "g", per: { ...per100g }, amt: g });
 export const withQty = (e: Entry, n: number, u: Unit): Entry => withUnit({ ...e, amt: n * u.amt }, u);
 export const copy = (e: Entry): Entry => ({ ...e, id: uid(), src: { ...e.src }, per: { ...e.per } });
+
+export const oneItemMeal = (at: number, it: Entry): Meal => ({ id: uid(), kind: "meal", at, items: [it] });
 
 // A cook's raw ingredients over its cooked weight give macros per 100 g of what's in the pot.
 // Grams of ingredients given in servings can't be known, so raw weight only counts g and ml entries.

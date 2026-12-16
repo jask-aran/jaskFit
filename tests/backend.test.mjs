@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { claudeBackend } from "../src/store/backend.ts";
-import { startStore, state, storeStatus, putEvent, deleteEvent, saveCook, saveSettings, saveGoal, exportData } from "../src/store/store.ts";
+import { startStore, state, storeStatus, putEvent, deleteEvent, deleteEvents, reconcileCook, saveCook, saveSettings, saveGoal, exportData } from "../src/store/store.ts";
 import { openGoal } from "../src/machines/goal.ts";
+import { fridge } from "../src/domain/fridge.ts";
 import { dayView } from "../src/domain/diary.ts";
 import { fromFood } from "../src/domain/entry.ts";
 import { at, day, food, meal, recipe, weigh } from "./fixtures.mjs";
@@ -228,4 +229,27 @@ test("a hosted goal retry keeps its already saved measurement and writes the mis
   await saveGoal(editor.build(draft, estimate, state.settings));
   assert.equal(state.events.length, 2);
   assert.equal(dayView(state.events, day(0)).goal.targetKg, 76);
+});
+
+test("a split between two dates is one hosted write including on failure and Undo", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const pot = { kind: "cook", id: "pot", name: "Soup", at: at(0), cookedG: 100, ingredients: [fromFood(food())] };
+  await putEvent(pot);
+  const choice = { kind: "split", day: day(0), eaten: 30 };
+  root.failId = "day-" + day(1);
+  await assert.rejects(reconcileCook(pot, 100, 50, choice, at(1)), /offline/);
+  assert.equal(fridge(state.events)[0].left, 100);
+  assert.equal(root.docs.get("day-" + day(0)).events.length, 1);
+  root.failId = "day-" + day(0);
+  const made = await reconcileCook(pot, 100, 50, choice, at(1));
+  assert.equal(root.docs.get("day-" + day(1)).events.length, 2);
+  await startStore(await claudeBackend());
+  root.emit(); foods.emit(); recipes.emit();
+  assert.equal(dayView(state.events, day(0)).meals.length, 1);
+  assert.equal(dayView(state.events, day(1)).discards[0].g, 20);
+  assert.equal(fridge(state.events)[0].left, 50);
+  await deleteEvents(made);
+  assert.equal(fridge(state.events)[0].left, 100);
+  assert.equal(root.docs.size, 1);
 });

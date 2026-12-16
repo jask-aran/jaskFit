@@ -1,9 +1,11 @@
-import { dateKey, daysBetween } from "./calendar";
-import type { Cook, Event, Meal } from "./types";
+import { atHour, dateKey, daysBetween, isDateKey } from "./calendar";
+import { fromCook, oneItemMeal } from "./entry";
+import { uid } from "./id";
+import type { Cook, Discard, Event, Meal } from "./types";
 
 // Accumulate fractional grams without rounding away a small remaining portion
 // or permitting overdrafts of up to half a gram.
-const grams = (g: number) => Math.round(g * 1e6) / 1e6;
+export const grams = (g: number) => Math.round(g * 1e6) / 1e6;
 function consumed(events: Event[]) {
   const taken = new Map<string, number>();
   const take = (id: string, g: number) => taken.set(id, (taken.get(id) ?? 0) + g);
@@ -47,4 +49,43 @@ export function checkInventory(before: Event[], next: Event[], restoring = false
     const priorDeficit = old ? grams(previous - old.cookedG) : 0;
     if (deficit > Math.max(0, priorDeficit)) throw new Error("More " + pot.name + " than is left");
   }
+}
+
+export type Disposition =
+  | { kind: "ate"; day: string }
+  | { kind: "threw" }
+  | { kind: "split"; day: string; eaten?: number };
+
+// Compute both the preview and the stored records from this one allocation.
+// Blank "Some of each" is an unfinished decision, never a full discard.
+export function allocation(left: number, actual: number | undefined, choice: Disposition) {
+  const none = { gone: 0, eaten: 0, discarded: 0 };
+  if (!Number.isFinite(left) || left <= 0 || actual === undefined || !Number.isFinite(actual) || actual < 0) {
+    return { ...none, phase: "weigh" as const };
+  }
+  const gone = grams(left - actual);
+  if (gone <= 0) return { ...none, phase: gone < 0 ? "excess" as const : "unchanged" as const };
+  if (choice.kind === "split" && (choice.eaten === undefined || !Number.isFinite(choice.eaten) ||
+      grams(choice.eaten) <= 0 || grams(choice.eaten) >= gone)) {
+    return { ...none, gone, phase: "split" as const };
+  }
+  const eaten = choice.kind === "ate" ? gone : choice.kind === "split" ? grams(choice.eaten ?? 0) : 0;
+  return { phase: "ready" as const, gone, eaten, discarded: grams(gone - eaten) };
+}
+
+export function reconciliationEvents(cook: Cook, left: number, actual: number, choice: Disposition, now: number) {
+  const amount = allocation(left, actual, choice);
+  if (amount.phase !== "ready") throw new Error("Incomplete fridge adjustment");
+  const made: (Meal | Discard)[] = [];
+  if (choice.kind !== "threw") {
+    const today = dateKey(now);
+    if (!isDateKey(choice.day) || choice.day < dateKey(cook.at) || choice.day > today) {
+      throw new Error("The meal date must be between the cook and today");
+    }
+    // An earlier day's default lunch time can precede an evening cook.
+    const at = choice.day === today ? now : Math.max(cook.at, atHour(choice.day, 12.5));
+    made.push(oneItemMeal(at, fromCook(cook, amount.eaten)));
+  }
+  if (amount.discarded > 0) made.push({ id: uid(), kind: "discard", at: now, cookId: cook.id, g: amount.discarded });
+  return made;
 }

@@ -220,6 +220,12 @@ async function recipes() {
   open({ name: "reconcile", cookId: cook.id });
   await sheet("Weigh what's left");
   type("Actually left", "275.5");
+  click(button("Some of each"));
+  assert(top().querySelector(".commit").disabled, "Unfilled split counted as a discard");
+  type("Ate grams", "25");
+  assert(top().querySelector(".commit").disabled, "Split exceeded the missing amount");
+  type("Ate grams", "12");
+  assert(!top().querySelector(".commit").disabled, "Valid split was blocked");
   click(button("Threw out"));
   click(top().querySelector(".commit"));
   await home();

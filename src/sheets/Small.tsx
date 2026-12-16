@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
-import { state, putEvent, putEvents, deleteEvent, deleteEvents, saveWeighIn } from "../store/store";
+import { state, reconcileCook, deleteEvents, saveWeighIn } from "../store/store";
 import { fromCook } from "../domain/entry";
-import { cookPer100, cookRemaining, ofGrams, uid, goalOn, dateKey, parseKey, addDays, atHour, daysBetween, oneItemMeal } from "../domain/calc";
+import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, type Disposition } from "../domain/calc";
 import { addItem } from "./mealDraft";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, currentSheet, today } from "../ctx";
@@ -16,7 +16,7 @@ import { savePhoto, createPhotoUrl } from "../services/photos";
 import { diary, weightTrend } from "../store/derived";
 import { createSheetSubmission } from "./submit";
 import { createWeighIn } from "../machines/weigh";
-import type { Cook, Discard, Meal } from "../domain/types";
+import type { Cook } from "../domain/types";
 
 export function EatCook(p: { cookId: string; target?: Target }) {
   const { busy, submit } = createSheetSubmission();
@@ -28,17 +28,16 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   const log = () => {
     const c = cook(), amount = g();
     if (!c || !amount || !valid()) return;
-    const item = fromCook(c, amount);
-    if (p.target === "meal") { addItem(item); back(); return; }
-    const m = oneItemMeal(Date.now(), item);
-    return submit(() => putEvent(m), () => {
+    if (p.target === "meal") return submit(async () => fromCook(c, amount), item => { addItem(item); back(); });
+    const expected = left(), now = Date.now();
+    return submit(() => reconcileCook(c, expected, grams(expected - amount), { kind: "ate", day: dateKey(now) }, now), made => {
       close();
-      toast(`Logged ${item.amt} g ${c.name}`, () => deleteEvent(m));
+      toast(`Logged ${amount} g ${c.name}`, () => deleteEvents(made));
     });
   };
-  return <Sheet label="Eat from fridge" onClose={close} foot={<Commit onClick={log} disabled={!valid()} label={p.target === "meal" ? "Add to meal" : "Log it"} sub={g() ? `${g()} g · ${E(ofGrams(per(), g()!).kcal)} · ${Math.max(0, left() - g()!)} g stays` : undefined} />}><Show when={cook()}>
+  return <Sheet label="Eat from fridge" onClose={close} foot={<Commit onClick={log} disabled={!valid()} label={p.target === "meal" ? "Add to meal" : "Log it"} sub={g() ? `${g()} g · ${E(ofGrams(per(), g()!).kcal)} · ${Math.max(0, grams(left() - g()!))} g stays` : undefined} />}><Show when={cook()}>
     <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · {left()} g left</div>
-    <div class="chips"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: Math.round(left() * k * 1e6) / 1e6 }))}>{(o) => <button class="chip" aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l} · {o.g} g</button>}</For></div>
+    <div class="chips"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: grams(left() * k) }))}>{(o) => <button class="chip" aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l} · {o.g} g</button>}</For></div>
     <div style={{ display: "flex", gap: "12px", "align-items": "center", "margin-top": "14px" }}>
       <div style={{ width: "140px" }}><NumInput label="Grams" value={g()} unit="g" onInput={setG} autofocus /></div>
       <div style={{ flex: 1, "text-align": "right" }}><span class="mono" style={{ "font-size": "28px" }}>{E(ofGrams(per(), g() ?? 0).kcal)}</span><span class="muted"> {unit()}</span></div>
@@ -52,46 +51,60 @@ export function Reconcile(p: { cookId: string }) {
   const cook = () => state.events.find((e): e is Cook => e.kind === "cook" && e.id === p.cookId);
   const thinks = () => cook() ? cookRemaining(cook()!, state.events) : 0;
   const [actual, setActual] = createSignal<number | undefined>();
-  const gone = () => Math.max(0, thinks() - (actual() ?? thinks()));
-  const [where, setWhere] = createSignal<"ate" | "threw" | "split">("ate");
-  const [ate, setAte] = createSignal<number | undefined>();
-  // The day it was eaten: any day since the cook (today first). Today logs now; an earlier day logs at lunch.
-  const days = () => { const c = cook(); if (!c) return []; const n = Math.min(6, Math.max(0, daysBetween(dateKey(c.at), dateKey(Date.now())))); return Array.from({ length: n + 1 }, (_, i) => addDays(dateKey(Date.now()), -i)); };
-  const [day, setDay] = createSignal(dateKey(Date.now()));
-  const dayName = (k: string) => k === dateKey(Date.now()) ? "Today" : k === addDays(dateKey(Date.now()), -1) ? "Yesterday" : parseKey(k).toLocaleDateString("en-AU", { weekday: "short" });
-  const ateG = () => where() === "ate" ? gone() : where() === "threw" ? 0 : Math.min(gone(), ate() ?? 0);
-  const at = () => day() === dateKey(Date.now()) ? Date.now() : atHour(day(), 12.5);
+  const [choice, setChoice] = createSignal<Disposition>({ kind: "ate", day: today() });
+  const day = () => { const c = choice(); return c.kind === "threw" ? today() : c.day; };
+  const setDay = (day: string) => setChoice(c => c.kind === "threw" ? c : { ...c, day });
+  const ate = () => { const c = choice(); return c.kind === "split" ? c.eaten : undefined; };
+  const setAte = (eaten?: number) => setChoice({ kind: "split", day: day(), eaten });
+  const days = () => {
+    const c = cook();
+    if (!c) return [];
+    const n = Math.min(6, Math.max(0, daysBetween(dateKey(c.at), today())));
+    return Array.from({ length: n + 1 }, (_, i) => addDays(today(), -i));
+  };
+  const dayName = (k: string) => k === today() ? "Today" : k === addDays(today(), -1) ? "Yesterday" : parseKey(k).toLocaleDateString("en-AU", { weekday: "short" });
+  const amounts = createMemo(() => allocation(thinks(), actual(), choice()));
+  const gone = () => amounts().gone;
   const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
-  const valid = () => !busy() && !!cook() && Number.isFinite(actual()) && (actual() ?? -1) >= 0 && gone() > 0 &&
-    (where() !== "split" || (Number.isFinite(ate() ?? 0) && (ate() ?? 0) >= 0 && (ate() ?? 0) <= gone()));
+  const valid = () => !busy() && !!cook() && amounts().phase === "ready";
   const apply = () => {
-    if (!valid()) return;
-    const c = cook()!; const made: (Meal | Discard)[] = []; const a = ateG(), t = gone() - a;
-    if (a > 0) made.push(oneItemMeal(at(), fromCook(c, a)));
-    if (t > 0) made.push({ id: uid(), kind: "discard", at: Date.now(), cookId: c.id, g: t });
-    const remaining = actual();
-    return submit(() => putEvents(made), () => {
+    const c = cook(), remaining = actual();
+    if (!c || remaining === undefined || !valid()) return;
+    const expected = thinks(), decision = choice();
+    return submit(() => reconcileCook(c, expected, remaining, decision), made => {
       close();
       toast(`Fridge updated · ${remaining} g left`, () => deleteEvents(made));
     });
   };
-  const label = () => actual() === undefined ? "Weigh what's left" : gone() === 0 ? (actual()! > thinks() ? "More than expected" : "Nothing missing") : ateG() ? `Log ${E(ofGrams(per(), ateG()).kcal)} to ${dayName(day())}` : `Throw out ${gone()} g`;
-  const sub = () => actual() === undefined ? undefined : `${actual()} g stays${ateG() && gone() - ateG() ? ` · ${gone() - ateG()} g thrown out` : ""}`;
+  const label = () => {
+    const { phase, eaten, discarded } = amounts();
+    switch (phase) {
+      case "weigh": return "Weigh what's left";
+      case "excess": return "More than expected";
+      case "unchanged": return "Nothing missing";
+      case "split": return "Some of each";
+      case "ready": return eaten ? `Log ${E(ofGrams(per(), eaten).kcal)} to ${dayName(day())}` : `Throw out ${discarded} g`;
+    }
+  };
+  const sub = () => {
+    const { eaten, discarded } = amounts();
+    return actual() === undefined ? undefined : `${actual()} g stays${eaten && discarded ? ` · ${discarded} g thrown out` : ""}`;
+  };
   return <Sheet label="Weigh what's left" onClose={close} foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
     <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · app thinks {thinks()} g</div>
     <Row label="Actually left" detail="put it on the scale" end={<label class="mono pot-g"><input inputmode="decimal" aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} />
     <Show when={actual() !== undefined && gone() > 0}>
       <div class="rc-q">{gone()} g is gone. Where did it go?</div>
       <div class="rc-pick">
-        <button aria-pressed={where() === "ate"} onClick={() => setWhere("ate")}>I ate it<small class="mono">a meal</small></button>
-        <button aria-pressed={where() === "threw"} onClick={() => setWhere("threw")}>Threw out<small class="mono">waste, no kcal</small></button>
-        <button aria-pressed={where() === "split"} onClick={() => setWhere("split")}>Some of each<small class="mono">split</small></button>
+        <button aria-pressed={choice().kind === "ate"} onClick={() => setChoice({ kind: "ate", day: day() })}>I ate it<small class="mono">a meal</small></button>
+        <button aria-pressed={choice().kind === "threw"} onClick={() => setChoice({ kind: "threw" })}>Threw out<small class="mono">waste, no kcal</small></button>
+        <button aria-pressed={choice().kind === "split"} onClick={() => setAte(ate())}>Some of each<small class="mono">split</small></button>
       </div>
-      <Show when={where() !== "threw"}>
+      <Show when={choice().kind !== "threw"}>
         <div class="lbl" style={{ margin: "16px 0 8px" }}>Eaten on</div>
         <div class="chips"><For each={days()}>{(k) => <button class="chip" aria-pressed={day() === k} onClick={() => setDay(k)}>{dayName(k)}</button>}</For></div>
       </Show>
-      <Show when={where() === "split"}><Row label="I ate" detail="the rest was thrown out" end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} /></Show>
+      <Show when={choice().kind === "split"}><Row label="I ate" detail="the rest was thrown out" end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} /></Show>
     </Show>
     <Show when={actual() !== undefined && actual()! > thinks()}><div class="notice"><span class="dot warn" />More than the app thought. Edit the cook's pot weight instead.</div></Show>
   </Show></Sheet>;

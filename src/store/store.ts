@@ -1,6 +1,7 @@
 import { batch, createSignal } from "solid-js";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readBackup, readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { cookRemaining, reconciliationEvents, type Disposition } from "../domain/fridge";
 import { identifier, sameJson } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
@@ -217,6 +218,20 @@ export async function saveCook(events: Event[], recipe?: Recipe, original?: { co
       if (template) checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
     }
     return { changes: { events: next, recipes: template ? [template] : undefined }, result: undefined };
+  });
+}
+
+export async function reconcileCook(cook: Cook, left: number, actual: number, choice: Disposition, now = Date.now()) {
+  const original = readEvent(cook);
+  if (original.kind !== "cook") throw new Error("Expected a cook");
+  const result = reconciliationEvents(original, left, actual, choice, now);
+  const events = result.map(readEvent);
+  return transact(current => {
+    checkRevision(current.events, original.id, original, "cook");
+    if (cookRemaining(original, current.events) !== left) {
+      throw new Error("The amount left has changed. Weigh it again before saving.");
+    }
+    return { changes: { events, batchDay: dateKey(now) }, result };
   });
 }
 
