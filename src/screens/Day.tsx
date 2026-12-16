@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
-import { Clock, List, Plus, Refrigerator, TrendingUp, CookingPot } from "lucide-solid";
+import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
 import { state, saveSettings } from "../store/store";
 import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
@@ -54,30 +54,35 @@ export default function Day() {
         <Show when={p.showTime}><span class="mono faint" style={{ "font-size": "11.5px", width: "38px" }}>{t(p.i.at)}</span></Show>
         <span class="main muted">{(p.i as any).c.name}<div class="sub">{(p.i as any).c.done ? `Cooked ${(p.i as any).c.cookedG} g, to the fridge` : "Cooking"}</div></span></button>;
 
-  return <div class="screen dayscreen">
-    <div class="hdr">
-      <DateNav title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} />
-      <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
-        <Show when={!isToday()}><button class="round today-btn" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
+  // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
+  return <div class="screen dayscreen bd">
+    <div class="bd-hdr">
+      <div class="bd-nav">
+        <button class="bd-chev" aria-label="Previous day" onClick={() => send({ type: "SHIFT", n: -1 })}><ChevronLeft size={18} stroke-width={2} /></button>
+        <div class="bd-title"><div>{isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })}</div><div class="lbl">{d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</div></div>
+        <button class="bd-chev" aria-label="Next day" onClick={() => send({ type: "SHIFT", n: 1 })}><ChevronRight size={18} stroke-width={2} /></button>
+      </div>
+      <div class="bd-right">
+        <Show when={!isToday()}><button class="bd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
         <ZoomPill v="day" />
       </div>
     </div>
-    {/* The day hero, as the installed app has it: the big number, what it's of and what's left, the Weigh-in pill,
-        then a bar under each macro. */}
-    <div class="section dhero">
+    <div class="bd-hero">
       <div>
-        <div class="big">{E(dv().total.kcal).replace(/ .*/, "")}</div>
-        <div class="muted dhero-of"><Show when={dv().target} fallback={<>{unit()} <button class="muted" style={{ "text-decoration": "underline" }} onClick={() => open({ name: "goals" })}> · set a goal</button></>}>
+        <div class="mono bd-big">{E(dv().total.kcal).replace(/ .*/, "")}</div>
+        <div class="bd-of"><Show when={dv().target} fallback={<button onClick={() => open({ name: "goals" })}>Set a goal</button>}>
           <Show when={left() < 0}><span class="dot warn" /></Show>
           <span>of {E(dv().target!.kcal)} {unit()} · <span style={{ color: "var(--fg)" }}>{E(Math.abs(left()))} {left() < 0 ? "over" : "left"}</span></span>
         </Show></div>
       </div>
-      <button class="dhero-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
-        <span class="dhero-wi"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={15} color="var(--muted)" />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
-        <span><span class="mono">{kg() ? `${kg()!.toFixed(1)} kg` : "Weigh in"}</span><Show when={kg()}><span class="muted">trend {tr() <= 0 ? "↓" : "↑"} {Math.abs(tr()).toFixed(1)}</span></Show></span>
+      <button class="bd-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
+        <span class="bd-pic"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
+        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={lastW() && kg()}><span class="bd-tr">trend {kg()!.toFixed(1)} {tr() <= 0 ? "↓" : "↑"}</span></Show></span>
       </button>
     </div>
-    <div class="section dhero-mac"><MacroBars p={dv().total.p} c={dv().total.c} f={dv().total.f} tp={dv().target?.p} tc={dv().target?.c} tf={dv().target?.f} /></div>
+    <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: dv().target?.p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: dv().target?.c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: dv().target?.f, col: "var(--f)" }]}>{(m) => <div>
+      <div class="bd-mrow"><span class="lbl">{m.n}</span><span class="mono">{Math.round(m.v)}{m.t ? `/${Math.round(m.t)}` : ""}g</span></div>
+      <div class="bd-bar"><i style={{ width: `${m.t ? Math.min(100, (m.v / m.t) * 100) : 0}%`, background: m.col }} /></div></div>}</For></div>
     {/* The day, as the design board has it: a row per meal (its hours and name on the left), then each food item with
         a ring of where its energy comes from, its name and its kcal. Meals sit in a row by their time. */}
     <div class="dayscroll">
