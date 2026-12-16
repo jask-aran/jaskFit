@@ -1,7 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
 import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
 import { Frost } from "@/components/ui/frost";
-import { Row } from "@/components/ui/row";
+import { Menu, Section, Item } from "@/components/ui/popover";
 import { send, open, view, sheets } from "../ctx";
 import { resetDraft } from "../sheets/draft";
 
@@ -33,9 +33,9 @@ export default function Dock() {
   return <Show when={!sheets().length}>
     <Show when={menu()}><div class="dk-scrim" onClick={() => setMenu(false)} /></Show>
     <Show when={menu()}>
-      <Frost class="dk-menu" lift="raised" role="menu">
-        <For each={ADD}>{(m) => <Row element="button" density="menu" role="menuitem" lead={<m.icon />} label={m.label} onClick={() => { setMenu(false); m.run(); }} />}</For>
-      </Frost>
+      <Menu class="dk-menu" aria-label="Add" width="xs"><Section>
+        <For each={ADD}>{(m) => <Item icon={<m.icon />} onClick={() => { setMenu(false); m.run(); }}>{m.label}</Item>}</For>
+      </Section></Menu>
     </Show>
     <nav class="dk" aria-label="Pages">
       <div class="dk-pill frost" role="tablist" style={{ "--at": at() }}>

@@ -283,7 +283,7 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .dk-plus[data-open] svg { transform: rotate(45deg); transition: transform .2s; }
 .dk-plus svg { transition: transform .2s; }
 .dk-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.35); }
-.dk-menu { position: fixed; right: max(16px, calc(50% - 160px)); bottom: calc(86px + var(--safe-b)); z-index: 31; min-width: 210px; padding: 6px; border-radius: 20px; display: grid; gap: 2px; animation: dkin .18s ease-out; transform-origin: bottom right; }
+.dk-menu { position: fixed; right: max(16px, calc(50% - 160px)); bottom: calc(86px + var(--safe-b)); z-index: 61; }
 @keyframes dkin { from { opacity: 0; transform: scale(.92) translateY(6px); } }
 .pg-hdr { padding-left: 20px !important; }
 .pg-t { font-size: 24px; font-weight: 600; }
@@ -551,8 +551,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .sheet-host { display: contents; }
 .sheet-host[data-leaving] > .full { animation: leave var(--duration-quick) var(--ease-leave) forwards; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .full, .sheet-host[data-leaving] > .full { animation: none; } }
-.dk-menu { display: flex; flex-direction: column; } .dk-menu .ui-row { width: 100%; text-align: left; justify-content: flex-start; }
-.dk-menu .ui-row-title { flex: 1; }
 /* Reconcile (sheets/Small.tsx): the question and three choices, the chosen one the only wash. */
 .rc-q { font-size: 13px; color: #c9cbcf; margin-top: 16px; }
 .rc-pick { display: flex; gap: 6px; margin-top: 8px; }
