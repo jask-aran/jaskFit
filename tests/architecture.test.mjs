@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, extname, join, posix } from "node:path";
+import ts from "typescript";
+
+// Parse the actual TS/TSX import and re-export declarations. A type-only
+// edge does not execute another module at startup.
+const root = new URL("../src/", import.meta.url);
+const files = readdirSync(root, { recursive: true }).filter(p => /\.tsx?$/.test(p));
+const moduleName = path => path.slice(0, -extname(path).length).replaceAll("\\", "/");
+const graph = new Map(files.map(f => [moduleName(f), new Set()]));
+const external = new Map();
+for (const f of files) {
+  const source = ts.createSourceFile(f, readFileSync(new URL(f, root), "utf8"), ts.ScriptTarget.Latest);
+  const owner = moduleName(f);
+  for (const stmt of source.statements) {
+    if (ts.isImportDeclaration(stmt)) {
+      if (stmt.importClause?.isTypeOnly) continue;
+      const spec = stmt.importClause?.namedBindings;
+      if (!stmt.importClause?.name && spec && ts.isNamedImports(spec) &&
+          spec.elements.length && spec.elements.every(e => e.isTypeOnly)) continue;
+    } else if (ts.isExportDeclaration(stmt)) {
+      if (stmt.isTypeOnly) continue;
+    } else continue;
+    const request = stmt.moduleSpecifier;
+    if (!request || !ts.isStringLiteral(request)) continue;
+    const dep = request.text;
+    if (!dep.startsWith(".")) {
+      const names = external.get(owner) ?? new Set();
+      names.add(dep);
+      external.set(owner, names);
+      continue;
+    }
+    const key = posix.normalize(join(dirname(owner), dep).replaceAll("\\", "/"));
+    if (graph.has(key)) graph.get(owner).add(key);
+  }
+}
+
+test("domain calculations have no runtime imports from storage, services or rendering", () => {
+  const modules = [...graph.keys()].filter(k => k.startsWith("domain/"));
+  assert.ok(modules.includes("domain/entry") && modules.includes("domain/energy"));
+  const deps = modules.flatMap(k => [...graph.get(k), ...external.get(k) ?? []]
+    .filter(dep => !dep.startsWith("domain/")).map(dep => k + " -> " + dep));
+  assert.deepEqual(deps, []);
+});
+
+test("the source has no circular static runtime dependencies", t => {
+  const done = new Set();
+  function visit(module, path) {
+    if (done.has(module)) return;
+    assert.ok(!path.includes(module), [...path, module].join(" -> "));
+    for (const dep of graph.get(module)) visit(dep, [...path, module]);
+    done.add(module);
+  }
+  for (const module of graph.keys()) visit(module, []);
+  const count = name => [...graph.values()].filter(imports => imports.has(name)).length;
+  t.diagnostic(`${graph.size} modules, ${[...graph.values()].reduce((n, deps) => n + deps.size, 0)} static runtime edges. Direct importers of store/store: ${count("store/store")}, ctx: ${count("ctx")}, draft: ${count("sheets/draft")}, mealDraft: ${count("sheets/mealDraft")}.`);
+});
