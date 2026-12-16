@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { claudeBackend } from "../src/store/backend.ts";
-import { startStore, state, storeStatus, putEvent, saveCook, saveSettings } from "../src/store/store.ts";
+import { startStore, state, storeStatus, putEvent, deleteEvent, saveCook, saveSettings, exportData } from "../src/store/store.ts";
+import { dayView } from "../src/domain/diary.ts";
 import { fromFood } from "../src/domain/entry.ts";
 import { at, day, food, meal, recipe, weigh } from "./fixtures.mjs";
 
@@ -82,14 +83,30 @@ test("a host failure exposes partial success accurately and leaves the queue usa
   assert.equal(storeStatus().phase, "ready");
 });
 
-test("failure to write the receiving day keeps the original event on a hosted move", async () => {
+test("a hosted date edit cannot split or lose a record, including after a failed write and reconnect", async () => {
   const { root, foods, recipes } = await hosted();
   root.emit(); foods.emit(); recipes.emit();
   const original = meal(0, 500);
   await putEvent(original);
-  root.failId = "day-" + day(1);
-  await assert.rejects(putEvent({ ...original, at: at(1) }), /offline/);
+  const moved = { ...original, at: at(1) };
+  root.failId = "day-" + day(0);
+  await assert.rejects(putEvent(moved), /offline/);
   assert.equal(root.docs.get("day-" + day(0)).events[0].id, original.id);
   assert.equal(state.events.length, 1);
   assert.equal(state.events[0].at, original.at);
+  root.failId = "day-" + day(1);
+  await putEvent(moved);
+  assert.equal(root.docs.size, 1);
+  assert.equal(root.docs.get("day-" + day(0)).events[0].at, moved.at);
+  await startStore(await claudeBackend());
+  root.emit(); foods.emit(); recipes.emit();
+  assert.equal(dayView(state.events, day(0)).total.kcal, 0);
+  assert.equal(dayView(state.events, day(1)).total.kcal, 500);
+  assert.equal(JSON.parse(exportData()).events.length, 1);
+  root.failId = undefined;
+  await putEvent(meal(1, 200));
+  assert.equal(dayView(state.events, day(1)).total.kcal, 700);
+  await deleteEvent(moved);
+  assert.equal(root.docs.has("day-" + day(0)), false);
+  assert.equal(dayView(state.events, day(1)).total.kcal, 200);
 });

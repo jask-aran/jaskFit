@@ -56,6 +56,9 @@ test("moving an event, replacing a goal, undoing and reloading use atomic local 
   assert.equal(disk.count, 2);
   assert.equal(dayView(store.state.events, day(0)).total.kcal, 0);
   assert.equal(dayView(store.state.events, day(1)).total.kcal, 320);
+  const raw = JSON.parse(disk.getItem("cal.v1"));
+  assert.equal(raw.root["day-" + day(1)].events[0].id, initial.id);
+  assert.deepEqual(raw.root["day-" + day(0)].events.map(e => e.id), ["w0"]);
   const second = { ...goal, id: "second", kcal: 2400 };
   await store.putEvent(second);
   assert.equal(store.state.events.filter(e => e.kind === "goal").length, 1);

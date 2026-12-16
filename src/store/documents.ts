@@ -5,7 +5,7 @@ import { list, uniqueIds } from "../domain/parse";
 import { resolveRecipes } from "../domain/recipes";
 import type { Event, Food, Recipe } from "../domain/types";
 import { activeWorkout } from "../domain/workout";
-import type { DocMap, Documents, Write } from "./backend";
+import type { Backend, DocMap, Documents, Write } from "./backend";
 
 export type Snapshot = LogData & {
   docs: Documents;
@@ -102,7 +102,8 @@ function daySlot(e: Event) {
   if (e.kind === "goal") return "goal:" + e.from;
   if (e.kind === "intakeStatus") return "intake:" + dateKey(e.at);
 }
-function eventWrites(current: Snapshot, changes: Changes, restoring: boolean) {
+type PlanOptions = { restoring?: boolean; backend?: Backend["name"] };
+function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) {
   const slots = new Map<string, string>();
   const events = new Map(current.events.map(e => [e.id, e]));
   const origins = new Map(current.origins);
@@ -133,7 +134,11 @@ function eventWrites(current: Snapshot, changes: Changes, restoring: boolean) {
       if (replaced) remove(replaced);
       slots.set(slot, e.id);
     }
-    const key = e.kind === "goal" ? "goals" : "day-" + dateKey(e.at);
+    // The host cannot atomically move a record across documents. Keep
+    // its original storage key on edit. Every diary date comes from e.at.
+    // New records and atomic local moves still use a local-day bucket.
+    const original = options.backend === "claude-db" ? current.origins.get(e.id) : undefined;
+    const key = original ?? (e.kind === "goal" ? "goals" : "day-" + dateKey(e.at));
     dirty.add(key);
     origins.set(e.id, key);
     events.set(e.id, e);
@@ -141,16 +146,12 @@ function eventWrites(current: Snapshot, changes: Changes, restoring: boolean) {
   if (!dirty.size) return [];
   const next = [...events.values()];
   activeWorkout(next);
-  checkInventory(current.events, next, restoring);
+  checkInventory(current.events, next, options.restoring);
 
   const changed = new Map<string, Event[]>([...dirty].map(key => [key, []]));
-  const destinations = new Set<string>();
   for (const e of next) {
     const key = origins.get(e.id);
-    if (key) {
-      changed.get(key)?.push(e);
-      if (current.origins.get(e.id) !== key) destinations.add(key);
-    }
+    if (key) changed.get(key)?.push(e);
   }
   const writes: Write[] = [];
   for (const [id, rows] of changed) {
@@ -158,21 +159,19 @@ function eventWrites(current: Snapshot, changes: Changes, restoring: boolean) {
     const data = { ...current.docs.root.get(id), [id === "goals" ? "list" : "events"]: rows };
     writes.push({ collection: "root", id, data: rows.length ? data : null });
   }
-  // For hosts without atomic batches, write the receiving day first. A
-  // destination failure must never remove the only copy of a moving event.
-  return writes.sort((a, b) => Number(destinations.has(b.id)) - Number(destinations.has(a.id)));
+  return writes;
 }
 
 // Pure planning. A broken graph, bad workout transition or negative pot
 // balance fails before even the first backend write (including imports).
-export function plan(current: Snapshot, changes: Changes, restoring = false) {
+export function plan(current: Snapshot, changes: Changes, options: PlanOptions = {}) {
   const writes: Write[] = [];
   if (changes.foods || changes.recipes || changes.deleteFoods || changes.deleteRecipes) {
     const foods = merge(current.foods, changes.foods, changes.deleteFoods);
     const recipes = resolveRecipes(merge(current.recipes, changes.recipes, changes.deleteRecipes), foods);
     writes.push(...libraryWrites("foods", current.foods, foods), ...libraryWrites("recipes", current.recipes, recipes));
   }
-  if (changes.events || changes.deleteEvents) writes.push(...eventWrites(current, changes, restoring));
+  if (changes.events || changes.deleteEvents) writes.push(...eventWrites(current, changes, options));
   if (changes.settings && !same(current.settings, changes.settings)) {
     writes.push({ collection: "root", id: "settings", data: changes.settings });
   }

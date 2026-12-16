@@ -101,7 +101,7 @@ function transact<T>(prepare: (data: Snapshot) => { changes: Changes; result: T 
   const operation = active.tail.then(async () => {
     if (session !== active || !active.current) throw new Error("Saved data is unavailable");
     const { changes, result } = prepare(active.current);
-    const writes = plan(active.current, changes, restoring);
+    const writes = plan(active.current, changes, { restoring, backend: active.backend.name });
     if (!writes.length) return result;
     setStoreStatus({ phase: "saving", backend: active.backend.name });
     try {
