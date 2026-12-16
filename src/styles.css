@@ -753,3 +753,12 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dy-row .k { font-size: 14px; }
 .dy-add { width: 100%; padding: 11px 14px; border-top: 1px solid rgba(255,255,255,.06); text-align: left; font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
 .dayscroll { scrollbar-width: none; }
+
+/* The day hero (screens/Day.tsx), as in the installed app. */
+.dhero { display: flex; align-items: center; justify-content: space-between; padding-top: 22px; }
+.dhero-of { font-size: 13.5px; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+.dhero-w { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.06); text-align: left; }
+.dhero-wi { width: 34px; height: 34px; border-radius: 999px; background: #2c2d31; overflow: hidden; display: grid; place-items: center; }
+.dhero-wi img { width: 100%; height: 100%; object-fit: cover; }
+.dhero-w .mono { font-size: 13.5px; display: block; } .dhero-w .muted { font-size: 11px; }
+.dhero-mac { padding-top: 18px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.06); }

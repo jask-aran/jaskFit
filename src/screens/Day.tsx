@@ -3,7 +3,7 @@ import { Clock, List, Plus, Refrigerator, TrendingUp, CookingPot } from "lucide-
 import { state, saveSettings } from "../store/store";
 import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { DateNav, Seg } from "../ui/kit";
+import { DateNav, Seg, MacroBars } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty } from "../domain/entry";
@@ -52,20 +52,22 @@ export default function Day() {
         <ZoomPill v="day" />
       </div>
     </div>
-    <div class="dsum">
-      <div class="dsum-top">
-        <Show when={dv().target} fallback={<><span class="mono dsum-big">{E(dv().total.kcal).replace(/ .*/, "")}</span><span class="dsum-of">{unit()} eaten</span><button class="dsum-goal" onClick={() => open({ name: "goals" })}>Set goal</button></>}>
-          <span class="mono dsum-big" data-over={left() < 0 ? "" : undefined}>{E(Math.abs(left())).replace(/ .*/, "")}</span><span class="dsum-of">{left() < 0 ? "over" : "left"}</span>
-          <span class="mono dsum-r">{E(dv().total.kcal).replace(/ .*/, "")}<i> / {E(dv().target!.kcal)}</i></span>
-        </Show>
+    {/* The day hero, as the installed app has it: the big number, what it's of and what's left, the Weigh-in pill,
+        then a bar under each macro. */}
+    <div class="section dhero">
+      <div>
+        <div class="big">{E(dv().total.kcal).replace(/ .*/, "")}</div>
+        <div class="muted dhero-of"><Show when={dv().target} fallback={<>{unit()} <button class="muted" style={{ "text-decoration": "underline" }} onClick={() => open({ name: "goals" })}> · set a goal</button></>}>
+          <Show when={left() < 0}><span class="dot warn" /></Show>
+          <span>of {E(dv().target!.kcal)} {unit()} · <span style={{ color: "var(--fg)" }}>{E(Math.abs(left()))} {left() < 0 ? "over" : "left"}</span></span>
+        </Show></div>
       </div>
-      <div class="dsum-bar"><Show when={dv().target}>{(() => { const T = () => Math.max(dv().target!.kcal, dv().total.kcal);
-        return <><i style={{ width: `${dv().total.p * 4 / T() * 100}%`, background: "var(--p)" }} /><i style={{ width: `${dv().total.c * 4 / T() * 100}%`, background: "var(--c)" }} /><i style={{ width: `${dv().total.f * 9 / T() * 100}%`, background: "var(--f)" }} /></>; })()}</Show></div>
-      <div class="dsum-mac">
-        <For each={[{ n: "Protein", v: dv().total.p, t: dv().target?.p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: dv().target?.c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: dv().target?.f, col: "var(--f)" }]}>{(m) =>
-          <span><i style={{ background: m.col }} />{m.n} <b class="mono">{Math.round(m.v)}<Show when={m.t}><small>/{m.t}</small></Show></b></span>}</For>
-      </div>
+      <button class="dhero-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
+        <span class="dhero-wi"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={15} color="var(--muted)" />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
+        <span><span class="mono">{kg() ? `${kg()!.toFixed(1)} kg` : "Weigh in"}</span><span class="muted">{kg() ? `trend ${tr() <= 0 ? "↓" : "↑"} ${Math.abs(tr()).toFixed(1)}` : "add first"}</span></span>
+      </button>
     </div>
+    <div class="section dhero-mac"><MacroBars p={dv().total.p} c={dv().total.c} f={dv().total.f} tp={dv().target?.p} tc={dv().target?.c} tf={dv().target?.f} /></div>
     {/* The diary: every meal sits in Breakfast, Lunch, Dinner or Snacks by its time; each food item is a line. */}
     <div class="dayscroll">
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <section class="dy">
