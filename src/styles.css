@@ -733,3 +733,9 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .af-per { display: flex; justify-content: space-between; align-items: center; }
 .af-code { font-size: 12px; }
 .af-open { height: 52px; border-radius: 16px; }
+
+/* Dev on a wide screen (src/markup.tsx sets data-dev-frame): the app as a phone-sized column, room left under it
+   for the markup tool's bars so they never cover the app. */
+html[data-dev-frame] body { background: #0b0c0d; overflow: hidden; }
+html[data-dev-frame] #root { width: 384px; height: min(832px, calc(100vh - 170px)); margin: 20px auto 0; border-radius: 28px; overflow: hidden; outline: 1px solid rgba(255,255,255,.12); position: relative; transform: translateZ(0); }
+html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(50% + 210px); bottom: auto; top: 20px; }

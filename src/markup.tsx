@@ -25,6 +25,9 @@ const Tool = lazy(async () => {
 });
 
 export function startMarkup() {
+  // A wide window shows the app as a phone-sized column with room under it for the tool (styles.css).
+  const frame = () => document.documentElement.toggleAttribute("data-dev-frame", innerWidth > 600);
+  frame(); addEventListener("resize", frame);
   const [mode, setMode] = createSignal<"select" | "use" | null>(null);
   const toggle = () => setMode(mode() ? null : "select");
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); toggle(); } });
