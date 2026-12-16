@@ -143,6 +143,25 @@ async function competingSave() {
   return "Held the Web Lock, applied a competing update and verified queued writes recheck the original log";
 }
 
+async function repeatBand() {
+  const { assert, until, byLabel, click, events, sheet, home } = fixture;
+  click(byLabel("Next day"));
+  const repeat = await until(() => document.querySelector(".dl-again"), "Repeat yesterday's lunch");
+  click(repeat);
+  repeat.click();
+  const row = await until(() => document.querySelector(".dl-row"), "Repeated meal");
+  assert(events("meal").length === 2, "Two taps repeated the same lunch twice");
+  click(row);
+  await sheet("Meal");
+  assert(byLabel("Lunch fixture amount").value === "0.5", "Again changed the saved portion");
+  click(byLabel("Delete meal"));
+  await home();
+  assert(events("meal").length === 1, "Deleting the repeat affected the original");
+  click(byLabel("Previous day"));
+  await until(() => document.querySelector(".dl-row"), "Original lunch");
+  return "Double-tapped Again and removed the copy without changing the original meal";
+}
+
 async function goals() {
   const { assert, byLabel, type, click, button, sheet, home, log, events, open } = fixture;
   open({ name: "goals" });
@@ -375,7 +394,7 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, competingSave, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, competingSave, repeatBand, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

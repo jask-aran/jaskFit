@@ -2,7 +2,7 @@ import { For, Show, createMemo, onMount } from "solid-js";
 import { Trash2, ChevronDown, CookingPot, Copy, BookOpen } from "lucide-solid";
 import { diary } from "../store/derived";
 import { state, putEvent, deleteEvent, putRecipe } from "../store/store";
-import { BANDS, bandOf, mealTotal, mealTitle, uid, remainingAfterMeal, dateKey, withMeal, cookBalance } from "../domain/calc";
+import { BANDS, bandOf, bandTime, atHour, mealTotal, mealTitle, uid, remainingAfterMeal, dateKey, withMeal, cookBalance } from "../domain/calc";
 import { cloneEntry, copy } from "../domain/entry";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
@@ -14,8 +14,10 @@ import { Button } from "@/components/ui/controls";
 import type { Meal as MealT, Cook } from "../domain/types";
 
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
-const withTime = (t: number, v: string) => { const d = new Date(t); const [h, m] = v.split(":").map(Number); d.setHours(h, m); return d.getTime(); };
-const atHour = (t: number, h: number) => { const d = new Date(t); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
+function withTime(t: number, value: string) {
+  const [h, m] = value.split(":").map(Number);
+  return atHour(dateKey(t), h + m / 60);
+}
 
 // Add meal (spec N1): no name. A meal type and a time, what it adds up to and what's left today, a numbered list, and a frosted action bar.
 export default function Meal(p: { mealId?: string; items?: MealT["items"]; at?: number }) {
@@ -74,7 +76,7 @@ export default function Meal(p: { mealId?: string; items?: MealT["items"]; at?: 
     <BHead onBack={close}
       label={<>{existing ? "Meal" : "New meal"} · <input class="meal-time" type="time" aria-label="Time" value={hhmm(meal.at)} onInput={(e) => { if (e.currentTarget.value) setMeal({ at: withTime(meal.at, e.currentTarget.value) }); }} /></>}
       title={<label class="meal-band">{band()}<ChevronDown size={14} />
-        <select aria-label="Meal type" value={band()} onChange={(e) => { const b = BANDS.find((x) => x.name === e.currentTarget.value)!; setMeal({ at: atHour(meal.at, b.at) }); }}><For each={BANDS}>{(b) => <option value={b.name}>{b.name}</option>}</For></select></label>}
+        <select aria-label="Meal type" value={band()} onChange={(e) => setMeal({ at: bandTime(dateKey(meal.at), e.currentTarget.value) })}><For each={BANDS}>{(b) => <option value={b.name}>{b.name}</option>}</For></select></label>}
       action={<Show when={existing}><button aria-label="Delete meal" onClick={del}><Trash2 size={17} /></button></Show>} />
     <div class="bld-scroll">
       <Items head="Food items" items={meal.items} add={go} addLabel="Add food"

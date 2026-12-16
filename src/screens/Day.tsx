@@ -1,15 +1,14 @@
 import { tween } from "../ui/tween";
-import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
 import { diary, energyOn, weightTrend } from "../store/derived";
-import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
-import { toast } from "../ui/kit";
-import { BANDS, bandOf, dateKey, addDays, parseKey, mealTitle, mealTotal, uid, gramsFromSplit, PRESETS } from "../domain/calc";
+import { state, repeatMealBand, deleteEvent } from "../store/store";
+import { BANDS, bandOf, bandTime, addDays, parseKey, mealTitle, mealTotal, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { Seg, Page } from "../ui/kit";
+import { Seg, Page, reportSaveError, toast } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { createPhotoUrl } from "../services/photos";
-import { macrosOf, entryUnits, fmtQty, isDish, copy } from "../domain/entry";
+import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 
 // What Day, Week and Month put on the right of their Page header: Today when you've moved off the period, back and
 // forward, and the D / W / M zoom.
@@ -68,10 +67,15 @@ export default function Day() {
   const left = () => ref().kcal - dv().total.kcal;
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
-  const atBand = (name: string) => { const b = BANDS.find((x) => x.name === name)!; const t = new Date(d()); t.setHours(Math.floor(b.at), (b.at % 1) * 60); return t.getTime(); };
+  const atBand = (name: string) => bandTime(date(), name);
   // Yesterday's meals in a band, offered on an empty band today as one tap to log the same again.
   const yesterday = (name: string) => diary().day(addDays(date(), -1)).meals.filter((m) => bandOf(m.at).name === name);
-  const again = async (name: string) => { const ms = yesterday(name); const m: Meal = { id: uid(), kind: "meal", at: atBand(name), items: ms.flatMap((x) => x.items.map(copy)) }; await putEvent(m); toast(`Logged ${mealTitle(m)} again · ${E(mealTotal(m).kcal)}`, () => deleteEvent(m)); };
+  const again = async (name: string) => {
+    try {
+      const m = await repeatMealBand(date(), name);
+      if (m) toast(`Logged ${mealTitle(m)} again · ${E(mealTotal(m).kcal)}`, () => deleteEvent(m));
+    } catch (error) { reportSaveError(error); }
+  };
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.

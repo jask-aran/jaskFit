@@ -2,7 +2,7 @@ import { createActor } from "xstate";
 import { createSignal } from "solid-js";
 import { appMachine, type AppEvent, type Sheet, type View } from "./machines/app";
 import { state } from "./store/store";
-import { dateKey, fmtE, mealTotal, KJ } from "./domain/calc";
+import { atHour, dateKey, fmtE, mealTotal, KJ } from "./domain/calc";
 import type { Meal } from "./domain/types";
 
 export const app = createActor(appMachine).start();
@@ -56,4 +56,7 @@ export const toU = (kcal: number) => state.settings.unit === "kJ" ? kcal * KJ : 
 export const fromU = (v: number) => state.settings.unit === "kJ" ? v / KJ : v;
 export const mealKcal = (m: Meal) => mealTotal(m).kcal;
 // Time to log at: now if viewing today, else the viewed day at the current clock time.
-export const logTime = () => { const now = new Date(); if (date() === dateKey(now)) return now.getTime(); const d = new Date(date() + "T12:00"); d.setHours(now.getHours(), now.getMinutes()); return d.getTime(); };
+export function logTime() {
+  const now = new Date();
+  return date() === dateKey(now) ? now.getTime() : atHour(date(), now.getHours() + now.getMinutes() / 60);
+}

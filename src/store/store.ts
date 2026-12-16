@@ -2,6 +2,7 @@ import { batch, createSignal } from "solid-js";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readBackup, readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { cookRemaining, reconciliationEvents, type Disposition } from "../domain/fridge";
+import { repeatBand } from "../domain/meals";
 import { identifier, sameJson } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
@@ -139,6 +140,13 @@ export async function putEvent(event: Event, original?: Expected<Event>) {
   await transact(current => {
     checkRevision(current.events, next.id, expected, next.kind);
     return { changes: { events: [next] }, result: undefined };
+  });
+}
+
+export function repeatMealBand(day: string, name: string) {
+  return transact(current => {
+    const result = repeatBand(current.events, day, name);
+    return { changes: result ? { events: [result] } : {}, result };
   });
 }
 

@@ -1,5 +1,5 @@
-import type { Event, Macros, Meal } from "./types";
-import { sumOf, scale } from "./entry";
+import type { Event, Macros } from "./types";
+import { scale } from "./entry";
 export * from "./goals";
 export * from "./diary";
 
@@ -14,14 +14,7 @@ export const ofGrams = (per100: Macros, g: number) => scale(per100, g / 100);
 
 export * from "./fridge";
 
-// Bands: a meal logged to a bucket gets that bucket's time, so everything has a time.
-export const BANDS = [
-  { name: "Breakfast", from: 4, to: 10.5, at: 8 },
-  { name: "Lunch", from: 10.5, to: 14.5, at: 12.5 },
-  { name: "Snack", from: 14.5, to: 17, at: 15.5 },
-  { name: "Dinner", from: 17, to: 28, at: 19 },
-] as const;
-export const bandOf = (t: number) => { const d = new Date(t); const h = d.getHours() + d.getMinutes() / 60; const hh = h < 4 ? h + 24 : h; return BANDS.find((b) => hh >= b.from && hh < b.to) ?? BANDS[3]; };
+export * from "./meals";
 
 // When each food was last eaten or cooked with (newest wins: events are in time order). Recent lists sort by it.
 export const usedAt = (events: Event[]) => { const m = new Map<string, number>();
@@ -30,6 +23,3 @@ export const usedAt = (events: Event[]) => { const m = new Map<string, number>()
 export const byRecent = (events: Event[]) => { const m = usedAt(events); return (a: { id: string; name: string }, b: { id: string; name: string }) => (m.get(b.id) ?? 0) - (m.get(a.id) ?? 0) || a.name.localeCompare(b.name); };
 
 export const fmtE = (kcal: number, unit: "kcal" | "kJ") => Math.round(unit === "kJ" ? kcal * KJ : kcal).toLocaleString("en-AU");
-
-export const mealTotal = (m: Pick<Meal, "items">) => sumOf(m.items);
-export const mealTitle = (m: Meal) => m.items.length === 1 ? m.items[0].name : bandOf(m.at).name;
