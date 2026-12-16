@@ -16,21 +16,32 @@ export default function Day() {
     const d = parseKey(day()), diff = Math.round((parseKey(today()).getTime() - d.getTime()) / 864e5);
     return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : d.toLocaleDateString("en-AU", { weekday: "long" });
   };
+  const left = () => (dv().target?.kcal ?? 0) - dv().total.kcal;
+  const fmt = (k: number) => r(k).toLocaleString("en-AU");
   const sub = () => parseKey(day()).toLocaleDateString("en-AU", { day: "numeric", month: "long" });
 
   return <div class="day">
-    <header class="day-hdr">
-      <button class="icon-btn" aria-label="Previous day" onClick={() => shiftDay(-1)}><ChevronLeft size={24} /></button>
-      <button class="day-title" onClick={() => setDay(today())}><b>{title()}</b><span>{sub()}</span></button>
-      <button class="icon-btn" aria-label="Next day" disabled={day() >= today()} onClick={() => shiftDay(1)}><ChevronRight size={24} /></button>
+    <header class="hdr">
+      <div class="hdr-nav">
+        <button class="icon-btn" aria-label="Previous day" onClick={() => shiftDay(-1)}><ChevronLeft size={20} /></button>
+        <button class="hdr-title" onClick={() => setDay(today())}><b>{title()}</b><span>{sub()}</span></button>
+        <button class="icon-btn" aria-label="Next day" disabled={day() >= today()} onClick={() => shiftDay(1)}><ChevronRight size={20} /></button>
+      </div>
     </header>
 
-    <section class="totals">
-      <div class="kcal"><span class="mono">{r(dv().total.kcal).toLocaleString("en-AU")}</span> kcal</div>
-      <div class="macros mono">
-        <span><i style={{ background: "var(--p)" }} />P {r(dv().total.p)}g</span>
-        <span><i style={{ background: "var(--c)" }} />C {r(dv().total.c)}g</span>
-        <span><i style={{ background: "var(--f)" }} />F {r(dv().total.f)}g</span>
+    {/* The day summary: what's left of the goal (or what's eaten when there's no goal), a P/C/F bar, then each macro. */}
+    <section class="dsum">
+      <div class="dsum-top">
+        <Show when={dv().target} fallback={<><span class="mono dsum-big">{fmt(dv().total.kcal)}</span><span class="dsum-of">kcal eaten</span></>}>
+          <span class="mono dsum-big" data-over={left() < 0 ? "" : undefined}>{fmt(Math.abs(left()))}</span><span class="dsum-of">{left() < 0 ? "over" : "left"}</span>
+          <span class="mono dsum-r">{fmt(dv().total.kcal)}<i> / {fmt(dv().target!.kcal)}</i></span>
+        </Show>
+      </div>
+      <div class="dsum-bar">{(() => { const T = () => Math.max(dv().target?.kcal ?? dv().total.kcal, dv().total.kcal, 1);
+        return <><i style={{ width: `${dv().total.p * 4 / T() * 100}%`, background: "var(--p)" }} /><i style={{ width: `${dv().total.c * 4 / T() * 100}%`, background: "var(--c)" }} /><i style={{ width: `${dv().total.f * 9 / T() * 100}%`, background: "var(--f)" }} /></>; })()}</div>
+      <div class="dsum-mac">
+        <For each={[{ n: "Protein", v: dv().total.p, t: dv().target?.p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: dv().target?.c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: dv().target?.f, col: "var(--f)" }]}>{(m) =>
+          <span><i style={{ background: m.col }} />{m.n} <b class="mono">{r(m.v)}<Show when={m.t}><small>/{m.t}</small></Show></b></span>}</For>
       </div>
     </section>
 
