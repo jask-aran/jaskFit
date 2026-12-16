@@ -1,7 +1,7 @@
-import type { Cook, Entry, Event, GoalPeriod, Macros, Meal, WeighIn, Discard } from "./types";
-import { sumOf, add, zero, scale } from "./entry";
-import { dateKey, addDays } from "./calendar";
-import { KCAL_PER_KG } from "./energy";
+import type { Cook, Entry, Event, Macros, Meal } from "./types";
+import { sumOf, scale } from "./entry";
+export * from "./goals";
+export * from "./diary";
 import { uid } from "./id";
 
 export * from "./calendar";
@@ -46,28 +46,6 @@ export const usedAt = (events: Event[]) => { const m = new Map<string, number>()
   for (const e of events) if (e.kind === "meal" || e.kind === "cook") for (const i of e.kind === "meal" ? e.items : e.ingredients) if (i.src.kind === "food") m.set(i.src.id, e.at);
   return m; };
 export const byRecent = (events: Event[]) => { const m = usedAt(events); return (a: { id: string; name: string }, b: { id: string; name: string }) => (m.get(b.id) ?? 0) - (m.get(a.id) ?? 0) || a.name.localeCompare(b.name); };
-
-// Goals are append-only periods; a period runs until the next one starts.
-export const goals = (events: Event[]) => events.filter((e): e is GoalPeriod => e.kind === "goal").sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.at - b.at);
-export const goalOn = (events: Event[], date: string) => { let g: GoalPeriod | undefined; for (const x of goals(events)) if (x.from <= date) g = x; return g; };
-export const goalTo = (events: Event[], g: GoalPeriod) => goals(events).find((x) => x.from > g.from)?.from;
-export const kcalForDate = (tdee: number, kg: number, targetKg: number, days: number) => Math.round(tdee - ((kg - targetKg) * KCAL_PER_KG) / Math.max(days, 1));
-export const paceFor = (tdee: number, kcal: number) => -((tdee - kcal) * 7) / KCAL_PER_KG; // kg per week, negative = losing
-export const gramsFromSplit = (kcal: number, s: { p: number; c: number; f: number }) => ({ p: Math.round(kcal * s.p / 100 / 4), c: Math.round(kcal * s.c / 100 / 4), f: Math.round(kcal * s.f / 100 / 9) });
-export const PRESETS = { Balanced: { p: 30, c: 40, f: 30 }, "Protein": { p: 35, c: 35, f: 30 }, "Low carb": { p: 35, c: 20, f: 45 } } as const;
-
-export type DayView = { date: string; meals: Meal[]; cooks: Cook[]; discards: Discard[]; weigh?: WeighIn; goal?: GoalPeriod; total: Macros; target?: { kcal: number; p: number; c: number; f: number } };
-export const dayView = (events: Event[], date: string): DayView => {
-  const on = (t: number) => dateKey(t) === date;
-  const meals = events.filter((e): e is Meal => e.kind === "meal" && on(e.at)).sort((a, b) => a.at - b.at);
-  const cooks = events.filter((e): e is Cook => e.kind === "cook" && on(e.at));
-  const discards = events.filter((e): e is Discard => e.kind === "discard" && on(e.at));
-  const ws = events.filter((e): e is WeighIn => e.kind === "weigh" && on(e.at)).sort((a, b) => b.at - a.at);
-  const goal = goalOn(events, date);
-  const total = meals.reduce((s, m) => add(s, mealTotal(m)), zero());
-  return { date, meals, cooks, discards, weigh: ws[0], goal, total, target: goal ? { kcal: goal.kcal, ...gramsFromSplit(goal.kcal, goal.split) } : undefined };
-};
-export const rangeView = (events: Event[], from: string, days: number) => Array.from({ length: days }, (_, i) => dayView(events, addDays(from, i)));
 
 export const fmtE = (kcal: number, unit: "kcal" | "kJ") => Math.round(unit === "kJ" ? kcal * KJ : kcal).toLocaleString("en-AU");
 

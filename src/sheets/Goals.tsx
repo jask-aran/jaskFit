@@ -1,30 +1,29 @@
 import { Button } from "@/components/ui/controls";
 import { Minus, Plus } from "lucide-solid";
-import { For, Show, createMemo, createSignal, onMount } from "solid-js";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import { state, putEvent, saveSettings } from "../store/store";
-import { maintenance, formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goals, goalTo, daysBetween, parseKey, uid, KJ, trend, weighIns, dateKey } from "../domain/calc";
+import { diary, energyOn, weightTrend } from "../store/derived";
+import { formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goalOn, goalHistory, minimumBudget, daysBetween, addDays, parseKey, uid } from "../domain/calc";
 import { back, close, E, unit, today, toU, fromU } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
 import GoalChart from "../ui/GoalChart";
 import type { GoalPeriod, WeighIn } from "../domain/types";
 
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
-const fmtS = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) + " ’" + k.slice(2, 4);
-
 
 export default function Goals() {
   // One screen, as the design board's New goal period (project/Goals.dc.html): the target, what that needs a day, then
   // the split of that budget into macros, and the goal history. Your current weight is set here too: starting the
   // goal records it as a weigh-in when you change it (or have none yet).
-  const base = maintenance(state.events, state.settings, today());
-  const hadKg = currentKg(state.events);
+  const base = energyOn()(today());
+  const hadKg = currentKg(state.events, today());
   const [kgNow, setKgNow] = createSignal<number | undefined>(hadKg !== undefined ? Math.round(hadKg * 10) / 10 : undefined);
-  const m = createMemo(() => { const x = maintenance(state.events, state.settings, today()); const kg = kgNow() ?? x.kg; return x.adaptive ? { ...x, kg } : { ...x, kg, kcal: formulaTdee(state.settings, kg), formula: formulaTdee(state.settings, kg) }; });
-  const cur = () => goals(state.events).filter((g) => g.from <= today()).pop();
+  const m = createMemo(() => { const x = energyOn()(today()); const kg = kgNow() ?? x.kg; return x.confidence > 0 ? { ...x, kg } : { ...x, kg, kcal: formulaTdee(state.settings, kg), formula: formulaTdee(state.settings, kg) }; });
+  const cur = () => goalOn(state.events, today());
   const [mode, setMode] = createSignal<"byDate" | "byIntake">(cur() && !cur()!.targetKg ? "byIntake" : "byDate");
   const [targetKg, setTargetKg] = createSignal<number | undefined>(cur()?.targetKg ?? Math.round((base.kg - 5) * 10) / 10);
   const [rate, setRate] = createSignal(0.75); // % of body weight per week
-  const targetDate = () => dateKey(parseKey(today()).getTime() + Math.max(1, Math.round(Math.abs((targetKg() ?? m().kg) - m().kg) / (m().kg * rate() / 100) * 7)) * 864e5);
+  const targetDate = () => addDays(today(), Math.max(1, Math.round(Math.abs((targetKg() ?? m().kg) - m().kg) / (m().kg * rate() / 100) * 7)));
   const setByDate = (k: string) => { const wk = daysBetween(today(), k) / 7; if (!k || wk < 1) return; setRate(Math.max(0.05, Math.abs(tk() - m().kg) / m().kg * 100 / wk)); };
   const warn = () => kcal() < minKcal() ? `Under the ${E(minKcal())} minimum` : pace() < -m().kg * 0.01 ? "Faster than 1% a week" : undefined;
   const SAFE = [0.5, 1] as const, RMAX = 1.5; // losing 0.5–1% of body weight a week is the usual safe range
@@ -36,16 +35,33 @@ export default function Goals() {
   const kcal = createMemo(() => mode() === "byDate" ? (holding() ? m().kcal : kcalForDate(m().kcal, m().kg, tk(), daysBetween(today(), targetDate()))) : (intake() ?? m().kcal));
   const pace = () => paceFor(m().kcal, kcal());
   const g = () => gramsFromSplit(kcal(), split());
-  const minKcal = () => state.settings.sex === "f" ? 1200 : 1500;
+  const minKcal = () => minimumBudget(state.settings);
   const presetName = () => Object.entries(PRESETS).find(([, v]) => v.p === split().p && v.c === split().c && v.f === split().f)?.[0] ?? "Custom";
   const bump = (k: "p" | "c" | "f", d: number) => setSplit((s) => { const n = { ...s, [k]: Math.max(5, Math.min(80, s[k] + d)) }; const other = (["p", "c", "f"] as const).filter((x) => x !== k); const rest = 100 - n[k]; const sum = s[other[0]] + s[other[1]] || 1; n[other[0]] = Math.round(rest * s[other[0]] / sum); n[other[1]] = 100 - n[k] - n[other[0]]; return n; });
   // Dragging a boundary on the split bar moves the macros either side of it.
   let bar!: HTMLDivElement;
   const drag = (which: 0 | 1) => (e: PointerEvent) => { e.preventDefault(); const move = (ev: PointerEvent) => { const r = bar.getBoundingClientRect(); const x = Math.round(Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100))); setSplit((s) => which === 0 ? (() => { const p = Math.max(5, Math.min(x, s.p + s.c - 5)); return { p, c: s.p + s.c - p, f: s.f }; })() : (() => { const pc = Math.max(s.p + 5, Math.min(x, 95)); return { p: s.p, c: pc - s.p, f: 100 - pc }; })()); }; const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); }; addEventListener("pointermove", move); addEventListener("pointerup", up); };
-  const start = async () => { const k = kgNow(); if (k && (hadKg === undefined || Math.abs(k - hadKg) >= 0.05)) { const w: WeighIn = { id: uid(), kind: "weigh", at: Date.now(), kg: k, photos: [] }; await putEvent(w); } const byDate = mode() === "byDate" && !holding(); const gp: GoalPeriod = { id: uid(), kind: "goal", at: Date.now(), from: today(), targetKg: byDate ? tk() : undefined, targetDate: byDate ? targetDate() : undefined, kcal: Math.round(kcal()), split: split() }; await putEvent(gp); close(); toast("New goal started"); };
-  const history = createMemo(() => goals(state.events).slice().reverse().map((gp) => { const to = goalTo(state.events, gp); const tr = trend(weighIns(state.events)).filter((w) => dateKey(w.at) >= gp.from && (!to || dateKey(w.at) < to)); const actual = tr.length > 1 ? (tr[tr.length - 1].trend - tr[0].trend) / Math.max(1, (tr[tr.length - 1].at - tr[0].at) / 6048e5) : undefined; return { gp, to, actual, target: paceFor(m().kcal, gp.kcal) }; }));
+  const valid = () => Number.isFinite(kcal()) && Math.round(kcal()) > 0 && m().kg > 0 &&
+    (mode() !== "byDate" || (tk() > 0 && Number.isFinite(tk())));
+  const start = async () => {
+    if (!valid()) return;
+    const at = Date.now(), from = today(), k = kgNow();
+    const initial = {
+      id: uid(), kind: "goal", at, from, kcal: Math.round(kcal()), split: { ...split() },
+      baseline: { kg: m().kg, maintenance: m().kcal },
+    } satisfies GoalPeriod;
+    const gp: GoalPeriod = byDate() ? { ...initial, targetKg: tk(), targetDate: targetDate() } : initial;
+    if (k && (hadKg === undefined || k !== Math.round(hadKg * 10) / 10)) {
+      const existing = diary().day(from).weigh;
+      const w: WeighIn = { id: existing?.id ?? uid(), kind: "weigh", at: existing?.at ?? at, kg: k, photos: existing?.photos ?? [] };
+      await putEvent(w);
+    }
+    await putEvent(gp);
+    close();
+    toast("New goal started");
+  };
+  const history = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= today())));
   const sign = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(2);
-  const prev = () => cur();
   // What the chart draws: weight now to the target by the date (or 12 weeks at an intake goal's pace).
   const byDate = () => mode() === "byDate" && !holding();
   const weeks = () => byDate() ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12;
@@ -53,7 +69,7 @@ export default function Goals() {
   // that follow from it, all one size: what to eat a day, what you burn, and the date (pick it and the pace follows).
   return <Full title="New goal" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
-    foot={<Button variant="primary" size="lg" class="block" disabled={!(kcal() > 0)} onClick={start}>Start this goal</Button>}>
+    foot={<Button variant="primary" size="lg" class="block" disabled={!valid()} onClick={start}>Start this goal</Button>}>
     <div class="gl2-top">
       <Seg label="Goal" value={mode()} onChange={setMode} options={[{ v: "byDate", label: "Weight by date" }, { v: "byIntake", label: "Set my intake" }]} />
       <label class="gl2-now"><span class="lbl">Now</span><input class="mono" inputmode="decimal" type="number" step="0.1" aria-label="Current weight" placeholder={base.kg.toFixed(1)} value={kgNow() ?? ""} onInput={(e) => setKgNow(e.currentTarget.value === "" ? undefined : +e.currentTarget.value)} /><span class="mono">kg</span></label>
@@ -78,7 +94,7 @@ export default function Goals() {
       </Show>
       <div><span class="lbl">Maintenance</span><b class="mono">{E(m().kcal)}</b><small class="mono">{unit()}</small></div>
       <Show when={byDate()} fallback={<div><span class="lbl">In 12 wk</span><b class="mono">{(m().kg + pace() * 12).toFixed(1)}</b><small class="mono">kg</small></div>}>
-        <label class="gl2-by"><span class="lbl">By</span><b class="mono">{parseKey(targetDate()).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</b><input type="date" min={dateKey(parseKey(today()).getTime() + 7 * 864e5)} value={targetDate()} aria-label="Target date" onChange={(e) => setByDate(e.currentTarget.value)} /></label>
+        <label class="gl2-by"><span class="lbl">By</span><b class="mono">{parseKey(targetDate()).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</b><input type="date" min={addDays(today(), 7)} value={targetDate()} aria-label="Target date" onChange={(e) => setByDate(e.currentTarget.value)} /></label>
       </Show>
     </div>
     <GoalChart kg0={m().kg} end={byDate() ? tk() : m().kg + pace() * 12} weeks={weeks()} safeWeeks={byDate() ? Math.abs(tk() - m().kg) / (m().kg * 0.005) : 12} byDate={byDate()} from={today()} />

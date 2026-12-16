@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { energyOn, weightTrend } from "../store/derived";
+import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
-import { rangeView, addDays, parseKey, dateKey, daysBetween, goalOn } from "../domain/calc";
+import { addDays, parseKey, dateKey, daysBetween, goalOn } from "../domain/calc";
 import { open, E, unit, today, toU } from "../ctx";
 import { Page, Seg } from "../ui/kit";
 
@@ -19,7 +19,7 @@ export default function Trends() {
   const [cur, setCur] = createSignal<number | null>(null);
   const n = () => DAYS[r()];
   const from = () => addDays(today(), -(n() - 1));
-  const days = createMemo(() => rangeView(state.events, from(), n()));
+  const days = createMemo(() => diary().range(from(), n()));
   const goal = () => goalOn(state.events, today());
 
   // The same day's burn drives the line, cursor and energy balance at every zoom.
@@ -64,7 +64,7 @@ export default function Trends() {
 
   let svg!: SVGSVGElement;
   const pick = (e: PointerEvent) => { const b = svg.getBoundingClientRect(); const px = (e.clientX - b.left) / b.width * W; setCur(Math.max(0, Math.min(n() - 1, Math.round((px - L) / (W - L - RT) * (n() - 1))))); };
-  const last7 = createMemo(() => rangeView(state.events, addDays(today(), -6), 7));
+  const last7 = createMemo(() => diary().range(addDays(today(), -6), 7));
   const prog = () => { const g = goal(), k = kg(); if (!g?.targetKg || k === undefined) return undefined;
     const all = allWeights(); const st = all.filter((w) => dateKey(w.at) <= g.from).pop()?.trend ?? all[0]?.trend ?? k; const tot = st - g.targetKg;
     return { pct: tot ? Math.max(0, Math.min(1, (st - k) / tot)) : 1, left: Math.abs(k - g.targetKg) }; };

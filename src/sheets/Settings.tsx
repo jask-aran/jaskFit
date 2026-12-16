@@ -3,7 +3,7 @@ import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal } from "solid-js";
 import { state, saveSettings, putEvent, putFood, putRecipe, storeStatus } from "../store/store";
-import { energyOn } from "../store/derived";
+import { diary, energyOn } from "../store/derived";
 import { currentKg, uid, goals, goalOn, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today } from "../ctx";
 import { BUNDLE } from "../services/updates";
@@ -76,7 +76,7 @@ export function SettingsPage() {
     <div class="set-body">
       <div class="lbl">Goal</div>
       <div class="list">
-        <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "—"} detail={cur() ? `${E(cur()!.kcal)} ${unit()} · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={<ChevronRight size={16} class="faint" />} />
+        <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "—"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={<ChevronRight size={16} class="faint" />} />
         <For each={all().filter((g) => g !== cur())}>{(g) => <Row quiet label={name(g)} meta={span(g)} />}</For>
       </div>
       <div class="lbl" style={{ "margin-top": "26px" }}>You</div>

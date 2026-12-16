@@ -1,8 +1,8 @@
 import { Row } from "@/components/ui/row";
 import { For, Show, createMemo } from "solid-js";
-import { energyOn } from "../store/derived";
+import { diary, energyOn } from "../store/derived";
 import { state } from "../store/store";
-import { gramsFromSplit, PRESETS, mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
+import { type DayView, gramsFromSplit, PRESETS, mealTitle, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
 import { date, send, E, unit, mealKcal, today, open, toU } from "../ctx";
 import { PeriodNav } from "./Day";
 import { Page } from "../ui/kit";
@@ -13,7 +13,7 @@ const goDay = (k: string) => { send({ type: "DATE", date: k }); send({ type: "VI
 // Tap a day to open it. No hours grid: when in the day something was eaten is Home's business, not the week's.
 export function Week() {
   const from = () => weekStart(date());
-  const days = createMemo(() => rangeView(state.events, from(), 7));
+  const days = createMemo(() => diary().range(from(), 7));
   const fmt = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
   return <Page class="bd" title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} right={<PeriodNav v="week" prev="Previous week" next="Next week" onPrev={() => send({ type: "SHIFT", n: -7 })} onNext={() => send({ type: "SHIFT", n: 7 })} current={from() === weekStart(today())} />}>
     <RangeHeader days={days()} />
@@ -37,17 +37,17 @@ export function Month() {
   const gridFrom = () => weekStart(first());
   const nDays = () => { const d = parseKey(first()); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
   const rows = () => Math.ceil((daysBetween(gridFrom(), first()) + nDays()) / 7);
-  const cells = createMemo(() => rangeView(state.events, gridFrom(), rows() * 7));
+  const cells = createMemo(() => diary().range(gridFrom(), rows() * 7));
   const month = () => parseKey(first()).getMonth();
   const photoDays = createMemo(() => new Set(weighIns(state.events).filter((w) => w.photos?.length).map((w) => dateKey(w.at))));
-  const sel = createMemo(() => rangeView(state.events, date(), 1)[0]);
+  const sel = createMemo(() => diary().day(date()));
   const spans = createMemo(() => {
     const out: { r: number; c0: number; c1: number; label: string; cur: boolean }[] = []; const end = addDays(gridFrom(), rows() * 7 - 1);
     for (const g of goals(state.events)) {
       const to = goalTo(state.events, g); const a = g.from > gridFrom() ? g.from : gridFrom(); const b0 = to ? addDays(to, -1) : end; const b = b0 < end ? b0 : end;
       if (a > b) continue; let i = daysBetween(gridFrom(), a); const j = daysBetween(gridFrom(), b); let firstSeg = true;
       while (i <= j) { const r = Math.floor(i / 7); const c1 = Math.min(j, r * 7 + 6) % 7;
-        out.push({ r, c0: i % 7, c1, label: (g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) + (firstSeg && g.targetKg ? ` · ${E(g.kcal).replace(/ .*/, "")}` : ""), cur: !to || to > today() });
+        out.push({ r, c0: i % 7, c1, label: (g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) + (firstSeg && g.targetKg ? ` · ${E(diary().budget(g, a)).replace(/ .*/, "")}` : ""), cur: !to || to > today() });
         firstSeg = false; i = r * 7 + 7; }
     }
     return out;
@@ -86,7 +86,7 @@ export function Month() {
 
 // Spec: week and month keep the day header, made cumulative. Daily average vs the daily target,
 // the period's total vs its summed target, and a small trend of each day.
-export function RangeHeader(p: { days: ReturnType<typeof rangeView> }) {
+export function RangeHeader(p: { days: DayView[] }) {
   const past = () => p.days.filter((d) => d.date <= today());
   const logged = () => past().filter((d) => d.meals.length);
   const avg = () => logged().length ? logged().reduce((s, d) => s + d.total.kcal, 0) / logged().length : 0;

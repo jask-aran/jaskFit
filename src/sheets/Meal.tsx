@@ -1,7 +1,8 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { Trash2, ChevronDown, CookingPot, Copy, BookOpen } from "lucide-solid";
+import { diary } from "../store/derived";
 import { state, putEvent, deleteEvent, putRecipe } from "../store/store";
-import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey, withMeal, cookBalance } from "../domain/calc";
+import { BANDS, bandOf, mealTotal, mealTitle, uid, remainingAfterMeal, dateKey, withMeal, cookBalance } from "../domain/calc";
 import { copy, macrosOf, recipeYield } from "../domain/entry";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { toast } from "../ui/kit";
@@ -25,9 +26,8 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
   onMount(() => { const m = existing(); if (m) resetMeal({ id: m.id, at: m.at, when: "time", items: m.items.map((i) => ({ ...i, src: { ...i.src }, per: { ...i.per } })) }); else if (!p.keep) resetMeal({ at: p.at ?? logTime(), when: p.at ? "time" : "Now" }); });
   const tot = createMemo(() => mealTotal(meal));
   // What's left today once this meal is in: the day's other meals plus this one, against the day's target.
-  const day = createMemo(() => dayView(state.events.filter((e) => e.id !== meal.id), dateKey(meal.at)));
-  const left = () => { const t = day().target; if (!t) return undefined; const d = day().total, m = tot();
-    return { kcal: t.kcal - d.kcal - m.kcal, p: t.p - d.p - m.p, c: t.c - d.c - m.c, f: t.f - d.f - m.f }; };
+  const day = createMemo(() => diary().day(dateKey(meal.at)));
+  const left = () => remainingAfterMeal(day(), meal);
   const recent = createMemo(() => { const seen = new Set<string>(); return (state.events.filter((e) => e.kind === "meal") as MealT[]).sort((a, b) => b.at - a.at)
     .filter((m) => { const k = m.items.map((i) => i.name).join("|"); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4); });
   const addFrom = (m: MealT) => setMeal("items", (l) => [...l, ...m.items.map(copy)]);
