@@ -57,12 +57,5 @@ export const copy = (e: Entry): Entry => ({ ...e, id: uid(), src: { ...e.src }, 
 export const rawG = (es: Entry[]) => es.reduce((s, e) => s + (e.base === "serving" ? 0 : e.amt || 0), 0);
 export const cookPer100 = (c: { ingredients: Entry[]; cookedG?: number }): Macros => scale(sumOf(c.ingredients), 100 / (c.cookedG || rawG(c.ingredients) || 1));
 
-// Old data (before entries): foods had per100 + servings, items had g + per100 + ref.
-export const migrateFood = (f: any): Food => f.base ? f : ({ id: f.id, name: f.name, brand: f.brand, barcode: f.barcode, base: "g", per: f.per100 ?? zero(), units: (f.servings ?? []).filter((s: any) => s.g > 0).map((s: any) => ({ label: s.label, amt: s.g })) });
-export const migrateEntry = (i: any): Entry => i.src ? i : ({ id: i.id ?? uid(), name: i.name, src: i.ref ? { kind: i.ref.type, id: i.ref.id } : i.foodId ? { kind: "food", id: i.foodId } : { kind: "quick" }, base: "g", per: i.per100 ?? zero(), amt: i.g ?? 0, unit: i.serving && i.serving !== "100 g" && i.serving !== "portion" ? i.serving : undefined });
-export const migrateEvent = (e: any) => {
-  if (e.kind === "meal") return { id: e.id, kind: "meal", at: e.at, items: (e.items ?? [{ id: e.id + "-0", name: e.name, g: e.g, per100: e.per100, ref: e.ref, serving: e.serving }]).map(migrateEntry) };
-  if (e.kind === "cook") return { ...e, ingredients: (e.ingredients ?? []).map(migrateEntry) };
-  return e;
-};
-export const migrateRecipe = (r: any) => ({ id: r.id, name: r.name, ingredients: (r.ingredients ?? []).map(migrateEntry), yieldG: r.yieldG ?? r.lastCookedG, serves: r.serves });
+// Backwards-compatible decoders for callers of the original entry API.
+export { readEntry as migrateEntry, readFood as migrateFood, readRecipe as migrateRecipe, readEvent as migrateEvent } from "./codec";

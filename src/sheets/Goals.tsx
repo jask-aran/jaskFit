@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/controls";
 import { Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { state, putEvent, saveSettings } from "../store/store";
+import { state, putEvents, saveSettings } from "../store/store";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goalOn, goalHistory, minimumBudget, daysBetween, addDays, parseKey, uid } from "../domain/calc";
 import { back, close, E, unit, today, toU, fromU } from "../ctx";
@@ -51,12 +51,13 @@ export default function Goals() {
       baseline: { kg: m().kg, maintenance: m().kcal },
     } satisfies GoalPeriod;
     const gp: GoalPeriod = byDate() ? { ...initial, targetKg: tk(), targetDate: targetDate() } : initial;
+    const entries: (WeighIn | GoalPeriod)[] = [];
     if (k && (hadKg === undefined || k !== Math.round(hadKg * 10) / 10)) {
       const existing = diary().day(from).weigh;
       const w: WeighIn = { id: existing?.id ?? uid(), kind: "weigh", at: existing?.at ?? at, kg: k, photos: existing?.photos ?? [] };
-      await putEvent(w);
+      entries.push(w);
     }
-    await putEvent(gp);
+    await putEvents([...entries, gp]);
     close();
     toast("New goal started");
   };

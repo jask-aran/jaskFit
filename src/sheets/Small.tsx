@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
-import { state, putEvent, deleteEvent, putFood } from "../store/store";
+import { state, putEvent, putEvents, deleteEvent, deleteEvents } from "../store/store";
 import { fromCook } from "../domain/entry";
-import { cookPer100, cookRemaining, ofGrams, uid, currentKg, goalOn, dateKey, parseKey, addDays, oneItemMeal, trend, weighIns } from "../domain/calc";
+import { cookPer100, cookRemaining, ofGrams, uid, currentKg, goalOn, dateKey, parseKey, addDays, atHour, daysBetween, oneItemMeal, trend, weighIns } from "../domain/calc";
 import { addItem } from "./mealDraft";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, date } from "../ctx";
@@ -45,21 +45,24 @@ export function Reconcile(p: { cookId: string }) {
   const [where, setWhere] = createSignal<"ate" | "threw" | "split">("ate");
   const [ate, setAte] = createSignal<number | undefined>();
   // The day it was eaten: any day since the cook (today first). Today logs now; an earlier day logs at lunch.
-  const days = () => { const c = cook(); if (!c) return []; const n = Math.min(6, Math.max(0, Math.floor((parseKey(dateKey(Date.now())).getTime() - parseKey(dateKey(c.at)).getTime()) / 864e5))); return Array.from({ length: n + 1 }, (_, i) => addDays(dateKey(Date.now()), -i)); };
+  const days = () => { const c = cook(); if (!c) return []; const n = Math.min(6, Math.max(0, daysBetween(dateKey(c.at), dateKey(Date.now())))); return Array.from({ length: n + 1 }, (_, i) => addDays(dateKey(Date.now()), -i)); };
   const [day, setDay] = createSignal(dateKey(Date.now()));
   const dayName = (k: string) => k === dateKey(Date.now()) ? "Today" : k === addDays(dateKey(Date.now()), -1) ? "Yesterday" : parseKey(k).toLocaleDateString("en-AU", { weekday: "short" });
   const ateG = () => where() === "ate" ? gone() : where() === "threw" ? 0 : Math.min(gone(), ate() ?? 0);
-  const at = () => day() === dateKey(Date.now()) ? Date.now() : parseKey(day()).getTime() + 12.5 * 36e5;
+  const at = () => day() === dateKey(Date.now()) ? Date.now() : atHour(day(), 12.5);
   const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
+  const valid = () => Number.isFinite(actual()) && (actual() ?? -1) >= 0 && gone() > 0 &&
+    (where() !== "split" || (Number.isFinite(ate() ?? 0) && (ate() ?? 0) >= 0 && (ate() ?? 0) <= gone()));
   const apply = async () => {
+    if (!valid()) return;
     const c = cook()!; const made: (Meal | Discard)[] = []; const a = ateG(), t = gone() - a;
     if (a > 0) made.push(oneItemMeal(at(), fromCook(c, a)));
     if (t > 0) made.push({ id: uid(), kind: "discard", at: Date.now(), cookId: c.id, g: t });
-    for (const m of made) await putEvent(m); close(); toast(`Fridge updated · ${actual()} g left`, () => made.forEach((m) => deleteEvent(m)));
+    await putEvents(made); close(); toast(`Fridge updated · ${actual()} g left`, () => deleteEvents(made));
   };
   const label = () => actual() === undefined ? "Weigh what's left" : gone() === 0 ? (actual()! > thinks() ? "More than expected" : "Nothing missing") : ateG() ? `Log ${E(ofGrams(per(), ateG()).kcal)} to ${dayName(day())}` : `Throw out ${gone()} g`;
   const sub = () => actual() === undefined ? undefined : `${actual()} g stays${ateG() && gone() - ateG() ? ` · ${gone() - ateG()} g thrown out` : ""}`;
-  return <Sheet label="Weigh what's left" onClose={close} foot={<Commit onClick={apply} disabled={actual() === undefined || gone() === 0} label={label()} sub={sub()} />}><Show when={cook()}>
+  return <Sheet label="Weigh what's left" onClose={close} foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
     <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · app thinks {thinks()} g</div>
     <Row label="Actually left" detail="put it on the scale" end={<label class="mono pot-g"><input inputmode="decimal" aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} />
     <Show when={actual() !== undefined && gone() > 0}>
@@ -94,7 +97,7 @@ export function Weigh() {
   const step = (d: number) => setKg((k) => Math.round(((k ?? 70) + d) * 10) / 10);
   // A change is good when it heads toward the goal weight (down when losing, up when gaining); otherwise plain.
   const good = (d: number) => { const t = goal()?.targetKg, now = tr()[tr().length - 1]?.trend; return t === undefined || now === undefined || Math.abs(d) < 0.05 ? undefined : (t < now ? d < 0 : d > 0) ? "" : undefined; };
-  return <Sheet label={`Weigh-in · ${parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}`} onClose={close} foot={<Commit onClick={save} disabled={!kg()} label={date() !== dateKey(Date.now()) ? "Save to this day" : "Save to today"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
+  return <Sheet label={`Weigh-in · ${parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}`} onClose={close} foot={<Commit onClick={save} disabled={uploading() || !(Number.isFinite(kg()) && (kg() ?? 0) > 0)} label={date() !== dateKey(Date.now()) ? "Save to this day" : "Save to today"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
     <div class="wg-num"><input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} placeholder="0.0" onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span>kg</span></div>
     <div class="wg-line">
       <Show when={goal()?.targetKg}><button onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg{goal()!.targetDate ? ` by ${parseKey(goal()!.targetDate!).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}</button></Show>

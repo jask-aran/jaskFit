@@ -19,11 +19,12 @@ export default function Recipe(p: { recipeId?: string }) {
   onMount(() => { const r = existing(); resetDraft(r ? { name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG } : {}); });
   const tot = createMemo(() => sumOf(draft.ingredients));
   const raw = () => rawG(draft.ingredients);
-  const ok = () => draft.name.trim() && draft.ingredients.length;
+  const ok = () => draft.name.trim() && draft.ingredients.some(i => i.amt > 0) &&
+    (draft.cookedG === undefined || draft.cookedG > 0) && (serves() === undefined || (serves() ?? 0) > 0);
   const save = async () => { if (!ok()) return; const r: R = { id: existing()?.id ?? uid(), name: draft.name.trim(), ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), yieldG: draft.cookedG || undefined, serves: serves() };
     await putRecipe(r); close(); toast(`${existing() ? "Saved" : "Added"} ${r.name}`); };
   // Cook it now keeps your edits to the recipe, then the cook takes this screen's place (they share one draft).
-  const cookNow = async () => { if (ok()) await putRecipe({ ...existing()!, name: draft.name.trim(), ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), yieldG: draft.cookedG || undefined, serves: serves() }); replace({ name: "cook", recipeId: existing()!.id }); };
+  const cookNow = async () => { if (!ok()) return; await putRecipe({ ...existing()!, name: draft.name.trim(), ingredients: draft.ingredients.filter((i) => i.amt > 0).map(copy), yieldG: draft.cookedG || undefined, serves: serves() }); replace({ name: "cook", recipeId: existing()!.id }); };
   const per = () => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG });
   const cooked = () => existing() ? state.events.filter((e) => e.kind === "cook" && e.recipeId === existing()!.id).length : 0;
   const del = async () => { const r = existing(); if (!r) return; await deleteRecipe(r.id); close(); toast(`Deleted ${r.name}`, () => putRecipe(r)); };

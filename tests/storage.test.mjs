@@ -1,0 +1,219 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dayView, goalOn, oneItemMeal, fridge, cookBalance, PRESETS, withMeal } from "../src/domain/calc.ts";
+import { fromCook, fromFood, fromRecipe, sumOf } from "../src/domain/entry.ts";
+import { readBackup, readEvent, readFood, readSettings } from "../src/domain/codec.ts";
+import { at, day, food, localStore, macros, meal, memoryStorage, recipe, weigh } from "./fixtures.mjs";
+
+const pot = { kind: "cook", id: "c", at: at(0), name: "Porridge", cookedG: 100, ingredients: [fromFood(food())] };
+const portion = n => oneItemMeal(at(0, 10), fromCook(pot, n));
+const goal = { id: "goal", kind: "goal", at: at(0), from: day(0), kcal: 2050, split: PRESETS.Protein };
+
+function instrumented() {
+  const storage = memoryStorage();
+  const write = storage.setItem;
+  return Object.assign(storage, {
+    fail: false, count: 0,
+    setItem(k, v) {
+      if (this.fail) throw new Error("QuotaExceededError");
+      this.count++;
+      write(k, v);
+    },
+  });
+}
+
+test("an unsuccessful save cannot leak into another write, reload or undo", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  await store.putEvent(weigh(0));
+  const before = store.exportData();
+  disk.fail = true;
+  await assert.rejects(store.putEvent(meal(0, 400)), /QuotaExceededError/);
+  await assert.rejects(store.deleteEvent(weigh(0)), /QuotaExceededError/);
+  await assert.rejects(store.saveSettings({ unit: "kJ" }), /QuotaExceededError/);
+  await assert.rejects(store.saveCook([pot, portion(50)], recipe("r", ...pot.ingredients)), /QuotaExceededError/);
+  assert.equal(store.exportData(), before);
+  assert.equal(store.state.settings.unit, "kcal");
+  assert.equal(store.state.events.length, 1);
+  assert.equal(store.state.recipes.length, 0);
+  assert.equal(store.storeStatus().phase, "error");
+  disk.fail = false;
+  await store.putEvent(weigh(1));
+  await store.startStore();
+  assert.deepEqual(store.state.events.map(e => e.id), ["w0", "w1"]);
+  assert.equal(store.storeStatus().phase, "ready");
+  assert.equal(disk.count, 2);
+});
+
+test("moving an event, replacing a goal, undoing and reloading use atomic local writes", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  const initial = meal(0, 320);
+  await store.putEvents([initial, goal, weigh(0)]);
+  assert.equal(disk.count, 1);
+  const moved = { ...initial, at: at(1) };
+  await store.putEvent(moved);
+  assert.equal(disk.count, 2);
+  assert.equal(dayView(store.state.events, day(0)).total.kcal, 0);
+  assert.equal(dayView(store.state.events, day(1)).total.kcal, 320);
+  const second = { ...goal, id: "second", kcal: 2400 };
+  await store.putEvent(second);
+  assert.equal(store.state.events.filter(e => e.kind === "goal").length, 1);
+  assert.equal(goalOn(store.state.events, day(1)).kcal, 2400);
+  // A stale handle can still remove by id after a day change.
+  await store.deleteEvents([initial, second]);
+  await store.startStore();
+  assert.deepEqual(store.state.events.map(e => e.id), ["w0"]);
+  assert.equal(disk.count, 4);
+});
+
+test("saving an actual cook and its recipe and meal is a single transaction", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  const template = recipe("r", ...pot.ingredients);
+  await store.saveCook([pot, portion(60.2)], template);
+  assert.equal(disk.count, 1);
+  assert.equal(fridge(store.state.events)[0].left, 39.8);
+  const part = portion(39.8);
+  assert.equal(cookBalance(pot, withMeal(store.state.events, part)), 0);
+  await store.putEvent(part);
+  await assert.rejects(store.putEvent(portion(0.1)), /than is left/);
+  await assert.rejects(store.putEvent({ ...pot, cookedG: 99.9 }), /than is left/);
+  await assert.rejects(store.putEvents([weigh(1), { kind: "discard", id: "d", at: at(1), cookId: pot.id, g: 1 }]), /than is left/);
+  assert.equal(disk.count, 2);
+  assert.equal(fridge(store.state.events).length, 0);
+  await store.deleteEvent(part);
+  await store.startStore();
+  assert.equal(fridge(store.state.events)[0].left, 39.8);
+  await store.deleteEvent(pot);
+  await assert.rejects(store.putEvent(portion(1)), /no longer/);
+  assert.ok(Math.abs(dayView(store.state.events, day(0)).total.kcal - 120.4) < 1e-9);
+  await store.putEvent(pot);
+  assert.equal(fridge(store.state.events)[0].left, 39.8);
+});
+
+test("queued writes see earlier actions, including a failed action and simultaneous workout sets", async () => {
+  const store = await localStore();
+  await store.putEvent(pot);
+  const results = await Promise.allSettled([store.putEvent(portion(75)), store.putEvent(portion(30)), store.putEvent(portion(25))]);
+  assert.deepEqual(results.map(r => r.status), ["fulfilled", "rejected", "fulfilled"]);
+  const session = await store.startWorkout("Gym", at(1));
+  await Promise.all(["a", "b", "c"].map(id => store.updateWorkout(session.id, {
+    type: "putSet", set: { kind: "strength", id, exercise: "Pull-up", reps: 5, loadKg: 0 },
+  })));
+  await Promise.all([store.saveSettings({ unit: "kJ" }), store.saveSettings({ age: 42 })]);
+  await store.startStore();
+  assert.equal(store.state.events.find(e => e.id === session.id).sets.length, 3);
+  assert.equal(store.state.settings.unit, "kJ");
+  assert.equal(store.state.settings.age, 42);
+});
+
+test("another tab cannot silently overwrite the log", async () => {
+  const disk = memoryStorage();
+  const store = await localStore(disk);
+  await store.putEvent(weigh(0));
+  const elsewhere = JSON.parse(disk.getItem("cal.v1"));
+  elsewhere.root["day-" + day(0)].events.push(meal(0, 650));
+  disk.setItem("cal.v1", JSON.stringify(elsewhere));
+  await assert.rejects(store.putEvent(weigh(1)), /another tab/);
+  assert.equal(store.state.events.length, 2);
+  await store.putEvent(weigh(1));
+  await store.startStore();
+  assert.equal(store.state.events.length, 3);
+});
+
+test("corrupt local storage is never treated as an empty log", async () => {
+  for (const raw of ["{", "null", "{}", '{"root":{"day-2026-01-02":{"events":[{"kind":"nope"}]}}}']) {
+    const disk = memoryStorage();
+    disk.setItem("cal.v1", raw);
+    const store = await localStore(disk);
+    assert.equal(store.state.loaded, false);
+    assert.equal(store.storeStatus().phase, "error");
+    await assert.rejects(store.putEvent(weigh(1)), /unavailable/);
+    assert.equal(disk.getItem("cal.v1"), raw);
+  }
+});
+
+test("imports validate the entire backup before writing and merge idempotently", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  const initial = { foods: [food()], settings: { age: 33 }, events: [goal, weigh(0)] };
+  await store.importData(initial);
+  const baseline = store.exportData();
+  const a = recipe("a", fromFood(food()));
+  const b = recipe("b", fromRecipe(a));
+  const invalid = [
+    { events: [meal(0, 300), { ...weigh(2), kg: -5 }] },
+    { events: [weigh(1), weigh(1)] },
+    { events: [{ ...goal, from: "2026-02-31" }] },
+    { events: [{ ...goal, targetKg: 70 }] },
+    { events: [{ ...goal, split: { p: 10, c: 10, f: 10 } }] },
+    { events: [{ ...goal, id: "w0" }] },
+    { events: [pot, portion(115)] },
+    { events: [{ kind: "not-a-workout", at: at(2), id: "test" }] },
+    { foods: [{ ...food(), id: "__proto__" }] },
+    { foods: [{ ...food(), per: macros(Infinity) }] },
+    { recipes: [recipe("a", fromRecipe(b)), b] },
+    { version: 2 },
+  ];
+  for (const patch of invalid) {
+    await assert.rejects(store.importData({ settings: { unit: "kJ", age: 45 }, ...patch }));
+    assert.equal(store.exportData(), baseline);
+    assert.equal(disk.count, 1);
+  }
+  await store.importData(JSON.parse(baseline));
+  assert.equal(disk.count, 1);
+  assert.equal(store.state.events.length, 2);
+  await store.startWorkout("Intervals", at(2));
+  await store.setIntakeStatus(day(0), "partial");
+  const copy = store.exportData();
+  const clean = await localStore();
+  await clean.importData(JSON.parse(copy));
+  assert.deepEqual(JSON.parse(clean.exportData()), JSON.parse(copy));
+});
+
+test("legacy food, recipe and meal shapes decode without rewriting a saved document", async () => {
+  const oldFood = { id: "f", name: "Rice", per100: macros(130), servings: [{ label: "cup", g: 180 }] };
+  const oldItem = { name: "Rice", g: 120, per100: macros(130), foodId: "f" };
+  const oldRecipe = { id: "r", name: "Bowl", ingredients: [oldItem], lastCookedG: 200 };
+  const oldMeal = { kind: "meal", at: at(0), id: "m", ...oldItem };
+  const oldPot = { ...pot, ingredients: [oldItem], cookedG: 0, done: false };
+  const disk = memoryStorage();
+  const raw = JSON.stringify({ foods: { f: oldFood }, recipes: { r: oldRecipe },
+    root: { ["day-" + day(0)]: { events: [oldMeal, oldPot] } } });
+  disk.setItem("cal.v1", raw);
+  const store = await localStore(disk);
+  assert.equal(store.state.loaded, true);
+  assert.equal(disk.getItem("cal.v1"), raw);
+  assert.equal(store.state.foods[0].units[0].amt, 180);
+  assert.equal(store.state.recipes[0].yieldG, 200);
+  assert.equal(store.state.recipes[0].ingredients[0].src.id, "f");
+  assert.equal(sumOf(store.state.events[0].items).kcal, 156);
+  assert.deepEqual(fridge(store.state.events), []);
+  assert.deepEqual(readBackup({ recipes: [oldRecipe] }), readBackup({ recipes: [oldRecipe] }));
+  assert.throws(() => readBackup({}), /backup/);
+  assert.throws(() => readEvent({ ...weigh(1), at: NaN }), /timestamp/);
+  assert.throws(() => readFood({ ...food(), units: [{ label: "can", amt: -1 }] }), /unit amount/);
+  assert.throws(() => readSettings({ activity: 0 }), /activity/);
+});
+
+test("old stale recipe snapshots are corrected in memory without a write on startup", async () => {
+  const disk = instrumented();
+  const r = recipe("porridge", fromFood(food(200)));
+  disk.setItem("cal.v1", JSON.stringify({ foods: { food: food(350) }, recipes: { porridge: r }, root: {} }));
+  const store = await localStore(disk);
+  assert.equal(sumOf(store.state.recipes[0].ingredients).kcal, 350);
+  assert.equal(disk.count, 1);
+  assert.equal(JSON.parse(store.exportData()).recipes[0].ingredients[0].per.kcal, 350);
+});
+
+test("a full backup can clear an optional setting, while a partial patch preserves it", async () => {
+  const store = await localStore();
+  await store.saveSettings({ bodyFat: 16 });
+  await store.importData({ settings: { age: 45 } });
+  assert.equal(store.state.settings.bodyFat, 16);
+  await store.importData({ version: 1, settings: { age: 44 }, events: [], recipes: [], foods: [] });
+  assert.equal(store.state.settings.bodyFat, undefined);
+  await store.startStore();
+  assert.equal(store.state.settings.bodyFat, undefined);
+});

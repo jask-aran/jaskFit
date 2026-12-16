@@ -38,8 +38,8 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
   };
   const del = async () => { const m = existing()!; await deleteEvent(m); close(); toast("Meal deleted", () => putEvent(m)); };
   // A logged meal can be had again today (a copy, now) or kept as a recipe to name and reuse.
-  const again = async () => { const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: meal.items.filter((i) => i.amt > 0).map(copy) }; await putEvent(n); close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); };
-  const asRecipe = async () => { const items = meal.items.filter((i) => i.amt > 0); const r = { id: uid(), name: mealTitle({ ...existing()!, items }), ingredients: items.map(copy) }; await putRecipe(r); close(); open({ name: "recipe", recipeId: r.id }); };
+  const again = async () => { if (!meal.items.some(i => i.amt > 0)) return; const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: meal.items.filter((i) => i.amt > 0).map(copy) }; await putEvent(n); close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); };
+  const asRecipe = async () => { const items = meal.items.filter((i) => i.amt > 0); if (!items.length) return; const r = { id: uid(), name: mealTitle({ ...existing()!, items }), ingredients: items.map(copy) }; await putRecipe(r); close(); open({ name: "recipe", recipeId: r.id }); };
   // A fridge dish can't take more than its pot has left (counting the rest of this meal).
   const short = () => { const ev = withMeal(state.events, meal); return [...new Set(meal.items.filter((i) => i.src.kind === "cook").map((i) => (i.src as { id: string }).id))]
     .map((id) => state.events.find((e) => e.id === id) as Cook | undefined).filter((c): c is Cook => !!c && cookBalance(c, ev) < 0); };

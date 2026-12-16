@@ -1,56 +1,156 @@
-// Storage backends behind one small interface, so the app can move to other infra by swapping this file.
-// Layout (per viewer, private):
-//   <root>/settings              Settings
-//   <root>/goals                 { list: GoalPeriod[] }        append-only
-//   <root>/day-YYYY-MM-DD        { events: Event[] }           one doc per day (event log, bucketed)
-//   <root>/lib → foods/<id>, recipes/<id>
+import { identifier, list, record } from "../domain/parse";
+import { member, messageOf, method } from "../services/host";
+
+// Documents retain the existing cal.v1 layout on both backends.
+const collections = ["root", "foods", "recipes"] as const;
+type Collection = typeof collections[number];
 export type DocMap = Map<string, Record<string, unknown>>;
+export type Documents = Record<Collection, DocMap>;
+export type Write = { collection: Collection; id: string; data: Record<string, unknown> | null };
+type Listener = { snapshot: (docs: Documents) => void; error: (message: string) => void };
 export interface Backend {
-  name: string;
-  start(on: { root: (docs: DocMap) => void; foods: (docs: DocMap) => void; recipes: (docs: DocMap) => void; error: (msg: string) => void }): void;
-  set(kind: "root" | "foods" | "recipes", id: string, data: Record<string, unknown>): Promise<void>;
-  del(kind: "root" | "foods" | "recipes", id: string): Promise<void>;
+  name: "claude-db" | "local";
+  start(on: Listener): () => void;
+  commit(changes: Write[]): Promise<void>;
 }
 
-declare global { interface Window { claude?: { use(name: string): Promise<any> } } }
+const empty = (): Documents => ({ root: new Map(), foods: new Map(), recipes: new Map() });
+function apply(docs: Documents, changes: Write[]): Documents {
+  const result = { ...docs };
+  for (const { collection, id, data } of changes) {
+    if (result[collection] === docs[collection]) result[collection] = new Map(docs[collection]);
+    if (data === null) result[collection].delete(id);
+    else result[collection].set(id, data);
+  }
+  return result;
+}
 
-export async function claudeBackend(): Promise<Backend | null> {
-  if (!window.claude?.use) return null;
-  const timeout = new Promise<null>((r) => setTimeout(() => r(null), 8000));
-  const [db, user] = await Promise.race([Promise.all([window.claude.use("db"), window.claude.use("user")]), timeout.then(() => [null, null])]) as any[];
-  if (!db || !user) return null;
-  const id = await user.id();
-  if (!id) return null;
-  const root = db.collection(`data/users/${id}`);
-  const lib = db.doc(`data/users/${id}/lib`);
-  const cols = { root, foods: lib.collection("foods"), recipes: lib.collection("recipes") } as const;
-  // One write at a time per document: chain writes per path.
-  const chains = new Map<string, Promise<void>>();
-  const queue = (path: string, fn: () => Promise<void>) => { const p = (chains.get(path) ?? Promise.resolve()).catch(() => {}).then(fn); chains.set(path, p); return p; };
-  const toMap = (snap: any): DocMap => new Map(snap.docs.map((d: any) => [d.id, structuredClone(d.data())]));
+const KEY = "cal.v1";
+function localDocuments(raw: string | null) {
+  const docs = empty();
+  if (raw === null) return docs;
+  const data = record(JSON.parse(raw), "local storage");
+  if (!collections.some(k => k in data)) throw new Error("Unrecognised local log");
+  for (const k of collections) {
+    if (data[k] === undefined) continue;
+    for (const [id, doc] of Object.entries(record(data[k], k))) docs[k].set(identifier(id), record(doc, id));
+  }
+  return docs;
+}
+
+export function localBackend(): Backend {
+  let docs = empty();
+  let raw: string | null = null;
+  let listener: Listener | undefined;
+  function reload() {
+    const current = localStorage.getItem(KEY);
+    const next = localDocuments(current);
+    listener?.snapshot(next);
+    docs = next;
+    raw = current;
+  }
   return {
-    name: "claude-db",
+    name: "local",
     start(on) {
-      for (const k of ["root", "foods", "recipes"] as const) cols[k].onSnapshot((s: any) => on[k](toMap(s)), (e: any) => on.error(e?.message ?? "Storage error"));
+      listener = on;
+      reload();
+      const sync = (event: StorageEvent) => {
+        if (event.key !== null && event.key !== KEY) return;
+        try { reload(); } catch (e) { on.error(messageOf(e)); }
+      };
+      window.addEventListener?.("storage", sync);
+      return () => { window.removeEventListener?.("storage", sync); listener = undefined; };
     },
-    set: (k, docId, data) => queue(`${k}/${docId}`, () => cols[k].doc(docId).set(JSON.parse(JSON.stringify(data)))),
-    del: (k, docId) => queue(`${k}/${docId}`, () => cols[k].doc(docId).delete()),
+    async commit(changes) {
+      // Check for a write from another tab before replacing its entire log.
+      if (localStorage.getItem(KEY) !== raw) {
+        reload();
+        throw new Error("Data changed in another tab. Check the current log and retry.");
+      }
+      const next = apply(docs, changes);
+      const encoded = JSON.stringify(Object.fromEntries(collections.map(k => [k, Object.fromEntries(next[k])])));
+      // Quota errors leave both snapshots untouched. Related edits, including
+      // moving a meal across midnight, land in one localStorage write.
+      localStorage.setItem(KEY, encoded);
+      raw = encoded;
+      docs = next;
+      listener?.snapshot(docs);
+    },
   };
 }
 
-// Fallback for previews and local dev: same layout in localStorage.
-export function localBackend(): Backend {
-  const KEY = "cal.v1";
-  const read = (): Record<string, Record<string, Record<string, unknown>>> => { try { return JSON.parse(localStorage.getItem(KEY) || "") } catch { return { root: {}, foods: {}, recipes: {} }; } };
-  let mem = read(); for (const k of ["root", "foods", "recipes"]) mem[k] ??= {};
-  let listeners: Parameters<Backend["start"]>[0] | undefined;
-  const emit = () => { if (!listeners) return; for (const k of ["root", "foods", "recipes"] as const) listeners[k](new Map(Object.entries(mem[k]))); };
-  // A failed save (storage full) throws, so the caller's toast or the global handler says so instead of pretending.
-  const save = () => localStorage.setItem(KEY, JSON.stringify(mem));
+function remoteDocuments(snap: unknown): DocMap {
+  const docs = list(member(snap, "docs"), "snapshot documents");
+  return new Map(docs.map(d => {
+    const id = member(d, "id");
+    return [identifier(id), record(method(d, "data")(), "document data")];
+  }));
+}
+
+export async function claudeBackend(): Promise<Backend | null> {
+  const host = window.claude;
+  if (!host?.use) return null;
+  const connect = async () => {
+    const [db, user] = await Promise.all([host.use("db"), host.use("user")]);
+    if (!db && !user) return null;
+    const path = "data/users/" + identifier(await method(user, "id")());
+    const lib = method(db, "doc")(path + "/lib");
+    return {
+      root: method(db, "collection")(path),
+      foods: method(lib, "collection")("foods"),
+      recipes: method(lib, "collection")("recipes"),
+    };
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Saved data connection timed out. Reopen to retry.")), 10000);
+  });
+  const cols = await Promise.race([connect(), timeout]).finally(() => clearTimeout(timer));
+  if (!cols) return null;
+
+  let docs = empty(), writing = false;
+  let listener: Listener | undefined;
+  const ready = new Set<Collection>();
+  function emit() {
+    if (!writing && ready.size === collections.length) listener?.snapshot(docs);
+  }
   return {
-    name: "local",
-    start(on) { listeners = on; emit(); },
-    async set(k, id, data) { mem[k][id] = JSON.parse(JSON.stringify(data)); save(); emit(); },
-    async del(k, id) { delete mem[k][id]; save(); emit(); },
+    name: "claude-db",
+    start(on) {
+      listener = on;
+      const stops: (() => void)[] = [];
+      const stop = () => { listener = undefined; for (const unsubscribe of stops) unsubscribe(); };
+      try {
+        for (const k of collections) {
+          const unsubscribe = method(cols[k], "onSnapshot")((s: unknown) => {
+            try {
+              docs = { ...docs, [k]: remoteDocuments(s) };
+              ready.add(k);
+              emit();
+            } catch (error) { on.error(messageOf(error)); }
+          }, (error: unknown) => on.error(messageOf(error)));
+          if (typeof unsubscribe === "function") stops.push(() => unsubscribe());
+        }
+      } catch (e) { stop(); throw e; }
+      return stop;
+    },
+    async commit(changes) {
+      // The host exposes single-document operations. Don't advertise atomic
+      // writes across collections. Publish one coherent view after acknowledgements.
+      writing = true;
+      let saved = 0;
+      try {
+        for (const change of changes) {
+          const ref = method(cols[change.collection], "doc")(change.id);
+          if (change.data === null) await method(ref, "delete")();
+          else await method(ref, "set")(JSON.parse(JSON.stringify(change.data)));
+          docs = apply(docs, [change]);
+          saved++;
+        }
+      } catch (error) {
+        if (!saved) throw error;
+        throw new Error("Only " + saved + " of " + changes.length + " documents saved. " + messageOf(error));
+      } finally { writing = false; emit(); }
+    },
   };
 }

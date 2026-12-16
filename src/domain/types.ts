@@ -1,7 +1,7 @@
 // The whole model. Three stores, all plain JSON:
 //   foods    the things you eat, each with its macros per 100 g, per 100 ml or per serving
 //   recipes  templates: ingredients and what they usually make
-//   events   what happened, each at a time: meals eaten, cooks made, leftovers thrown out, weigh-ins, goal periods
+//   events   meals, cooks, discards, weigh-ins, intake confirmations, goal periods and workouts
 // Days, weeks, the fridge and every total are worked out from these (domain/calc.ts); nothing derived is stored.
 export type Macros = { kcal: number; p: number; c: number; f: number };
 
@@ -26,7 +26,8 @@ export type Recipe = { id: string; name: string; ingredients: Entry[]; yieldG?: 
 // Events. A cook is a real pot: raw ingredients and what it weighed cooked. What's left of it is the fridge: its pot
 // weight less what meals took from it and what was thrown out (Discard).
 export type Meal = { id: string; kind: "meal"; at: number; items: Entry[] };
-export type Cook = { id: string; kind: "cook"; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG: number };
+// done exists only for unfinished cooks from the original log format.
+export type Cook = { id: string; kind: "cook"; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG: number; done?: false };
 export type Discard = { id: string; kind: "discard"; at: number; cookId: string; g: number };
 export type WeighIn = { id: string; kind: "weigh"; at: number; kg: number; photos: string[] };
 // A goal runs from its day until the next one starts: a daily budget and how it splits into macros (percent of energy).

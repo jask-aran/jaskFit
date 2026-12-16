@@ -1,0 +1,95 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { claudeBackend } from "../src/store/backend.ts";
+import { startStore, state, storeStatus, putEvent, saveCook, saveSettings } from "../src/store/store.ts";
+import { fromFood } from "../src/domain/entry.ts";
+import { at, day, food, meal, recipe, weigh } from "./fixtures.mjs";
+
+// Model just the host methods used by the repository. No live account or network.
+function collection() {
+  const docs = new Map(), listeners = new Set();
+  class Document {
+    constructor(key, value) { this.key = key; this.value = value; }
+    get id() { return this.key; }
+    data() { return this.value; }
+  }
+  const c = {
+    docs, listeners, fail: false, failId: undefined,
+    emit() {
+      for (const send of listeners) send({ get docs() { return [...docs].map(([key, value]) => new Document(key, value)); } });
+    },
+    onSnapshot(send) {
+      listeners.add(send);
+      return () => listeners.delete(send);
+    },
+    doc(id) {
+      return {
+        async set(row) {
+          if (c.fail || c.failId === id) throw new Error("offline");
+          docs.set(id, row);
+          c.emit();
+        },
+        async delete() { docs.delete(id); c.emit(); },
+      };
+    },
+  };
+  return c;
+}
+
+async function hosted() {
+  const root = collection(), foods = collection(), recipes = collection();
+  const db = { collection: () => root, doc: () => ({ collection: k => ({ foods, recipes })[k] }) };
+  globalThis.window = { claude: { use: async k => k === "db" ? db : { id: async () => "test-user" } } };
+  const backend = await claudeBackend();
+  await startStore(backend);
+  return { root, foods, recipes };
+}
+
+test("host startup waits for every collection and unsubscribes old listeners", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.docs.set("day-" + day(0), { events: [weigh(0)] });
+  root.emit();
+  foods.emit();
+  assert.equal(state.loaded, false);
+  recipes.emit();
+  assert.equal(state.loaded, true);
+  assert.equal(state.events[0].kg, 80);
+  await Promise.all([putEvent(meal(0, 100)), putEvent(meal(0, 200))]);
+  assert.equal(root.docs.get("day-" + day(0)).events.length, 3);
+  const next = await hosted();
+  assert.equal(root.listeners.size + foods.listeners.size + recipes.listeners.size, 0);
+  root.emit();
+  assert.equal(state.loaded, false);
+  next.root.emit(); next.foods.emit(); next.recipes.emit();
+  assert.equal(state.events.length, 0);
+});
+
+test("a host failure exposes partial success accurately and leaves the queue usable", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  root.fail = true;
+  const r = recipe("r", fromFood(food()));
+  const pot = { ...r, kind: "cook", at: at(0), cookedG: 100, recipeId: r.id, id: "pot" };
+  await assert.rejects(saveCook([pot], r), /Only 1 of 2 documents saved. offline/);
+  assert.equal(storeStatus().phase, "error");
+  assert.equal(state.recipes.length, 1);
+  assert.equal(state.events.length, 0);
+  root.fail = false;
+  await saveCook([pot], r);
+  await saveSettings({ unit: "kJ" });
+  assert.equal(state.events.length, 1);
+  assert.equal(state.settings.unit, "kJ");
+  assert.equal(storeStatus().phase, "ready");
+});
+
+test("failure to write the receiving day keeps the original event on a hosted move", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const original = meal(0, 500);
+  await putEvent(original);
+  root.failId = "day-" + day(1);
+  await assert.rejects(putEvent({ ...original, at: at(1) }), /offline/);
+  assert.equal(root.docs.get("day-" + day(0)).events[0].id, original.id);
+  assert.equal(state.events.length, 1);
+  assert.equal(state.events[0].at, original.at);
+});

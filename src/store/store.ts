@@ -1,120 +1,157 @@
+import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { createSignal } from "solid-js";
-import type { Event, Food, Recipe, Settings, GoalPeriod } from "../domain/types";
-import { DEFAULT_SETTINGS } from "../domain/types";
-import { dateKey, atHour, isDateKey } from "../domain/calc";
-import { migrateEvent, migrateFood, migrateRecipe } from "../domain/entry";
-import { activeWorkout, readWorkout } from "../domain/workout";
+import { atHour, dateKey, isDateKey } from "../domain/calendar";
+import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { identifier } from "../domain/parse";
+import { DEFAULT_SETTINGS, type Event, type Food, type Recipe, type Settings } from "../domain/types";
 import { beginWorkout, transitionWorkout, type WorkoutAction } from "../machines/workout";
-import { resolveRecipes } from "../domain/recipes";
-import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
+import { messageOf } from "../services/host";
+import { claudeBackend, localBackend, type Backend } from "./backend";
+import { decode, plan, type Changes, type Snapshot } from "./documents";
 
-type State = { events: Event[]; foods: Food[]; recipes: Recipe[]; settings: Settings; loaded: boolean };
-const [state, setState] = createStore<State>({ events: [], foods: [], recipes: [], settings: DEFAULT_SETTINGS, loaded: false });
+type State = LogData & { loaded: boolean };
+const [state, setState] = createStore<State>({
+  events: [], foods: [], recipes: [], settings: { ...DEFAULT_SETTINGS }, loaded: false,
+});
 export { state };
-export const [storeStatus, setStoreStatus] = createSignal<{ backend: string; note?: string }>({ backend: "starting" });
 
-let backend: Backend;
-let rootDocs: DocMap = new Map();
+type StoreStatus =
+  | { phase: "loading"; backend: "starting" | Backend["name"]; note?: string }
+  | { phase: "ready" | "saving"; backend: Backend["name"]; note?: string }
+  | { phase: "error"; backend: "starting" | Backend["name"]; note: string };
+export const [storeStatus, setStoreStatus] = createSignal<StoreStatus>({ phase: "loading", backend: "starting" });
 
-const fromRoot = (docs: DocMap) => {
-  rootDocs = docs;
-  const events: Event[] = [];
-  for (const [id, d] of docs) if (id.startsWith("day-")) for (const e of ((d.events as Event[]) ?? [])) events.push(migrateEvent(e) as Event);
-  const goals = ((docs.get("goals")?.list as GoalPeriod[]) ?? []);
-  events.push(...goals);
-  events.sort((a, b) => a.at - b.at);
-  setState("events", reconcile(events, { key: "id" }));
-  const s = docs.get("settings") as Partial<Settings> | undefined;
-  setState("settings", { ...DEFAULT_SETTINGS, ...(s ?? {}) });
-  setState("loaded", true);
-};
+type Session = { backend: Backend; stop: () => void; current?: Snapshot; tail: Promise<void> };
+let session: Session | undefined;
+let generation = 0;
 
-export async function startStore() {
-  const timer = setTimeout(() => setStoreStatus((s) => ({ ...s, note: "Still connecting to your saved data…" })), 10000);
-  backend = (await claudeBackend()) ?? localBackend();
-  setStoreStatus({ backend: backend.name, note: backend.name === "local" ? "Saved on this device only" : undefined });
-  backend.start({
-    root: (d) => { clearTimeout(timer); fromRoot(d); },
-    foods: (d) => setState("foods", reconcile([...d.values()].map(migrateFood), { key: "id" })),
-    recipes: (d) => setState("recipes", reconcile([...d.values()].map(migrateRecipe) as Recipe[], { key: "id" })),
-    error: (m) => setStoreStatus((s) => ({ ...s, note: m })),
+function publish(next: Snapshot) {
+  batch(() => {
+    setState("events", reconcile(next.events, { key: "id" }));
+    setState("foods", reconcile(next.foods, { key: "id" }));
+    setState("recipes", reconcile(next.recipes, { key: "id" }));
+    setState("settings", reconcile(next.settings));
+    setState("loaded", true);
+  });
+}
+function ready(backend: Backend) {
+  setStoreStatus({ phase: "ready", backend: backend.name, note: backend.name === "local" ? "Saved on this device only" : undefined });
+}
+
+export async function startStore(provided?: Backend) {
+  const version = ++generation;
+  session?.stop();
+  session = undefined;
+  setState("loaded", false);
+  setStoreStatus({ phase: "loading", backend: "starting" });
+  const slow = setTimeout(() => {
+    if (version === generation) setStoreStatus(s => ({ ...s, note: "Still connecting to your saved data…" }));
+  }, 10000);
+  const fail = (note: string) => {
+    clearTimeout(slow);
+    if (version !== generation) return;
+    if (session) session.current = undefined;
+    setStoreStatus({ phase: "error", backend: storeStatus().backend, note });
+  };
+  try {
+    const backend = provided ?? await claudeBackend() ?? localBackend();
+    if (version !== generation) { clearTimeout(slow); return; }
+    const active: Session = { backend, stop: () => {}, tail: Promise.resolve() };
+    session = active;
+    setStoreStatus({ phase: "loading", backend: backend.name });
+    const unsubscribe = backend.start({
+      snapshot(docs) {
+        if (session !== active) return;
+        clearTimeout(slow);
+        try {
+          const current = decode(docs);
+          active.current = current;
+          publish(current);
+          ready(backend);
+        } catch (error) { fail(messageOf(error)); }
+      },
+      error: fail,
+    });
+    active.stop = () => { clearTimeout(slow); unsubscribe(); };
+  } catch (e) { fail(messageOf(e)); }
+}
+
+// Serialise the entire read/plan/write cycle. Two quick actions (including
+// undo, workout edits or one setting per keystroke) see each other's commits.
+// A rejected write never becomes input to the next operation.
+function transact<T>(prepare: (data: Snapshot) => { changes: Changes; result: T }, restoring = false) {
+  const active = session;
+  if (!active) return Promise.reject<T>(new Error("Storage not connected"));
+  const operation = active.tail.then(async () => {
+    if (session !== active || !active.current) throw new Error("Saved data is unavailable");
+    const { changes, result } = prepare(active.current);
+    const writes = plan(active.current, changes, restoring);
+    if (!writes.length) return result;
+    setStoreStatus({ phase: "saving", backend: active.backend.name });
+    try {
+      await active.backend.commit(writes);
+      if (session !== active || !active.current) throw new Error("Could not reload the saved log");
+      ready(active.backend);
+      return result;
+    } catch (error) {
+      if (session === active) setStoreStatus({ phase: "error", backend: active.backend.name, note: messageOf(error) });
+      throw error;
+    }
+  });
+  active.tail = operation.then(() => {}, () => {});
+  return operation;
+}
+
+const write = (changes: Changes) => transact(() => ({ changes, result: undefined }));
+export async function putEvents(events: Event[]) { await write({ events: events.map(readEvent) }); }
+export const putEvent = (event: Event) => putEvents([event]);
+export async function deleteEvents(events: Event[]) { await write({ deleteEvents: events.map(e => identifier(e.id)) }); }
+export const deleteEvent = (event: Event) => deleteEvents([event]);
+export async function putFood(food: Food) { await write({ foods: [readFood(food)] }); }
+export async function deleteFood(id: string) { await write({ deleteFoods: [identifier(id)] }); }
+export async function putRecipe(recipe: Recipe) { await write({ recipes: [readRecipe(recipe)] }); }
+export async function deleteRecipe(id: string) { await write({ deleteRecipes: [identifier(id)] }); }
+export async function saveCook(events: Event[], recipe?: Recipe) {
+  await write({ events: events.map(readEvent), recipes: recipe ? [readRecipe(recipe)] : undefined });
+}
+
+export function saveSettings(patch: Partial<Settings>) {
+  return transact(current => ({ changes: { settings: readSettings(patch, current.settings) }, result: undefined }));
+}
+export function setIntakeStatus(day: string, status: "complete" | "partial" | "auto") {
+  return transact(current => {
+    if (!isDateKey(day)) throw new Error("Invalid intake date");
+    const existing = current.events.find(e => e.kind === "intakeStatus" && dateKey(e.at) === day);
+    const id = existing?.id ?? "intake-" + day;
+    const changes = status === "auto" ? { deleteEvents: existing ? [existing.id] : [] }
+      : { events: [readEvent({ kind: "intakeStatus", id, at: atHour(day, 12), status })] };
+    return { changes, result: undefined };
+  });
+}
+export function startWorkout(name: string, at = Date.now()) {
+  return transact(() => {
+    const result = beginWorkout(name, at);
+    return { changes: { events: [result] }, result };
+  });
+}
+export function updateWorkout(id: string, action: WorkoutAction) {
+  return transact(current => {
+    const session = current.events.find(e => e.id === id);
+    if (!session || session.kind !== "workout") throw new Error("Workout not found");
+    const result = transitionWorkout(session, action);
+    return { changes: { events: [result] }, result };
   });
 }
 
-// Events are bucketed by local day. Writing replaces that day's doc from current local state.
-const dayEvents = (key: string) => ((rootDocs.get(`day-${key}`)?.events as Event[]) ?? []);
-const writeDay = (key: string, events: Event[]) => {
-  const id = `day-${key}`; const data = { events };
-  rootDocs.set(id, data); fromRoot(new Map(rootDocs));
-  return events.length ? backend.set("root", id, data) : backend.del("root", id);
-};
-
-export async function putEvent(e: Event) {
-  if (e.kind === "goal") return putGoal(e);
-  if (e.kind === "workout") {
-    e = readWorkout(e);
-    const active = activeWorkout(state.events);
-    if (e.status !== "completed" && active && active.id !== e.id) throw new Error("Only one workout can be in progress");
-  }
-  const old = state.events.find((x) => x.id === e.id);
-  const k = dateKey(e.at);
-  if (old && old.kind !== "goal" && dateKey(old.at) !== k) await writeDay(dateKey(old.at), dayEvents(dateKey(old.at)).filter((x) => x.id !== e.id));
-  const list = dayEvents(k).filter((x) => x.id !== e.id); list.push(e); list.sort((a, b) => a.at - b.at);
-  await writeDay(k, list);
+export function exportData() {
+  if (!session?.current) throw new Error("Saved data is unavailable");
+  const { settings, events, foods, recipes } = session.current;
+  return JSON.stringify({ version: 1, settings, events, foods, recipes }, null, 1);
 }
-export async function deleteEvent(e: Event) {
-  const k = dateKey(e.at);
-  await writeDay(k, dayEvents(k).filter((x) => x.id !== e.id));
+export function importData(value: unknown) {
+  return transact(current => {
+    const changes = readBackup(value, current.settings);
+    const result = { events: changes.events?.length ?? 0, foods: changes.foods?.length ?? 0, recipes: changes.recipes?.length ?? 0 };
+    return { changes, result };
+  }, true);
 }
-export async function startWorkout(name: string, at = Date.now()) {
-  const session = beginWorkout(name, at);
-  await putEvent(session);
-  return session;
-}
-export async function updateWorkout(id: string, action: WorkoutAction) {
-  const session = state.events.find(e => e.id === id);
-  if (!session || session.kind !== "workout") throw new Error("Workout not found");
-  const next = transitionWorkout(session, action);
-  await putEvent(next);
-  return next;
-}
-
-export async function setIntakeStatus(day: string, status: "complete" | "partial" | "auto") {
-  if (!isDateKey(day)) throw new Error("Invalid intake date");
-  const existing = state.events.find(e => e.kind === "intakeStatus" && dateKey(e.at) === day);
-  if (status === "auto") { if (existing) await deleteEvent(existing); return; }
-  await putEvent({ kind: "intakeStatus", id: existing?.id ?? "intake-" + day, at: atHour(day, 12), status });
-}
-
-async function putGoal(g: GoalPeriod) {
-  // One goal per start day: a new goal set on the same day replaces that day's.
-  const list = ((rootDocs.get("goals")?.list as GoalPeriod[]) ?? []).filter((x) => x.id !== g.id && x.from !== g.from).concat(g);
-  rootDocs.set("goals", { list }); fromRoot(new Map(rootDocs));
-  await backend.set("root", "goals", { list });
-}
-export async function saveSettings(patch: Partial<Settings>) {
-  const s = { ...state.settings, ...patch }; setState("settings", s);
-  rootDocs.set("settings", s);
-  await backend.set("root", "settings", s);
-}
-// Validate the entire graph before the first write. Only changed templates
-// need saving. Meals and cooks are historical snapshots and are never touched.
-async function saveRecipes(changed: Recipe[]) {
-  for (const r of changed) await backend.set("recipes", r.id, r);
-}
-export async function putFood(f: Food) {
-  const foods = [...state.foods.filter(x => x.id !== f.id), f];
-  const current = new Set(state.recipes);
-  const changed = resolveRecipes(state.recipes, foods).filter(r => !current.has(r));
-  await backend.set("foods", f.id, f);
-  await saveRecipes(changed);
-}
-export async function deleteFood(id: string) { await backend.del("foods", id); }
-export async function putRecipe(r: Recipe) {
-  const recipes = [...state.recipes.filter(x => x.id !== r.id), r];
-  const current = new Set(state.recipes);
-  const changed = resolveRecipes(recipes, state.foods).filter(x => !current.has(x));
-  await saveRecipes(changed);
-}
-export async function deleteRecipe(id: string) { await backend.del("recipes", id); }

@@ -1,4 +1,4 @@
-import type { Cook, Entry, Event, Macros, Meal } from "./types";
+import type { Entry, Event, Macros, Meal } from "./types";
 import { sumOf, scale } from "./entry";
 export * from "./goals";
 export * from "./diary";
@@ -13,24 +13,7 @@ export { cookPer100, scale, add, zero } from "./entry";
 export const KJ = 4.184;
 export const ofGrams = (per100: Macros, g: number) => scale(per100, g / 100);
 
-// What's left in a pot: its cooked weight less what meals took and what was thrown out. cookBalance can go below zero
-// (a meal asking for more than is there); cookRemaining is what the fridge shows.
-export const cookRemaining = (cook: Cook, events: Event[]) => Math.max(0, cookBalance(cook, events));
-export const cookBalance = (cook: Cook, events: Event[]) => {
-  let left = cook.cookedG;
-  for (const e of events) {
-    if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cook.id) left -= it.amt;
-    if (e.kind === "discard" && e.cookId === cook.id) left -= e.g;
-  }
-  return Math.round(left);
-};
-// The log as it would be with the open meal saved: its saved copy (if any) swapped for what's on screen. The fridge
-// worked out from this counts portions already in the meal, so two taps can't take the same last 100 g.
-export const withMeal = (events: Event[], m: { id?: string; at: number; items: Meal["items"] }): Event[] =>
-  [...events.filter((e) => e.id !== m.id), { id: m.id ?? "open-meal", kind: "meal", at: m.at, items: m.items }];
-export const fridge = (events: Event[]) => events.filter((e): e is Cook => e.kind === "cook" && e.cookedG > 0 && (e as { done?: boolean }).done !== false)
-  .map((c) => ({ cook: c, left: cookRemaining(c, events), ageDays: Math.floor((Date.now() - c.at) / 864e5) }))
-  .filter((x) => x.left > 0).sort((a, b) => b.cook.at - a.cook.at);
+export * from "./fridge";
 
 // Bands: a meal logged to a bucket gets that bucket's time, so everything has a time.
 export const BANDS = [
