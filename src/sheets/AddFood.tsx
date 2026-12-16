@@ -1,7 +1,7 @@
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { ChevronLeft, Search, Camera, Check, BookOpen, Refrigerator } from "lucide-solid";
+import { ChevronLeft, Search, Camera, Check } from "lucide-solid";
 import { state, putFood } from "../store/store";
 import { fridge, cookPer100, uid, KJ } from "../domain/calc";
 import { fromRecipe, perLabel } from "../domain/entry";
@@ -99,9 +99,9 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and dishes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
         <Show when={leftovers().length || recipes().length}><div class="lbl">Dishes</div></Show>
         <Show when={leftovers().length}>
-          <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => put(fromCook(x.cook, usual(x.cook.id, x.cook.cookedG, x.left)))} lead={<Refrigerator />} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={n(x.cook.id) ? "added" : `${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
+          <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => put(fromCook(x.cook, usual(x.cook.id, x.cook.cookedG, x.left)))} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={n(x.cook.id) ? "added" : `${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
         <Show when={recipes().length}>
-          <div class="list"><For each={recipes()}>{(r) => <Row element="button" onClick={() => put(fromRecipe(r))} lead={<BookOpen />} label={r.name} detail={`Recipe · ${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}`} meta={n(r.id) ? `added${n(r.id) > 1 ? ` ×${n(r.id)}` : ""}` : `${E(fromRecipe(r).per.kcal)}/100 g`} />}</For></div></Show>
+          <div class="list"><For each={recipes()}>{(r) => <Row element="button" onClick={() => put(fromRecipe(r))} label={r.name} detail={`Recipe · ${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}`} meta={n(r.id) ? `added${n(r.id) > 1 ? ` ×${n(r.id)}` : ""}` : `${E(fromRecipe(r).per.kcal)}/100 g`} />}</For></div></Show>
         <div class="lbl">{ql() ? "Ingredients" : "Recent ingredients"}</div>
         <Show when={foods().length} fallback={<div class="faint af-empty">{state.foods.length ? "No match. Scan its barcode or label." : "Nothing saved yet. Scan a barcode or a label."}</div>}>
           <div class="list"><For each={foods()}>{(f) => <Row element="button" onClick={() => add(f)} label={f.name} detail={f.brand} meta={n(f.id) ? `added${n(f.id) > 1 ? ` ×${n(f.id)}` : ""}` : `${E(f.per.kcal)}/${perLabel(f.base)}`} />}</For></div>

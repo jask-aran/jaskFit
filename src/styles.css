@@ -664,3 +664,5 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .scan-full .body { flex: none; max-height: 45%; padding-bottom: 12px; }
 .scan-full .scan-cam { flex: 1; min-height: 240px; max-height: none; }
 .set-tick { width: 18px; display: inline-flex; justify-content: flex-end; color: var(--fg); }
+/* Add food rows line up with their section headings, as the board's search list. */
+.ui-row-lead:empty { display: none; }
