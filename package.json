@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test tests/"
+    "test": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs --test --test-isolation=none tests/*.test.mjs",
+    "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

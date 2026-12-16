@@ -22,8 +22,8 @@ export function addTo(es: Entry[], target: "meal" | "cook") {
 }
 // A food goes in at its first unit (one serving) if it has one, else 100 g / 100 ml.
 // Adding to your foods (the library): save it and open it, so you can check the numbers.
-export function pickFood(food: Food, target: Target) {
-  if (target === "library") { putFood(food); replace({ name: "food", foodId: food.id }); toast(`Saved ${food.name} to your foods`); return; }
-  if (!state.foods.some((f) => f.id === food.id)) putFood(food);
+export async function pickFood(food: Food, target: Target) {
+  if (target === "library") { await putFood(food); replace({ name: "food", foodId: food.id }); toast(`Saved ${food.name} to your foods`); return; }
+  if (!state.foods.some((f) => f.id === food.id)) await putFood(food);
   pickEntries([fromFood(food)], target);
 }

@@ -8,6 +8,7 @@ import { fridge, cookPer100, uid, KJ, byRecent, withMeal } from "../domain/calc"
 import { meal } from "./mealDraft";
 import { draft as cookDraft } from "./draft";
 import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
+import { excludedRecipes } from "../domain/recipes";
 import { GENERIC } from "../domain/generic";
 import type { Entry } from "../domain/types";
 import { back, open, E, unit, toU } from "../ctx";
@@ -38,7 +39,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const has = (s: string) => !ql() || s.toLowerCase().includes(ql());
   const foods = createMemo(() => state.foods.filter((f) => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).slice(0, ql() ? 40 : 8));
   // Recipes can be dishes in a meal and ingredients of a cook or another recipe (a batch of sauce in a bowl).
-  const recipes = createMemo(() => state.recipes.filter((r) => (forMeal || r.id !== cookDraft.recipeId) && has(r.name)).slice(0, 8)); // never a recipe inside itself
+  const excluded = createMemo(() => excludedRecipes(state.recipes, forMeal ? undefined : cookDraft.recipeId));
+  const recipes = createMemo(() => state.recipes.filter(r => !excluded().has(r.id) && has(r.name)).slice(0, 8));
   // Common foods (domain/generic.ts) once you type: the ones you haven't already saved.
   const generic = createMemo(() => ql() ? GENERIC.filter((g) => has(g.name) && !state.foods.some((f) => f.id === g.id)).slice(0, 12) : []);
   const addGeneric = async (g: Food) => { const f = { ...g }; await putFood(f); put(fromFood(f)); };

@@ -1,9 +1,10 @@
 import { createStore, reconcile } from "solid-js/store";
 import { createSignal } from "solid-js";
-import type { Event, Food, Recipe, Settings, GoalPeriod, Entry } from "../domain/types";
+import type { Event, Food, Recipe, Settings, GoalPeriod } from "../domain/types";
 import { DEFAULT_SETTINGS } from "../domain/types";
 import { dateKey } from "../domain/calc";
-import { migrateEvent, migrateFood, migrateRecipe, cookPer100, recipeYield } from "../domain/entry";
+import { migrateEvent, migrateFood, migrateRecipe } from "../domain/entry";
+import { resolveRecipes } from "../domain/recipes";
 import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
 
 type State = { events: Event[]; foods: Food[]; recipes: Recipe[]; settings: Settings; loaded: boolean };
@@ -70,23 +71,23 @@ export async function saveSettings(patch: Partial<Settings>) {
   rootDocs.set("settings", s);
   await backend.set("root", "settings", s);
 }
-// Saving a food also refreshes the recipes that use it (if its base is unchanged: 100 g can't become 100 servings): a recipe is a template, so it follows the food. Meals and
-// cooks keep the numbers they were logged with (what was eaten doesn't change when a label is corrected).
+// Validate the entire graph before the first write. Only changed templates
+// need saving. Meals and cooks are historical snapshots and are never touched.
+async function saveRecipes(changed: Recipe[]) {
+  for (const r of changed) await backend.set("recipes", r.id, r);
+}
 export async function putFood(f: Food) {
-  setState("foods", (l) => [...l.filter((x) => x.id !== f.id), f]); await backend.set("foods", f.id, f);
-  const uses = (e: Entry) => e.src.kind === "food" && e.src.id === f.id && e.base === f.base && (e.name !== f.name || JSON.stringify(e.per) !== JSON.stringify(f.per));
-  for (const r of state.recipes.filter((r) => r.ingredients.some(uses)))
-    await putRecipe({ ...r, ingredients: r.ingredients.map((e) => uses(e) ? { ...e, name: f.name, base: f.base, per: { ...f.per } } : e) });
+  const foods = [...state.foods.filter(x => x.id !== f.id), f];
+  const current = new Set(state.recipes);
+  const changed = resolveRecipes(state.recipes, foods).filter(r => !current.has(r));
+  await backend.set("foods", f.id, f);
+  await saveRecipes(changed);
 }
-export async function deleteFood(id: string) { setState("foods", (l) => l.filter((x) => x.id !== id)); await backend.del("foods", id); }
-// Saving a recipe refreshes the recipes that use it as an ingredient, all the way up (the dish entry keeps its grams;
-// its macros per 100 g follow the recipe). `seen` stops a loop if a recipe ever ends up inside itself.
-export async function putRecipe(r: Recipe, seen = new Set<string>()) {
-  setState("recipes", (l) => [...l.filter((x) => x.id !== r.id), r]); await backend.set("recipes", r.id, r);
-  seen.add(r.id);
-  const per = cookPer100({ ingredients: r.ingredients, cookedG: recipeYield(r) });
-  const uses = (e: Entry) => e.src.kind === "recipe" && e.src.id === r.id;
-  for (const parent of state.recipes.filter((x) => !seen.has(x.id) && x.ingredients.some(uses)))
-    await putRecipe({ ...parent, ingredients: parent.ingredients.map((e) => uses(e) ? { ...e, name: r.name, per } : e) }, seen);
+export async function deleteFood(id: string) { await backend.del("foods", id); }
+export async function putRecipe(r: Recipe) {
+  const recipes = [...state.recipes.filter(x => x.id !== r.id), r];
+  const current = new Set(state.recipes);
+  const changed = resolveRecipes(recipes, state.foods).filter(x => !current.has(x));
+  await saveRecipes(changed);
 }
-export async function deleteRecipe(id: string) { setState("recipes", (l) => l.filter((x) => x.id !== id)); await backend.del("recipes", id); }
+export async function deleteRecipe(id: string) { await backend.del("recipes", id); }
