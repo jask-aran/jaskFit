@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDiary, remainingAfterMeal, dayView, rangeView, goalHistory, energyHistory, trend, weighIns,
   gramsFromSplit, PRESETS, MAX_WEEKLY_CHANGE } from "../src/domain/calc.ts";
+import { adjustMacro, moveMacroBoundary, openGoal, projectGoal } from "../src/machines/goal.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 import { localStore, meal, weigh, at, day, range } from "./fixtures.mjs";
 
@@ -73,4 +74,84 @@ test("the live diary updates 'Left today' exactly once for a saved meal", async 
   await store.putEvent(edit);
   assert.equal(diary().day(day(0)).total.kcal, 800);
   assert.equal(remainingAfterMeal(diary().day(day(0)), edit).kcal, 1080);
+});
+
+test("a fixed deadline survives changes of weight and a round trip through the editor", async () => {
+  const store = await localStore();
+  const reading = { ...weigh(0, 80), photos: ["photo-id"] };
+  await store.putEvents([goal, reading]);
+  const base = energyHistory(store.state.events, store.state.settings)(day(0));
+  const editor = openGoal(store.state.events, at(0, 15), base);
+  const preview = patch => projectGoal({ ...editor.initial, ...patch }, day(0), base, store.state.settings);
+  assert.equal(editor.initial.currentKg, 80);
+  assert.deepEqual(editor.initial.schedule, { kind: "date", date: day(70) });
+  assert.equal(preview({}).date, day(70));
+  assert.equal(preview({ targetKg: 77, currentKg: 81.5 }).date, day(70));
+  assert.equal(preview({ schedule: { kind: "rate", percent: 0.5 } }).date, day(88));
+  assert.equal(preview({ targetKg: 79.8, schedule: { kind: "rate", percent: 1 } }).date, day(7));
+  assert.equal(preview({ targetKg: 80.1 }).byDate, false);
+  assert.ok(preview({ targetKg: 85 }).pace > 0);
+  assert.ok(preview({ targetKg: 75 }).pace < 0);
+  for (const patch of [{ currentKg: 0 }, { currentKg: NaN }, { targetKg: undefined }, { targetKg: -1 },
+    { schedule: { kind: "date", date: "2026-02-31" } }, { schedule: { kind: "date", date: day(6) } },
+    { schedule: { kind: "rate", percent: 0 } }, { mode: "byIntake", intake: undefined }]) {
+    const result = preview(patch);
+    assert.equal(result.valid, false);
+    assert.ok(Number.isFinite(result.kcal) && Number.isFinite(result.weeks) && Number.isFinite(result.rate));
+  }
+  const submit = editor.build({ ...editor.initial, currentKg: 81, targetKg: 77 }, base, store.state.settings);
+  await store.saveGoal(submit);
+  await store.startStore();
+  const saved = dayView(store.state.events, day(0));
+  assert.equal(saved.goal.targetDate, day(70));
+  assert.equal(saved.goal.baseline.kg, 81);
+  assert.equal(saved.goal.id, goal.id);
+  assert.equal(saved.weigh.at, reading.at);
+  assert.equal(saved.weigh.kg, 81);
+  assert.deepEqual(saved.weigh.photos, ["photo-id"]);
+  assert.equal(store.state.events.length, 2);
+});
+
+test("an estimate alone never creates an observation or a stored goal baseline", async () => {
+  const store = await localStore();
+  const estimate = energyHistory([], DEFAULT_SETTINGS)(day(0));
+  const editor = openGoal([], at(0), estimate);
+  assert.equal(editor.initial.currentKg, undefined);
+  assert.throws(() => editor.build(editor.initial, estimate, DEFAULT_SETTINGS), /Incomplete/);
+  const manual = { ...editor.initial, mode: "byIntake", intake: 2000 };
+  await store.saveGoal(editor.build(manual, estimate, DEFAULT_SETTINGS));
+  assert.equal(store.state.events.length, 1);
+  assert.equal(store.state.events[0].baseline, undefined);
+  assert.equal(store.state.events[0].targetKg, undefined);
+  await assert.rejects(store.saveGoal(editor.build({ ...manual, intake: 2250 }, estimate, DEFAULT_SETTINGS)), /goal has changed/);
+  assert.equal(store.state.events[0].kcal, 2000);
+});
+
+test("a newer reading blocks the entire goal edit and an unchanged reading is never logged twice", async () => {
+  const store = await localStore();
+  const logs = [weigh(0, 80), weigh(1, 81)];
+  await store.putEvents(logs);
+  const estimate = energyHistory(logs, DEFAULT_SETTINGS)(day(2));
+  const editor = openGoal(store.state.events, at(2), estimate);
+  assert.equal(editor.initial.currentKg, 81);
+  assert.notEqual(estimate.kg, editor.initial.currentKg);
+  const next = editor.build(editor.initial, estimate, DEFAULT_SETTINGS);
+  assert.equal(next.reading, undefined);
+  await store.putEvent(weigh(2, 79));
+  await assert.rejects(store.saveGoal(next), /weigh-in has changed/);
+  assert.equal(store.state.events.length, 3);
+  assert.equal(dayView(store.state.events, day(2)).goal, undefined);
+});
+
+test("macro adjustments preserve the total and avoid negative shares at boundaries", () => {
+  for (const start of [...Object.values(PRESETS), { p: 0, c: 0, f: 100 }]) {
+    for (const delta of [-200, -5, 5, 200]) {
+      const splits = ["p", "c", "f"].map(key => adjustMacro(start, key, delta));
+      for (const index of [0, 1]) splits.push(moveMacroBoundary(start, index, delta));
+      for (const split of splits) {
+        assert.equal(split.p + split.c + split.f, 100);
+        assert.ok(Object.values(split).every(value => value >= 0));
+      }
+    }
+  }
 });

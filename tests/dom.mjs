@@ -143,6 +143,44 @@ async function competingSave() {
   return "Held the Web Lock, applied a competing update and verified queued writes recheck the original log";
 }
 
+async function goals() {
+  const { assert, byLabel, type, click, button, sheet, home, log, events, open } = fixture;
+  open({ name: "goals" });
+  await sheet("New goal");
+  assert(byLabel("Daily intake").value === "2250", "Existing fixed budget was lost");
+  type("Daily intake", "");
+  assert(button("Start this goal").disabled, "Empty intake accepted as a budget");
+  click(button("Weight by date"));
+  type("Current weight", "0");
+  assert(button("Start this goal").disabled, "Invalid current weight accepted");
+  type("Current weight", "81.2");
+  type("Target weight", "");
+  assert(button("Start this goal").disabled, "Cleared target became a holding goal");
+  type("Target weight", "76");
+  const by = new Date(log().root.goals.list[0].from + "T00:00:00Z");
+  by.setUTCDate(by.getUTCDate() + 90);
+  const date = by.toISOString().slice(0, 10);
+  const control = byLabel("Target date");
+  control.value = date;
+  control.dispatchEvent(new Event("change", { bubbles: true }));
+  type("Target weight", "77");
+  assert(control.value === date, "Changing a weight shifted the chosen date");
+  click(button("Start this goal"));
+  await home();
+  const saved = log().root.goals.list;
+  assert(saved.length === 1 && saved[0].targetDate === date, "Missing or duplicate dated goal");
+  assert(events("weigh").length === 1, "Editing a goal fabricated a weight");
+  open({ name: "goals" });
+  await sheet("New goal");
+  assert(byLabel("Target date").value === date, "Reopening the editor recalculated the deadline");
+  type("Pace, % of body weight per week", "1");
+  assert(byLabel("Target date").value !== date, "Slider did not take control of the schedule");
+  click(byLabel("Back"));
+  await home();
+  assert(log().root.goals.list[0].targetDate === date, "Discarded draft changed the saved goal");
+  return "Selected and reopened an exact deadline, then discarded a pace change without altering the saved goal";
+}
+
 async function recipes() {
   const { assert, until, byLabel, type, click, button, sheet, top, home, log, events, open } = fixture;
   open({ name: "recipe" });
@@ -275,7 +313,7 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, competingSave, recipes, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, competingSave, goals, recipes, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

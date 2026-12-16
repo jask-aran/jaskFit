@@ -1,10 +1,11 @@
 import { batch, createSignal } from "solid-js";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
-import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { readBackup, readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { identifier, sameJson } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
-import { DEFAULT_SETTINGS, type Cook, type Event, type Food, type Recipe, type Settings, type WeighIn } from "../domain/types";
+import { DEFAULT_SETTINGS, type Cook, type Event, type Food, type GoalPeriod, type Recipe, type Settings, type WeighIn } from "../domain/types";
+import { goalSource, type GoalSource } from "../machines/goal";
 import { beginWorkout, manualWorkout, readWorkoutAction, transitionWorkout, type ManualWorkout, type WorkoutAction } from "../machines/workout";
 import { messageOf } from "../services/host";
 import { claudeBackend, localBackend, type Backend } from "./backend";
@@ -216,6 +217,27 @@ export async function saveCook(events: Event[], recipe?: Recipe, original?: { co
       if (template) checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
     }
     return { changes: { events: next, recipes: template ? [template] : undefined }, result: undefined };
+  });
+}
+
+export async function saveGoal(input: { goal: GoalPeriod; reading?: WeighIn; original: GoalSource }) {
+  const goal = readGoal(input.goal);
+  const reading = input.reading && readEvent(input.reading);
+  if (reading && (reading.kind !== "weigh" || dateKey(reading.at) !== goal.from)) {
+    throw new Error("Invalid goal measurement");
+  }
+  const { original } = input;
+  await transact(current => {
+    const latest = goalSource(current.events, goal.from);
+    if (!sameJson(latest.goal, original.goal) && !sameJson(latest.goal, goal)) {
+      throw new Error("This goal has changed. Reopen it before saving.");
+    }
+    // A single-document host can save the measurement before the goal.
+    // Recognise that identical reading on retry, preserving its photos.
+    if (!sameJson(latest.weight, original.weight) && !(reading && sameJson(latest.weight, reading))) {
+      throw new Error("This weigh-in has changed. Reopen the goal before saving.");
+    }
+    return { changes: { events: reading ? [reading, goal] : [goal] }, result: undefined };
   });
 }
 

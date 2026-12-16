@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { claudeBackend } from "../src/store/backend.ts";
-import { startStore, state, storeStatus, putEvent, deleteEvent, saveCook, saveSettings, exportData } from "../src/store/store.ts";
+import { startStore, state, storeStatus, putEvent, deleteEvent, saveCook, saveSettings, saveGoal, exportData } from "../src/store/store.ts";
+import { openGoal } from "../src/machines/goal.ts";
 import { dayView } from "../src/domain/diary.ts";
 import { fromFood } from "../src/domain/entry.ts";
 import { at, day, food, meal, recipe, weigh } from "./fixtures.mjs";
@@ -211,4 +212,20 @@ test("host field ordering does not turn an acknowledgement into a conflict", asy
   root.onWrite = () => { throw new Error("offline"); };
   await assert.rejects(putEvent(weigh(0, 88)), /offline/);
   assert.equal(state.events[0].kg, 78);
+});
+
+test("a hosted goal retry keeps its already saved measurement and writes the missing period", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const estimate = { kg: 75, kcal: 2350, confidence: 0 };
+  const editor = openGoal([], at(0), estimate);
+  const draft = { ...editor.initial, currentKg: 80, targetKg: 76 };
+  root.failId = "goals";
+  await assert.rejects(saveGoal(editor.build(draft, estimate, state.settings)), /Only 1 of 2/);
+  assert.equal(state.events.length, 1);
+  assert.equal(state.events[0].kg, 80);
+  root.failId = undefined;
+  await saveGoal(editor.build(draft, estimate, state.settings));
+  assert.equal(state.events.length, 2);
+  assert.equal(dayView(state.events, day(0)).goal.targetKg, 76);
 });

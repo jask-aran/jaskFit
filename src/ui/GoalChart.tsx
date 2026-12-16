@@ -1,5 +1,5 @@
 import { For, Show, createMemo } from "solid-js";
-import { parseKey } from "../domain/calc";
+import { addDays, dateKey, daysBetween, parseKey } from "../domain/calc";
 
 // A goal's projection: weight from now to the end, kg on the left, months along the bottom. The time axis is held at
 // least as long as the goal takes at 0.5%/wk, so slowing the pace visibly pushes the end right; after the goal the
@@ -12,11 +12,11 @@ export default function GoalChart(p: { kg0: number; end: number; weeks: number; 
     const t0 = parseKey(p.from).getTime();
     const x = (d: number) => L + d / span * (W - L - R), y = (v: number) => T + (hi - v) / (hi - lo) * (H - T - B);
     const months: { x: number; l: string }[] = []; const d = new Date(t0); d.setDate(1);
-    for (let i = 0; i < 40; i++) { d.setMonth(d.getMonth() + 1); const dd = (d.getTime() - t0) / 864e5; if (dd > span) break; months.push({ x: x(dd), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
+    for (let i = 0; i < 40; i++) { d.setMonth(d.getMonth() + 1); const dd = daysBetween(p.from, dateKey(d)); if (dd > span) break; months.push({ x: x(dd), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
     const step = months.length > 6 ? Math.ceil(months.length / 6) : 1;
     const dGoal = p.weeks * 7;
     return { x, y, span, dGoal, months: months.filter((_, i) => i % step === 0), ticks: [...new Set([hi - 0.6, (hi + lo) / 2, lo + 0.6].map((v) => Math.round(v * 10) / 10))],
-      endLabel: new Date(t0 + dGoal * 864e5).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) };
+      endLabel: parseKey(addDays(p.from, Math.round(dGoal))).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) };
   });
   return <svg class="gl2-proj" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight over time">
     <For each={c().ticks}>{(v) => <><line x1={L} x2={W - R} y1={c().y(v)} y2={c().y(v)} class="gl2-grid" /><text x={L - 6} y={c().y(v) + 3.5} class="gl2-ax" text-anchor="end">{v.toFixed(1)}</text></>}</For>
