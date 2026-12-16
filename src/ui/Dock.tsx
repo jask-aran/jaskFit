@@ -2,6 +2,7 @@ import { For, Show, createSignal } from "solid-js";
 import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
 import { Frost } from "@/components/ui/frost";
 import { Menu, Section, Item } from "@/components/ui/popover";
+import { haptic } from "@/components/ui/haptics";
 import { send, open, view, sheets } from "../ctx";
 import { resetDraft } from "../sheets/draft";
 
@@ -29,18 +30,18 @@ export default function Dock() {
   const at = () => PAGES.findIndex((p) => p.v === page());
   const [menu, setMenu] = createSignal(false);
   // Plus opens a small menu on every tab: add a meal (today, in the meal it's closest to now), a cook or a recipe.
-  const plus = () => setMenu(!menu());
+  const plus = () => { haptic(menu() ? "dismiss" : "open"); setMenu(!menu()); };
   return <Show when={!sheets().length}>
     <Show when={menu()}><div class="dk-scrim" onClick={() => setMenu(false)} /></Show>
     <Show when={menu()}>
       <Menu class="dk-menu" aria-label="Add" width="xs"><Section>
-        <For each={ADD}>{(m) => <Item icon={<m.icon />} onClick={() => { setMenu(false); m.run(); }}>{m.label}</Item>}</For>
+        <For each={ADD}>{(m) => <Item icon={<m.icon />} onClick={() => { haptic("press"); setMenu(false); m.run(); }}>{m.label}</Item>}</For>
       </Section></Menu>
     </Show>
     <nav class="dk" aria-label="Pages">
       <div class="dk-pill frost" role="tablist" style={{ "--at": at() }}>
         <i class="dk-thumb" />
-        <For each={PAGES}>{(p) => <button role="tab" aria-selected={page() === p.v} aria-label={p.label} onClick={() => { setMenu(false); send({ type: "VIEW", view: p.v }); }}><p.icon size={21} /></button>}</For>
+        <For each={PAGES}>{(p) => <button role="tab" aria-selected={page() === p.v} aria-label={p.label} onClick={() => { if (page() !== p.v) haptic("select"); setMenu(false); send({ type: "VIEW", view: p.v }); }}><p.icon size={21} /></button>}</For>
       </div>
       <button class="dk-plus frost" aria-label="Add" aria-expanded={menu()} data-open={menu() ? "" : undefined} onClick={plus}><Plus size={24} stroke-width={2.4} /></button>
     </nav>

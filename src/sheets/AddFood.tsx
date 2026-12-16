@@ -1,3 +1,4 @@
+import { haptic } from "@/components/ui/haptics";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
@@ -5,6 +6,7 @@ import { ChevronLeft, Search, Camera, Check } from "lucide-solid";
 import { state, putFood } from "../store/store";
 import { fridge, cookPer100, uid, KJ, byRecent, withMeal } from "../domain/calc";
 import { meal } from "./mealDraft";
+import { draft as cookDraft } from "./draft";
 import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
 import { GENERIC } from "../domain/generic";
 import type { Entry } from "../domain/types";
@@ -36,7 +38,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const has = (s: string) => !ql() || s.toLowerCase().includes(ql());
   const foods = createMemo(() => state.foods.filter((f) => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).slice(0, ql() ? 40 : 8));
   // Recipes can be dishes in a meal and ingredients of a cook or another recipe (a batch of sauce in a bowl).
-  const recipes = createMemo(() => state.recipes.filter((r) => has(r.name)).slice(0, 8));
+  const recipes = createMemo(() => state.recipes.filter((r) => (forMeal || r.id !== cookDraft.recipeId) && has(r.name)).slice(0, 8)); // never a recipe inside itself
   // Common foods (domain/generic.ts) once you type: the ones you haven't already saved.
   const generic = createMemo(() => ql() ? GENERIC.filter((g) => has(g.name) && !state.foods.some((f) => f.id === g.id)).slice(0, 12) : []);
   const addGeneric = async (g: Food) => { const f = { ...g }; await putFood(f); put(fromFood(f)); };
@@ -50,7 +52,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   // Everything added on this trip: a count per source on its row, and a total in the foot.
   const [added, setAdded] = createSignal<Entry[]>([]);
   const n = (id: string) => added().filter((e) => (e.src as { id?: string }).id === id).length;
-  const put = (e: Entry) => { addTo([e], p.target); setAdded((l) => [...l, e]); toast(`Added ${e.name}`); };
+  const put = (e: Entry) => { haptic("press"); addTo([e], p.target); setAdded((l) => [...l, e]); toast(`Added ${e.name}`); };
   const add = (f: Food) => { put(fromFood(f)); };
   // A fridge portion goes in at what you last had of that cook, else a quarter of the pot, never more than is left.
   const usual = (cookId: string, potG: number, left: number) => { let last: number | undefined; for (const e of state.events) if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cookId) last = it.amt; return Math.min(left, Math.round(last ?? potG / 4)); };

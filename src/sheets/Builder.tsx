@@ -1,3 +1,4 @@
+import { haptic } from "@/components/ui/haptics";
 import { Row } from "@/components/ui/row";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { X, ChevronLeft } from "lucide-solid";
@@ -43,5 +44,5 @@ export function BHead(p: { onBack: () => void; label: JSX.Element; title: JSX.El
 }
 // The commit at a builder's foot: the verb, and under it what will happen.
 export function Commit(p: { onClick: () => void; disabled?: boolean; label: string; sub?: string }) {
-  return <Button variant="primary" size="lg" class="block commit" disabled={p.disabled} onClick={p.onClick}><span>{p.label}</span><Show when={p.sub}><small>{p.sub}</small></Show></Button>;
+  return <Button variant="primary" size="lg" class="block commit" disabled={p.disabled} onClick={() => { haptic("confirm"); p.onClick(); }}><span>{p.label}</span><Show when={p.sub}><small>{p.sub}</small></Show></Button>;
 }

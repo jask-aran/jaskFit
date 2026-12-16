@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import type { Event, Food, Recipe, Settings, GoalPeriod, Entry } from "../domain/types";
 import { DEFAULT_SETTINGS } from "../domain/types";
 import { dateKey } from "../domain/calc";
-import { migrateEvent, migrateFood, migrateRecipe } from "../domain/entry";
+import { migrateEvent, migrateFood, migrateRecipe, cookPer100, recipeYield } from "../domain/entry";
 import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
 
 type State = { events: Event[]; foods: Food[]; recipes: Recipe[]; settings: Settings; loaded: boolean };
@@ -79,5 +79,14 @@ export async function putFood(f: Food) {
     await putRecipe({ ...r, ingredients: r.ingredients.map((e) => uses(e) ? { ...e, name: f.name, base: f.base, per: { ...f.per } } : e) });
 }
 export async function deleteFood(id: string) { setState("foods", (l) => l.filter((x) => x.id !== id)); await backend.del("foods", id); }
-export async function putRecipe(r: Recipe) { setState("recipes", (l) => [...l.filter((x) => x.id !== r.id), r]); await backend.set("recipes", r.id, r); }
+// Saving a recipe refreshes the recipes that use it as an ingredient, all the way up (the dish entry keeps its grams;
+// its macros per 100 g follow the recipe). `seen` stops a loop if a recipe ever ends up inside itself.
+export async function putRecipe(r: Recipe, seen = new Set<string>()) {
+  setState("recipes", (l) => [...l.filter((x) => x.id !== r.id), r]); await backend.set("recipes", r.id, r);
+  seen.add(r.id);
+  const per = cookPer100({ ingredients: r.ingredients, cookedG: recipeYield(r) });
+  const uses = (e: Entry) => e.src.kind === "recipe" && e.src.id === r.id;
+  for (const parent of state.recipes.filter((x) => !seen.has(x.id) && x.ingredients.some(uses)))
+    await putRecipe({ ...parent, ingredients: parent.ingredients.map((e) => uses(e) ? { ...e, name: r.name, per } : e) }, seen);
+}
 export async function deleteRecipe(id: string) { setState("recipes", (l) => l.filter((x) => x.id !== id)); await backend.del("recipes", id); }

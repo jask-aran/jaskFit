@@ -92,8 +92,6 @@ input, select, textarea { font-size: 16px; }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-.toast { position: absolute; left: 50%; bottom: calc(92px + var(--safe-b)); translate: -50% 0; z-index: 29; padding: 10px 14px; border-radius: 999px; font-size: 14px; display: flex; gap: 12px; align-items: center; white-space: nowrap; animation: drop .25s var(--ease); }
-.toast button { font-weight: 600; }
 .notice { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); padding: 8px 0; }
 .notice .dot { margin-top: 7px; }
 .spinner { width: 18px; height: 18px; border-radius: 999px; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--fg); animation: spin .8s linear infinite; }
@@ -300,7 +298,6 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .dk-thumb { top: 2px; bottom: 2px; width: 46px; left: calc(2px + var(--at) * 48px); }
 .dk-plus { width: 44px; height: 44px; }
 .dk-plus svg { width: 20px; height: 20px; }
-.toast { bottom: calc(72px + var(--safe-b)) !important; }
 /* Range header (week, month) */
 .rh-row { display: flex; gap: 14px; align-items: flex-end; margin-top: 10px; }
 .rh-spark { flex: 1; height: 34px; display: flex; align-items: flex-end; gap: 2px; }
@@ -439,7 +436,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .input { height: 40px; border-radius: 10px; background: #131416; border: 1px solid rgba(255,255,255,.07); padding: 0 12px; font-size: 14px; }
 /* Switch. */
 /* Toast: a frost pill. Notice: a warn dot, never a box. Note: muted on a faint wash. */
-.toast { background: rgba(255,255,255,.17) !important; border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(24px); font-size: 13px; }
 .notice { font-size: 12px; color: #c9cbcf; align-items: center; gap: 8px; } .notice .dot { margin-top: 0; width: 7px; height: 7px; }
 .note { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 12px; color: var(--muted); line-height: 1.4; }
 /* Sub-screens: back chevron, centred title, one quiet action on the right. */
@@ -645,8 +641,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ts-ref { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .ts-bar { fill: rgba(255,255,255,.3); }
 .ts-goal { stroke: var(--live); stroke-width: 1; stroke-dasharray: 2 4; opacity: .7; }
-/* Toasts sit above full-screen processes (z 31) and wrap inside the screen. */
-.toast { z-index: 60; max-width: calc(100% - 32px); width: max-content; text-align: center; }
 /* New goal (sheets/Goals.tsx): mode switch with weight now beside it, the target big, the pace slider carrying its
    kg and % a week, then three same-size numbers, the chart, and the split. */
 .gl2-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
@@ -677,3 +671,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .it-row, .fe-row, .wk-day, .kt-row { padding-top: 8px; padding-bottom: 8px; }
 
 .fe-base { margin-top: 10px; } .fe-base .ui-seg { width: 100%; }
+/* Feel (native, not web page): no long-press selection on chrome, no double-tap zoom delay; tabs arrive with
+   Conduit's gentle rise; bars grow (transform only); the dock and commit give under the finger. */
+html { touch-action: manipulation; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+.page { animation: ui-rise var(--duration-gentle) var(--ease-arrive) backwards; --rise: 8px; }
+.bd-bar i { width: 100%; transform-origin: left; transition: transform var(--duration-gentle) var(--ease-arrive); }
+.dk-pill button, .dk-plus, .commit, .it-add, .wk-day, .dl-row { transition: transform var(--duration-quick) var(--ease-arrive); }
+.dk-pill button:active, .dk-plus:active, .commit:not(:disabled):active { transform: scale(.94); }
+.it-add:active, .wk-day:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } .bd-bar i { transition: none; } }

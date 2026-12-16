@@ -1,3 +1,4 @@
+import { tween } from "../ui/tween";
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
 import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
@@ -44,6 +45,7 @@ function MacroRing(p: { m: { p: number; c: number; f: number } }) {
 
 export default function Day() {
   const dv = createMemo(() => dayView(state.events, date()));
+  const shownKcal = tween(() => dv().total.kcal);
   const d = () => parseKey(date());
   const isToday = () => date() === today();
   const kg = createMemo(() => currentKg(state.events));
@@ -65,7 +67,7 @@ export default function Day() {
     <div class="bd-hero">
       <div>
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
-        <div class="bd-kc"><span class="mono bd-big" data-over={left() < 0 && !ref().est ? "" : undefined}>{E(dv().total.kcal).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(ref().kcal)} {unit()}</span></div>
+        <div class="bd-kc"><span class="mono bd-big" data-over={left() < 0 && !ref().est ? "" : undefined}>{E(shownKcal()).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(ref().kcal)} {unit()}</span></div>
       </div>
       <button class="bd-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
         <span class="bd-pic"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
@@ -74,7 +76,7 @@ export default function Day() {
     </div>
     <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: ref().p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: ref().c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: ref().f, col: "var(--f)" }]}>{(m) => <div>
       <div class="bd-mrow"><span class="lbl">{m.n}</span><span class="mono">{Math.round(m.v)}{m.t ? `/${Math.round(m.t)}` : ""}g</span></div>
-      <div class="bd-bar"><i style={{ width: `${m.t ? Math.min(100, (m.v / m.t) * 100) : 0}%`, background: m.col }} /></div></div>}</For></div>
+      <div class="bd-bar"><i style={{ transform: `scaleX(${m.t ? Math.min(1, m.v / m.t) : 0})`, background: m.col }} /></div></div>}</For></div>
     {/* The day, as the design board has it: a row per meal (its hours and name on the left), then each food item with
         a ring of where its energy comes from, its name and its kcal. Meals sit in a row by their time. */}
     <div class="dayscroll">

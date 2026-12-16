@@ -1,3 +1,4 @@
+import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
 import { Row } from "@/components/ui/row";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Field as CField, Input } from "@/components/ui/controls";
 import { For, JSX, Show, createSignal, splitProps } from "solid-js";
@@ -36,9 +37,8 @@ export function Sheet(p: { label: string; onClose: () => void; children: JSX.Ele
 }
 export function Spinner() { return <span role="status" aria-label="Working"><CSpinner /></span>; }
 
-const [toastMsg, setToastMsg] = createSignal<{ text: string; undo?: () => void; action?: string } | null>(null);
-let tt: number | undefined;
-export const toast = (text: string, undo?: () => void, action = "Undo", ms = 4000) => { setToastMsg({ text, undo, action }); clearTimeout(tt); tt = window.setTimeout(() => setToastMsg(null), ms); };
-export function Toast() {
-  return <Show when={toastMsg()}>{(t) => <div class="toast frost" role="status"><span>{t().text}</span><Show when={t().undo}><button onClick={() => { t().undo!(); setToastMsg(null); }}>{(t() as any).action ?? "Undo"}</button></Show></div>}</Show>;
-}
+// Toasts are Conduit's notifications (DESIGN.md: a toast goes through the notifications adapter). An undo, or any one
+// action, rides on it as its button.
+export const toast = (text: string, undo?: () => void, action = "Undo", ms = 4000) =>
+  ctoast(text, { duration: ms, ...(undo ? { action: { label: action, onClick: () => undo() } } : {}) });
+export const Toast = () => <NotificationToaster />;
