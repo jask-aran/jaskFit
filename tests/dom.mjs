@@ -1,0 +1,183 @@
+import { runChrome } from "./chrome.mjs";
+
+async function ready() {
+  const until = (test, description) => new Promise((resolve, reject) => {
+    let observer, timeout;
+    const finish = () => { observer?.disconnect(); clearTimeout(timeout); };
+    const check = () => {
+      try {
+        const result = test();
+        if (result) { finish(); resolve(result); }
+      } catch (e) { finish(); reject(e); }
+    };
+    observer = new MutationObserver(check);
+    observer.observe(document, { childList: true, subtree: true, attributes: true, characterData: true });
+    timeout = setTimeout(() => {
+      finish();
+      reject(new Error("Waiting for " + description + " in " + document.body.innerText.slice(-500)));
+    }, 4000);
+    check();
+  });
+  await until(() => document.querySelector(".dayscreen"), "Home");
+  const assert = (ok, message) => { if (!ok) throw new Error(message); };
+  const top = () => [...document.querySelectorAll(".sheet-host:not([data-leaving])")].at(-1) ?? document;
+  const byLabel = name => top().querySelector('[aria-label="' + name + '"]');
+  const click = el => { assert(el && !el.disabled, "Missing or disabled " + el?.outerHTML?.slice(0, 120) + " in " + (top().innerText ?? document.body.innerText).slice(0, 360)); el.click(); };
+  const type = (name, value) => {
+    const el = byLabel(name);
+    assert(el, "No input " + name);
+    el.value = value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const button = text => [...top().querySelectorAll("button")].find(el => el.textContent.trim().startsWith(text));
+  const sheet = name => until(() => byLabel(name), name);
+  const home = () => until(() => top() === document && byLabel("Home"), "no open sheets");
+  const log = () => JSON.parse(localStorage.getItem("cal.v1"));
+  const events = kind => Object.values(log().root).flatMap(d => d.events ?? []).filter(e => e.kind === kind);
+  const open = sheet => window.__app.send({ type: "OPEN", sheet });
+  window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open };
+  return { title: document.title, top: top().querySelector("[role=dialog]")?.ariaLabel, origin: location.origin };
+}
+
+async function onboard() {
+  const { assert, type, click, button, sheet, home, log, events } = fixture;
+  await sheet("About you");
+  type("Weight", "81.2");
+  click(button("Next"));
+  await sheet("New goal");
+  assert(events("weigh").length === 1, "Expected one onboarding weight");
+  click(button("Set my intake"));
+  type("Daily intake", "2250");
+  click(button("Start this goal"));
+  await home();
+  assert(log().root.settings.onboarded, "Missing onboarding state");
+  assert(log().root.goals.list[0].kcal === 2250, "Wrong goal budget");
+  assert(events("weigh").length === 1, "Goal duplicated the weight");
+  return "Saved a fixed goal and a single measurement";
+}
+
+async function meals() {
+  const { assert, until, byLabel, type, click, button, sheet, top, home, events } = fixture;
+  click(byLabel("Add to Lunch"));
+  await sheet("Add meal");
+  click(top().querySelector(".it-add"));
+  await sheet("Add food");
+  click(button("Quick add"));
+  type("Quick add name", "Lunch fixture");
+  type("Quick add Energy", "520");
+  click(button("Add 520"));
+  click(await until(() => button("Done"), "Done after quick add"));
+  await sheet("Add meal");
+  click(button("Log meal"));
+  await home();
+  assert(events("meal").length === 1, "Expected one saved meal");
+  const initial = events("meal")[0];
+  assert(initial.items[0].per.kcal === 520, "Quick add calories lost");
+  click(document.querySelector(".dl-row"));
+  await sheet("Meal");
+  type("Lunch fixture amount", "0.5");
+  click(button("Save meal"));
+  await home();
+  const edited = events("meal")[0];
+  assert(events("meal").length === 1 && initial.id === edited.id, "Edit made a new record");
+  assert(edited.items[0].amt === 0.5, "Edit was not saved");
+  await until(() => document.querySelector(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
+  return "Logged a 520 kcal meal, edited it to half and checked the 260 kcal day total";
+}
+
+async function recipes() {
+  const { assert, until, byLabel, type, click, button, sheet, top, home, log, events, open } = fixture;
+  open({ name: "recipe" });
+  await sheet("Add recipe");
+  type("Recipe name", "Porridge");
+  click(top().querySelector(".it-add"));
+  await sheet("Add ingredient");
+  type("Search", "Rolled oats");
+  click(button("Rolled oats, dry"));
+  click(await until(() => button("Done"), "Done after adding oats"));
+  await sheet("Add recipe");
+  type("Expected yield grams", "400");
+  type("Serves", "2");
+  click(button("Add recipe"));
+  await home();
+  const r = Object.values(log().recipes)[0];
+  assert(r.ingredients[0].per.kcal === 379 && r.serves === 2, "Incorrect recipe");
+  open({ name: "recipe", recipeId: r.id });
+  await sheet("Recipe");
+  click(button("Cook it now"));
+  await sheet("New cook");
+  assert(byLabel("Cook name").value === "Porridge", "Lost recipe on Cook it now");
+  type("Cooked weight", "400");
+  type("Eat now grams", "100");
+  click(top().querySelector(".commit"));
+  await home();
+  const cook = events("cook")[0];
+  const portion = events("meal").flatMap(m => m.items).find(e => e.src.id === cook.id);
+  assert(cook.cookedG === 400 && portion.amt === 100, "Pot/meal save failed");
+  assert(portion.per.kcal === 94.75, "Incorrect cooked portion");
+  open({ name: "reconcile", cookId: cook.id });
+  await sheet("Weigh what's left");
+  type("Actually left", "275.5");
+  click(button("Threw out"));
+  click(top().querySelector(".commit"));
+  await home();
+  assert(events("discard")[0]?.g === 24.5, "Expected a 24.5 g discard");
+  return "Created a recipe, cooked 400 g, ate 100 g and reconciled 24.5 g of waste";
+}
+
+async function weigh() {
+  const { assert, until, byLabel, click, type, sheet, home, top, events } = fixture;
+  click(byLabel("Previous day"));
+  click(byLabel("Weight"));
+  await sheet("Weight in kg");
+  assert(!byLabel("Weight in kg").value && top().querySelector(".commit").disabled, "A hint counted as a measurement");
+  click(byLabel("Back"));
+  await home();
+  click(byLabel("Next day"));
+  click(byLabel("Weight"));
+  await sheet("Weight in kg");
+  assert(byLabel("Weight in kg").value === "81.2", "Previously observed weight lost");
+  type("Weight in kg", "81.3");
+  click(byLabel("Add progress photo"));
+  const input = byLabel("Choose from gallery").querySelector("input");
+  const files = new DataTransfer();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const blob = await new Promise(resolve => canvas.toBlob(resolve));
+  files.items.add(new File([blob], "fixture.png", { type: blob.type }));
+  input.files = files.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await until(() => top().querySelector("img[alt='Progress photo']"), "Draft photo");
+  click(top().querySelector(".commit"));
+  await home();
+  const w = events("weigh")[0];
+  assert(w.kg === 81.3 && w.photos[0].startsWith("local-photo:"), "Missing local photo ref");
+  return "Attached a synthetic 1×1 PNG to a corrected weigh-in";
+}
+
+async function verifyReload() {
+  const { assert, until, byLabel, click, events, log, home, top } = fixture;
+  await home();
+  const photo = await until(() => document.querySelector(".bd-pic img"), "Stored progress photo");
+  await photo.decode();
+  assert(photo.naturalWidth === 1, "Photo did not survive reload");
+  assert(events("meal").length === 2 && events("weigh").length === 1, "Lost or duplicated events");
+  assert(Object.keys(log().recipes).length === 1, "Missing recipe");
+  for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"],
+    ["Recipes", "recipes"], ["Fridge", "fridge"], ["Trends", "trends"], ["Settings", "settings"], ["Home", "day"]]) {
+    const tab = byLabel(name) ?? document.querySelector('button[role=radio][title="' + name + '"]');
+    assert(tab, "No control for " + name);
+    click(tab);
+    await until(() => window.__app.getSnapshot().value.view === key && document.querySelector(".page"), name);
+    assert(top() === document, "Unexpected open sheet after " + name);
+  }
+  return "Reloaded the same IndexedDB photo and diary, and visited all seven views";
+}
+
+await runChrome(async ({ navigate, evaluate }) => {
+  console.log(await evaluate(ready));
+  for (const scenario of [onboard, meals, recipes, weigh]) console.log(await evaluate(scenario));
+  await navigate();
+  await evaluate(ready);
+  console.log(await evaluate(verifyReload));
+});

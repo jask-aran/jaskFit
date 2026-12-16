@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs --test --test-isolation=none tests/*.test.mjs",
+    "test:dom": "node --max-old-space-size=4096 tests/dom.mjs",
     "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
