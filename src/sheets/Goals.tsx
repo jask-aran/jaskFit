@@ -1,10 +1,10 @@
 import { Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { state, putEvent, saveSettings } from "../store/store";
-import { maintenance, kcalForDate, paceFor, gramsFromSplit, PRESETS, goals, goalTo, daysBetween, parseKey, uid, KJ, trend, weighIns, dateKey } from "../domain/calc";
+import { maintenance, formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goals, goalTo, daysBetween, parseKey, uid, KJ, trend, weighIns, dateKey } from "../domain/calc";
 import { back, close, E, unit, today } from "../ctx";
 import { Full, NumInput, Seg, toast } from "../ui/kit";
-import type { GoalPeriod } from "../domain/types";
+import type { GoalPeriod, WeighIn } from "../domain/types";
 
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const fmtS = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) + " ’" + k.slice(2, 4);
@@ -26,7 +26,12 @@ function Ruler(p: { value: number; min: number; max: number; onChange: (v: numbe
 }
 
 export default function Goals() {
-  const m = createMemo(() => maintenance(state.events, state.settings, today()));
+  // Current weight is set here too: it starts at your trend weight, and starting the goal records it as a weigh-in
+  // when you change it (or have none yet). Maintenance is worked out from it unless your log already gives one.
+  const base = maintenance(state.events, state.settings, today());
+  const hadKg = currentKg(state.events);
+  const [kgNow, setKgNow] = createSignal<number | undefined>(hadKg !== undefined ? Math.round(hadKg * 10) / 10 : undefined);
+  const m = createMemo(() => { const x = maintenance(state.events, state.settings, today()); const kg = kgNow() ?? x.kg; return x.adaptive ? { ...x, kg } : { ...x, kg, kcal: formulaTdee(state.settings, kg), formula: formulaTdee(state.settings, kg) }; });
   const cur = () => goals(state.events).filter((g) => g.from <= today()).pop();
   const [step, setStep] = createSignal<1 | 2>(1);
   const [mode, setMode] = createSignal<"byDate" | "byIntake">(cur()?.mode ?? "byDate");
@@ -49,7 +54,7 @@ export default function Goals() {
   const tooFast = () => pace() < -m().kg * 0.01;
   const presetName = () => Object.entries(PRESETS).find(([, v]) => v.p === split().p && v.c === split().c && v.f === split().f)?.[0] ?? "Custom";
   const bump = (k: "p" | "c" | "f", d: number) => setSplit((s) => { const n = { ...s, [k]: Math.max(5, Math.min(80, s[k] + d)) }; const other = (["p", "c", "f"] as const).filter((x) => x !== k); const rest = 100 - n[k]; const sum = s[other[0]] + s[other[1]] || 1; n[other[0]] = Math.round(rest * s[other[0]] / sum); n[other[1]] = 100 - n[k] - n[other[0]]; return n; });
-  const start = async () => { const byDate = mode() === "byDate" && !holding(); const gp: GoalPeriod = { id: uid(), kind: "goal", at: Date.now(), from: today(), mode: mode(), targetKg: byDate ? targetKg() : undefined, targetDate: byDate ? targetDate() : undefined, kcal: Math.round(kcal()), split: split() }; await putEvent(gp); close(); toast("New goal started"); };
+  const start = async () => { const k = kgNow(); if (k && (hadKg === undefined || Math.abs(k - hadKg) >= 0.05)) { const w: WeighIn = { id: uid(), kind: "weigh", at: Date.now(), kg: k, photos: [] }; await putEvent(w); } const byDate = mode() === "byDate" && !holding(); const gp: GoalPeriod = { id: uid(), kind: "goal", at: Date.now(), from: today(), mode: mode(), targetKg: byDate ? targetKg() : undefined, targetDate: byDate ? targetDate() : undefined, kcal: Math.round(kcal()), split: split() }; await putEvent(gp); close(); toast("New goal started"); };
   const history = createMemo(() => goals(state.events).slice().reverse().map((gp) => { const to = goalTo(state.events, gp); const tr = trend(weighIns(state.events)).filter((w) => dateKey(w.at) >= gp.from && (!to || dateKey(w.at) < to)); const actual = tr.length > 1 ? (tr[tr.length - 1].trend - tr[0].trend) / Math.max(1, (tr[tr.length - 1].at - tr[0].at) / 6048e5) : undefined; return { gp, to, actual, target: paceFor(m().kcal, gp.kcal) }; }));
   const days = () => { const d0 = parseKey(today()); return Array.from({ length: 7 }, (_, i) => new Date(d0.getTime() + i * 864e5).toLocaleDateString("en-AU", { weekday: "narrow" })); };
   const sign = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
@@ -81,16 +86,17 @@ export default function Goals() {
       <Show when={tooFast() || tooLow()}><div class="notice"><span class="dot warn" />{tooLow() ? `Under ${E(minKcal())} minimum` : "Over 1% body weight / wk"}</div></Show>
     </>}>
       {/* Step 1: target and pace */}
-      <div style={{ "margin-top": "6px" }}><Seg class="wide" label="Goal type" value={mode()} onChange={setMode} options={[{ v: "byDate", label: "Reach a weight" }, { v: "byIntake", label: "Set my intake" }]} /></div>
+      <div class="gl-now"><span class="lbl">Current weight</span><div style={{ width: "140px" }}><NumInput label="Current weight" value={kgNow()} unit="kg" step={0.1} placeholder={base.kg.toFixed(1)} onInput={setKgNow} /></div></div>
+      <div style={{ "margin-top": "12px" }}><Seg class="wide" label="Goal type" value={mode()} onChange={setMode} options={[{ v: "byDate", label: "Reach a weight" }, { v: "byIntake", label: "Set my intake" }]} /></div>
       <div class="gl-tiles">
         <div class="gl-tile"><div class="lbl">Daily budget</div><div class="mono gl-big">{E(kcal()).replace(/ .*/, "")}<small> {unit()}</small></div></div>
         <div class="gl-tile"><div class="lbl">{mode() === "byDate" ? "End date" : "In 12 weeks"}</div><div class="mono gl-big">{mode() === "byDate" ? (holding() ? "Ongoing" : fmtS(targetDate())) : `${(m().kg + pace() * 12).toFixed(1)}`}<Show when={mode() === "byIntake"}><small> kg</small></Show></div></div>
       </div>
       <Show when={mode() === "byDate"} fallback={<div style={{ "margin-top": "20px" }}><div class="lbl" style={{ "margin-bottom": "6px" }}>Daily intake</div><NumInput label="Daily intake" value={intake()} unit={unit()} placeholder={E(m().kcal).replace(/,/g, "").replace(/ .*/, "")} onInput={setIntake} />
         <div class="gl-eq" style={{ "margin-top": "12px" }}><div class="gl-eqr"><span>Maintenance</span><b class="mono">{E(m().kcal)}</b></div><div class="gl-eqr"><span>Pace</span><b class="mono">{sign(pace())} kg/wk</b></div></div></div>}>
-        <div class="gl-sec"><span class="lbl">Target weight</span><span class="muted">now {m().kg.toFixed(1)} kg</span></div>
+        <div class="gl-sec"><span class="lbl">Target weight</span><span class="muted">from {m().kg.toFixed(1)} kg</span></div>
         <div class="gl-val mono">{targetKg().toFixed(1)}<small> kg</small><span class="muted gl-delta">{holding() ? "maintain" : `${diff() > 0 ? "+" : "−"}${Math.abs(diff()).toFixed(1)} kg`}</span></div>
-        <Ruler value={targetKg()} min={Math.max(30, Math.floor(m().kg - 40))} max={Math.ceil(m().kg + 40)} onChange={setTargetKg} />
+        <Ruler value={targetKg()} min={Math.max(30, Math.floor(base.kg - 40))} max={Math.ceil(base.kg + 40)} onChange={setTargetKg} />
         <Show when={!holding()}>
           <div class="gl-sec"><span class="lbl">Pace</span><span class="gl-zone">{zone()}</span></div>
           <input class="gl-range" type="range" min="0.1" max={gain() ? "1" : "1.25"} step="0.05" value={rate()} onInput={(e) => setRate(+e.currentTarget.value)} aria-label="Pace"
