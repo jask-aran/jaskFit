@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateKey, daysBetween, addDays, atHour, isDateKey, energyHistory, expenditure,
+import { dateKey, daysBetween, addDays, atHour, isDateKey, energyHistory, createEnergyEstimator, expenditure,
   HALF_LIFE_DAYS, KCAL_PER_KG, trend, weighIns, currentKg } from "../src/domain/calc.ts";
 import { errors, simulation as noisyLog } from "./learning.mjs";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
@@ -158,4 +158,27 @@ test("old stable history cannot pull a new level back after a sustained change",
       assert.deepEqual(on(day(i)), estimate(events.filter(e => e.at <= at(i)), i));
     }
   }
+});
+
+test("incremental estimates exactly match full recalculation after backfills, edits, gaps and switches", () => {
+  const estimate = createEnergyEstimator();
+  const { events } = noisyLog(237, { jump: 410, skipWeight: 0.15, skip: 0.03 });
+  const first = estimate(events, DEFAULT_SETTINGS);
+  const oldEnd = first(day(168));
+  const partial = { kind: "intakeStatus", at: at(94), id: "partial", status: "partial" };
+  const variants = [
+    events.concat(meal(169, 2300)), events.concat(meal(168, 2350), weigh(169)),
+    events.concat(meal(67, 700)), events.filter(e => e.id !== "w42"),
+    events.filter(e => e.at < at(35) || e.at >= at(110)), events.concat(partial),
+    events.concat({ ...partial, status: "complete" }), [...events].reverse(),
+    events.slice(0, 10), [], steady, events,
+  ];
+  for (const rows of variants) {
+    const incremental = estimate(rows, DEFAULT_SETTINGS);
+    const full = energyHistory(rows, DEFAULT_SETTINGS);
+    for (let i = -1; i <= 170; i++) assert.deepEqual(incremental(day(i)), full(day(i)));
+  }
+  const settings = { ...DEFAULT_SETTINGS, activity: 1.725 };
+  assert.deepEqual(estimate(events, settings)(day(168)), energyHistory(events, settings)(day(168)));
+  assert.deepEqual(first(day(168)), oldEnd);
 });

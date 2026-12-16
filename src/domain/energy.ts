@@ -196,10 +196,18 @@ function combine(previous: Measurement | undefined, fresh: Measurement) {
   return { ...fresh, kcal, confidence };
 }
 
+type Frame = Point & {
+  kg: number;
+  formula: number;
+  prior?: Measurement;
+  reference?: Measurement;
+  referenceFrom: number;
+};
+
 // One chronological pass shared by Day, goal reviews and every point in
 // Trends. Weigh-ins anchor local dates. A pair on the 1st and 8th uses the
 // seven completed days from the 1st up to, but excluding, the 8th.
-export function energyHistory(events: Event[], settings: Settings) {
+function calculate(events: Event[], settings: Settings, previous: Frame[]) {
   const weights = trend(weighIns(events));
   const intake = dailyIntakes(events, settings, weights);
   const points: Point[] = [];
@@ -208,7 +216,8 @@ export function energyHistory(events: Event[], settings: Settings) {
   let referenceFrom = -Infinity;
   let previousDay: number | undefined;
   let group = 0, cumulative = 0;
-  const history = weights.map(w => {
+  let unchanged = true;
+  const history = weights.map((w, index): Frame => {
     const day = dayNumber(w.date);
     let contiguous = previousDay !== undefined && day - previousDay <= WINDOW;
     if (contiguous && previousDay !== undefined) {
@@ -220,15 +229,27 @@ export function energyHistory(events: Event[], settings: Settings) {
     }
     if (!contiguous) { group++; cumulative = 0; }
     const formula = formulaTdee(profileOn(settings, w.date), w.trend);
-    points.push({ day, group, balance: cumulative - w.kg * KCAL_PER_KG });
+    const balance = cumulative - w.kg * KCAL_PER_KG;
+    points.push({ day, group, balance });
     while (points[0].day < day - REFERENCE_DAYS) points.shift();
+
+    // Reuse a prefix only when every numeric input to the fit is identical.
+    // A backfill invalidates the entire suffix, including all later reviews.
+    const old = previous[index];
+    if (unchanged && old && old.day === day && old.group === group && old.balance === balance &&
+        old.formula === formula && old.kg === w.trend) {
+      ({ prior, reference, referenceFrom } = old);
+      previousDay = day;
+      return old;
+    }
+    unchanged = false;
     const recent = points.filter(p => p.day >= day - WINDOW);
     const fresh = measure(recent, formula);
     if (fresh) {
       // After a full window without evidence only the decayed prior may
       // carry across. A few new days must not revive old data at full weight.
       if (prior && day - prior.through > WINDOW) {
-        points.splice(0, points.length - recent.length);
+        referenceFrom = day - WINDOW;
         reference = undefined;
       }
       if (Math.max(referenceFrom, points[0].day) < day - WINDOW &&
@@ -242,10 +263,10 @@ export function energyHistory(events: Event[], settings: Settings) {
       prior = combine(prior, observation);
     }
     previousDay = day;
-    return { day, kg: w.trend, prior };
+    return { day, group, balance, kg: w.trend, formula, prior, reference, referenceFrom };
   });
 
-  return (date: string) => {
+  const on = (date: string) => {
     const day = dayNumber(date);
     let lo = 0, hi = history.length;
     while (lo < hi) {
@@ -272,6 +293,22 @@ export function energyHistory(events: Event[], settings: Settings) {
       weighedDays: observation?.weighedDays ?? 0,
       evidenceAge: observation && day - observation.through,
     };
+  };
+  return { history, on };
+}
+
+export function energyHistory(events: Event[], settings: Settings) {
+  return calculate(events, settings, []).on;
+}
+
+// Each store owns its previous pass. No event objects, persisted caches or
+// cross-session global estimates are required by the numerical model.
+export function createEnergyEstimator() {
+  let previous: Frame[] = [];
+  return (events: Event[], settings: Settings) => {
+    const result = calculate(events, settings, previous);
+    previous = result.history;
+    return result.on;
   };
 }
 export type EnergyHistory = ReturnType<typeof energyHistory>;
