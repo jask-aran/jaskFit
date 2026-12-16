@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dateKey, daysBetween, addDays, atHour, isDateKey, energyHistory, expenditure,
   HALF_LIFE_DAYS, KCAL_PER_KG, trend, weighIns, currentKg } from "../src/domain/calc.ts";
+import { errors, simulation as noisyLog } from "./learning.mjs";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 import { day, at, meal, weigh, range, localStore } from "./fixtures.mjs";
 
@@ -121,4 +122,26 @@ test("local calendar math covers leap days and Sydney daylight saving", () => {
     }
     assert.equal(expenditure(events, DEFAULT_SETTINGS, addDays(key, 28)).kcal, 2650);
   }
+});
+
+test("longer matched history improves the noisy simulation and still follows a sustained change", () => {
+  const stable = errors({}, 12);
+  assert.ok(stable.later < stable.day28, JSON.stringify(stable));
+  for (const jump of [450, -450]) {
+    const shifted = errors({ jump }, 12);
+    assert.ok(shifted.day112 < shifted.day91 && shifted.day168 < 175, JSON.stringify(shifted));
+  }
+});
+
+test("reference fits are causal and old observations stay discounted after a long break", () => {
+  const { events } = noisyLog(127, { jump: 450 });
+  const on = energyHistory(events, DEFAULT_SETTINGS);
+  for (const d of [0, 29, 57, 82, 101, 133]) {
+    const prefix = events.filter(e => e.at <= at(d));
+    assert.deepEqual(on(day(d)), estimate(prefix, d));
+  }
+  const before = [...range(85, i => weigh(i)), ...range(84, i => meal(i, 2650))];
+  const resumed = [...before, ...range(4, i => weigh(126 + i)), ...range(3, i => meal(126 + i, 2650))];
+  assert.ok(estimate(resumed, 129).confidence < 0.5);
+  assert.equal(estimate(resumed, 129).matchedDays, 3);
 });

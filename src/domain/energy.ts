@@ -7,6 +7,12 @@ import type { Event, IntakeStatus, Profile, Settings } from "./types";
 export const KCAL_PER_KG = 7700;
 export const WINDOW = 28;
 export const FULL = 21;
+// A slower reference for stable logs and a shorter check on changes. All
+// three fits have the same matching rules and share the same observations.
+const REFERENCE_DAYS = 3 * WINDOW;
+const RECENT_DAYS = WINDOW / 2;
+const REFIT_DAYS = 7;
+const NOISE_FLOOR = 150; // kcal/day. Tuning parameter, not a confidence interval.
 // Policy for ageing a previous estimate during a break in logging.
 export const HALF_LIFE_DAYS = 42;
 
@@ -56,7 +62,10 @@ function dailyIntakes(events: Event[], settings: Settings, weights: ReturnType<t
 }
 
 type Point = { day: number; group: number; balance: number };
-type Measurement = { through: number; kcal: number; confidence: number; matchedDays: number; weighedDays: number };
+type Measurement = {
+  through: number; kcal: number; confidence: number; matchedDays: number; weighedDays: number;
+  deviation: number;
+};
 
 function median(values: number[]) {
   values.sort((a, b) => a - b);
@@ -96,9 +105,34 @@ function measure(points: Point[], formula: number): Measurement | undefined {
   // A blending weight, not a statistical probability. Count distinct dates,
   // reward longer matched spans, and downweight inconsistent measurements.
   const confidence = Math.min(1, matchedDays / FULL) * Math.min(1, (weighedDays - 1) / 10)
-    / (1 + (deviation / 500) ** 2);
+    / (1 + (deviation / 500) ** 2 / Math.max(1, matchedDays / WINDOW));
   const kcal = Math.min(formula * 1.5, Math.max(formula * 0.6, estimate));
-  return { through: last.day, kcal, confidence, matchedDays, weighedDays };
+  return { through: last.day, kcal, confidence, matchedDays, weighedDays, deviation };
+}
+
+// Keep the longer fit when its difference from the last four weeks is
+// small relative to the scatter of the individual slopes. When both the
+// four-week and fortnight fits move in the same direction, give the latter
+// a say in the adjustment. A noisy fortnight alone cannot move the fit.
+function adapt(recent: Measurement, reference: Measurement, points: Point[], formula: number): Measurement {
+  const delta = recent.kcal - reference.kcal;
+  const departure = Math.abs(delta) / Math.max(NOISE_FLOOR, recent.deviation);
+  let shift = departure ** 2;
+  let current = recent.kcal;
+  if (delta !== 0) {
+    const fortnight = measure(points.filter(p => p.day >= recent.through - RECENT_DAYS), formula);
+    if (fortnight && fortnight.confidence >= 0.3 && (fortnight.kcal - recent.kcal) * delta > 0) {
+      const change = Math.abs(fortnight.kcal - reference.kcal) / Math.max(2 * NOISE_FLOOR, fortnight.deviation);
+      shift = Math.max(shift, departure * change);
+      current += (fortnight.kcal - current) * fortnight.confidence;
+    }
+  }
+  const stable = 1 / (1 + shift ** 2);
+  // Overlapping samples can interpolate but cannot stack confidence.
+  return {
+    ...recent, kcal: current + (reference.kcal - current) * stable,
+    confidence: recent.confidence + (reference.confidence - recent.confidence) * stable,
+  };
 }
 
 function decay(m: Measurement, day: number) {
@@ -123,6 +157,7 @@ export function energyHistory(events: Event[], settings: Settings) {
   const intake = dailyIntakes(events, settings, weights);
   const points: Point[] = [];
   let prior: Measurement | undefined;
+  let reference: Measurement | undefined;
   let previousDay: number | undefined;
   let group = 0, cumulative = 0;
   const history = weights.map(w => {
@@ -138,9 +173,23 @@ export function energyHistory(events: Event[], settings: Settings) {
     if (!contiguous) { group++; cumulative = 0; }
     const formula = formulaTdee(profileOn(settings, w.date), w.trend);
     points.push({ day, group, balance: cumulative - w.kg * KCAL_PER_KG });
-    while (points.length && points[0].day < day - WINDOW) points.shift();
-    const observation = measure(points, formula);
-    if (observation) prior = combine(prior, observation);
+    while (points[0].day < day - REFERENCE_DAYS) points.shift();
+    const recent = points.filter(p => p.day >= day - WINDOW);
+    const fresh = measure(recent, formula);
+    if (fresh) {
+      // After a full window without evidence only the decayed prior may
+      // carry across. A few new days must not revive old data at full weight.
+      if (prior && day - prior.through > WINDOW) {
+        points.splice(0, points.length - recent.length);
+        reference = undefined;
+      }
+      if (points[0].day < day - WINDOW && (!reference || day - reference.through >= REFIT_DAYS)) {
+        reference = measure(points, formula);
+      }
+      const observation = reference && reference.matchedDays > fresh.matchedDays
+        ? adapt(fresh, reference, recent, formula) : fresh;
+      prior = combine(prior, observation);
+    }
     previousDay = day;
     return { day, kg: w.trend, prior };
   });
