@@ -4,16 +4,18 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
-import { state, putEvent, putEvents, deleteEvent, deleteEvents } from "../store/store";
+import { state, putEvent, putEvents, deleteEvent, deleteEvents, saveWeighIn } from "../store/store";
 import { fromCook } from "../domain/entry";
-import { cookPer100, cookRemaining, ofGrams, uid, currentKg, goalOn, dateKey, parseKey, addDays, atHour, daysBetween, oneItemMeal, trend, weighIns } from "../domain/calc";
+import { cookPer100, cookRemaining, ofGrams, uid, goalOn, dateKey, parseKey, addDays, atHour, daysBetween, oneItemMeal } from "../domain/calc";
 import { addItem } from "./mealDraft";
 import type { Target } from "../machines/app";
-import { back, close, open, E, unit, logTime, date } from "../ctx";
+import { back, close, open, E, unit, logTime, currentSheet, today } from "../ctx";
 import { Full, NumInput, Sheet, toast, Spinner } from "../ui/kit";
 import { PhotoInput } from "./PhotoButton";
-import { savePhoto, photoUrl } from "../services/photos";
-import type { Cook, Discard, Meal, WeighIn } from "../domain/types";
+import { savePhoto, createPhotoUrl } from "../services/photos";
+import { diary, weightTrend } from "../store/derived";
+import { createWeighIn } from "../machines/weigh";
+import type { Cook, Discard, Meal } from "../domain/types";
 
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 const withTime = (t: number, v: string) => { const d = new Date(t); const [h, m] = v.split(":").map(Number); d.setHours(h, m); return d.getTime(); };
@@ -83,22 +85,34 @@ export function Reconcile(p: { cookId: string }) {
 }
 
 export function Weigh() {
-  const existing = createMemo(() => state.events.filter((e): e is WeighIn => e.kind === "weigh" && dateKey(e.at) === date()).sort((a, b) => b.at - a.at)[0]);
-  const [kg, setKg] = createSignal<number | undefined>(existing()?.kg ?? (currentKg(state.events) ? Math.round(currentKg(state.events)! * 10) / 10 : undefined));
-  const [photos, setPhotos] = createSignal<string[]>(existing()?.photos ?? []);
-  const [uploading, setUploading] = createSignal(false);
-  const [camOn, setCamOn] = createSignal(false); let cam: { shot: () => Promise<Blob | null> } | undefined;
-  const goal = () => goalOn(state.events, date());
-  const add = async (f: File) => { setUploading(true); try { const id = await savePhoto(f); setPhotos((l) => [...l, id]); } catch (e: any) { toast(e?.message ?? "Couldn't save photo"); } setUploading(false); };
-  const save = async () => { const w: WeighIn = { id: existing()?.id ?? uid(), kind: "weigh", at: existing()?.at ?? logTime(), kg: kg()!, photos: photos() }; await putEvent(w); close(); toast(`${w.kg.toFixed(1)} kg saved`); };
-  const tr = createMemo(() => trend(weighIns(state.events)));
-  const dl = (days: number) => { const t = tr(); const last = t[t.length - 1]; const a = t.find((x) => x.at >= last.at - days * 864e5) ?? t[0]; return last.trend - a.trend; };
+  const active = currentSheet();
+  const at = logTime();
+  const editor = createWeighIn({ at, existing: diary().day(dateKey(at)).weigh, today, savePhoto, save: saveWeighIn });
+  const { kg, measure: setKg, photos, attach: add } = editor;
+  const uploading = () => editor.phase() === "saving";
+  const [camOn, setCamOn] = createSignal(false);
+  let cam: { shot: () => Promise<Blob | null> } | undefined;
+  const goal = () => goalOn(state.events, editor.date);
+  const save = async () => {
+    if (!active()) return;
+    const w = await editor.save();
+    if (w && active()) { close(); toast(`${w.kg.toFixed(1)} kg saved`); }
+  };
+  const tr = createMemo(() => weightTrend().filter(w => w.date <= editor.date && w.date <= today()));
+  const hint = () => tr().at(-1)?.kg;
+  const dl = (days: number) => {
+    const last = tr().at(-1);
+    if (!last) return 0;
+    const since = addDays(last.date, -days);
+    const first = tr().find(x => x.date >= since);
+    return last.trend - (first?.trend ?? last.trend);
+  };
   const fmtD = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1);
-  const step = (d: number) => setKg((k) => Math.round(((k ?? 70) + d) * 10) / 10);
+  const step = (d: number) => setKg(Math.round(((kg() ?? hint() ?? 70) + d) * 10) / 10);
   // A change is good when it heads toward the goal weight (down when losing, up when gaining); otherwise plain.
   const good = (d: number) => { const t = goal()?.targetKg, now = tr()[tr().length - 1]?.trend; return t === undefined || now === undefined || Math.abs(d) < 0.05 ? undefined : (t < now ? d < 0 : d > 0) ? "" : undefined; };
-  return <Sheet label={`Weigh-in · ${parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}`} onClose={close} foot={<Commit onClick={save} disabled={uploading() || !(Number.isFinite(kg()) && (kg() ?? 0) > 0)} label={date() !== dateKey(Date.now()) ? "Save to this day" : "Save to today"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
-    <div class="wg-num"><input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} placeholder="0.0" onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span>kg</span></div>
+  return <Sheet label={`Weigh-in · ${parseKey(editor.date).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}`} onClose={close} foot={<Commit onClick={save} disabled={!editor.canSave()} label={editor.date !== today() ? "Save to this day" : "Save to today"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
+    <div class="wg-num"><input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} placeholder={hint()?.toFixed(1) ?? "0.0"} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span>kg</span></div>
     <div class="wg-line">
       <Show when={goal()?.targetKg}><button onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg{goal()!.targetDate ? ` by ${parseKey(goal()!.targetDate!).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}</button></Show>
       <Show when={tr().length > 1}><span> · trend {tr()[tr().length - 1].trend.toFixed(1)} kg · </span><span class="mono" data-good={good(dl(7))}>{fmtD(dl(7))}/wk</span></Show>
@@ -109,14 +123,14 @@ export function Weigh() {
       <LiveCam class="wg-cam" front={true} ref={(h) => (cam = h)}>
         <div class="scan-ctl">
           <PhotoInput label="Choose from gallery" capture={false} class="frost scan-side" onPhoto={(f) => { add(f); setCamOn(false); }}><ImagePlus size={18} /></PhotoInput>
-          <button class="scan-shutter" aria-label="Take progress photo" onClick={async () => { const b = await cam?.shot(); if (b) { add(new File([b], "progress.jpg", { type: "image/jpeg" })); setCamOn(false); } }}><span><Camera size={22} /></span></button>
+          <button class="scan-shutter" aria-label="Take progress photo" onClick={async () => { const b = await cam?.shot(); if (b && active() && camOn()) { add(b); setCamOn(false); } }}><span><Camera size={22} /></span></button>
           <button class="frost scan-side" aria-label="Close camera" onClick={() => setCamOn(false)}><X size={18} /></button>
         </div>
       </LiveCam>
     </Show>
     <div style={{ display: "flex", gap: "8px", "overflow-x": "auto" }}>
-      <For each={photos()}>{(id) => <div style={{ position: "relative", width: "88px", height: "116px", flex: "none", "border-radius": "12px", overflow: "hidden", background: "#2a2b2f" }}><img src={photoUrl(id)} alt="Progress photo" style={{ width: "100%", height: "100%", "object-fit": "cover" }} />
-        <button aria-label="Remove photo" onClick={() => setPhotos((l) => l.filter((x) => x !== id))} class="frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>}</For>
+      <For each={photos()}>{(id) => { const url = createPhotoUrl(() => id); return <div style={{ position: "relative", width: "88px", height: "116px", flex: "none", "border-radius": "12px", overflow: "hidden", background: "#2a2b2f" }}><img src={url()} alt="Progress photo" style={{ width: "100%", height: "100%", "object-fit": "cover" }} />
+        <button aria-label="Remove photo" onClick={() => editor.remove(id)} class="frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>; }}</For>
       <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
     </div>
   </Sheet>;

@@ -3,7 +3,7 @@ import { createStore, reconcile } from "solid-js/store";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { identifier } from "../domain/parse";
-import { DEFAULT_SETTINGS, type Event, type Food, type Recipe, type Settings } from "../domain/types";
+import { DEFAULT_SETTINGS, type Event, type Food, type Recipe, type Settings, type WeighIn } from "../domain/types";
 import { beginWorkout, transitionWorkout, type WorkoutAction } from "../machines/workout";
 import { messageOf } from "../services/host";
 import { claudeBackend, localBackend, type Backend } from "./backend";
@@ -105,6 +105,23 @@ function transact<T>(prepare: (data: Snapshot) => { changes: Changes; result: T 
 const write = (changes: Changes) => transact(() => ({ changes, result: undefined }));
 export async function putEvents(events: Event[]) { await write({ events: events.map(readEvent) }); }
 export const putEvent = (event: Event) => putEvents([event]);
+
+// Compare the unedited snapshot with the latest reading at commit time.
+// A draft from a second tab must not silently replace a newer measurement.
+export async function saveWeighIn(value: WeighIn, original?: WeighIn) {
+  const next = readEvent(value);
+  if (next.kind !== "weigh") throw new Error("Expected a weigh-in");
+  const day = dateKey(next.at);
+  await transact(current => {
+    const saved = current.events.filter(e => e.kind === "weigh" && dateKey(e.at) === day).at(-1);
+    if (saved?.id !== original?.id || (saved && (saved.kind !== "weigh" || saved.at !== original?.at ||
+      saved.kg !== original.kg || JSON.stringify(saved.photos) !== JSON.stringify(original.photos)))) {
+      throw new Error("This weigh-in has changed. Reopen it before saving.");
+    }
+    if (saved && next.id !== saved.id) throw new Error("Weigh-in id changed");
+    return { changes: { events: [next] }, result: undefined };
+  });
+}
 export async function deleteEvents(events: Event[]) { await write({ deleteEvents: events.map(e => identifier(e.id)) }); }
 export const deleteEvent = (event: Event) => deleteEvents([event]);
 export async function putFood(food: Food) {

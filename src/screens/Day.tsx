@@ -8,7 +8,7 @@ import { BANDS, bandOf, weighIns, dateKey, addDays, parseKey, mealTitle, mealTot
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { Seg, Page } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
-import { photoUrl } from "../services/photos";
+import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish, copy } from "../domain/entry";
 
 // What Day, Week and Month put on the right of their Page header: Today when you've moved off the period, back and
@@ -53,6 +53,7 @@ export default function Day() {
   const history = createMemo(() => weightTrend().filter(w => w.date <= through()));
   const kg = () => history().at(-1)?.trend;
   const lastW = createMemo(() => weighIns(state.events).filter(w => dateKey(w.at) <= through()).at(-1));
+  const photoUrl = createPhotoUrl(() => lastW()?.photos[0]);
   const tr = createMemo(() => {
     const last = history().at(-1);
     if (!last) return 0;
@@ -78,7 +79,7 @@ export default function Day() {
         <div class="bd-kc"><span class="mono bd-big" data-over={left() < 0 && !ref().est ? "" : undefined}>{E(shownKcal()).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(ref().kcal)} {unit()}</span></div>
       </div>
       <button class="bd-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
-        <span class="bd-pic"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
+        <span class="bd-pic"><Show when={photoUrl()} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl()} /></Show></span>
         <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={lastW() && kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>

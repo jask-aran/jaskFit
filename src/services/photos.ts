@@ -1,9 +1,76 @@
-// Progress photos: artifact `assets` capability; falls back to in-memory object URLs (not kept) where absent.
-let assetsP: Promise<any> | undefined;
-const assets = () => (assetsP ??= window.claude?.use ? window.claude.use("assets") : Promise.resolve(null));
-export async function savePhoto(b: Blob): Promise<string> {
-  const a = await assets();
-  if (!a) return URL.createObjectURL(b);
-  const r = await a.upload(b); return r.id as string;
+import { createEffect, createSignal, onCleanup } from "solid-js";
+import { uid } from "../domain/id";
+import { identifier } from "../domain/parse";
+import { member, method } from "./host";
+
+// Durable local blobs are separate from the JSON log and its storage quota.
+// Existing hosted asset ids and old blob: references retain their meaning.
+const PREFIX = "local-photo:";
+const TABLE = "photos";
+
+function openPhotos(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) return reject(new Error("Photo storage is unavailable on this device"));
+    const request = indexedDB.open("jaskfit-progress", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(TABLE);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
 }
-export const photoUrl = (id: string) => id.startsWith("blob:") ? id : `/_blob/${id}`;
+async function localPhoto(id: string, blob?: Blob): Promise<Blob | undefined> {
+  const db = await openPhotos();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(TABLE, blob ? "readwrite" : "readonly");
+      const store = tx.objectStore(TABLE);
+      const req = blob ? store.add(blob, id) : store.get(id);
+      tx.oncomplete = () => resolve(req.result instanceof Blob ? req.result : undefined);
+      tx.onabort = () => reject(tx.error ?? new Error("Photo storage was interrupted"));
+    });
+  } finally { db.close(); }
+}
+
+export async function savePhoto(blob: Blob): Promise<string> {
+  if (!blob.size || !blob.type.startsWith("image/")) throw new Error("Choose a photo");
+  const assets = await window.claude?.use("assets");
+  if (assets) {
+    const response = await method(assets, "upload")(blob);
+    return identifier(member(response, "id"));
+  }
+  const id = PREFIX + uid();
+  await localPhoto(id, blob);
+  return id;
+}
+
+export type Photo = string | Blob;
+export async function resolvePhoto(photo: Photo): Promise<Photo | undefined> {
+  if (typeof photo !== "string" || photo.startsWith("blob:")) return photo;
+  if (photo.startsWith(PREFIX)) return localPhoto(photo);
+  return "/_blob/" + encodeURIComponent(identifier(photo));
+}
+
+// Create and revoke only URLs we own. If a lookup finishes after navigation
+// its bytes must never replace the new day's photo.
+export function createPhotoUrl(source: () => Photo | undefined) {
+  const [url, setUrl] = createSignal<string>();
+  createEffect(() => {
+    const photo = source();
+    setUrl(undefined);
+    if (!photo) return;
+    let disposed = false;
+    let owned: string | undefined;
+    onCleanup(() => {
+      disposed = true;
+      if (owned) URL.revokeObjectURL(owned);
+    });
+    void resolvePhoto(photo).then(value => {
+      if (disposed || !value) return;
+      if (typeof value === "string") setUrl(value);
+      else {
+        owned = URL.createObjectURL(value);
+        setUrl(owned);
+      }
+    }).catch(() => { /* A photo can be absent after importing on another device. */ });
+  });
+  return url;
+}
