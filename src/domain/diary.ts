@@ -3,18 +3,19 @@ import { energyHistory, type EnergyHistory } from "./energy";
 import { add, sumOf, zero } from "./entry";
 import { budgetFor, goals, gramsFromSplit } from "./goals";
 import { DEFAULT_SETTINGS, type Cook, type Discard, type Event, type GoalPeriod,
-  type IntakeStatus, type Macros, type Meal, type WeighIn } from "./types";
+  type IntakeStatus, type Macros, type Meal, type WeighIn, type Workout } from "./types";
 
 type DayLog = {
   meals: Meal[];
   cooks: Cook[];
+  workouts: Workout[];
   discards: Discard[];
   weigh?: WeighIn;
   intakeStatus?: IntakeStatus["status"];
   total: Macros;
 };
 export type DayView = DayLog & { date: string; goal?: GoalPeriod; target?: Macros };
-const empty = (): DayLog => ({ meals: [], cooks: [], discards: [], total: zero() });
+const empty = (): DayLog => ({ meals: [], cooks: [], workouts: [], discards: [], total: zero() });
 
 // Group once for the whole calendar. Goals stay in their own timeline so an
 // open-ended goal doesn't require allocating one record per future date.
@@ -31,6 +32,7 @@ export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, histor
         log.meals.push(e);
         log.total = add(log.total, sumOf(e.items));
         break;
+      case "workout": log.workouts.push(e); break;
       case "cook": log.cooks.push(e); break;
       case "discard": log.discards.push(e); break;
       case "weigh": if (!log.weigh || e.at >= log.weigh.at) log.weigh = e; break;

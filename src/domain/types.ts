@@ -38,7 +38,20 @@ export type GoalPeriod = {
 // An explicit day-level decision takes precedence over the inference made
 // from meals. With no event the estimator infers coverage from the log.
 export type IntakeStatus = { id: string; kind: "intakeStatus"; at: number; status: "complete" | "partial" };
-export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod | IntakeStatus;
+export type WorkoutSet = { id: string; exercise: string } & (
+  | { kind: "strength"; reps: number; loadKg: number; warmup?: boolean; rir?: number }
+  | { kind: "cardio"; durationSec: number; distanceM?: number }
+);
+// activeMs is time already banked. Only running sessions have a live clock.
+// No background timer is required to survive a reload or an app suspension.
+export type Workout = {
+  id: string; kind: "workout"; at: number; name: string; sets: WorkoutSet[]; activeMs: number; notes?: string;
+} & (
+  | { status: "running"; since: number }
+  | { status: "paused"; pausedAt: number }
+  | { status: "completed"; endedAt: number; reportedKcal?: number }
+);
+export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod | IntakeStatus | Workout;
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Settings = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number; unit: "kcal" | "kJ"; onboarded: boolean };

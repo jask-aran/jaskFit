@@ -1,0 +1,32 @@
+// JSON boundary readers shared by the store, imports and service adapters.
+export function record(value: unknown, field: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Invalid " + field);
+  return Object.fromEntries(Object.entries(value));
+}
+export function list(value: unknown, field: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error("Invalid " + field);
+  return value;
+}
+export function text(value: unknown, field: string) {
+  if (typeof value !== "string" || !value.trim()) throw new Error("Invalid " + field);
+  return value.trim();
+}
+export function identifier(value: unknown) {
+  const id = text(value, "id");
+  if (id === "__proto__" || id === "." || id === ".." || /[\/\0]/.test(id)) throw new Error("Invalid id");
+  return id;
+}
+export function numberIn(value: unknown, field: string, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) throw new Error("Invalid " + field);
+  return value;
+}
+export const positive = (value: unknown, field: string) => numberIn(value, field, Number.MIN_VALUE);
+export function timestamp(value: unknown) {
+  const ms = numberIn(value, "timestamp", 0, 253402214399999);
+  if (!Number.isSafeInteger(ms)) throw new Error("Invalid timestamp");
+  return ms;
+}
+export function uniqueIds<T extends { id: string }>(values: T[], field: string) {
+  if (new Set(values.map(v => v.id)).size !== values.length) throw new Error("Duplicate " + field + " id");
+  return values;
+}

@@ -4,6 +4,8 @@ import type { Event, Food, Recipe, Settings, GoalPeriod } from "../domain/types"
 import { DEFAULT_SETTINGS } from "../domain/types";
 import { dateKey, atHour, isDateKey } from "../domain/calc";
 import { migrateEvent, migrateFood, migrateRecipe } from "../domain/entry";
+import { activeWorkout, readWorkout } from "../domain/workout";
+import { beginWorkout, transitionWorkout, type WorkoutAction } from "../machines/workout";
 import { resolveRecipes } from "../domain/recipes";
 import { claudeBackend, localBackend, type Backend, type DocMap } from "./backend";
 
@@ -50,6 +52,11 @@ const writeDay = (key: string, events: Event[]) => {
 
 export async function putEvent(e: Event) {
   if (e.kind === "goal") return putGoal(e);
+  if (e.kind === "workout") {
+    e = readWorkout(e);
+    const active = activeWorkout(state.events);
+    if (e.status !== "completed" && active && active.id !== e.id) throw new Error("Only one workout can be in progress");
+  }
   const old = state.events.find((x) => x.id === e.id);
   const k = dateKey(e.at);
   if (old && old.kind !== "goal" && dateKey(old.at) !== k) await writeDay(dateKey(old.at), dayEvents(dateKey(old.at)).filter((x) => x.id !== e.id));
@@ -60,6 +67,19 @@ export async function deleteEvent(e: Event) {
   const k = dateKey(e.at);
   await writeDay(k, dayEvents(k).filter((x) => x.id !== e.id));
 }
+export async function startWorkout(name: string, at = Date.now()) {
+  const session = beginWorkout(name, at);
+  await putEvent(session);
+  return session;
+}
+export async function updateWorkout(id: string, action: WorkoutAction) {
+  const session = state.events.find(e => e.id === id);
+  if (!session || session.kind !== "workout") throw new Error("Workout not found");
+  const next = transitionWorkout(session, action);
+  await putEvent(next);
+  return next;
+}
+
 export async function setIntakeStatus(day: string, status: "complete" | "partial" | "auto") {
   if (!isDateKey(day)) throw new Error("Invalid intake date");
   const existing = state.events.find(e => e.kind === "intakeStatus" && dateKey(e.at) === day);
