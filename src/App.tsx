@@ -1,4 +1,5 @@
-import { Match, Show, Switch, createEffect, For } from "solid-js";
+import { Match, Show, Switch, createEffect, createSignal, For, untrack } from "solid-js";
+import { duration, reducedMotion } from "@/components/ui/motion";
 import { Dynamic } from "solid-js/web";
 import { state, storeStatus } from "./store/store";
 import { view, sheets, open } from "./ctx";
@@ -19,6 +20,16 @@ import AddFood from "./sheets/AddFood";
 import { Toast, Spinner } from "./ui/kit";
 import type { Sheet } from "./machines/app";
 
+// Screens on the stack, plus any just closed: a closed screen stays for its leave move (Conduit's quick out), then goes.
+type Shown = { s: Sheet; leaving?: boolean };
+const [shown, setShown] = createSignal<Shown[]>([]);
+createEffect(() => {
+  const now = sheets(), prev = untrack(shown);
+  const gone: Shown[] = prev.filter((x) => !x.leaving && !now.includes(x.s)).map((x) => ({ s: x.s, leaving: true }));
+  // Entries keep their identity, so a screen already open is never remounted; closing ones draw on top as they go.
+  setShown([...now.map((s) => prev.find((x) => x.s === s && !x.leaving) ?? { s }), ...prev.filter((x) => x.leaving), ...gone]);
+  if (gone.length) setTimeout(() => setShown((l) => l.filter((x) => !gone.includes(x))), reducedMotion() ? 0 : duration("--duration-quick"));
+});
 const SHEETS: Record<Sheet["name"], (p: any) => any> = { recipe: Recipe, scan: Scan, meal: Meal, cook: Cook, eatCook: EatCook, reconcile: Reconcile, weigh: Weigh, goals: Goals, settings: Settings, food: FoodEdit, add: AddFood };
 
 export default function App() {
@@ -37,7 +48,7 @@ export default function App() {
       </Switch>
       <Dock />
       {/* Sheets stack; each keeps its own state while others sit on top. */}
-      <For each={sheets()}>{(s) => <Dynamic component={SHEETS[s.name]} {...s} />}</For>
+      <For each={shown()}>{(x) => <div class="sheet-host" data-leaving={x.leaving ? "" : undefined}><Dynamic component={SHEETS[x.s.name]} {...x.s} /></div>}</For>
       <Toast />
     </Show>
   </div>;
