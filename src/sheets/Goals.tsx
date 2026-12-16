@@ -4,7 +4,8 @@ import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { state, putEvent, saveSettings } from "../store/store";
 import { maintenance, formulaTdee, currentKg, kcalForDate, paceFor, gramsFromSplit, PRESETS, goals, goalTo, daysBetween, parseKey, uid, KJ, trend, weighIns, dateKey } from "../domain/calc";
 import { back, close, E, unit, today, toU, fromU } from "../ctx";
-import { Full, NumInput, Seg, toast } from "../ui/kit";
+import { Full, Seg, toast } from "../ui/kit";
+import GoalChart from "../ui/GoalChart";
 import type { GoalPeriod, WeighIn } from "../domain/types";
 
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
@@ -45,71 +46,42 @@ export default function Goals() {
   const history = createMemo(() => goals(state.events).slice().reverse().map((gp) => { const to = goalTo(state.events, gp); const tr = trend(weighIns(state.events)).filter((w) => dateKey(w.at) >= gp.from && (!to || dateKey(w.at) < to)); const actual = tr.length > 1 ? (tr[tr.length - 1].trend - tr[0].trend) / Math.max(1, (tr[tr.length - 1].at - tr[0].at) / 6048e5) : undefined; return { gp, to, actual, target: paceFor(m().kcal, gp.kcal) }; }));
   const sign = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(2);
   const prev = () => cur();
-  // The projection: your weight now to where this budget takes you by the end (or 12 weeks for an intake goal).
-  const proj = () => { const wk = mode() === "byDate" && !holding() ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12; const end = m().kg + pace() * wk; const lo = Math.min(m().kg, end) - 0.5, hi = Math.max(m().kg, end) + 0.5; const y = (v: number) => 8 + (hi - v) / (hi - lo) * 54; return { y0: y(m().kg), y1: y(end) }; };
-  // The projection with axes. The time axis is held at least as long as the goal takes at 0.5%/wk, so slowing the
-  // pace visibly pushes the end date right; after the goal the line carries on flat at the target.
-  const Chart = () => {
-    const W = 322, H = 128, L = 34, R = 8, T = 10, B = 20;
-    const c = createMemo(() => {
-      const kg0 = m().kg, byDate = mode() === "byDate" && !holding();
-      const wkGoal = byDate ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12;
-      const wkSafe = byDate ? Math.abs(tk() - kg0) / (kg0 * 0.005) : 12;
-      const span = Math.ceil(Math.max(wkGoal, wkSafe, 4) * 1.08) * 7; // days on the axis
-      const end = byDate ? tk() : kg0 + pace() * 12;
-      const lo = Math.min(kg0, end) - 0.6, hi = Math.max(kg0, end) + 0.6;
-      const t0 = parseKey(today()).getTime();
-      const x = (d: number) => L + d / span * (W - L - R), y = (v: number) => T + (hi - v) / (hi - lo) * (H - T - B);
-      const dGoal = wkGoal * 7;
-      const months: { x: number; l: string }[] = []; const d = new Date(t0); d.setDate(1);
-      for (let i = 0; i < 40; i++) { d.setMonth(d.getMonth() + 1); const dd = (d.getTime() - t0) / 864e5; if (dd > span) break; months.push({ x: x(dd), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
-      const step = months.length > 6 ? Math.ceil(months.length / 6) : 1;
-      return { x, y, kg0, end, dGoal, span, byDate, months: months.filter((_, i) => i % step === 0), ticks: [hi - 0.6, (hi + lo) / 2, lo + 0.6], L, W, H, T, B };
-    });
-    return <svg class="gl2-proj" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight over time">
-      <For each={c().ticks}>{(v) => <><line x1={c().L} x2={c().W - 8} y1={c().y(v)} y2={c().y(v)} class="gl2-grid" /><text x={c().L - 6} y={c().y(v) + 3.5} class="gl2-ax" text-anchor="end">{v.toFixed(1)}</text></>}</For>
-      <For each={c().months}>{(mo) => <><line x1={mo.x} x2={mo.x} y1={c().H - c().B} y2={c().H - c().B + 4} class="gl2-grid" /><text x={mo.x} y={c().H - 5} class="gl2-ax" text-anchor="middle">{mo.l}</text></>}</For>
-      <line x1={c().L} x2={c().W - 8} y1={c().H - c().B} y2={c().H - c().B} class="gl2-axis" />
-      <polyline class="gl2-line" points={`${c().x(0)},${c().y(c().kg0)} ${c().x(Math.min(c().dGoal, c().span))},${c().y(c().end)}`} />
-      <Show when={c().byDate}>
-        <line class="gl2-after" x1={c().x(c().dGoal)} x2={c().x(c().span)} y1={c().y(c().end)} y2={c().y(c().end)} />
-        <line class="gl2-grid" x1={c().x(c().dGoal)} x2={c().x(c().dGoal)} y1={c().y(c().end)} y2={c().H - c().B} stroke-dasharray="2 3" />
-        <circle cx={c().x(c().dGoal)} cy={c().y(c().end)} r="3.5" class="gl2-pt" />
-        <text x={Math.min(c().x(c().dGoal), c().W - 40)} y={c().y(c().end) - 8} class="gl2-lab" text-anchor="middle">{parseKey(targetDate()).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</text>
-      </Show>
-      <circle cx={c().x(0)} cy={c().y(c().kg0)} r="3" class="gl2-pt" />
-    </svg>;
-  };
-  return <Full title="New goal period" onBack={back}
+  // What the chart draws: weight now to the target by the date (or 12 weeks at an intake goal's pace).
+  const byDate = () => mode() === "byDate" && !holding();
+  const weeks = () => byDate() ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12;
+  // One screen: the target (big), the pace that gets there (its kg and % a week ride on the slider), then the numbers
+  // that follow from it, all one size: what to eat a day, what you burn, and the date (pick it and the pace follows).
+  return <Full title="New goal" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
     foot={<Button variant="primary" size="lg" class="block" disabled={!(kcal() > 0)} onClick={start}>Start this goal</Button>}>
-    <div class="lbl gl2-from">from {fmtS(today()).replace(/ ’.*/, "")}<Show when={prev()}> · previous goal closes {parseKey(dateKey(parseKey(today()).getTime() - 864e5)).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</Show></div>
-    <div class="seg gl2-seg"><button aria-pressed={mode() === "byDate"} onClick={() => setMode("byDate")}>Weight by date</button><button aria-pressed={mode() === "byIntake"} onClick={() => setMode("byIntake")}>Set my intake</button></div>
-    <div class="gl2-in">
-      <div><div class="lbl">Weight now</div><NumInput label="Current weight" value={kgNow()} unit="kg" step={0.1} placeholder={base.kg.toFixed(1)} onInput={setKgNow} /></div>
-      <Show when={mode() === "byDate"} fallback={<div><div class="lbl">Daily intake</div><NumInput label="Daily intake" value={intake() === undefined ? undefined : Math.round(toU(intake()!))} unit={unit()} placeholder={E(m().kcal).replace(/,/g, "").replace(/ .*/, "")} onInput={(v) => setIntake(v === undefined ? undefined : fromU(v))} /></div>}>
-        <div><div class="lbl">Target weight</div><NumInput label="Target weight" value={targetKg()} unit="kg" step={0.1} onInput={setTargetKg} /></div>
-      </Show>
+    <div class="gl2-top">
+      <Seg label="Goal" value={mode()} onChange={setMode} options={[{ v: "byDate", label: "Weight by date" }, { v: "byIntake", label: "Set my intake" }]} />
+      <label class="gl2-now"><span class="lbl">Now</span><input class="mono" inputmode="decimal" type="number" step="0.1" aria-label="Current weight" placeholder={base.kg.toFixed(1)} value={kgNow() ?? ""} onInput={(e) => setKgNow(e.currentTarget.value === "" ? undefined : +e.currentTarget.value)} /><span class="mono">kg</span></label>
     </div>
-    <Show when={mode() === "byDate" && !holding()}>
-      <div class="gl2-h"><span class="lbl">Pace</span><span class="mono" classList={{ "gl2-safe": safe() && !warn(), "gl2-bad": !!warn() }}>{(m().kg * rate() / 100).toFixed(2)} kg/wk · {rate().toFixed(2)}%</span></div>
+    <Show when={mode() === "byDate"} fallback={
+      <div class="gl2-big"><span class="lbl">Eat a day</span><div><input class="mono" inputmode="decimal" type="number" aria-label="Daily intake" placeholder={String(Math.round(toU(m().kcal)))} value={intake() === undefined ? "" : Math.round(toU(intake()!))} onInput={(e) => setIntake(e.currentTarget.value === "" ? undefined : fromU(+e.currentTarget.value))} classList={{ "gl2-bad": !!warn() }} /><span class="mono">{unit()}</span></div></div>}>
+      <div class="gl2-big"><span class="lbl">Target weight</span>
+        <div><button aria-label="Less" onClick={() => setTargetKg(Math.round((tk() - 0.5) * 10) / 10)}><Minus size={18} /></button>
+          <input class="mono" inputmode="decimal" type="number" step="0.1" aria-label="Target weight" style={{ width: `${Math.max(2, String(targetKg() ?? "").length) + 0.4}ch` }} value={targetKg() ?? ""} onInput={(e) => setTargetKg(e.currentTarget.value === "" ? undefined : +e.currentTarget.value)} /><span class="mono">kg</span>
+          <button aria-label="More" onClick={() => setTargetKg(Math.round((tk() + 0.5) * 10) / 10)}><Plus size={18} /></button></div></div>
+    </Show>
+    <Show when={byDate()}>
       <div class="gl2-pace" style={{ "--v": `${rate() / RMAX * 100}%`, "--a": `${SAFE[0] / RMAX * 100}%`, "--b": `${SAFE[1] / RMAX * 100}%` }} data-safe={safe() && !warn() ? "" : undefined} data-warn={warn() ? "" : undefined}>
         <i class="gl2-band" /><i class="gl2-fill" />
         <input type="range" min="0.1" max={RMAX} step="0.05" value={rate()} onInput={(e) => setRate(+e.currentTarget.value)} aria-label="Pace, % of body weight per week" />
       </div>
-      <div class="gl2-zones"><span>Gentle</span><span data-warn={warn() ? "" : undefined}>{warn() ?? "0.5–1% safe range"}</span><span>Fast</span></div>
-      {/* The date and the pace are one setting seen two ways: pick a date and the pace follows, and the other way round. */}
-      <label class="gl2-date"><span>Reach {tk().toFixed(1)} kg by</span>
-        <input type="date" min={dateKey(parseKey(today()).getTime() + 7 * 864e5)} value={targetDate()} aria-label="Target date" onChange={(e) => setByDate(e.currentTarget.value)} /></label>
+      <div class="gl2-zones"><span class="mono" classList={{ "gl2-safe": safe() && !warn(), "gl2-bad": !!warn() }}>{(m().kg * rate() / 100).toFixed(2)} kg/wk</span><span data-warn={warn() ? "" : undefined}>{warn() ?? "0.5–1% safe"}</span><span class="mono" classList={{ "gl2-safe": safe() && !warn(), "gl2-bad": !!warn() }}>{rate().toFixed(2)}%/wk</span></div>
     </Show>
-    <div class="gl2-out">
-      <div class="gl2-need"><span class="lbl">Daily target<Show when={mode() === "byIntake" && warn()}><span class="gl2-wt"> · {warn()}</span></Show></span><span class="mono" classList={{ "gl2-bad": mode() === "byIntake" && !!warn() }}>{E(kcal())}</span></div>
-      <div class="gl2-two">
-        <div><div class="lbl">Maintenance</div><div class="mono gl2-v">{E(m().kcal)}</div><div class="gl2-s">{m().adaptive ? `from your log · formula ${E(m().formula)}` : "estimate from your profile"}</div></div>
-        <div><div class="lbl">Pace</div><div class="mono gl2-v">{sign(pace())} kg/wk</div><div class="gl2-s">{E(Math.abs(m().kcal - kcal()))}/day {kcal() <= m().kcal ? "under" : "over"}</div></div>
-      </div>
-      <Chart />
+    <div class="gl2-nums">
+      <Show when={mode() === "byDate"} fallback={<div><span class="lbl">Pace</span><b class="mono" classList={{ "gl2-bad": !!warn() }}>{sign(pace())}</b><small class="mono">kg/wk</small></div>}>
+        <div><span class="lbl">Daily target</span><b class="mono">{E(kcal())}</b><small class="mono">{unit()}</small></div>
+      </Show>
+      <div><span class="lbl">Maintenance</span><b class="mono">{E(m().kcal)}</b><small class="mono">{unit()}</small></div>
+      <Show when={byDate()} fallback={<div><span class="lbl">In 12 wk</span><b class="mono">{(m().kg + pace() * 12).toFixed(1)}</b><small class="mono">kg</small></div>}>
+        <label class="gl2-by"><span class="lbl">By</span><b class="mono">{parseKey(targetDate()).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</b><input type="date" min={dateKey(parseKey(today()).getTime() + 7 * 864e5)} value={targetDate()} aria-label="Target date" onChange={(e) => setByDate(e.currentTarget.value)} /></label>
+      </Show>
     </div>
+    <GoalChart kg0={m().kg} end={byDate() ? tk() : m().kg + pace() * 12} weeks={weeks()} safeWeeks={byDate() ? Math.abs(tk() - m().kg) / (m().kg * 0.005) : 12} byDate={byDate()} from={today()} />
     <div class="gl2-h"><span class="lbl">Split the budget</span><span class="mono">P {(g().p / m().kg).toFixed(1)} g/kg</span></div>
     <Seg class="gl2-pre" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setSplit({ ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n === "Protein" ? "High protein" : n }))} />
     <div class="gl2-mac gl2-mac-h"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div class="lbl" style={{ color: x.col }}>{x.n} <span class="mono">{split()[x.k]}%</span></div>}</For></div>
@@ -120,7 +92,6 @@ export default function Goals() {
     <div class="gl2-mac"><For each={[{ k: "p", n: "Protein" }, { k: "c", n: "Carbs" }, { k: "f", n: "Fat" }] as const}>{(x) => <div class="gl2-g">
       <span class="mono gl2-v">{g()[x.k]} g</span>
       <span class="gl2-pct"><button aria-label={`Less ${x.n}`} onClick={() => bump(x.k, -5)}><Minus size={12} /></button><button aria-label={`More ${x.n}`} onClick={() => bump(x.k, 5)}><Plus size={12} /></button></span></div>}</For></div>
-    <div class="gl2-s" style={{ "margin-top": "8px" }}>Drag the boundaries on the bar to fine-tune.</div>
     <Show when={history().length}>
       <div class="gl2-h" style={{ "padding-top": "20px" }}><span class="lbl">Goal history</span><span class="mono" style={{ "font-size": "10px", color: "var(--faint)" }}>actual vs target kg/wk</span></div>
       <For each={history()}>{(h, i) => <div class="gl2-hi">

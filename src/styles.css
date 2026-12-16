@@ -471,13 +471,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .kt-search input { flex: 1; background: none; border: 0; outline: none; font-size: 14px; color: var(--fg); } .kt-search button { color: var(--muted); display: flex; }
 /* Goals (sheets/Goals.tsx), to project/Goals.dc.html. */
 .gl2-unit { font-size: 12px; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.08); }
-.gl2-from { padding-top: 0; margin-top: -6px; }
-.gl2-seg { margin-top: 14px; }
-.gl2-in { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
-.gl2-in .lbl { margin-bottom: 6px; } .gl2-in .input { font-size: 18px; height: 44px; }
-.gl2-out { margin-top: 16px; padding: 14px; border-radius: 14px; background: rgba(255,255,255,.05); }
-.gl2-need { display: flex; justify-content: space-between; align-items: baseline; } .gl2-need .mono { font-size: 24px; }
-.gl2-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .gl2-v { font-size: 16px; margin-top: 4px; } .gl2-s { font-size: 11px; color: var(--faint); margin-top: 2px; }
 .gl2-h { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; } .gl2-h .mono { font-size: 11px; color: var(--muted); }
 
@@ -617,8 +610,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-line { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
 .gl2-after { stroke: rgba(255,255,255,.3); stroke-width: 1.5; stroke-dasharray: 3 4; }
 .gl2-pt { fill: var(--fg); }
-.gl2-date { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13.5px; color: var(--muted); }
-.gl2-date input { background: rgba(255,255,255,.07); border: 0; border-radius: 8px; padding: 6px 10px; color: var(--fg); font: 13px var(--font-data); color-scheme: dark; }
 .gl2-mac-h { margin: 12px 0 6px; } .gl2-mac-h .mono { color: var(--muted); margin-left: 4px; }
 .gl2-mac { margin-top: 8px; }
 .gl2-g { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -666,3 +657,28 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ts-goal { stroke: var(--live); stroke-width: 1; stroke-dasharray: 2 4; opacity: .7; }
 /* Toasts sit above full-screen processes (z 31) and wrap inside the screen. */
 .toast { z-index: 60; max-width: calc(100% - 32px); width: max-content; text-align: center; }
+/* New goal (sheets/Goals.tsx): mode switch with weight now beside it, the target big, the pace slider carrying its
+   kg and % a week, then three same-size numbers, the chart, and the split. */
+.gl2-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.gl2-now { display: flex; align-items: baseline; gap: 6px; }
+.gl2-now input { width: 4.2ch; background: none; border: 0; border-bottom: 1px solid rgba(255,255,255,.2); color: var(--fg); font-size: 17px; text-align: right; padding: 2px 0; }
+.gl2-now .mono { font-size: 12px; color: var(--muted); }
+.gl2-big { margin-top: 28px; text-align: center; }
+.gl2-big > div { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 6px; }
+.gl2-big input { width: 5ch; background: none; border: 0; color: var(--fg); font-size: 52px; text-align: center; padding: 0; -moz-appearance: textfield; }
+.gl2-big input::-webkit-outer-spin-button, .gl2-big input::-webkit-inner-spin-button, .gl2-now input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.gl2-big > div > .mono { font-size: 18px; color: var(--muted); }
+.gl2-big button { align-self: center; width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; background: rgba(255,255,255,.07); margin: 0 10px; }
+.gl2-big + .gl2-pace { margin-top: 22px; }
+.gl2-zones .mono { font-size: 12px; color: var(--muted); }
+.gl2-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.gl2-nums > * { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; min-width: 0; }
+.gl2-nums .lbl { flex-basis: 100%; margin-bottom: 4px; }
+.gl2-nums b { font-weight: 400; font-size: 20px; } .gl2-nums small { font-size: 11px; color: var(--muted); }
+.gl2-nums input[type=date] { background: none; border: 0; padding: 0; color: var(--fg); font: 20px var(--font-data); color-scheme: dark; width: 100%; min-width: 0; }
+.gl2-nums input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+.gl2-proj { margin-top: 18px; }
+.gl2-pre .ui-seg { width: 100%; }
+.gl2-by { position: relative; } .gl2-by input[type=date] { position: absolute; inset: 0; opacity: 0; font-size: 16px; }
+.gl2-big input, .gl2-now input { color: var(--fg) !important; }
+.gl2-big input { font-size: 52px !important; height: auto !important; line-height: 1.1; }

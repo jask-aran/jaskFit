@@ -6,7 +6,8 @@ const config: CapacitorConfig = {
   android: { backgroundColor: "#131416" },
   plugins: {
     // Manual mode: the app's own code (src/services/updates.ts) decides when to download and apply.
-    CapacitorUpdater: { autoUpdate: false, appReadyTimeout: 10000, resetWhenUpdate: true },
+    // statsUrl "" keeps the plugin from reporting to Capgo's servers.
+    CapacitorUpdater: { autoUpdate: false, appReadyTimeout: 10000, resetWhenUpdate: true, statsUrl: "" },
   },
 };
 export default config;
