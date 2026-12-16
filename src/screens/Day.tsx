@@ -91,9 +91,9 @@ export default function Day() {
         <div class="dl-items">
           <For each={b().items} fallback={<div class="dl-empty">Nothing yet</div>}>{(i) => i.kind === "meal"
             ? <For each={i.m.items}>{(e) => <button class="dl-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
-                <MacroRing m={macrosOf(e)} /><span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
-                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span></button>}</For>
-            : <button class="dl-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-ring-sp" /><span class="dl-n">{i.c.name} → fridge</span><span class="mono dl-k">cook</span></button>}</For>
+                <span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
+                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><MacroRing m={macrosOf(e)} /></button>}</For>
+            : <button class="dl-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n">{i.c.name} → fridge</span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
         </div>
       </div>; }}</For>
     </div>

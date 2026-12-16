@@ -817,3 +817,61 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd .dl-ring { width: 14px; height: 14px; } .bd .dl-ring-sp { width: 14px; }
 .bd .dl-n { font-size: 14px; } .bd .dl-k { font-size: 12px; color: var(--muted); }
 .bd .dl-empty { font-size: 13px; color: var(--faint); padding: 6px 0; }
+
+/* ── The design board's component sheet (project/Components.dc.html), applied app-wide. Later rules win. ── */
+/* Lists: one-line rows grouped by a label and space, a hairline between. No row boxes. */
+.list { background: none; border-radius: 0; padding: 0; }
+.list > * + * { border-top: 1px solid rgba(255,255,255,.06); }
+.row { padding: 9px 0; min-height: 0; gap: 10px; font-size: 14px; }
+.row.tap { margin: 0 -10px; padding-inline: 10px; width: calc(100% + 20px); border-radius: 8px !important; }
+.row.tap:active { background: rgba(255,255,255,.07); }
+.row .main { font-size: 14px; } .row .sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.row .val { font-size: 12px; color: var(--muted); }
+.row .ic { width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,.05); }
+.section { padding: 16px 20px 0; }
+.section > .lbl:first-child, .lbl + .list { margin-top: 0; margin-bottom: 4px; }
+/* Section head: 15px semibold with a mono meta beside it. */
+.bh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 20px 8px; }
+.bh > b { font-size: 15px; font-weight: 600; } .bh .mono, .bh .meta { font-size: 12px; color: var(--muted); }
+.bh button, .bh a { font-size: 13px; color: var(--muted); }
+/* Buttons. */
+.btn { height: 44px; border-radius: 10px; font-size: 14px; }
+.btn.primary { background: var(--fg); color: #1b1c1f; }
+.full .foot .btn.primary, .btn.primary.block { height: 46px; border-radius: 12px; background: #f2f2f4; color: #16171a; }
+.btn.secondary { background: #131416; border: 1px solid rgba(255,255,255,.07); }
+.btn.sm { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12px; background: rgba(255,255,255,.08); }
+.btn.sm.primary { background: var(--fg); color: #1b1c1f; }
+/* Segmented: hairline with a tint thumb, inline. */
+.seg { padding: 2px; gap: 2px; border-radius: 10px; border: 1px solid rgba(255,255,255,.07); background: none; }
+.seg button { padding: 6px 12px; min-height: 0; border-radius: 8px; font-size: 13px; line-height: 1.2; }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,.07); color: var(--fg); font-weight: 400; }
+.seg.wide { display: flex; } .seg.wide button { flex: 1; }
+/* The zoom pill (D W M) keeps the round header variant. */
+.bd .seg, .zoom.seg, .seg[aria-label="Zoom"] { border: 0; border-radius: 999px; padding: 3px; background: rgba(255,255,255,.05); }
+.bd .seg button, .seg[aria-label="Zoom"] button { border-radius: 999px; padding: 6px 11px; font-size: 12px; }
+.bd .seg button[aria-pressed="true"], .seg[aria-label="Zoom"] button[aria-pressed="true"] { background: rgba(255,255,255,.12); color: #fff; font-weight: 600; }
+/* Chips: the chosen one is the only wash. */
+.chip { height: auto; padding: 7px 11px; font-size: 13px; background: rgba(255,255,255,.05); color: #c9cbcf; }
+.chip[aria-pressed="true"] { background: rgba(255,255,255,.14); color: var(--fg); }
+.chips { gap: 6px; }
+/* Inputs. */
+.input { height: 40px; border-radius: 10px; background: #131416; border: 1px solid rgba(255,255,255,.07); padding: 0 12px; font-size: 14px; }
+.field { gap: 6px; } .field > .lbl { font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.stepper { height: 36px; border-radius: 10px; background: none; gap: 6px; overflow: visible; }
+.stepper button { width: 36px; border-radius: 10px; background: #131416; border: 1px solid rgba(255,255,255,.07); }
+.stepper span { height: 36px; line-height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #131416; min-width: 56px; }
+/* Switch. */
+.switch { width: 40px; height: 24px; background: none; border: 1px solid rgba(255,255,255,.15); }
+.switch::after { top: 2px; left: 3px; width: 18px; height: 18px; background: var(--muted); }
+.switch[aria-checked="true"] { background: var(--fg); border-color: var(--fg); } .switch[aria-checked="true"]::after { translate: 14px 0; background: #1b1c1f; }
+/* Toast: a frost pill. Notice: a warn dot, never a box. Note: muted on a faint wash. */
+.toast { background: rgba(255,255,255,.17) !important; border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(24px); font-size: 13px; }
+.notice { font-size: 12px; color: #c9cbcf; align-items: center; gap: 8px; } .notice .dot { margin-top: 0; width: 7px; height: 7px; }
+.note { padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 12px; color: var(--muted); line-height: 1.4; }
+/* Sub-screens: back chevron, centred title, one quiet action on the right. */
+.bhdr { padding: calc(22px + var(--safe-t)) 20px 0 !important; min-height: 0 !important; display: grid !important; grid-template-columns: 44px 1fr auto; align-items: center; }
+.bhdr .icon-btn { width: 44px; height: 44px; justify-content: flex-start; display: flex; align-items: center; color: var(--muted); }
+.bhdr b { font-size: 17px !important; font-weight: 600; text-align: center; }
+.bhdr > div { min-width: 44px; }
+.full .body { padding: 12px 20px calc(24px + var(--safe-b)); font-size: 14px; }
+.full .foot { border-top: 0; padding: 12px 20px calc(16px + var(--safe-b)); }
