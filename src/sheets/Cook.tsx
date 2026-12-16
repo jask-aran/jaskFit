@@ -1,3 +1,5 @@
+import { Row } from "@/components/ui/row";
+import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
 import { Plus, Trash2 } from "lucide-solid";
 import { state, putEvent, putRecipe, deleteEvent } from "../store/store";
@@ -55,11 +57,11 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
           <button class="ck-rec" aria-pressed={draft.saveRecipe} onClick={() => setDraft("saveRecipe", !draft.saveRecipe)}><span>{recipe() ? "Update recipe" : "Save recipe"}</span><i /></button></Show>
       </div>
       <Show when={(draft.cookedG ?? 0) > 0}><span class="ck-per mono">{E(per().kcal)} {unit()}/100 g</span></Show>
-    </div><button class="btn primary block" disabled={!canFinish()} onClick={finish}>{existing() ? "Save" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh it when it's done" : p.forMeal ? (draft.eatNowG ? `Add ${draft.eatNowG} g to meal` : "Finish · to the fridge") : draft.eatNowG ? `Finish · eat ${draft.eatNowG} g` : "Finish · to the fridge"}</button></>}>
+    </div><Button variant="primary" size="lg" class="block" disabled={!canFinish()} onClick={finish}>{existing() ? "Save" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh it when it's done" : p.forMeal ? (draft.eatNowG ? `Add ${draft.eatNowG} g to meal` : "Finish · to the fridge") : draft.eatNowG ? `Finish · eat ${draft.eatNowG} g` : "Finish · to the fridge"}</Button></>}>
     <Show when={draft.ingredients.length}><Totals m={tot()} note={`${Math.round(raw())} g raw`} /></Show>
     <Show when={!existing() && !recipe() && !draft.ingredients.length && state.recipes.length}>
       <div class="lbl" style={{ "margin-top": "18px" }}>Cook again</div>
-      <div class="list"><For each={state.recipes.slice(0, 4)}>{(r) => <button class="row tap" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); setPicking(null); }}><span class="main">{r.name}<div class="sub">{r.ingredients.length} ingredients{r.yieldG ? ` · makes ${r.yieldG} g` : ""}</div></span></button>}</For></div>
+      <div class="list"><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); setPicking(null); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG} g` : ""}`} />}</For></div>
     </Show>
     <Lines items={draft.ingredients}
       onChange={(i, e) => setDraft("ingredients", i, e)}

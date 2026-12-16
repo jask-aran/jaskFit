@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { state, putEvent, saveSettings } from "../store/store";
@@ -61,7 +62,7 @@ export default function Goals() {
   const proj = () => { const wk = mode() === "byDate" && !holding() ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12; const end = m().kg + pace() * wk; const lo = Math.min(m().kg, end) - 0.5, hi = Math.max(m().kg, end) + 0.5; const y = (v: number) => 8 + (hi - v) / (hi - lo) * 54; return { y0: y(m().kg), y1: y(end) }; };
   return <Full title="New goal period" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
-    foot={<button class="btn primary block" onClick={start}>Start this goal</button>}>
+    foot={<Button variant="primary" size="lg" class="block" onClick={start}>Start this goal</Button>}>
     <div class="lbl gl2-from">from {fmtS(today()).replace(/ ’.*/, "")}<Show when={prev()}> · previous goal closes {parseKey(dateKey(parseKey(today()).getTime() - 864e5)).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</Show></div>
     <div class="seg gl2-seg"><button aria-pressed={mode() === "byDate"} onClick={() => setMode("byDate")}>Weight by date</button><button aria-pressed={mode() === "byIntake"} onClick={() => setMode("byIntake")}>Set my intake</button></div>
     <div class="gl2-in">

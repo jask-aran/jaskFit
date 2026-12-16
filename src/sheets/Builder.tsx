@@ -1,3 +1,4 @@
+import { Row } from "@/components/ui/row";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { X } from "lucide-solid";
 import { E, unit } from "../ctx";
@@ -51,7 +52,7 @@ export function Lines(p: { numbered?: boolean; items: Entry[]; onChange: (i: num
 
 // A row in an "after" section: label and sub on the left, a control on the right.
 export function SetRow(p: { title: string; sub?: JSX.Element; children: JSX.Element }) {
-  return <div class="row"><div class="main"><div>{p.title}</div><Show when={p.sub}><div class="sub">{p.sub}</div></Show></div>{p.children}</div>;
+  return <Row label={p.title} detail={p.sub} end={p.children} />;
 }
 export function GramField(p: { label: string; value?: number; placeholder?: string; onInput: (v: number | undefined) => void }) {
   return <span class="bld-gf"><input class="mono" type="number" inputmode="decimal" aria-label={p.label} value={p.value ?? ""} placeholder={p.placeholder ?? "0"} onInput={(e) => p.onInput(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span>g</span></span>;

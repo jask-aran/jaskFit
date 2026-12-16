@@ -1,3 +1,5 @@
+import { Row } from "@/components/ui/row";
+import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { ChevronLeft, Search, Camera, Check, BookOpen, Refrigerator } from "lucide-solid";
 import { state, putFood } from "../store/store";
@@ -87,12 +89,12 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and dishes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
         <Show when={leftovers().length || recipes().length}><div class="lbl">Dishes</div></Show>
         <Show when={leftovers().length}>
-          <div class="list"><For each={leftovers()}>{(x) => <button class="row tap" onClick={() => open({ name: "eatCook", cookId: x.cook.id, target: "meal" })}><Refrigerator size={16} class="faint" /><span class="main">{x.cook.name}<div class="sub">From the fridge · {x.left} g left</div></span><span class="val">{E(cookPer100(x.cook).kcal)}/100 g</span></button>}</For></div></Show>
+          <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => open({ name: "eatCook", cookId: x.cook.id, target: "meal" })} lead={<Refrigerator />} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={`${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
         <Show when={recipes().length}>
-          <div class="list"><For each={recipes()}>{(r) => <button class="row tap" onClick={() => pickEntries([fromRecipe(r)], "meal")}><BookOpen size={16} class="faint" /><span class="main">{r.name}<div class="sub">Recipe · {r.ingredients.length} ingredient{r.ingredients.length === 1 ? "" : "s"}</div></span><span class="val">{E(fromRecipe(r).per.kcal)}/100 g</span></button>}</For></div></Show>
+          <div class="list"><For each={recipes()}>{(r) => <Row element="button" onClick={() => pickEntries([fromRecipe(r)], "meal")} lead={<BookOpen />} label={r.name} detail={`Recipe · ${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}`} meta={`${E(fromRecipe(r).per.kcal)}/100 g`} />}</For></div></Show>
         <div class="lbl">{ql() ? "Ingredients" : "Recent ingredients"}</div>
         <Show when={foods().length} fallback={<div class="faint af-empty">{state.foods.length ? "No match. Scan its barcode or label." : "Nothing saved yet. Scan a barcode or a label."}</div>}>
-          <div class="list"><For each={foods()}>{(f) => <button class="row tap" onClick={() => add(f)}><span class="main">{f.name}<Show when={f.brand}><div class="sub">{f.brand}</div></Show></span><span class="val">{E(f.per.kcal)}/{perLabel(f.base)}</span></button>}</For></div>
+          <div class="list"><For each={foods()}>{(f) => <Row element="button" onClick={() => add(f)} label={f.name} detail={f.brand} meta={`${E(f.per.kcal)}/${perLabel(f.base)}`} />}</For></div>
         </Show>
       </>}>
         <div class="af-form">
@@ -109,6 +111,6 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         </div>
       </Show>
     </div>
-    <Show when={draft()}><div class="foot"><button class="btn primary block" disabled={!ok()} onClick={save}><Check size={18} /> Save and add</button></div></Show>
+    <Show when={draft()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!ok()} onClick={save}><Check size={18} /> Save and add</Button></div></Show>
   </div>;
 }

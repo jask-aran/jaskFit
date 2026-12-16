@@ -1,3 +1,5 @@
+import { Row } from "@/components/ui/row";
+import { Button } from "@/components/ui/controls";
 import { For, Match, Show, Switch, createSignal, createMemo, createEffect, onCleanup, onMount } from "solid-js";
 import { createActor, fromPromise } from "xstate";
 import { Camera, ChevronLeft, ImagePlus } from "lucide-solid";
@@ -66,11 +68,11 @@ export default function Scan(p: { target?: Target }) {
         <Match when={busy()}><div style={{ display: "flex", gap: "12px", "align-items": "center", "padding-top": "10px" }}><Spinner /><span>{status()}</span></div></Match>
         <Match when={food()}><div style={{ display: "flex", gap: "12px", "align-items": "center", "padding-top": "10px" }}><Spinner /><span>Adding {food()!.name}…</span></div></Match>
         <Match when={mealItems()}><div><div style={{ "font-size": "20px", "font-weight": 600 }}>On the plate</div><div class="muted" style={{ "font-size": "13px" }}>Estimated. Adjust the grams.</div>
-          <div class="list" style={{ "margin-top": "8px" }}><For each={items()}>{(it, i) => <div class="row"><span class="main">{it.name}<div class="sub">{E(ofGrams(it.per100, it.g).kcal)} {unit()}</div></span><div style={{ width: "110px" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div></div>}</For></div>
-          <button class="btn primary block" style={{ "margin-top": "14px" }} onClick={logPlate}>Add {E(items().reduce((a, it) => a + ofGrams(it.per100, it.g).kcal, 0))} {unit()}</button></div></Match>
+          <div class="list" style={{ "margin-top": "8px" }}><For each={items()}>{(it, i) => <Row label={it.name} detail={`${E(ofGrams(it.per100, it.g).kcal)} ${unit()}`} end={<div style={{ width: "110px" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div>} />}</For></div>
+          <Button variant="primary" size="lg" class="block" style={{ "margin-top": "14px" }} onClick={logPlate}>Add {E(items().reduce((a, it) => a + ofGrams(it.per100, it.g).kcal, 0))} {unit()}</Button></div></Match>
         <Match when={st() === "notFound"}><div><div class="mono muted" style={{ "font-size": "12px", display: "flex", gap: "8px", "align-items": "center" }}><span class="dot warn" />{ctx().code}</div>
           <div style={{ "font-size": "21px", "font-weight": 600, "margin-top": "8px" }}>New product</div><div class="muted">Shoot the nutrition panel.</div>
-          <div class="row-btns" style={{ "margin-top": "14px" }}><button class="btn secondary" onClick={back}>Search instead</button><button class="btn secondary" onClick={() => open({ name: "food", barcode: ctx().code })}>Type it in</button></div></div></Match>
+          <div class="row-btns" style={{ "margin-top": "14px" }}><Button variant="secondary" onClick={back}>Search instead</Button><Button variant="secondary" onClick={() => open({ name: "food", barcode: ctx().code })}>Type it in</Button></div></div></Match>
         <Match when={st() === "read" && ctx().read?.kind === "unknown"}><div><div style={{ "font-size": "18px", "font-weight": 600 }}>Couldn't tell what that is</div><div class="muted">{(ctx().read as any)?.note}</div></div></Match>
         <Match when={st() === "failed"}><div class="notice"><span class="dot bad" /><span>{ctx().error}</span></div></Match>
       </Switch>

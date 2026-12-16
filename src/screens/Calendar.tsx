@@ -1,3 +1,4 @@
+import { Row } from "@/components/ui/row";
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
 import { state } from "../store/store";
 import { mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, currentKg, trend, weighIns } from "../domain/calc";
@@ -101,9 +102,9 @@ export function Month() {
         <span class="mono" style={{ "font-size": "13.5px" }}>{E(sel().total.kcal)}<Show when={sel().target}><span class="muted"> / {E(sel().target!.kcal)}</span></Show></span>
       </div>
       <div class="list">
-        <Show when={sel().weigh}><div class="row"><span class="mono faint" style={{ width: "44px", "font-size": "11.5px" }}>{t(sel().weigh!.at)}</span><span class="dot fg" /><span class="main">Weigh-in</span><span class="val">{sel().weigh!.kg.toFixed(1)} kg</span></div></Show>
-        <For each={sel().meals}>{(m) => <button class="row tap" onClick={() => open({ name: "meal", mealId: m.id })}><span class="mono faint" style={{ width: "44px", "font-size": "11.5px" }}>{t(m.at)}</span><span style={{ width: "8px", height: "8px", "border-radius": "2px", background: "rgba(255,255,255,.35)" }} /><span class="main">{mealTitle(m)}<Show when={m.items.length > 1}><span class="faint"> · {m.items.length} items</span></Show></span><span class="val" style={{ color: "var(--fg)" }}>{E(mealKcal(m))}</span></button>}</For>
-        <For each={sel().cooks}>{(c) => <button class="row tap" onClick={() => open({ name: "cook", cookId: c.id })}><span class="mono faint" style={{ width: "44px", "font-size": "11.5px" }}>{t(c.at)}</span><span style={{ width: "8px", height: "8px", "border-radius": "2px", border: "1px dashed rgba(255,255,255,.4)" }} /><span class="main muted">{c.name}<div class="sub">Cooked {c.cookedG} g · fridge</div></span></button>}</For>
+        <Show when={sel().weigh}><Row lead={<span class="mono">{t(sel().weigh!.at)}</span>} label="Weigh-in" meta={`${sel().weigh!.kg.toFixed(1)} kg`} /></Show>
+        <For each={sel().meals}>{(m) => <Row element="button" onClick={() => open({ name: "meal", mealId: m.id })} lead={<span class="mono">{t(m.at)}</span>} label={mealTitle(m)} context={m.items.length > 1 ? `${m.items.length} items` : undefined} meta={E(mealKcal(m))} />}</For>
+        <For each={sel().cooks}>{(c) => <Row element="button" quiet onClick={() => open({ name: "cook", cookId: c.id })} lead={<span class="mono">{t(c.at)}</span>} label={c.name} detail={`Cooked ${c.cookedG} g · to the fridge`} />}</For>
         <Show when={!sel().meals.length && !sel().weigh && !sel().cooks.length}><div class="empty" style={{ padding: "14px 0" }}>Nothing logged.</div></Show>
       </div>
     </div>

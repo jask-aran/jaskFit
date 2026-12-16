@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { Show, createMemo, onMount, onCleanup } from "solid-js";
 import { Search, ScanBarcode, Camera, Check, Trash2, Plus } from "lucide-solid";
 import { state, putRecipe } from "../store/store";
@@ -25,7 +26,7 @@ export default function Recipe(p: { recipeId?: string }) {
   return <BuilderPanel label={existing() ? "Recipe" : "Add recipe"} onClose={close}
     head={<input class="mealname" placeholder="Recipe name" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Recipe name" />}
     foot={<div class="abar">
-      <button class="btn block af-open" onClick={() => open({ name: "add", target: "cook" })}><Plus size={18} />Add ingredient</button>
+      <Button variant="secondary" size="lg" class="block af-open" onClick={() => open({ name: "add", target: "cook" })}><Plus size={18} />Add ingredient</Button>
       <button class="abar-go" aria-label="Save recipe" disabled={!ok()} onClick={save}><Check size={24} stroke-width={2.6} /></button>
     </div>}>
     <div class="am-stats">

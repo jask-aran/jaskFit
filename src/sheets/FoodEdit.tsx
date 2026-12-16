@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { For, createSignal } from "solid-js";
 import { Trash2, Plus, ScanBarcode, Camera, Check } from "lucide-solid";
 import { state, putFood, deleteFood } from "../store/store";
@@ -47,6 +48,6 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
       <input class="input" style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "serving"} value={s.label} onInput={(e) => setServs((l) => l.map((x, j) => j === i() ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
       <div style={{ width: "110px" }}><NumInput label="Unit amount" value={s.amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i() ? { ...x, amt: v ?? 0 } : x))} /></div>
       <button class="icon-btn" style={{ width: "40px" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i()))}><Trash2 size={16} /></button></div>}</For>
-    <button class="btn sm" style={{ "margin-top": "10px" }} onClick={() => setServs((l) => [...l, { label: l.length ? "pack" : "serving", amt: 0 }])}><Plus size={15} /> Unit</button>
+    <Button variant="secondary" size="sm" style={{ "margin-top": "10px" }} onClick={() => setServs((l) => [...l, { label: l.length ? "pack" : "serving", amt: 0 }])}><Plus size={15} /> Unit</Button>
   </Panel>;
 }

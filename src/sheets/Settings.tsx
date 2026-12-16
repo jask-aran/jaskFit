@@ -1,3 +1,5 @@
+import { Row } from "@/components/ui/row";
+import { Button } from "@/components/ui/controls";
 import { Show, createSignal } from "solid-js";
 import { state, saveSettings, putEvent, putFood, putRecipe, storeStatus } from "../store/store";
 import { formulaTdee, currentKg, uid } from "../domain/calc";
@@ -28,7 +30,7 @@ export default function Settings(p: { first?: boolean }) {
     } catch { toast("That file isn't a copy of your data"); } };
   const copy = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ settings: state.settings, events: state.events, foods: state.foods, recipes: state.recipes }, null, 1)); toast("Copied all data as JSON"); } catch { toast("Copy was blocked"); } };
   return <Full title={p.first ? "About you" : "Settings"} onBack={p.first ? () => saveSettings({ onboarded: true }).then(close) : back} close={p.first}
-    foot={<button class="btn primary block" onClick={done}>{p.first ? "Next: set a goal" : "Done"}</button>}>
+    foot={<Button variant="primary" size="lg" class="block" onClick={done}>{p.first ? "Next: set a goal" : "Done"}</Button>}>
     <Show when={p.first}><div class="muted" style={{ "font-size": "14.5px", margin: "4px 0 16px" }}>Used to estimate maintenance until your own log takes over (about two weeks).</div></Show>
     <div class="grid2">
       <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => saveSettings({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
@@ -39,13 +41,13 @@ export default function Settings(p: { first?: boolean }) {
       <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => saveSettings({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
     </div>
     <div class="lbl" style={{ "margin-top": "22px" }}>Activity</div>
-    <div class="list">{ACT.map((a) => <button class="row tap" aria-selected={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })}><span class="main">{a.t}</span><span class="val">{a.s}</span></button>)}</div>
+    <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })} label={a.t} meta={a.s} />)}</div>
     <div class="muted" style={{ "font-size": "13px", "margin-top": "10px" }}>Estimated maintenance <span class="mono" style={{ color: "var(--fg)" }}>{E(formulaTdee(s(), kg() ?? 75))} {unit()}</span> · {s().bodyFat ? "Katch-McArdle" : "Mifflin-St Jeor"}</div>
     <Show when={!p.first}>
       <div class="lbl" style={{ "margin-top": "26px" }}>Data</div>
       <div class="notice"><span class={`dot ${storeStatus().backend === "claude-db" ? "live" : "warn"}`} /><span>{storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : storeStatus().note ?? "Saved on this device only."}</span></div>
       <div class="row-btns" style={{ "margin-top": "6px" }}>
-        <button class="btn secondary" onClick={copy}>Copy all data</button>
+        <Button variant="secondary" onClick={copy}>Copy all data</Button>
         <label class="btn secondary" style={{ cursor: "pointer" }}>Import<input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) importData(f); e.currentTarget.value = ""; }} /></label>
       </div>
       <div class="muted" style={{ "font-size": "12.5px", "margin-top": "14px" }}>Version {BUNDLE}</div>

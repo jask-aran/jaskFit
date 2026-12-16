@@ -44,16 +44,6 @@ export default function Day() {
   const atBand = (name: string) => { const b = BANDS.find((x) => x.name === name)!; const t = new Date(d()); t.setHours(Math.floor(b.at), (b.at % 1) * 60); return t.getTime(); };
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
-  // A meal reads as one line: its name, what was in it, its total. Tap to edit the list.
-  const Entry = (p: { i: Item; showTime: boolean }) => p.i.kind === "meal"
-    ? <button class="row tap" style={{ "align-items": "flex-start" }} onClick={() => open({ name: "meal", mealId: (p.i as any).m.id })}>
-        <Show when={p.showTime}><span class="mono faint" style={{ "font-size": "11.5px", width: "38px", "padding-top": "3px" }}>{t(p.i.at)}</span></Show>
-        <span class="main"><div>{mealTitle((p.i as any).m)}</div><Show when={(p.i as any).m.items.length > 1}><div class="sub" style={{ overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>{(p.i as any).m.items.map((x: any) => x.name).join(", ")}</div></Show></span>
-        <span class="val" style={{ "padding-top": "2px" }}>{E(mealKcal((p.i as any).m))}</span></button>
-    : <button class="row tap" onClick={() => open({ name: "cook", cookId: (p.i as any).c.id })}>
-        <Show when={p.showTime}><span class="mono faint" style={{ "font-size": "11.5px", width: "38px" }}>{t(p.i.at)}</span></Show>
-        <span class="main muted">{(p.i as any).c.name}<div class="sub">{(p.i as any).c.done ? `Cooked ${(p.i as any).c.cookedG} g, to the fridge` : "Cooking"}</div></span></button>;
-
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
   return <div class="screen dayscreen bd">
     <div class="bd-hdr">

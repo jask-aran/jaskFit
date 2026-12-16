@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-solid";
 import { state } from "../store/store";
@@ -69,7 +70,7 @@ export default function Trends() {
       </Tile>
       <Tile wide title="Weight" period={pLabel()} value={currentKg(state.events)?.toFixed(1) ?? "None"} unitText={currentKg(state.events) ? "kg" : undefined}
         tag={change() !== undefined ? <span data-dir={change()! <= 0 ? "down" : "up"}>{sign(change()!)} kg</span> : undefined}
-        action={<button class="btn sm" onClick={(e) => { e.stopPropagation(); open({ name: "weigh" }); }}><Plus size={15} /> Weigh in</button>}>
+        action={<Button variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); open({ name: "weigh" }); }}><Plus size={15} /> Weigh in</Button>}>
         <Show when={wPath()} fallback={<div class="tile-empty">Two weigh-ins draw the trend</div>}>
           <svg class="wline" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
             <For each={wPath()!.dots}>{([x, y]) => <circle cx={x} cy={y} r="2.2" />}</For>

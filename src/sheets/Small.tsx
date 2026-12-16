@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
@@ -30,7 +31,7 @@ export function EatCook(p: { cookId: string; target?: Target }) {
       <div style={{ width: "140px" }}><NumInput label="Grams" value={g()} unit="g" onInput={setG} autofocus /></div>
       <div style={{ flex: 1, "text-align": "right" }}><span class="mono" style={{ "font-size": "28px" }}>{E(ofGrams(per(), g() ?? 0).kcal)}</span><span class="muted"> {unit()}</span></div>
     </div>
-    <button class="btn primary block" style={{ "margin-top": "16px" }} disabled={!g()} onClick={log}>{p.target === "meal" ? "Add to meal" : "Log"}</button>
+    <Button variant="primary" size="lg" class="block" style={{ "margin-top": "16px" }} disabled={!g()} onClick={log}>{p.target === "meal" ? "Add to meal" : "Log"}</Button>
   </Show></Sheet>;
 }
 
@@ -57,8 +58,8 @@ export function Reconcile(p: { cookId: string }) {
     </div>
     <Show when={actual() !== undefined && diff() > 0}>
       <div class="muted" style={{ "margin-top": "14px", "font-size": "14px" }}>{diff()} g unaccounted for. Where did it go?</div>
-      <div class="row-btns" style={{ "margin-top": "10px" }}><button class="btn primary" onClick={() => apply("ate")}>I ate it</button><button class="btn secondary" onClick={() => apply("threw")}>Threw out</button></div>
-      <div class="row" style={{ "margin-top": "6px" }}><span class="main muted">Or split: I ate</span><div style={{ width: "110px" }}><NumInput label="Ate grams" value={ate()} unit="g" onInput={setAte} /></div><button class="btn sm" disabled={ate() === undefined} onClick={() => apply("split")}>Split</button></div>
+      <div class="row-btns" style={{ "margin-top": "10px" }}><Button variant="primary" onClick={() => apply("ate")}>I ate it</Button><Button variant="secondary" onClick={() => apply("threw")}>Threw out</Button></div>
+      <div class="row" style={{ "margin-top": "6px" }}><span class="main muted">Or split: I ate</span><div style={{ width: "110px" }}><NumInput label="Ate grams" value={ate()} unit="g" onInput={setAte} /></div><Button variant="secondary" size="sm" disabled={ate() === undefined} onClick={() => apply("split")}>Split</Button></div>
     </Show>
     <Show when={actual() !== undefined && actual()! > thinks()}><div class="notice"><span class="dot warn" />More than expected. Edit the cook's pot weight instead.</div></Show>
   </Show></Sheet>;
@@ -108,6 +109,6 @@ export function Weigh() {
         <button aria-label="Remove photo" onClick={() => setPhotos((l) => l.filter((x) => x !== id))} class="frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>}</For>
       <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
     </div>
-    <button class="btn primary block" style={{ "margin-top": "18px" }} disabled={!kg()} onClick={save}>Save{date() !== dateKey(Date.now()) ? " to this day" : ""}</button>
+    <Button variant="primary" size="lg" class="block" style={{ "margin-top": "18px" }} disabled={!kg()} onClick={save}>Save{date() !== dateKey(Date.now()) ? " to this day" : ""}</Button>
   </Sheet>;
 }

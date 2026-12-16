@@ -930,3 +930,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-pace input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 999px; background: var(--fg); }
 .gl2-zones { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 2px; }
 .gl2-pl { display: flex; justify-content: space-between; margin-top: 12px; font-size: 11px; color: var(--muted); }
+/* A Conduit Button that fills its row: the commit at a screen's foot. */
+.ui-button.block { width: 100%; }
+/* Conduit's Row stacks a detail line only at nav and trail density; list rows here take trail's rule. (Gap to raise in
+   Conduit: a list Row with a detail.) */
+.ui-row-title:where([data-density="list"] *)[data-stacked], .ui-row[data-density="list"] > .ui-row-title[data-stacked] { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
+.ui-row[data-density="list"] .ui-row-detail { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
+.ui-row[data-density="list"] .ui-row-meta { font-family: var(--font-data); color: var(--muted-foreground); }
+/* Conduit lists group by heading and space: no hairline between rows. */
+.list > * + * { border-top: 0; }
+.ui-row[data-density="list"] { width: 100%; text-align: left; }
+.ui-row[data-density="list"] > .ui-row-title { flex: 1; }

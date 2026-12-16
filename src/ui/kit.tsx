@@ -1,3 +1,4 @@
+import { Row } from "@/components/ui/row";
 import { Segmented, Switch as CSwitch, Field as CField, Input } from "@/components/ui/controls";
 import { For, JSX, Show, createSignal, splitProps } from "solid-js";
 import { ChevronLeft, ChevronRight, X } from "lucide-solid";
@@ -10,7 +11,7 @@ export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; la
   return <CSwitch label={p.label} checked={p.checked} onChange={p.onChange} />;
 }
 export function SwitchRow(p: { checked: boolean; onChange: (v: boolean) => void; title: string; sub?: string }) {
-  return <div class="row"><div class="main"><div>{p.title}</div><Show when={p.sub}><div class="sub">{p.sub}</div></Show></div><Switch checked={p.checked} onChange={p.onChange} label={p.title} /></div>;
+  return <Row element="label" label={p.title} detail={p.sub} end={<Switch checked={p.checked} onChange={p.onChange} label={p.title} />} />;
 }
 export function Field(p: { label: string; children: JSX.Element; hint?: string }) {
   return <CField label={p.label}>{p.children}<Show when={p.hint}><span class="sub muted" style={{ "font-size": "12.5px" }}>{p.hint}</span></Show></CField>;
