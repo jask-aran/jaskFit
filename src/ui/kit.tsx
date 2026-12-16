@@ -32,13 +32,6 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
 export function Sheet(p: { label: string; onClose: () => void; children: JSX.Element; foot?: JSX.Element }) {
   return <Full title={p.label} onBack={p.onClose} foot={p.foot}>{p.children}</Full>;
 }
-export function DateNav(p: { title: string; sub: string; onPrev: () => void; onNext: () => void }) {
-  return <div class="hdr-nav">
-    <button class="icon-btn" aria-label="Previous" onClick={p.onPrev}><ChevronLeft size={20} /></button>
-    <div class="hdr-title"><b>{p.title}</b><span class="lbl">{p.sub}</span></div>
-    <button class="icon-btn" aria-label="Next" onClick={p.onNext}><ChevronRight size={20} /></button>
-  </div>;
-}
 export function Spinner() { return <span role="status" aria-label="Working"><CSpinner /></span>; }
 
 const [toastMsg, setToastMsg] = createSignal<{ text: string; undo?: () => void; action?: string } | null>(null);

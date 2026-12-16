@@ -2,13 +2,28 @@ import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-j
 import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
 import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
 import { toast } from "../ui/kit";
-import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal, uid } from "../domain/calc";
+import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal, uid, maintenance, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { Seg } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish, copy } from "../domain/entry";
 
+// The one header of Day, Week and Month: back and forward around the period's name, Today when you've moved off it,
+// and the D / W / M zoom. Same place, same parts, whichever zoom you're at.
+export function PeriodHeader(p: { v: "day" | "week" | "month"; title: string; sub: string; prev: string; next: string; onPrev: () => void; onNext: () => void; current: boolean }) {
+  return <div class="bd-hdr">
+    <div class="bd-nav">
+      <button class="bd-chev" aria-label={p.prev} onClick={p.onPrev}><ChevronLeft size={18} stroke-width={2} /></button>
+      <div class="bd-title"><div>{p.title}</div><div class="lbl">{p.sub}</div></div>
+      <button class="bd-chev" aria-label={p.next} onClick={p.onNext}><ChevronRight size={18} stroke-width={2} /></button>
+    </div>
+    <div class="bd-right">
+      <Show when={!p.current}><button class="bd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
+      <ZoomPill v={p.v} />
+    </div>
+  </div>;
+}
 export function ZoomPill(p: { v: "day" | "week" | "month" }) {
   return <Seg label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
 }
@@ -39,7 +54,9 @@ export default function Day() {
   const kg = createMemo(() => currentKg(state.events));
   const lastW = createMemo(() => { const ws = weighIns(state.events).filter((w) => w.at <= parseKey(addDays(date(), 1)).getTime()); return ws[ws.length - 1]; });
   const tr = createMemo(() => { const x = trend(weighIns(state.events)); return x.length > 1 ? x[x.length - 1].trend - x[Math.max(0, x.length - 8)].trend : 0; });
-  const left = () => (dv().target?.kcal ?? 0) - dv().total.kcal;
+  // With no goal the day is measured against your maintenance (balanced split), marked as such, so there is always a reference.
+  const ref = createMemo(() => { if (dv().target) return { ...dv().target!, est: false }; const k = maintenance(state.events, state.settings, date()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced), est: true }; });
+  const left = () => ref().kcal - dv().total.kcal;
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
   const atBand = (name: string) => { const b = BANDS.find((x) => x.name === name)!; const t = new Date(d()); t.setHours(Math.floor(b.at), (b.at % 1) * 60); return t.getTime(); };
@@ -50,31 +67,18 @@ export default function Day() {
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
   return <div class="screen dayscreen bd">
-    <div class="bd-hdr">
-      <div class="bd-nav">
-        <button class="bd-chev" aria-label="Previous day" onClick={() => send({ type: "SHIFT", n: -1 })}><ChevronLeft size={18} stroke-width={2} /></button>
-        <div class="bd-title"><div>{isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })}</div><div class="lbl">{d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</div></div>
-        <button class="bd-chev" aria-label="Next day" onClick={() => send({ type: "SHIFT", n: 1 })}><ChevronRight size={18} stroke-width={2} /></button>
-      </div>
-      <div class="bd-right">
-        <Show when={!isToday()}><button class="bd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
-        <ZoomPill v="day" />
-      </div>
-    </div>
+    <PeriodHeader v="day" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} prev="Previous day" next="Next day" onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} current={isToday()} />
     <div class="bd-hero">
       <div>
-        <div class="mono bd-big">{E(dv().total.kcal).replace(/ .*/, "")}</div>
-        <div class="bd-of"><Show when={dv().target} fallback={<button onClick={() => open({ name: "goals" })}>Set a goal</button>}>
-          <Show when={left() < 0}><span class="dot warn" /></Show>
-          <span>of {E(dv().target!.kcal)} {unit()} · <span style={{ color: "var(--fg)" }}>{E(Math.abs(left()))} {left() < 0 ? "over" : "left"}</span></span>
-        </Show></div>
+        {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
+        <div class="bd-kc"><span class="mono bd-big" data-over={left() < 0 && !ref().est ? "" : undefined}>{E(dv().total.kcal).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(ref().kcal)} {unit()}</span></div>
       </div>
       <button class="bd-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
         <span class="bd-pic"><Show when={lastW()?.photos?.[0]} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl(lastW()!.photos[0])} /></Show></span>
-        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={lastW() && kg()}><span class="bd-tr">trend {kg()!.toFixed(1)} {tr() <= 0 ? "↓" : "↑"}</span></Show></span>
+        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={lastW() && kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>
-    <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: dv().target?.p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: dv().target?.c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: dv().target?.f, col: "var(--f)" }]}>{(m) => <div>
+    <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: ref().p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: ref().c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: ref().f, col: "var(--f)" }]}>{(m) => <div>
       <div class="bd-mrow"><span class="lbl">{m.n}</span><span class="mono">{Math.round(m.v)}{m.t ? `/${Math.round(m.t)}` : ""}g</span></div>
       <div class="bd-bar"><i style={{ width: `${m.t ? Math.min(100, (m.v / m.t) * 100) : 0}%`, background: m.col }} /></div></div>}</For></div>
     {/* The day, as the design board has it: a row per meal (its hours and name on the left), then each food item with

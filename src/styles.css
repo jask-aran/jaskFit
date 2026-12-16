@@ -30,8 +30,6 @@ input, select, textarea { font-size: 16px; }
 
 /* Header: chevrons around the title, quiet controls right. */
 .hdr { display: flex; align-items: center; justify-content: space-between; padding: calc(12px + var(--safe-t)) 12px 0 4px; gap: 8px; }
-.hdr-nav { display: flex; align-items: center; }
-.hdr-title { text-align: center; min-width: 96px; } .hdr-title b { display: block; font-size: 17px; font-weight: 600; line-height: 1.2; }
 .icon-btn { width: var(--pill); height: var(--pill); display: grid; place-items: center; color: var(--muted); border-radius: 999px; }
 .icon-btn:active { background: var(--tint); }
 .round { width: 34px; height: 34px; border-radius: 999px; background: rgba(255,255,255,.05); color: #c9cbcf; display: grid; place-items: center; }
@@ -300,13 +298,10 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .mini-mac { display: flex; width: 34px; height: 3px; border-radius: 2px; overflow: hidden; gap: 1px; }
 .mini-mac i { display: block; min-width: 0; }
 /* Day compact summary */
-.dsum { padding: 6px 20px 12px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.dsum { padding: 22px 20px 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
 .dsum-top { display: flex; align-items: baseline; gap: 6px; }
-.dsum-big { font-size: 30px; font-weight: 500; line-height: 1.1; }
+.dsum-big { font-size: 40px; font-weight: 500; line-height: 1; }
 .dsum-big[data-over] { color: var(--warn); }
-.dsum-of { font-size: 14px; color: rgba(255,255,255,.55); }
-.dsum-r { margin-left: auto; font-size: 13px; }
-.dsum-r i { font-style: normal; color: rgba(255,255,255,.45); }
 .dsum-mac { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12.5px; color: rgba(255,255,255,.6); }
 .dsum-mac span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .dsum-mac i { width: 7px; height: 7px; border-radius: 50%; }
@@ -359,8 +354,8 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .rh-spark b { position: absolute; left: -1px; right: -1px; height: 1px; background: rgba(255,255,255,.4); }
 .rh-tot { width: 44%; display: grid; gap: 4px; }
 .rh-tot .mono { font-size: 13px; } .rh-tot i { font-style: normal; color: rgba(255,255,255,.45); }
-.rh-bar { height: 6px; border-radius: 3px; background: var(--card-hi); overflow: hidden; }
-.rh-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--c), var(--p)); }
+.rh-bar { height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+.rh-bar i { display: block; height: 100%; background: var(--fg); }
 .rh-bar i[data-over] { background: var(--warn); }
 /* Cook: light "when it's done" pinned above Finish */
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
@@ -425,7 +420,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dl-k { font-size: 14px; color: var(--muted); }
 .dl-empty { font-size: 14.5px; color: var(--faint); padding: 7px 0; }
 /* The board's sizes for the weight pill; Today appears beside the zoom when you're on another day. */
-.hdr-title .lbl { font-family: var(--mono); letter-spacing: .12em; text-transform: uppercase; font-size: 10.5px; }
 
 /* Home, to the design board's Day screen (project/Main.dc.html): its exact sizes, spacing and colours. */
 .bd { padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -439,8 +433,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd .seg { padding: 3px; } .bd .seg button { padding: 6px 11px; min-height: 0; font-size: 12px; line-height: 1.2; }
 .bd-hero { padding: 22px 20px 0; display: flex; align-items: center; justify-content: space-between; }
 .bd-big { font-size: 40px; font-weight: 500; line-height: 1; }
-.bd-of { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 6px; }
-.bd-of button { color: var(--muted); text-decoration: underline; font-size: 13px; }
 .bd-w { display: flex; align-items: center; gap: 8px; color: var(--fg); padding: 6px 10px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.06); text-align: left; }
 .bd-pic { width: 32px; height: 32px; border-radius: 999px; background: #2c2d31; color: var(--muted); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .bd-pic img { width: 100%; height: 100%; object-fit: cover; }
@@ -682,3 +674,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-pre { margin-top: 8px; }
 .gl2-pace[data-warn] .gl2-fill { background: var(--destructive); }
 .gl2-zones [data-warn], .gl2-bad, .gl2-wt { color: var(--destructive) !important; }
+/* Eaten / target and the unit: one big number, one small. */
+.bd-kc { display: flex; align-items: baseline; }
+.bd-den { font-size: 15px; color: var(--muted); margin-left: 4px; }
+.bd-big[data-over] { color: var(--warn); }

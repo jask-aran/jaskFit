@@ -2,7 +2,7 @@
 // What's sent lands in ./.markup through `conduit-markup serve` (proxied at /v0/markup); an agent reads it with
 // `node ~/Conduit/scripts/conduit-markup.mjs list | take <id> | wait <name> --stay`.
 // Ctrl/Cmd+Shift+M or the corner button toggles it.
-import { Show, createSignal, lazy } from "solid-js";
+import { Show, createEffect, createSignal, lazy } from "solid-js";
 import { render } from "solid-js/web";
 
 const Tool = lazy(async () => {
@@ -24,6 +24,33 @@ const Tool = lazy(async () => {
   return { default: (p: any) => <m.MarkupTool host={host} {...p} /> };
 });
 
+// Conduit's tool treats only controls, landmarks and [role] elements as pieces unless an element says data-piece.
+// Most of this app is classed divs and spans, so while the tool is open every classed element (and any text-bearing
+// element or SVG text without a class) is marked as a piece named by its first class: a click then takes the
+// innermost thing under the pointer, and the comment names it as the code does.
+const SKIP = ".ui-markup-layer, .markup-toggle";
+// Shared utility classes say how something looks, not what it is: name a piece by its first other class.
+const UTIL = new Set(["mono", "lbl", "muted", "faint", "block", "frost", "dot", "live", "warn", "bad", "list", "chip", "chips"]);
+function markPieces(root: Element) {
+  const all = [root, ...root.querySelectorAll("*")];
+  for (const el of all) {
+    if (el.hasAttribute("data-piece") || el.closest(SKIP)) continue;
+    const list = (typeof el.className === "string" ? el.className : (el as SVGElement).className?.baseVal ?? "").trim().split(/\s+/).filter(Boolean);
+    const cls = list.find((c: string) => !UTIL.has(c)) ?? list[0];
+    const texty = !cls && ["SPAN", "B", "SMALL", "I", "P", "STRONG", "text"].includes(el.tagName) && el.textContent?.trim();
+    if (cls) el.setAttribute("data-piece", cls); else if (texty) el.setAttribute("data-piece", el.tagName.toLowerCase());
+  }
+}
+let watch: MutationObserver | undefined;
+function pieces(on: boolean) {
+  watch?.disconnect(); watch = undefined;
+  if (!on) return;
+  const root = document.getElementById("root"); if (!root) return;
+  markPieces(root);
+  watch = new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((n) => n instanceof Element && markPieces(n)); });
+  watch.observe(root, { childList: true, subtree: true });
+}
+
 export function startMarkup() {
   // A wide window shows the app as a phone-sized column with room under it for the tool (styles.css).
   const frame = () => document.documentElement.toggleAttribute("data-dev-frame", innerWidth > 600);
@@ -31,6 +58,7 @@ export function startMarkup() {
   const [mode, setMode] = createSignal<"select" | "use" | null>(null);
   const toggle = () => setMode(mode() ? null : "select");
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); toggle(); } });
+  createEffect(() => pieces(!!mode()));
   const el = document.createElement("div"); document.body.append(el);
   render(() => <>
     <button class="markup-toggle" aria-label="Markup" title="Markup (Ctrl+Shift+M)" data-on={mode() ? "" : undefined} onClick={toggle}>✎</button>
