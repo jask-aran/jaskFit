@@ -640,26 +640,27 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .pg-r .bd-today { margin-right: 4px; }
 .pg-r > div:last-child { margin-left: 6px; }
 .set-body { padding: 18px 20px 120px; }
-/* Trends (screens/Trends.tsx): sections of a label, the number, and a chart with its axes. */
-.tr-body { padding: 14px 20px 120px; display: flex; flex-direction: column; gap: 30px; }
-.tr-body .bd-kc { margin-top: 6px; }
-.tr-h { display: flex; justify-content: space-between; align-items: center; }
-.tr-add { width: 30px; height: 30px; border-radius: 999px; background: rgba(255,255,255,.08); display: grid; place-items: center; color: var(--fg); }
-.tr-chg { font-size: 14px; color: var(--muted); margin-left: 10px; } .tr-chg[data-good] { color: var(--live); }
-.tr-chart { width: 100%; height: auto; display: block; margin-top: 12px; overflow: visible; }
-.tr-grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
-.tr-ax { fill: var(--muted); font: 9.5px var(--font-data); }
-.tr-target { stroke: rgba(255,255,255,.45); stroke-width: 1; stroke-dasharray: 3 3; }
-.tr-p { fill: var(--p); } .tr-c { fill: var(--c); } .tr-f { fill: var(--f); }
-.tr-dot { fill: rgba(255,255,255,.35); }
-.tr-line { fill: none; stroke: var(--f); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.tr-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 20px; }
-.tr-stats > * { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; text-align: left; }
-.tr-stats .lbl { flex-basis: 100%; margin-bottom: 4px; }
-.tr-stats .mono { font-size: 22px; } .tr-stats small { font-size: 12px; color: var(--muted); }
 .tr-bar { flex-basis: 100%; display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
 .tr-bar i { display: block; height: 100%; background: var(--live); }
 .tr-days { flex-basis: 100%; display: flex; gap: 4px; margin-top: 8px; }
 .tr-days i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); } .tr-days i[data-on] { background: var(--fg); }
-.tr-burn { stroke: var(--fg); }
 .it-unit { color: var(--fg); text-decoration: underline dotted; text-underline-offset: 3px; font: inherit; }
+.ts { padding: 12px 20px 120px; }
+.ts-v { font-size: 22px; }
+.ts-s { font-size: 12px; color: var(--muted); } .ts-s[data-good] { color: var(--live); }
+.ts-chart { width: 100%; height: auto; display: block; margin-top: 14px; touch-action: pan-y; user-select: none; cursor: crosshair; overflow: visible; }
+.ts-grid { stroke: rgba(255,255,255,.07); stroke-width: 1; }
+.ts-ax { fill: var(--muted); font: 9px var(--font-data); } .ts-axw { fill: var(--f); }
+.ts-cursor { stroke: rgba(255,255,255,.5); stroke-width: 1; }
+.ts-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 30px; }
+.ts-stats > * { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; text-align: left; }
+.ts-stats .lbl { flex-basis: 100%; margin-bottom: 3px; } .ts-stats small { font-size: 11.5px; color: var(--muted); }
+
+/* Trends (screens/Trends.tsx): one quantity over time; the switch, its number, the chart, then three small stats. */
+.ts-m { margin-top: 2px; }
+.ts-num { margin-top: 18px; } .ts-num .ts-s { margin-left: 10px; font-size: 13px; }
+.ts-dot { fill: rgba(255,255,255,.35); }
+.ts-line { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ts-ref { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.ts-bar { fill: rgba(255,255,255,.3); }
+.ts-goal { stroke: var(--live); stroke-width: 1; stroke-dasharray: 2 4; opacity: .7; }

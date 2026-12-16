@@ -43,11 +43,18 @@ export const formulaTdee = (s: Settings, kg: number) => Math.round(bmr(s, kg) * 
 
 export const weighIns = (events: Event[]) => events.filter((e): e is WeighIn => e.kind === "weigh").sort((a, b) => a.at - b.at);
 // Exponentially smoothed trend weight (10% per day), the usual way to read through water swings.
-export const trend = (ws: WeighIn[]) => { let t: number | undefined; const out: { at: number; kg: number; trend: number }[] = [];
-  for (const w of ws) { t = t === undefined ? w.kg : t + 0.1 * (w.kg - t); out.push({ at: w.at, kg: w.kg, trend: t }); } return out; };
+// Trend weight: smoothed so a day's water and salt don't move it, without lagging behind a steady change. It keeps a
+// level and a rate (kg a day, Holt's method over the real gaps between weigh-ins): each weigh-in nudges the level
+// toward the reading (more after a longer gap), and the rate toward how fast the level is moving.
+export const trend = (ws: WeighIn[]) => { const out: { at: number; kg: number; trend: number }[] = []; let level: number | undefined, rate = 0, last = 0;
+  for (const w of ws) {
+    if (level === undefined) level = w.kg;
+    else { const dt = Math.max(0.25, (w.at - last) / 864e5); const a = 1 - Math.pow(0.9, dt), b = 1 - Math.pow(0.97, dt);
+      const guess = level + rate * dt, next = guess + a * (w.kg - guess); rate = rate + b * ((next - level) / dt - rate); level = next; }
+    last = w.at; out.push({ at: w.at, kg: w.kg, trend: level });
+  } return out; };
 export const currentKg = (events: Event[]) => { const tr = trend(weighIns(events)); return tr.length ? tr[tr.length - 1].trend : undefined; };
 
-// Adaptive TDEE: intake − energy implied by the trend change, once there are ≥14 logged days and 2+ weigh-ins.
 // What you burn a day, learned from your own log. Over the last four weeks: average intake on days you logged, less
 // the energy that went into or out of your body (the slope of your weight, fitted through every weigh-in, at
 // 7,700 kcal a kg). That measurement is trusted in proportion to how much there is of it (full at three weeks of
