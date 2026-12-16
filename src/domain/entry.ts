@@ -1,5 +1,5 @@
 // The only place amounts become macros. Everything (meals, cooks, recipes, days) sums entries through `macrosOf`.
-import type { Base, Cook, Entry, Food, Macros, Unit } from "./types";
+import type { Base, Cook, Entry, Food, Macros, Recipe, Unit } from "./types";
 
 const zero = (): Macros => ({ kcal: 0, p: 0, c: 0, f: 0 });
 const scale = (m: Macros, k: number): Macros => ({ kcal: m.kcal * k, p: m.p * k, c: m.c * k, f: m.f * k });
@@ -18,8 +18,10 @@ export const sumOf = (es: Pick<Entry, "per" | "base" | "amt">[]) => es.reduce((s
 export const unitsOf = (base: Base, units: Unit[] = []): Unit[] => [{ label: baseLabel(base), amt: 1 }, ...units.filter((u) => u.amt > 0 && u.label)];
 
 // The units for an entry, resolved from its source (a food's own units; cooks and quick items are grams).
-export const entryUnits = (e: Entry, foods: Food[]): Unit[] => {
-  const f = e.src.kind === "food" ? foods.find((x) => x.id === (e.src as { id: string }).id) : undefined;
+export const entryUnits = (e: Entry, foods: Food[], recipes: Recipe[] = []): Unit[] => {
+  const id = (e.src as { id?: string }).id;
+  if (e.src.kind === "recipe") { const r = recipes.find((x) => x.id === id); return unitsOf(e.base, r ? recipeUnits(r) : []); }
+  const f = e.src.kind === "food" ? foods.find((x) => x.id === id) : undefined;
   return unitsOf(e.base, f?.units ?? []);
 };
 // An entry read back as "2 × serving (30 g)" or "150 g".
@@ -33,6 +35,10 @@ export const fromFood = (f: Food, n?: number, unit?: Unit): Entry => {
   const count = n ?? (isBase ? (f.base === "serving" ? 1 : 100) : 1);
   return { id: id(), name: f.name, src: { kind: "food", id: f.id }, base: f.base, per: { ...f.per }, amt: count * u.amt, unit: isBase ? undefined : u.label };
 };
+// A recipe as a food item: macros per 100 g of what it makes; it goes in as one whole recipe.
+export const recipeYield = (r: Recipe) => r.yieldG || rawG(r.ingredients) || 100;
+export const recipeUnits = (r: Recipe): Unit[] => [{ label: "whole recipe", amt: recipeYield(r) }];
+export const fromRecipe = (r: Recipe): Entry => ({ id: id(), name: r.name, src: { kind: "recipe", id: r.id }, base: "g", per: cookPer100({ ingredients: r.ingredients, cookedG: recipeYield(r) }), amt: recipeYield(r), unit: "whole recipe" });
 export const fromCook = (c: Cook, g: number): Entry => ({ id: id(), name: c.name, src: { kind: "cook", id: c.id }, base: "g", per: cookPer100(c), amt: g });
 export const quick = (name: string, per100g: Macros, g: number): Entry => ({ id: id(), name, src: { kind: "quick" }, base: "g", per: { ...per100g }, amt: g });
 export const withQty = (e: Entry, n: number, u: Unit): Entry => ({ ...e, amt: n * u.amt, unit: u.label === baseLabel(e.base) ? undefined : u.label });

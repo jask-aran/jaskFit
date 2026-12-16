@@ -5,7 +5,6 @@ import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey } from "../d
 import { copy } from "../domain/entry";
 import { close, open, E, unit, logTime } from "../ctx";
 import { toast } from "../ui/kit";
-import { Picker } from "./Picker";
 import { picking, setPicking } from "./pick";
 import { meal, setMeal, resetMeal } from "./mealDraft";
 import { BuilderPanel, Lines } from "./Builder";
@@ -46,13 +45,7 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
         <For each={BANDS}>{(b) => <option value={b.name}>{b.name}</option>}</For></select><ChevronDown size={14} /></label></div>}
     right={<input type="time" class="bld-time" aria-label="Time" value={hhmm(meal.at)} onInput={(e) => setMeal({ when: "time", at: withTime(meal.at, e.currentTarget.value) })} />}
     foot={<div class="abar">
-      <div class="abar-pill frost">
-        <button aria-label="Search" onClick={() => pick()}><Search size={20} /></button>
-        <button aria-label="Scan barcode" onClick={() => open({ name: "scan", target: "meal" })}><ScanBarcode size={20} /></button>
-        <PhotoInput label="Photo of a label or plate" capture={true} onPhoto={(f) => { setPendingPhoto(f); open({ name: "scan", target: "meal" }); }}><Camera size={20} /></PhotoInput>
-        <button aria-label="From fridge" onClick={() => pick("fridge")}><Refrigerator size={20} /></button>
-        <button aria-label="From recipe" onClick={() => pick("recipes")}><BookOpen size={20} /></button>
-      </div>
+      <button class="btn block af-open" onClick={() => open({ name: "add", target: "meal" })}><Plus size={18} />Add food</button>
       <button class="abar-go" aria-label={existing() ? "Save meal" : "Log meal"} disabled={!meal.items.length && !existing()} onClick={save}><Check size={24} stroke-width={2.6} /></button>
     </div>}>
     <div class="am-stats">
@@ -64,15 +57,8 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
     <Lines numbered items={meal.items}
       onChange={(i, e) => setMeal("items", i, e)}
       onRemove={(i) => setMeal("items", (l) => l.filter((_, j) => j !== i))}
-      after={<Show when={picking() === "meal"} fallback={<div class="am-addwrap">
-          <button class="pk-add" aria-expanded={menu()} onClick={() => setMenu(!menu())}><Plus size={18} />Add</button>
-          <Show when={menu()}><div class="am-menu frost" role="menu">
-            <button role="menuitem" onClick={() => pick("fridge")}><Refrigerator size={17} />From fridge</button>
-            <button role="menuitem" onClick={() => pick("recipes")}><BookOpen size={17} />From recipe</button>
-            <button role="menuitem" onClick={() => pick()}><Search size={17} />Search</button>
-          </div></Show>
-        </div>}><Picker target="meal" only={only()} canClose={true} /></Show>} />
-    <Show when={!meal.items.length && picking() !== "meal" && recent().length}>
+      after={<span />} />
+    <Show when={!meal.items.length && recent().length}>
       <div class="lbl" style={{ "margin-top": "18px" }}>Recent meals</div>
       <div class="list"><For each={recent()}>{(m) => <button class="row tap" onClick={() => addFrom(m)}><span class="main">{m.items.map((i) => i.name).join(", ")}<div class="sub">{bandOf(m.at).name}</div></span><span class="val">{E(mealTotal(m).kcal)}</span><Plus size={16} class="add" /></button>}</For></div>
     </Show>

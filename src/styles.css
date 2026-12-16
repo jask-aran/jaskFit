@@ -711,5 +711,25 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 
 /* Dev only: the markup tool (src/markup.tsx): its layer over everything, and its corner button. */
 .ui-markup-layer { --layer-markup: 2147482000; }
-.markup-toggle { position: fixed; right: 10px; top: calc(10px + var(--safe-t)); z-index: 2147483000; width: 34px; height: 34px; border-radius: 999px; background: rgba(255,255,255,.1); color: #fff; font-size: 16px; }
+.markup-toggle { position: fixed; right: 12px; bottom: calc(92px + var(--safe-b)); z-index: 2147483000; width: 34px; height: 34px; border-radius: 999px; background: rgba(255,255,255,.1); color: #fff; font-size: 16px; }
 .markup-toggle[data-on] { background: #fff; color: #111; }
+
+/* No slideovers: every sheet, panel and builder is a full screen over the tabs; nothing dims or floats. */
+.scrim, .dk-scrim { display: none !important; }
+.sheet, .panel, .plusmenu, .scan-sheet { position: absolute !important; inset: 0 !important; max-height: none !important; border-radius: 0 !important; background: var(--bg) !important; animation: none !important; padding-top: var(--safe-t); box-shadow: none !important; }
+.sheet .grab, .plusmenu .grab, .scan-sheet .grab { display: none; }
+
+/* Add food (sheets/AddFood.tsx): the live camera on top, then search or the new-ingredient form. */
+.addfood .af-cam-wrap { padding: 0 16px; }
+.af-cam { position: relative; height: 220px; border-radius: 18px; overflow: hidden; background: #000; }
+.af-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.af-cam-off { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 13px; text-align: center; padding: 20px; background: var(--well); }
+.af-shutter { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: rgba(255,255,255,.92); color: #111; font-weight: 600; font-size: 14px; }
+.af-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(0,0,0,.55); }
+.af-hint { font-size: 12.5px; color: var(--muted); text-align: center; padding: 8px 0 4px; }
+.addfood .body .lbl { display: block; margin: 16px 0 4px; }
+.af-empty { font-size: 13.5px; padding: 6px 0; }
+.af-form { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.af-per { display: flex; justify-content: space-between; align-items: center; }
+.af-code { font-size: 12px; }
+.af-open { height: 52px; border-radius: 16px; }

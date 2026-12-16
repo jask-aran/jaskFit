@@ -31,7 +31,8 @@ export default function Dock() {
   const page = (): Page => { const v = view(); return v === "week" || v === "month" ? "day" : v; };
   const at = () => PAGES.findIndex((p) => p.v === page());
   const [menu, setMenu] = createSignal(false);
-  const plus = () => open({ name: "plus", page: page() });
+  // Plus starts this page's process: a meal on Home, a recipe on Recipes, a cook on Fridge, a weigh-in on Trends.
+  const plus = () => { const pg = page(); if (pg === "recipes") open({ name: "recipe" }); else if (pg === "fridge") cook(); else if (pg === "trends") open({ name: "weigh" }); else open({ name: "meal" }); };
   return <Show when={!sheets().length}>
     <Show when={menu()}><div class="dk-scrim" onClick={() => setMenu(false)} /></Show>
     <Show when={menu() && MENUS[page()]}>

@@ -5,10 +5,10 @@ import { dateKey } from "../domain/calc";
 
 export type Target = "meal" | "cook" | "log" | "library"; // add to the open meal, to the open cook, or log straight away as its own meal
 export type Sheet =
-  | { name: "scan"; target?: Target }
+  | { name: "scan"; target?: Target } | { name: "add"; target: "meal" | "cook" }
   | { name: "meal"; mealId?: string; keep?: boolean; at?: number }
   | { name: "cook"; cookId?: string; recipeId?: string; forMeal?: boolean } | { name: "eatCook"; cookId: string; target?: Target } | { name: "reconcile"; cookId: string }
-  | { name: "recipe"; recipeId?: string } | { name: "weigh" } | { name: "plus"; page?: "day" | "fridge" | "recipes" | "trends" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string };
+  | { name: "recipe"; recipeId?: string } | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string };
 
 export type AppEvent =
   | { type: "VIEW"; view: "day" | "week" | "month" | "fridge" | "recipes" | "trends" } | { type: "DATE"; date: string } | { type: "SHIFT"; n: number }

@@ -31,12 +31,12 @@ export function Lines(p: { numbered?: boolean; items: Entry[]; onChange: (i: num
   const [open, setOpen] = createSignal(-1);
   return <div class="bld-list">
     <For each={p.items}>{(it, i) => {
-      const units = () => entryUnits(it, state.foods);
+      const units = () => entryUnits(it, state.foods, state.recipes);
       const q = () => qtyOf(it, units());
       return <div class="bld-row" classList={{ open: open() === i() }}>
         <div class="bld-line" onClick={(e) => { if ((e.target as HTMLElement).closest("input,button,select")) return; setOpen(open() === i() ? -1 : i()); }}>
           <Show when={p.numbered}><span class="bld-n mono">{i() + 1}</span></Show>
-          <span class="nm"><span class="t">{it.name}<Show when={it.src.kind === "cook"}><span class="faint"> · fridge</span></Show></span><MacroLine m={macrosOf(it)} /></span>
+          <span class="nm"><span class="t">{it.name}<Show when={it.src.kind === "cook"}><span class="faint"> · fridge</span></Show><Show when={it.src.kind === "recipe"}><span class="faint"> · recipe</span></Show></span><MacroLine m={macrosOf(it)} /></span>
           <span class="mg"><input class="mono" inputmode="decimal" type="number" value={q().n} aria-label={`${it.name} amount`} onInput={(e) => p.onChange(i(), withQty(it, Number(e.currentTarget.value) || 0, q().unit))} />
             <Show when={units().length > 1} fallback={<span>{q().unit.label}</span>}>
               <select class="bld-unit" aria-label={`${it.name} unit`} value={q().unit.label} onChange={(e) => { const u = units().find((x) => x.label === e.currentTarget.value)!; const base = u.amt === 1 && u.label === units()[0].label; p.onChange(i(), withQty(it, base ? Math.round(it.amt) || (it.base === "serving" ? 1 : 100) : 1, u)); }}>

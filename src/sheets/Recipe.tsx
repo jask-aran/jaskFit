@@ -5,7 +5,6 @@ import { uid } from "../domain/calc";
 import { sumOf, rawG, copy, cookPer100 } from "../domain/entry";
 import { close, open, E, unit } from "../ctx";
 import { toast } from "../ui/kit";
-import { Picker } from "./Picker";
 import { picking, setPicking } from "./pick";
 import { draft, setDraft, resetDraft } from "./draft";
 import { BuilderPanel, Lines } from "./Builder";
@@ -26,11 +25,7 @@ export default function Recipe(p: { recipeId?: string }) {
   return <BuilderPanel label={existing() ? "Recipe" : "Add recipe"} onClose={close}
     head={<input class="mealname" placeholder="Recipe name" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Recipe name" />}
     foot={<div class="abar">
-      <div class="abar-pill frost">
-        <button aria-label="Search" onClick={() => setPicking("cook")}><Search size={20} /></button>
-        <button aria-label="Scan barcode" onClick={() => open({ name: "scan", target: "cook" })}><ScanBarcode size={20} /></button>
-        <PhotoInput label="Photo of a label" capture={true} onPhoto={(f) => { setPendingPhoto(f); open({ name: "scan", target: "cook" }); }}><Camera size={20} /></PhotoInput>
-      </div>
+      <button class="btn block af-open" onClick={() => open({ name: "add", target: "cook" })}><Plus size={18} />Add ingredient</button>
       <button class="abar-go" aria-label="Save recipe" disabled={!ok()} onClick={save}><Check size={24} stroke-width={2.6} /></button>
     </div>}>
     <div class="am-stats">
@@ -39,6 +34,6 @@ export default function Recipe(p: { recipeId?: string }) {
       <label class="am-s"><span class="lbl">Makes</span><span class="am-yield"><input class="mono" type="number" inputmode="decimal" aria-label="Expected yield grams" placeholder={String(Math.round(raw()) || 0)} value={draft.cookedG ?? ""} onInput={(e) => setDraft("cookedG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><small> g cooked</small></span><span class="am-mac" style={{ color: "rgba(255,255,255,.5)" }}>{Math.round(raw())} g raw · {E(cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG }).kcal)}/100 g</span></label>
     </div>
     <Lines numbered items={draft.ingredients} onChange={(i, e) => setDraft("ingredients", i, e)} onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))}
-      after={<Show when={picking() === "cook"} fallback={<button class="pk-add" onClick={() => setPicking("cook")}><Plus size={18} />Add ingredient</button>}><Picker target="cook" canClose={true} /></Show>} />
+      after={<span />} />
   </BuilderPanel>;
 }
