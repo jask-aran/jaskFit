@@ -6,6 +6,7 @@ import { date, send, open, E, unit, mealKcal, today } from "../ctx";
 import { DateNav, Seg } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
+import { macrosOf, entryUnits, fmtQty } from "../domain/entry";
 
 export function ZoomPill(p: { v: "day" | "week" | "month" }) {
   return <Seg label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
@@ -18,36 +19,8 @@ function MiniMacro(p: { m: Meal }) {
 const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 
-// A real day: 24 hours on a grid, the meal bands shaded behind, entries placed at their time. Tap an empty slot to add a meal then.
-// Entries close together share one card, so nothing ever sits on top of anything else.
-const PXH = 60, ROW = 48, GUT = 58;
-const hrsOf = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
-type TItem = { at: number; kind: "meal" | "cook"; m?: Meal; c?: Cook };
-function Timeline(p: { items: TItem[]; bands: { name: string; from: number; to: number }[]; isToday: boolean; dayStart: number; weighAt?: number }) {
-  let grid!: HTMLDivElement;
-  const [now, setNow] = createSignal(Date.now()); const tm = setInterval(() => setNow(Date.now()), 60000); onCleanup(() => clearInterval(tm));
-  const groups = createMemo(() => {
-    const out: { y: number; items: TItem[] }[] = [];
-    for (const it of p.items) {
-      const y = hrsOf(it.at) * PXH, g = out[out.length - 1];
-      if (g && y < g.y + g.items.length * ROW + 6) g.items.push(it); else out.push({ y, items: [it] });
-    }
-    return out;
-  });
-  onMount(() => { const sc = grid.closest(".dayscroll") as HTMLElement; const h = p.isToday ? hrsOf(Date.now()) - 2 : p.items.length ? hrsOf(p.items[0].at) - 1 : 7; requestAnimationFrame(() => sc.scrollTo({ top: grid.offsetTop + Math.max(0, h) * PXH - 16 })); });
-  const tapAt = (e: MouseEvent) => { const q = Math.round((e.offsetY / PXH) * 4) / 4; open({ name: "meal", at: p.dayStart + Math.min(q, 23.75) * 3600000 }); };
-  const lab = (h: number) => `${((h + 11) % 12) + 1} ${h < 12 ? "am" : "pm"}`;
-  const bandAt = (h: number) => p.bands.some((b) => Math.abs(b.from - h) < 0.4);
-  return <div class="tl" ref={grid} style={{ height: `${24 * PXH + 8}px` }}>
-    <For each={p.bands}>{(b) => <><div class="tl-band" style={{ top: `${b.from * PXH}px`, height: `${(Math.min(b.to, 24) - b.from) * PXH}px` }} /><div class="tl-bl" style={{ top: `${b.from * PXH + 2}px` }}>{b.name}</div></>}</For>
-    <For each={Array.from({ length: 23 }, (_, i) => i + 1)}>{(h) => <><div class="tl-line" style={{ top: `${h * PXH}px` }} /><Show when={!bandAt(h)}><div class="tl-h mono" style={{ top: `${h * PXH - 6}px` }}>{lab(h)}</div></Show></>}</For>
-    <div class="tl-hit" onClick={tapAt} />
-    <For each={groups()}>{(g) => <div class="tl-ev" style={{ top: `${g.y}px` }}><For each={g.items}>{(i, k) => i.kind === "meal"
-      ? <button class="tl-row" onClick={() => open({ name: "meal", mealId: i.m!.id })}><span class="main"><b>{mealTitle(i.m!)}</b><Show when={i.m!.items.length > 1}><span class="sub">{i.m!.items.map((x) => x.name).join(", ")}</span></Show></span><span class="tl-kc"><span class="mono k">{E(mealKcal(i.m!)).replace(/ .*/, "")}</span><MiniMacro m={i.m!} /></span></button>
-      : <button class="tl-row cook" onClick={() => open({ name: "cook", cookId: i.c!.id })}><span class="main"><b>{i.c!.name}</b><span class="sub">{i.c!.done ? `Cooked ${i.c!.cookedG} g · fridge` : "Cooking"}</span></span><CookingPot size={15} class="faint" /></button>}</For></div>}</For>
-    <Show when={p.isToday}><div class="tl-now" style={{ top: `${hrsOf(now()) * PXH}px` }}><span class="mono">{t(now())}</span></div></Show>
-  </div>;
-}
+// MyFitnessPal's order: snacks last, though they're eaten between lunch and dinner.
+const DIARY = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
 
 export default function Day() {
   const dv = createMemo(() => dayView(state.events, date()));
@@ -59,8 +32,8 @@ export default function Day() {
   const left = () => (dv().target?.kcal ?? 0) - dv().total.kcal;
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
+  const atBand = (name: string) => { const b = BANDS.find((x) => x.name === name)!; const t = new Date(d()); t.setHours(Math.floor(b.at), (b.at % 1) * 60); return t.getTime(); };
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
-  const tl = () => state.settings.dayMode === "timeline";
 
   // A meal reads as one line: its name, what was in it, its total. Tap to edit the list.
   const Entry = (p: { i: Item; showTime: boolean }) => p.i.kind === "meal"
@@ -76,7 +49,6 @@ export default function Day() {
     <div class="hdr">
       <DateNav title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} />
       <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
-        <button class="round" aria-label={tl() ? "Showing timeline, switch to meals" : "Showing meals, switch to timeline"} onClick={() => saveSettings({ dayMode: tl() ? "buckets" : "timeline" })}>{tl() ? <Clock size={16} /> : <List size={16} />}</button>
         <ZoomPill v="day" />
       </div>
     </div>
@@ -94,16 +66,17 @@ export default function Day() {
           <span><i style={{ background: m.col }} />{m.n} <b class="mono">{Math.round(m.v)}<Show when={m.t}><small>/{m.t}</small></Show></b></span>}</For>
       </div>
     </div>
+    {/* The diary: every meal sits in Breakfast, Lunch, Dinner or Snacks by its time; each food item is a line. */}
     <div class="dayscroll">
-    <div class="section" style={{ "padding-top": "6px" }}>
-      <Show when={tl()} fallback={<Show when={items().length} fallback={<div class="empty">Nothing logged</div>}>
-          <For each={bands()}>{(b) => <div style={{ padding: "10px 0 4px" }}>
-            <div style={{ display: "flex", "justify-content": "space-between" }}><b style={{ "font-weight": 600 }}>{b.name}</b><span class="mono muted" style={{ "font-size": "13px" }}>{b.items.length ? E(b.total) : ""}</span></div>
-            <div><For each={b.items}>{(i) => <Entry i={i} showTime={false} />}</For></div>
-            <Show when={!b.items.length}><div class="faint" style={{ "font-size": "13.5px", padding: "4px 0" }}>—</div></Show></div>}</For></Show>}>
-        <Timeline items={items() as any} bands={bands()} isToday={isToday()} dayStart={d().getTime()} weighAt={lastW() && lastW()!.at >= d().getTime() ? lastW()!.at : undefined} />
-      </Show>
-    </div>
+      <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <section class="dy">
+        <div class="dy-h"><b>{name === "Snack" ? "Snacks" : name}</b><span class="mono">{b().total ? E(b().total) : ""}</span></div>
+        <For each={b().items}>{(i) => i.kind === "meal"
+          ? <For each={i.m.items}>{(e) => <button class="dy-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
+              <span class="main"><span class="n">{e.name}</span><span class="sub">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></span>
+              <span class="mono k">{E(macrosOf(e).kcal)}</span></button>}</For>
+          : <button class="dy-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="main"><span class="n">{i.c.name}</span><span class="sub">{i.c.done ? `Cooked ${i.c.cookedG} g · fridge` : "Cooking"}</span></span></button>}</For>
+        <button class="dy-add" onClick={() => open({ name: "meal", at: atBand(name) })}>Add food</button>
+      </section>; }}</For>
     </div>
   </div>;
 }
