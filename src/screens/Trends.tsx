@@ -41,9 +41,10 @@ export default function Trends() {
   const all = createMemo(() => trend(weighIns(state.events)));
   const tr = createMemo(() => all().filter((x) => dateKey(x.at) >= from()));
   const change = () => tr().length > 1 ? tr()[tr().length - 1].trend - tr()[0].trend : undefined;
-  const wPath = createMemo(() => { const t = tr(); if (t.length < 2) return undefined; const t0 = parseKey(from()).getTime(), span = n() * 864e5;
+  const wPath = createMemo(() => { const t = tr(); if (t.length < 2) return undefined; // The line spans the weigh-ins you have in range, not the whole range, so a new log still fills the chart.
+    const t0 = t[0].at, span = Math.max(864e5, t[t.length - 1].at - t0);
     const vs = t.flatMap((x) => [x.kg, x.trend]); const lo = Math.min(...vs) - 0.3, hi = Math.max(...vs) + 0.3;
-    const X = (at: number) => ((at - t0) / span) * W, Y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 12);
+    const X = (at: number) => 4 + ((at - t0) / span) * (W - 8), Y = (v: number) => H - 6 - ((v - lo) / (hi - lo)) * (H - 12);
     return { line: t.map((x) => `${X(x.at).toFixed(1)},${Y(x.trend).toFixed(1)}`).join(" "), dots: t.map((x) => [X(x.at), Y(x.kg)]), lo, hi }; });
 
   const bal = createMemo(() => days().slice(-7).map((d) => d.meals.length ? d.total.kcal - m().kcal : 0));
