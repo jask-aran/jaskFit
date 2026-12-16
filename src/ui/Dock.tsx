@@ -1,5 +1,7 @@
 import { For, Show, createSignal } from "solid-js";
-import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, ScanBarcode, PenLine, Scale, Target } from "lucide-solid";
+import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, Apple } from "lucide-solid";
+import { Frost } from "@/components/ui/frost";
+import { Row } from "@/components/ui/row";
 import { send, open, view, sheets } from "../ctx";
 import { resetDraft } from "../sheets/draft";
 
@@ -14,24 +16,13 @@ const PAGES = [
 type Page = (typeof PAGES)[number]["v"];
 
 const cook = () => { resetDraft(); open({ name: "cook" }); };
+// Add food is the fastest way to log one thing: a meal in the band closest to now, with Add food already open on it.
 const ADD = [
+  { label: "Add food", icon: Apple, run: () => { open({ name: "meal", at: Date.now() }); open({ name: "add", target: "meal" }); } },
   { label: "Add meal", icon: Soup, run: () => open({ name: "meal", at: Date.now() }) },
   { label: "Add cook", icon: CookingPot, run: cook },
   { label: "Add recipe", icon: BookOpen, run: () => open({ name: "recipe" }) },
 ];
-const MENUS: Partial<Record<Page, { label: string; icon: any; run: () => void }[]>> = {
-  fridge: [{ label: "Start a cook", icon: CookingPot, run: cook }],
-  recipes: [
-    { label: "New cook", icon: CookingPot, run: cook },
-    { label: "Scan a food", icon: ScanBarcode, run: () => open({ name: "scan", target: "library" }) },
-    { label: "Enter a food", icon: PenLine, run: () => open({ name: "food" }) },
-  ],
-  trends: [
-    { label: "Weigh in", icon: Scale, run: () => open({ name: "weigh" }) },
-    { label: "Change goal", icon: Target, run: () => open({ name: "goals" }) },
-  ],
-};
-
 export default function Dock() {
   const page = (): Page => { const v = view(); return v === "week" || v === "month" ? "day" : v; };
   const at = () => PAGES.findIndex((p) => p.v === page());
@@ -41,9 +32,9 @@ export default function Dock() {
   return <Show when={!sheets().length}>
     <Show when={menu()}><div class="dk-scrim" onClick={() => setMenu(false)} /></Show>
     <Show when={menu()}>
-      <div class="dk-menu frost" role="menu">
-        <For each={ADD}>{(m) => <button role="menuitem" onClick={() => { setMenu(false); m.run(); }}><m.icon size={18} /><span>{m.label}</span></button>}</For>
-      </div>
+      <Frost class="dk-menu" lift="raised" role="menu">
+        <For each={ADD}>{(m) => <Row element="button" density="menu" role="menuitem" lead={<m.icon />} label={m.label} onClick={() => { setMenu(false); m.run(); }} />}</For>
+      </Frost>
     </Show>
     <nav class="dk" aria-label="Pages">
       <div class="dk-pill frost" role="tablist" style={{ "--at": at() }}>

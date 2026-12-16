@@ -354,8 +354,6 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .dk-plus svg { transition: transform .2s; }
 .dk-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.35); }
 .dk-menu { position: fixed; right: max(16px, calc(50% - 160px)); bottom: calc(86px + var(--safe-b)); z-index: 31; min-width: 210px; padding: 6px; border-radius: 20px; display: grid; gap: 2px; animation: dkin .18s ease-out; transform-origin: bottom right; }
-.dk-menu button { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: 14px; font-size: 15.5px; font-weight: 500; text-align: left; }
-.dk-menu button:active { background: rgba(255,255,255,.1); }
 @keyframes dkin { from { opacity: 0; transform: scale(.92) translateY(6px); } }
 .pg-hdr { padding-left: 20px !important; }
 .pg-t { font-size: 24px; font-weight: 600; }
@@ -650,3 +648,5 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .sheet-host { display: contents; }
 .sheet-host[data-leaving] > .full { animation: leave var(--duration-quick) var(--ease-leave) forwards; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .full, .sheet-host[data-leaving] > .full { animation: none; } }
+.dk-menu { display: flex; flex-direction: column; } .dk-menu .ui-row { width: 100%; text-align: left; justify-content: flex-start; }
+.dk-menu .ui-row-title { flex: 1; }
