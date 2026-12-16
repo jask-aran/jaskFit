@@ -1,22 +1,22 @@
+import { Segmented, Switch as CSwitch, Field as CField, Input } from "@/components/ui/controls";
 import { For, JSX, Show, createSignal, splitProps } from "solid-js";
 import { ChevronLeft, ChevronRight, X } from "lucide-solid";
 
+// The controls are Conduit's library pieces (components/ui/controls.tsx); these keep the app's call shapes.
 export function Seg<T extends string>(p: { value: T; options: { v: T; label: string; aria?: string }[]; onChange: (v: T) => void; label?: string; class?: string }) {
-  return <div class={`seg ${p.class ?? ""}`} role="group" aria-label={p.label}>
-    <For each={p.options}>{(o) => <button aria-pressed={o.v === p.value} aria-label={o.aria} onClick={() => p.onChange(o.v)}>{o.label}</button>}</For>
-  </div>;
+  return <div class={p.class}><Segmented label={p.label ?? ""} value={p.value} onChange={p.onChange} options={p.options.map((o) => ({ value: o.v, label: o.label, title: o.aria }))} /></div>;
 }
 export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return <button class="switch" role="switch" aria-checked={p.checked} aria-label={p.label} onClick={() => p.onChange(!p.checked)} />;
+  return <CSwitch label={p.label} checked={p.checked} onChange={p.onChange} />;
 }
 export function SwitchRow(p: { checked: boolean; onChange: (v: boolean) => void; title: string; sub?: string }) {
   return <div class="row"><div class="main"><div>{p.title}</div><Show when={p.sub}><div class="sub">{p.sub}</div></Show></div><Switch checked={p.checked} onChange={p.onChange} label={p.title} /></div>;
 }
 export function Field(p: { label: string; children: JSX.Element; hint?: string }) {
-  return <label class="field"><span class="lbl">{p.label}</span>{p.children}<Show when={p.hint}><span class="sub muted" style={{ "font-size": "12.5px" }}>{p.hint}</span></Show></label>;
+  return <CField label={p.label}>{p.children}<Show when={p.hint}><span class="sub muted" style={{ "font-size": "12.5px" }}>{p.hint}</span></Show></CField>;
 }
 export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; unit?: string; step?: number; placeholder?: string; label?: string; autofocus?: boolean }) {
-  return <div class="input-unit"><input class="input mono" inputmode="decimal" type="number" step={p.step ?? "any"} aria-label={p.label} placeholder={p.placeholder} autofocus={p.autofocus}
+  return <div class="input-unit"><Input class="mono" inputmode="decimal" type="number" step={p.step ?? "any"} aria-label={p.label} placeholder={p.placeholder} autofocus={p.autofocus}
     value={p.value ?? ""} onInput={(e) => { const v = e.currentTarget.value; p.onInput(v === "" ? undefined : Number(v)); }} /><Show when={p.unit}><span>{p.unit}</span></Show></div>;
 }
 export function Ring(p: { pct: number; over?: boolean; size?: number; children?: any }) {

@@ -1,1 +1,2 @@
-{ "compilerOptions": { "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "jsx": "preserve", "jsxImportSource": "solid-js", "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["vite/client"] }, "include": ["src"] }
+{ "compilerOptions": { "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "jsx": "preserve", "jsxImportSource": "solid-js", "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["vite/client"],
+  "allowJs": true, "baseUrl": ".", "paths": { "@/*": ["../Conduit/conduit-web/src/*"] } }, "include": ["src"] }
