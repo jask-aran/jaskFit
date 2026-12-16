@@ -1,9 +1,9 @@
 import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
-import { Trash2, ChevronDown, CookingPot } from "lucide-solid";
-import { state, putEvent, deleteEvent } from "../store/store";
+import { Trash2, ChevronDown, CookingPot, Copy, BookOpen } from "lucide-solid";
+import { state, putEvent, deleteEvent, putRecipe } from "../store/store";
 import { BANDS, bandOf, mealTotal, mealTitle, uid, dayView, dateKey } from "../domain/calc";
 import { copy, macrosOf, recipeYield } from "../domain/entry";
-import { close, open, E, unit, logTime } from "../ctx";
+import { close, open, E, unit, logTime, today } from "../ctx";
 import { toast } from "../ui/kit";
 import { picking, setPicking } from "./pick";
 import { meal, setMeal, resetMeal } from "./mealDraft";
@@ -42,6 +42,9 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
     await putEvent(m); close(); toast(`${existing() ? "Saved" : "Logged"} ${mealTitle(m)} · ${E(tot().kcal)} ${unit()}`, existing() ? undefined : () => deleteEvent(m));
   };
   const del = async () => { const m = existing()!; await deleteEvent(m); close(); toast("Meal deleted", () => putEvent(m)); };
+  // A logged meal can be had again today (a copy, now) or kept as a recipe to name and reuse.
+  const again = async () => { const m = existing()!; const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: m.items.map(copy) }; await putEvent(n); close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); };
+  const asRecipe = async () => { const m = existing()!; const r = { id: uid(), name: mealTitle(m), ingredients: m.items.map(copy) }; await putRecipe(r); close(); open({ name: "recipe", recipeId: r.id }); };
   const band = () => bandOf(meal.at).name;
   const go = () => open({ name: "add", target: "meal" });
   const cookNow = () => { resetDraft(); open({ name: "cook", forMeal: true }); };
@@ -54,7 +57,11 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
     <div class="bld-scroll">
       <Items head="Food items" items={meal.items} add={go} addLabel="Add food"
         onChange={(i, e) => setMeal("items", i, e)} onRemove={(i) => setMeal("items", (l) => l.filter((_, j) => j !== i))} />
-      <div class="bld-acts"><Button variant="secondary" size="sm" onClick={cookNow}><CookingPot size={14} /> Cook something</Button></div>
+      <div class="bld-acts"><Button variant="secondary" size="sm" onClick={cookNow}><CookingPot size={14} /> Cook something</Button>
+        <Show when={existing()}>
+          <Button variant="secondary" size="sm" onClick={again}><Copy size={14} /> {dateKey(existing()!.at) === today() ? "Log again now" : "Copy to today"}</Button>
+          <Button variant="secondary" size="sm" onClick={asRecipe}><BookOpen size={14} /> Save as recipe</Button>
+        </Show></div>
       <Show when={meal.items.length}><Figures items={[{ v: E(tot().kcal).replace(/ .*/, ""), l: unit() }, { v: `${Math.round(tot().p)}`, l: "P g", c: "var(--p)" }, { v: `${Math.round(tot().c)}`, l: "C g", c: "var(--c)" }, { v: `${Math.round(tot().f)}`, l: "F g", c: "var(--f)" }]} /></Show>
       <Show when={!meal.items.length && recent().length}>
         <div class="lbl it-head"><span>Again? · one tap adds it</span></div>
@@ -62,7 +69,7 @@ export default function Meal(p: { mealId?: string; keep?: boolean; at?: number }
       </Show>
     </div>
     <div class="bld-foot">
-      <Show when={left()}>{(l) => <Row label="Left today" detail="with this meal" meta={<span style={l().kcal < 0 ? { color: "var(--warn)" } : undefined}>{E(Math.abs(l().kcal))}{l().kcal < 0 ? " over" : ""}</span>} />}</Show>
+      <Show when={left()}>{(l) => <Row label="Left today" meta={<span style={l().kcal < 0 ? { color: "var(--warn)" } : undefined}>{E(Math.abs(l().kcal))}{l().kcal < 0 ? " over" : ""}</span>} />}</Show>
       <Commit onClick={save} disabled={!meal.items.length && !existing()} label={existing() ? "Save meal" : "Log meal"} sub={meal.items.length ? `${meal.items.length} item${meal.items.length > 1 ? "s" : ""} · ${E(tot().kcal)} · ${band().toLowerCase()}` : undefined} />
     </div>
   </div>;

@@ -21,7 +21,8 @@ export type Food = { id: string; name: string; brand?: string; barcode?: string;
 export type Source = { kind: "food"; id: string } | { kind: "recipe"; id: string } | { kind: "cook"; id: string } | { kind: "quick" };
 export type Entry = { id: string; name: string; src: Source; base: Base; per: Macros; amt: number; unit?: string };
 
-export type Recipe = { id: string; name: string; ingredients: Entry[]; yieldG?: number };
+// serves: how many servings the recipe makes, so a dish can be "1 serving" as well as a % of it.
+export type Recipe = { id: string; name: string; ingredients: Entry[]; yieldG?: number; serves?: number };
 
 // Events. A cook is a real pot: raw ingredients and what it weighed cooked. What's left of it is the fridge: its pot
 // weight less what meals took from it and what was thrown out (Discard).

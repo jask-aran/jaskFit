@@ -662,3 +662,4 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .tr-days { flex-basis: 100%; display: flex; gap: 4px; margin-top: 8px; }
 .tr-days i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); } .tr-days i[data-on] { background: var(--fg); }
 .tr-burn { stroke: var(--fg); }
+.it-unit { color: var(--fg); text-decoration: underline dotted; text-underline-offset: 3px; font: inherit; }

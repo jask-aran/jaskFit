@@ -13,6 +13,8 @@ import type { Entry, Macros } from "../domain/types";
 // amount you type in its own unit (g, ml, servings, or % of a recipe), its energy, and remove.
 export function Items(p: { items: Entry[]; onChange: (i: number, e: Entry) => void; onRemove: (i: number) => void; add: () => void; addLabel: string; head: string }) {
   const amt = (e: Entry) => { const u = entryUnits(e, state.foods, state.recipes); const q = qtyOf(e, u); return { n: q.n, u: q.unit, label: q.unit.label === "% of recipe" ? "%" : q.unit.amt === 1 && q.unit.label === u[0].label ? (e.base === "serving" ? "srv" : e.base) : q.unit.label } };
+  // An entry with more than one unit (g and slice, % and serving) switches unit on a tap of its unit, keeping the amount.
+  const units = (e: Entry) => entryUnits(e, state.foods, state.recipes);
   const from = (e: Entry) => e.src.kind === "recipe" ? "Dish · from a recipe" : e.src.kind === "cook" ? "Dish · from the fridge" : e.src.kind === "food" ? state.foods.find((f) => f.id === (e.src as { id: string }).id)?.brand : e.src.kind === "quick" ? "Estimate" : undefined;
   return <>
     <div class="lbl it-head"><span>{p.head}</span><span>{unit()}</span></div>
@@ -20,7 +22,8 @@ export function Items(p: { items: Entry[]; onChange: (i: number, e: Entry) => vo
       <For each={p.items}>{(e, i) => <div class="it-row">
         <div class="it-name"><div>{e.name}</div><Show when={from(e)}><small>{from(e)}</small></Show></div>
         <label class="mono it-amt"><input inputmode="decimal" aria-label={`${e.name} amount`} value={amt(e).n} style={{ width: `${Math.max(2, String(amt(e).n).length) + 1}ch` }}
-          onInput={(ev) => p.onChange(i(), withQty(e, Number(ev.currentTarget.value) || 0, amt(e).u))} />{amt(e).label}</label>
+          onInput={(ev) => p.onChange(i(), withQty(e, Number(ev.currentTarget.value) || 0, amt(e).u))} />
+          <Show when={units(e).length > 1} fallback={amt(e).label}><button class="it-unit" aria-label={`${e.name} unit`} onClick={(ev) => { ev.preventDefault(); const us = units(e); const nx = us[(us.findIndex((u) => u.label === amt(e).u.label) + 1) % us.length]; p.onChange(i(), withQty(e, Math.round(e.amt / nx.amt * 100) / 100, nx)); }}>{amt(e).label}</button></Show></label>
         <span class="mono it-kc">{E(macrosOf(e).kcal).replace(/ .*/, "")}</span>
         <button class="it-x" aria-label={`Remove ${e.name}`} onClick={() => p.onRemove(i())}><X size={14} /></button>
       </div>}</For>

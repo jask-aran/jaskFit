@@ -39,10 +39,14 @@ export const fromFood = (f: Food, n?: number, unit?: Unit): Entry => {
 // given as a percentage of the recipe; its macros are per 100 g of what the recipe makes. It goes in as 100%.
 export const DISH_PCT = "% of recipe";
 export const recipeYield = (r: Recipe) => r.yieldG || rawG(r.ingredients) || 100;
-export const recipeUnits = (r: Recipe): Unit[] => [{ label: DISH_PCT, amt: recipeYield(r) / 100 }];
+export const SERVING = "serving";
+export const recipeUnits = (r: Recipe): Unit[] => [{ label: DISH_PCT, amt: recipeYield(r) / 100 }, ...(r.serves ? [{ label: SERVING, amt: recipeYield(r) / r.serves }] : [])];
 export const isDish = (e: Entry) => e.src.kind === "recipe" || e.src.kind === "cook";
-export const fromRecipe = (r: Recipe): Entry => ({ id: id(), name: r.name, src: { kind: "recipe", id: r.id }, base: "g", per: cookPer100({ ingredients: r.ingredients, cookedG: recipeYield(r) }), amt: recipeYield(r), unit: DISH_PCT });
+// A recipe goes in as one serving when it says how many it serves, else as the whole of it (100%).
+export const fromRecipe = (r: Recipe): Entry => ({ id: id(), name: r.name, src: { kind: "recipe", id: r.id }, base: "g", per: cookPer100({ ingredients: r.ingredients, cookedG: recipeYield(r) }), amt: r.serves ? recipeYield(r) / r.serves : recipeYield(r), unit: r.serves ? SERVING : DISH_PCT });
 export const fromCook = (c: Cook, g: number): Entry => ({ id: id(), name: c.name, src: { kind: "cook", id: c.id }, base: "g", per: cookPer100(c), amt: g });
+// Quick add: an estimate with no source, e.g. a restaurant meal. One serving of exactly the macros given.
+export const quickAdd = (name: string, m: Macros): Entry => ({ id: id(), name: name || "Quick add", src: { kind: "quick" }, base: "serving", per: { ...m }, amt: 1 });
 export const quick = (name: string, per100g: Macros, g: number): Entry => ({ id: id(), name, src: { kind: "quick" }, base: "g", per: { ...per100g }, amt: g });
 export const withQty = (e: Entry, n: number, u: Unit): Entry => ({ ...e, amt: n * u.amt, unit: u.label === baseLabel(e.base) ? undefined : u.label });
 export const copy = (e: Entry): Entry => ({ ...e, id: id(), src: { ...e.src }, per: { ...e.per } });
@@ -60,4 +64,4 @@ export const migrateEvent = (e: any) => {
   if (e.kind === "cook") return { ...e, ingredients: (e.ingredients ?? []).map(migrateEntry) };
   return e;
 };
-export const migrateRecipe = (r: any) => ({ id: r.id, name: r.name, ingredients: (r.ingredients ?? []).map(migrateEntry), yieldG: r.yieldG ?? r.lastCookedG });
+export const migrateRecipe = (r: any) => ({ id: r.id, name: r.name, ingredients: (r.ingredients ?? []).map(migrateEntry), yieldG: r.yieldG ?? r.lastCookedG, serves: r.serves });
