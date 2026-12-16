@@ -127,9 +127,6 @@ input.chip[type=time] { font-family: var(--mono); font-size: 13px; color-scheme:
 /* Day timeline */
 .tl { position: relative; margin: 10px 0 0; }
 .screen > .hdr { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-bottom: 8px; }
-.wk-ev { position: absolute; left: 2px; right: 2px; border-radius: 6px; background: rgba(255,255,255,.13); padding: 2px 4px; text-align: left; overflow: hidden; z-index: 2; }
-.wk-ev .n { font-size: 9.5px; line-height: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wk-ev .k { font-size: 9px; line-height: 10px; color: var(--muted); }
 /* Day: the summary stays put; only the timeline (or meal list) scrolls beneath it. */
 .dayscreen { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .dayscreen > .hdr, .dayscreen > .section { flex: none; }
@@ -249,22 +246,9 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ring-in b { font-size: 24px; font-weight: 500; line-height: 1; }
 /* Insight cards */
-.ins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 12px 0; }
-.ins-c { background: var(--card); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; min-width: 0; }
-.ins-c b { font-size: 20px; font-weight: 500; }
-.ins-c b small { font-size: 12px; color: rgba(255,255,255,.5); }
-.ins-tag { font-size: 12px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spark polyline { fill: none; stroke: var(--fg); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.ins-bar { height: 6px; border-radius: 3px; background: var(--card-hi); overflow: hidden; }
-.ins-bar i { display: block; height: 100%; background: var(--fg); }
 /* Goal equation rows */
 .gl-tile, .ins-c, .day-mac, .dm-row > * { min-width: 0; }
-.ins-c b { font-size: clamp(16px, 5vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* pops of colour */
-.ins-c .lbl::before, .gl-tile .lbl::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--dot, var(--fg)); }
-.ins-c:nth-child(1) { --dot: var(--c); } .ins-c:nth-child(2) { --dot: var(--f); } .ins-c:nth-child(3) { --dot: var(--p); }
-.ins-c:nth-child(2) .spark polyline { stroke: var(--f); }
-.ins-bar i { background: var(--p); }
 .ring-fg { stroke: url(#ringg); }
 .ring-fg[data-over] { stroke: var(--warn); }
 /* Month */
@@ -664,3 +648,15 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .wg-step { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
 .wg-step button { width: 56px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.08); display: grid; place-items: center; }
 .wg-step button:active { background: rgba(255,255,255,.14); }
+/* Week (screens/Calendar.tsx): seven day rows; the bar's filled length is kcal against target, split by macro. */
+.wk-list { padding: 8px 20px 0; }
+.wk-day { display: grid; grid-template-columns: 52px 1fr 104px; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.wk-day:first-child { border-top: 0; }
+.wk-d { display: flex; flex-direction: column; } .wk-d b { font-size: 15px; font-weight: 500; } .wk-d .mono { font-size: 11px; color: var(--muted); }
+.wk-day[data-today] .wk-d b { color: var(--fg); } .wk-day[data-today] .wk-d .mono { color: var(--fg); }
+.wk-day[data-future] { opacity: .45; }
+.wk-mid { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.wk-meals { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-bar { position: relative; display: flex; height: 3px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; }
+.wk-bar i { display: block; height: 100%; }
+.wk-k { font-size: 14px; text-align: right; } .wk-k small { color: var(--muted); font-size: 11.5px; } .wk-k[data-over] { color: var(--warn); }

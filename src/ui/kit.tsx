@@ -20,12 +20,6 @@ export function NumInput(p: { value: number | undefined; onInput: (v: number | u
   return <div class="input-unit"><Input class="mono" inputmode="decimal" type="number" step={p.step ?? "any"} aria-label={p.label} placeholder={p.placeholder} autofocus={p.autofocus}
     value={p.value ?? ""} onInput={(e) => { const v = e.currentTarget.value; p.onInput(v === "" ? undefined : Number(v)); }} /><Show when={p.unit}><span>{p.unit}</span></Show></div>;
 }
-export function Spark(p: { vals: number[]; w?: number; h?: number }) {
-  const w = p.w ?? 120, h = p.h ?? 32; const v = p.vals; if (v.length < 2) return <svg width={w} height={h} />;
-  const lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
-  const pts = v.map((x, i) => `${(i / (v.length - 1)) * w},${h - 3 - ((x - lo) / sp) * (h - 6)}`).join(" ");
-  return <svg class="spark" width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none"><polyline points={pts} /></svg>;
-}
 // Full-screen pushed sheet: chevron left, centred title, one quiet action right.
 export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean }) {
   return <div class="full" role="dialog" aria-label={p.title}>

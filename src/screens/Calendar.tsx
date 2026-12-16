@@ -1,58 +1,33 @@
 import { Row } from "@/components/ui/row";
-import { For, Show, createMemo, createSignal, onMount, onCleanup } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { state } from "../store/store";
-import { mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, currentKg, trend, weighIns } from "../domain/calc";
+import { mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
 import { date, send, E, mealKcal, today, open } from "../ctx";
-import { DateNav, Spark } from "../ui/kit";
-import { maintenance } from "../domain/calc";
-import type { Meal } from "../domain/types";
+import { DateNav } from "../ui/kit";
 import { ZoomPill } from "./Day";
 
-const H0 = 0, H1 = 24;
-const [px, setPx] = createSignal(26);
-const hrs = (t: number) => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
 const goDay = (k: string) => { send({ type: "DATE", date: k }); send({ type: "VIEW", view: "day" }); };
 
+// A week is its seven days as a list, like Home's meal bands: each day's kcal against its target and its macro split.
+// Tap a day to open it. No hours grid: when in the day something was eaten is Home's business, not the week's.
 export function Week() {
   const from = () => weekStart(date());
   const days = createMemo(() => rangeView(state.events, from(), 7));
-  const logged = () => days().filter((d) => d.meals.length && d.date <= today());
-  const avg = () => logged().length ? logged().reduce((s, d) => s + d.total.kcal, 0) / logged().length : 0;
-  const hit = () => logged().filter((d) => d.target && Math.abs(d.total.kcal - d.target.kcal) <= d.target.kcal * 0.08).length;
-  const wd = () => { const ws = trend(weighIns(state.events)).filter((w) => dateKey(w.at) >= from() && dateKey(w.at) <= addDays(from(), 6)); return ws.length > 1 ? ws[ws.length - 1].trend - ws[0].trend : undefined; };
-  const nowY = () => (hrs(Date.now()) - H0) * px();
-  let scroller!: HTMLDivElement;
-  onMount(() => { const fit = () => setPx(Math.max(14, (scroller.clientHeight - 16) / 24)); fit(); window.addEventListener("resize", fit); onCleanup(() => window.removeEventListener("resize", fit)); return; const first = Math.min(24, ...days().flatMap((d) => d.meals.map((m) => Math.floor(hrs(m.at))))); const h = Math.min(7, first, days().some((d) => d.date === today()) ? Math.floor(hrs(Date.now())) - 3 : 24); scroller.scrollTop = Math.max(0, h * px() - 8); });
-  // Entries closer than a block's height cascade down so they never cover each other.
-  const clusters = (ms: Meal[]) => { const out: { y: number; h: number; ms: Meal[] }[] = []; for (const m of [...ms].sort((a, b) => a.at - b.at)) { const y = (hrs(m.at) - H0) * px(); const g = out[out.length - 1]; if (g && y < g.y + g.h + 2) g.ms.push(m); else out.push({ y, h: 26, ms: [m] }); } return out; };
   const fmt = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-  return <div class="screen" style={{ display: "flex", "flex-direction": "column", overflow: "hidden", "padding-bottom": 0 }}>
+  return <div class="screen bd">
     <div class="hdr"><DateNav title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} onPrev={() => send({ type: "SHIFT", n: -7 })} onNext={() => send({ type: "SHIFT", n: 7 })} /><ZoomPill v="week" /></div>
     <RangeHeader days={days()} />
-    <div style={{ display: "grid", "grid-template-columns": "30px repeat(7, minmax(0,1fr))", padding: "14px 10px 0 6px", "border-bottom": "1px solid var(--border)" }}>
-      <span />
-      <For each={days()}>{(d) => { const dd = parseKey(d.date); const isT = d.date === today(); const over = d.target && d.total.kcal > d.target.kcal;
-        return <button onClick={() => goDay(d.date)} style={{ "text-align": "center", padding: "2px 0 8px" }} aria-label={dd.toDateString()}>
-          <div class="lbl" style={{ "font-size": "9.5px" }}>{dd.toLocaleDateString("en-AU", { weekday: "narrow" })}</div>
-          <div style={{ margin: "3px auto 0", width: "28px", height: "28px", "border-radius": "999px", display: "grid", "place-items": "center", "font-size": "14px", background: isT ? "var(--fg)" : "none", color: isT ? "#16171a" : d.date > today() ? "var(--faint)" : "var(--fg)", "font-weight": isT ? 600 : 400 }}>{dd.getDate()}</div>
-          <div class="mono" style={{ "font-size": "10.5px", "margin-top": "2px", color: over ? "var(--warn)" : d.meals.length ? "var(--fg)" : "var(--faint)" }}>{d.meals.length ? `${(d.total.kcal / 1000).toFixed(1)}k` : "·"}</div>
-          <div style={{ margin: "4px auto 0", width: "26px", height: "3px", "border-radius": "2px", background: "rgba(255,255,255,.08)", overflow: "hidden" }}><div style={{ height: "100%", width: `${d.target ? Math.min(100, d.total.kcal / d.target.kcal * 100) : 0}%`, background: over ? "var(--warn)" : "var(--fg)" }} /></div>
+    <div class="wk-list">
+      <For each={days()}>{(d) => { const dd = parseKey(d.date); const isT = d.date === today(); const fut = d.date > today(); const over = d.target && d.total.kcal > d.target.kcal;
+        const tot = d.total.p * 4 + d.total.c * 4 + d.total.f * 9 || 1; const w = d.target ? Math.min(1, d.total.kcal / d.target.kcal) : d.meals.length ? 1 : 0;
+        return <button class="wk-day" data-today={isT ? "" : undefined} data-future={fut ? "" : undefined} onClick={() => goDay(d.date)}>
+          <span class="wk-d"><b>{dd.toLocaleDateString("en-AU", { weekday: "short" })}</b><span class="mono">{dd.getDate()}</span></span>
+          <span class="wk-mid">
+            <span class="wk-meals">{d.meals.length ? d.meals.map(mealTitle).join(" · ") : fut ? "" : "Nothing logged"}</span>
+            <span class="wk-bar"><span style={{ display: "flex", width: `${w * 100}%` }}><i style={{ flex: d.total.p * 4 / tot, background: "var(--p)" }} /><i style={{ flex: d.total.c * 4 / tot, background: "var(--c)" }} /><i style={{ flex: d.total.f * 9 / tot, background: "var(--f)" }} /></span></span>
+          </span>
+          <span class="mono wk-k" data-over={over ? "" : undefined}>{d.meals.length ? E(d.total.kcal).replace(/ .*/, "") : ""}<Show when={d.target && d.meals.length}><small> / {E(d.target!.kcal).replace(/ .*/, "")}</small></Show></span>
         </button>; }}</For>
-    </div>
-    <div ref={scroller} style={{ flex: 1, overflow: "hidden", "margin-bottom": "calc(70px + var(--safe-b))" }}><div style={{ position: "relative", margin: "8px 10px 0 6px", height: `${(H1 - H0) * px()}px` }}>
-      <For each={Array.from({ length: H1 - H0 }, (_, i) => i)}>{(i) => <>
-        <div style={{ position: "absolute", left: "30px", right: 0, top: `${i * px()}px`, "border-top": "1px solid var(--border)" }} />
-        <div class="mono" style={{ position: "absolute", left: 0, top: `${i * px() - 6}px`, "font-size": "9.5px", color: "var(--faint)" }}>{i === 0 ? "" : `${((i + 11) % 12) + 1}${i < 12 ? "a" : "p"}`}</div></>}</For>
-      <div style={{ position: "absolute", left: "30px", right: 0, top: 0, bottom: 0, display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))" }}>
-        <For each={days()}>{(d) => <div style={{ position: "relative", "border-left": "1px solid var(--border)" }} onClick={(e) => { if (e.target === e.currentTarget) goDay(d.date); }}>
-          {/* Meals close in time share one block; tap a block with several to open that day. Cooks live in the kitchen, not here. */}
-          <For each={clusters(d.meals)}>{(c) => <button onClick={() => c.ms.length === 1 ? open({ name: "meal", mealId: c.ms[0].id }) : goDay(d.date)} class="wk-ev" style={{ top: `${c.y + 1}px`, height: `${c.h - 2}px` }}>
-            <div class="n">{c.ms.length === 1 ? mealTitle(c.ms[0]) : `${c.ms.length}×`}</div>
-            <div class="mono k">{Math.round(c.ms.reduce((s, m) => s + mealKcal(m), 0))}</div></button>}</For>
-          <Show when={d.date === today()}><div style={{ position: "absolute", left: 0, right: 0, top: `${nowY()}px`, "border-top": "1.5px solid var(--fg)", "z-index": 3 }}><span style={{ position: "absolute", left: "-4px", top: "-4.5px", width: "8px", height: "8px", "border-radius": "999px", background: "var(--fg)" }} /></div></Show>
-        </div>}</For>
-      </div>
-    </div>
     </div>
   </div>;
 }
@@ -107,30 +82,6 @@ export function Month() {
         <Show when={!sel().meals.length && !sel().weigh && !sel().cooks.length}><div class="empty" style={{ padding: "14px 0" }}>Nothing logged.</div></Show>
       </div>
     </div>
-  </div>;
-}
-
-// Three glanceable cards: what you burn, where your weight is heading, how far along the goal is.
-export function Insights() {
-  const m = createMemo(() => maintenance(state.events, state.settings, today()));
-  const tr = createMemo(() => trend(weighIns(state.events)));
-  const wk = () => { const t = tr(); if (t.length < 2) return undefined; const a = t.find((x) => x.at >= t[t.length - 1].at - 7 * 864e5) ?? t[0]; return t[t.length - 1].trend - a.trend; };
-  const g = () => goals(state.events).filter((x) => x.from <= today()).pop();
-  const prog = () => { const gg = g(); const cur = currentKg(state.events); if (!gg?.targetKg || cur === undefined) return undefined;
-    const st = tr().filter((x) => dateKey(x.at) <= gg.from).pop()?.trend ?? tr()[0]?.trend ?? cur; const span = st - gg.targetKg; return { pct: span ? Math.max(0, Math.min(1, (st - cur) / span)) : 1, left: Math.abs(cur - gg.targetKg), to: gg.targetKg }; };
-  return <div class="ins">
-    <button class="ins-c" onClick={() => open({ name: "goals" })}>
-      <span class="lbl">Expenditure</span><b class="mono">{E(m().kcal).replace(/ .*/, "")}</b>
-      <span class="ins-tag">{m().adaptive ? "From your log" : "Estimate"}</span></button>
-    <button class="ins-c" onClick={() => open({ name: "weigh" })}>
-      <span class="lbl">Weight</span><b class="mono">{m().kg.toFixed(1)}<small> kg</small></b>
-      <Show when={tr().length > 1} fallback={<span class="ins-tag">Weigh in</span>}><Spark vals={tr().slice(-30).map((x) => x.trend)} h={22} /><span class="ins-tag">{wk()! <= 0 ? "↓" : "↑"} {Math.abs(wk()!).toFixed(2)} /wk</span></Show></button>
-    <button class="ins-c" onClick={() => open({ name: "goals" })}>
-      <span class="lbl">Goal</span>
-      <Show when={prog()} fallback={<><b class="mono">{g() ? E(g()!.kcal).replace(/ .*/, "") : "None"}</b><span class="ins-tag">{g() ? "per day" : "Set one"}</span></>}>
-        <b class="mono">{Math.round(prog()!.pct * 100)}<small>%</small></b>
-        <div class="ins-bar"><i style={{ width: `${prog()!.pct * 100}%` }} /></div>
-        <span class="ins-tag">{prog()!.left.toFixed(1)} kg to {prog()!.to}</span></Show></button>
   </div>;
 }
 
