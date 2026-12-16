@@ -10,7 +10,7 @@ import { cookPer100, cookRemaining, ofGrams, uid, currentKg, goalOn, dateKey, pa
 import { addItem } from "./mealDraft";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, date } from "../ctx";
-import { Full, NumInput, Sheet, toast, Spinner, Spark } from "../ui/kit";
+import { Full, NumInput, Sheet, toast, Spinner } from "../ui/kit";
 import { PhotoInput } from "./PhotoButton";
 import { savePhoto, photoUrl } from "../services/photos";
 import type { Cook, Discard, Meal, WeighIn } from "../domain/types";
@@ -94,23 +94,14 @@ export function Weigh() {
   const step = (d: number) => setKg((k) => Math.round(((k ?? 70) + d) * 10) / 10);
   // A change is good when it heads toward the goal weight (down when losing, up when gaining); otherwise plain.
   const good = (d: number) => { const t = goal()?.targetKg, now = tr()[tr().length - 1]?.trend; return t === undefined || now === undefined || Math.abs(d) < 0.05 ? undefined : (t < now ? d < 0 : d > 0) ? "" : undefined; };
-  return <Sheet label="Weigh-in" onClose={close} foot={<Commit onClick={save} disabled={!kg()} label={date() !== dateKey(Date.now()) ? "Save to this day" : "Save weigh-in"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
-    <div class="lbl" style={{ display: "flex", "justify-content": "flex-end", "margin-bottom": "8px" }}><Show when={goal()?.targetKg}><button class="muted" style={{ "font-size": "13px" }} onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg</button></Show></div>
-    <div style={{ display: "flex", "align-items": "center", "justify-content": "center", gap: "14px", margin: "8px 0 4px" }}>
-      <button class="round lg" aria-label="Minus 0.1" onClick={() => step(-0.1)}><Minus size={20} /></button>
-      <input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" style={{ width: "150px", background: "none", border: 0, "text-align": "center", "font-size": "52px", outline: "none" }} />
-      <button class="round lg" aria-label="Plus 0.1" onClick={() => step(0.1)}><Plus size={20} /></button>
+  return <Sheet label={`Weigh-in · ${parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}`} onClose={close} foot={<Commit onClick={save} disabled={!kg()} label={date() !== dateKey(Date.now()) ? "Save to this day" : "Save to today"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
+    <div class="wg-num"><input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} placeholder="0.0" onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span>kg</span></div>
+    <div class="wg-line">
+      <Show when={goal()?.targetKg}><button onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg{goal()!.targetDate ? ` by ${parseKey(goal()!.targetDate!).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}</button></Show>
+      <Show when={tr().length > 1}><span> · trend {tr()[tr().length - 1].trend.toFixed(1)} kg · </span><span class="mono" data-good={good(dl(7))}>{fmtD(dl(7))}/wk</span></Show>
     </div>
-    <div class="muted" style={{ "text-align": "center", "font-size": "13px" }}>kg</div>
-    <Show when={tr().length > 1}>
-      <div class="wg-chart"><Spark vals={tr().slice(-30).map((x) => x.trend)} h={56} /></div>
-      <div class="wg-stats">
-        <div><span class="lbl">Trend</span><b class="mono">{tr()[tr().length - 1].trend.toFixed(1)}</b></div>
-        <div><span class="lbl">7 days</span><b class="mono" data-good={good(dl(7))}>{fmtD(dl(7))}</b></div>
-        <div><span class="lbl">30 days</span><b class="mono" data-good={good(dl(30))}>{fmtD(dl(30))}</b></div>
-      </div>
-    </Show>
-    <div class="lbl" style={{ margin: "18px 0 8px" }}>Progress photos</div>
+    <div class="wg-step"><button aria-label="Minus 0.1" onClick={() => step(-0.1)}><Minus size={20} /></button><button aria-label="Plus 0.1" onClick={() => step(0.1)}><Plus size={20} /></button></div>
+    <div class="lbl" style={{ margin: "26px 0 8px" }}>Progress photo · attached to this day</div>
     <Show when={camOn()}>
       <LiveCam class="wg-cam" front={true} ref={(h) => (cam = h)}>
         <div class="scan-ctl">

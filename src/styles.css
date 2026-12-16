@@ -273,12 +273,6 @@ input[type=number] { -moz-appearance: textfield; } input[type=number]::-webkit-i
 .mo-leg { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,.7); padding: 0 4px 10px; }
 .mo-leg i { width: 16px; height: 3px; border-radius: 2px; background: var(--p); }
 /* Weigh */
-.wg-chart { margin: 14px 0 0; padding: 10px 12px; background: var(--card); border-radius: 16px; }
-.wg-chart .spark polyline { stroke: var(--f); stroke-width: 2; }
-.wg-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-.wg-stats > div { background: var(--card); border-radius: 14px; padding: 10px 12px; display: grid; gap: 4px; }
-.wg-stats b { font-size: 17px; font-weight: 500; }
-.wg-stats b[data-good] { color: var(--live); }
 /* Trends */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 16px 110px; }
 .tile { background: var(--card); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; text-align: left; }
@@ -659,3 +653,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd .dl-empty { text-align: left; width: 100%; }
 .dl-again { display: flex; justify-content: space-between; width: 100%; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); border-radius: 8px; font-size: 13px; color: var(--muted); }
 .dl-again .mono { font-size: 12px; } .dl-again:active { background: rgba(255,255,255,.05); }
+/* Weigh-in (sheets/Small.tsx), as the board: the number, one line of goal · trend · weekly change, then − / +. */
+.wg-num { display: flex; align-items: baseline; justify-content: center; margin-top: 18px; }
+.wg-num input { width: 4.2ch; background: none; border: 0; outline: none; text-align: center; font-size: 64px; font-weight: 500; color: var(--fg); -moz-appearance: textfield; }
+.wg-num input::-webkit-inner-spin-button { display: none; }
+.wg-num span { font-size: 20px; color: var(--muted); margin-left: 2px; }
+.wg-line { text-align: center; font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+.wg-line button { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.wg-line [data-good] { color: var(--live); }
+.wg-step { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+.wg-step button { width: 56px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.08); display: grid; place-items: center; }
+.wg-step button:active { background: rgba(255,255,255,.14); }
