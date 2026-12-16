@@ -135,6 +135,53 @@ function adapt(recent: Measurement, reference: Measurement, points: Point[], for
   };
 }
 
+// Test for a sustained change in slope in the newest uninterrupted run.
+// At a candidate day t, fit balance = a + b*day + c*max(0, day-t).
+// Remove the straight-line fit first, then project its residuals onto the
+// extra term. This locates the break only. The robust fit still determines
+// expenditure. Never join two runs across missing intake.
+function changePoint(points: Point[]) {
+  const latest = points.at(-1);
+  if (!latest) return;
+  const run = points.filter(p => p.group === latest.group);
+  const n = run.length;
+  if (n < 18 || latest.day - run[0].day < WINDOW + RECENT_DAYS) return;
+
+  const meanDay = run.reduce((sum, p) => sum + p.day, 0) / n;
+  const meanBalance = run.reduce((sum, p) => sum + p.balance, 0) / n;
+  let xx = 0, xy = 0;
+  for (const p of run) {
+    xx += (p.day - meanDay) ** 2;
+    xy += (p.day - meanDay) * (p.balance - meanBalance);
+  }
+  const residuals = run.map(p => p.balance - meanBalance - (p.day - meanDay) * xy / xx);
+  // Policy thresholds for noisy logs. Require a fortnight on both sides,
+  // a change of at least 50 kcal/day and a 40% reduction in squared error.
+  let best = 0.4 * residuals.reduce((sum, r) => sum + r * r, 0);
+  let cutoff: number | undefined;
+  for (let i = 7; i < n - 7; i++) {
+    const pivot = run[i].day;
+    if (pivot - run[0].day < RECENT_DAYS || latest.day - pivot < RECENT_DAYS) continue;
+    let sum = 0, square = 0, cross = 0, projection = 0;
+    for (let j = i + 1; j < n; j++) {
+      const z = run[j].day - pivot;
+      sum += z;
+      square += z * z;
+      cross += z * (run[j].day - meanDay);
+      projection += z * residuals[j];
+    }
+    const variance = square - sum * sum / n - cross * cross / xx;
+    if (variance <= 0) continue;
+    const change = projection / variance;
+    const improvement = change * projection;
+    if (improvement > best && Math.abs(change) >= 50) {
+      best = improvement;
+      cutoff = pivot;
+    }
+  }
+  return cutoff;
+}
+
 function decay(m: Measurement, day: number) {
   return m.confidence * 0.5 ** ((day - m.through) / HALF_LIFE_DAYS);
 }
@@ -158,6 +205,7 @@ export function energyHistory(events: Event[], settings: Settings) {
   const points: Point[] = [];
   let prior: Measurement | undefined;
   let reference: Measurement | undefined;
+  let referenceFrom = -Infinity;
   let previousDay: number | undefined;
   let group = 0, cumulative = 0;
   const history = weights.map(w => {
@@ -183,8 +231,11 @@ export function energyHistory(events: Event[], settings: Settings) {
         points.splice(0, points.length - recent.length);
         reference = undefined;
       }
-      if (points[0].day < day - WINDOW && (!reference || day - reference.through >= REFIT_DAYS)) {
-        reference = measure(points, formula);
+      if (Math.max(referenceFrom, points[0].day) < day - WINDOW &&
+          (!reference || day - reference.through >= REFIT_DAYS)) {
+        const candidates = points.filter(p => p.day >= referenceFrom);
+        referenceFrom = changePoint(candidates) ?? referenceFrom;
+        reference = measure(candidates.filter(p => p.day >= referenceFrom), formula);
       }
       const observation = reference && reference.matchedDays > fresh.matchedDays
         ? adapt(fresh, reference, recent, formula) : fresh;

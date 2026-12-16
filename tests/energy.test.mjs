@@ -145,3 +145,17 @@ test("reference fits are causal and old observations stay discounted after a lon
   assert.ok(estimate(resumed, 129).confidence < 0.5);
   assert.equal(estimate(resumed, 129).matchedDays, 3);
 });
+
+test("old stable history cannot pull a new level back after a sustained change", () => {
+  for (const jump of [-450, 120, 450]) {
+    const actual = 2650 + jump;
+    const events = [...range(169, i => weigh(i)), ...range(168, i => meal(i, i < 84 ? 2650 : actual))];
+    const on = energyHistory(events, DEFAULT_SETTINGS);
+    assert.equal(on(day(84)).kcal, 2650);
+    for (let i = 112; i <= 168; i++) assert.equal(on(day(i)).kcal, actual, "day " + i);
+    // Rebuilding from a prefix finds the same change without seeing the future.
+    for (const i of [90, 104, 125, 149]) {
+      assert.deepEqual(on(day(i)), estimate(events.filter(e => e.at <= at(i)), i));
+    }
+  }
+});
