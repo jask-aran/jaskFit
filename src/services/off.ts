@@ -1,32 +1,57 @@
-// Barcode lookup on Open Food Facts: macros per 100 g (or 100 ml), the serving size and the pack size become units.
 import type { Food, Unit } from "../domain/types";
+import { record } from "../domain/parse";
+import { KJ } from "../domain/calc";
 
-const num = (x: unknown) => { const n = typeof x === "string" ? parseFloat(x) : typeof x === "number" ? x : NaN; return Number.isFinite(n) ? n : undefined; };
+const num = (value: unknown) => {
+  const n = typeof value === "string" && value.trim() ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : undefined;
+};
 const r1 = (x: number) => Math.round(x * 10) / 10;
+const label = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
-export async function offLookup(code: string, id: string): Promise<Food | null> {
-  const fields = "product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit,quantity";
-  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`, { headers: { Accept: "application/json" } });
-  if (!res.ok) return null;
-  const j = await res.json(); const p = j?.product; if (j?.status !== 1 || !p) return null;
-  const n = p.nutriments ?? {};
-  const kcal100 = num(n["energy-kcal_100g"]) ?? (num(n["energy_100g"]) !== undefined ? num(n["energy_100g"])! / 4.184 : undefined);
-  const kcalS = num(n["energy-kcal_serving"]) ?? (num(n["energy_serving"]) !== undefined ? num(n["energy_serving"])! / 4.184 : undefined);
-  const name = (p.product_name || "").trim() || `Product ${code}`;
-  const brand = (p.brands || "").split(",")[0]?.trim() || undefined;
-  const sq = num(p.serving_quantity); const pq = num(p.product_quantity);
-  const ml = /^(ml|cl|l)$/i.test((p.product_quantity_unit || p.serving_quantity_unit || "").trim());
-  const base = ml ? "ml" : "g";
-  if (kcal100 !== undefined) {
-    const units: Unit[] = [];
+export function offProduct(value: unknown, code: string, id: string): Food | null {
+  const j = record(value, "product response");
+  if (j.status !== 1 || !j.product) return null;
+  const p = record(j.product, "product");
+  const n = record(p.nutriments ?? {}, "nutrients");
+  const macros = (suffix: "100g" | "serving") => {
+    const kj = num(n["energy_" + suffix]);
+    const kcal = num(n["energy-kcal_" + suffix]) ?? (kj === undefined ? undefined : kj / KJ);
+    if (kcal === undefined) return;
+    const nutrient = (name: string) => num(n[name + "_" + suffix]) ?? 0;
+    return { kcal, p: nutrient("proteins"), c: nutrient("carbohydrates"), f: nutrient("fat") };
+  };
+  const name = label(p.product_name) || "Product " + code;
+  const brand = label(p.brands).split(",")[0].trim() || undefined;
+  const sq = num(p.serving_quantity), pq = num(p.product_quantity);
+  const base = /^(ml|cl|l)$/i.test(label(p.product_quantity_unit) || label(p.serving_quantity_unit)) ? "ml" : "g";
+  const units: Unit[] = [];
+  const per100 = macros("100g");
+  if (per100) {
     if (sq) units.push({ label: `serving (${r1(sq)} ${base})`, amt: sq });
     if (pq && pq !== sq) units.push({ label: sq ? `pack (${r1(pq / sq)} serv)` : `pack (${r1(pq)} ${base})`, amt: pq });
-    return { id, name, brand, barcode: code, base, per: { kcal: kcal100, p: num(n.proteins_100g) ?? 0, c: num(n.carbohydrates_100g) ?? 0, f: num(n.fat_100g) ?? 0 }, units };
+    return { id, name, brand, barcode: code, base, per: per100, units };
   }
-  // Only per-serving numbers: the food's base is the serving.
-  if (kcalS !== undefined) {
-    const units: Unit[] = pq && sq ? [{ label: `pack (${r1(pq / sq)} serv)`, amt: pq / sq }] : [];
-    return { id, name, brand, barcode: code, base: "serving", per: { kcal: kcalS, p: num(n.proteins_serving) ?? 0, c: num(n.carbohydrates_serving) ?? 0, f: num(n.fat_serving) ?? 0 }, units };
+  const per = macros("serving");
+  if (!per) return null;
+  if (pq && sq && pq !== sq) units.push({ label: `pack (${r1(pq / sq)} serv)`, amt: pq / sq });
+  return { id, name, brand, barcode: code, base: "serving", per, units };
+}
+
+export async function offLookup(code: string, id: string, signal?: AbortSignal): Promise<Food | null> {
+  const fields = "product_name,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit";
+  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timeout = setTimeout(cancel, 10000);
+  try {
+    if (signal?.aborted) return null;
+    signal?.addEventListener("abort", cancel, { once: true });
+    const response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
+    if (!response.ok) return null;
+    return offProduct(await response.json(), code, id);
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", cancel);
   }
-  return null;
 }

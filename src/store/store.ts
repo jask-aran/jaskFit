@@ -107,7 +107,25 @@ export async function putEvents(events: Event[]) { await write({ events: events.
 export const putEvent = (event: Event) => putEvents([event]);
 export async function deleteEvents(events: Event[]) { await write({ deleteEvents: events.map(e => identifier(e.id)) }); }
 export const deleteEvent = (event: Event) => deleteEvents([event]);
-export async function putFood(food: Food) { await write({ foods: [readFood(food)] }); }
+export async function putFood(food: Food) {
+  const next = readFood(food);
+  await transact(current => {
+    const old = current.foods.find(f => f.id === next.id);
+    if (next.barcode && old?.barcode !== next.barcode && current.foods.some(f => f.barcode === next.barcode)) {
+      throw new Error("This barcode already belongs to a saved food");
+    }
+    return { changes: { foods: [next] }, result: undefined };
+  });
+}
+// Recheck at the head of the write queue, in case sync or another scan
+// saved a correction between a lookup and the decision to add it.
+export async function saveScannedFood(food: Food) {
+  const next = readFood(food);
+  return transact(current => {
+    const saved = current.foods.find(f => f.id === next.id || (!!next.barcode && f.barcode === next.barcode));
+    return saved ? { changes: {}, result: saved } : { changes: { foods: [next] }, result: next };
+  });
+}
 export async function deleteFood(id: string) { await write({ deleteFoods: [identifier(id)] }); }
 export async function putRecipe(recipe: Recipe) { await write({ recipes: [readRecipe(recipe)] }); }
 export async function deleteRecipe(id: string) { await write({ deleteRecipes: [identifier(id)] }); }

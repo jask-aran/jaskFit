@@ -1,9 +1,9 @@
 import { haptic } from "@/components/ui/haptics";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { ChevronLeft, Search, Camera, Check } from "lucide-solid";
-import { state, putFood } from "../store/store";
+import { state, putFood, saveScannedFood } from "../store/store";
 import { fridge, cookPer100, uid, KJ, byRecent, withMeal } from "../domain/calc";
 import { meal } from "./mealDraft";
 import { draft as cookDraft } from "./draft";
@@ -11,7 +11,7 @@ import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
 import { excludedRecipes } from "../domain/recipes";
 import { GENERIC } from "../domain/generic";
 import type { Entry } from "../domain/types";
-import { back, open, E, unit, toU } from "../ctx";
+import { back, currentSheet, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
@@ -20,19 +20,17 @@ import { NumInput, Seg, Spinner } from "../ui/kit";
 import { addTo } from "./pick";
 import { fromFood, fromCook, macrosOf } from "../domain/entry";
 import { toast } from "../ui/kit";
-import type { Base, Food } from "../domain/types";
+import { createIngredientFlow } from "../machines/ingredient";
+import type { Food } from "../domain/types";
 
 // Add food: the one screen for putting a food item into a meal (target "meal") or an ingredient into a recipe or cook
 // ("cook"). The camera is live the whole time: a barcode in view finds the product (your ingredients, then Open Food
 // Facts); the shutter reads a nutrition label into a new ingredient, which you name. Below it, search what you have.
-type Draft = { name: string; barcode?: string; base: Base; kcal?: number; p?: number; c?: number; f?: number; serving?: number };
 
 export default function AddFood(p: { target: "meal" | "cook" }) {
   const forMeal = p.target === "meal";
   const [q, setQ] = createSignal("");
-  const [busy, setBusy] = createSignal<string>();
-  const [note, setNote] = createSignal<string>();
-  const [draft, setDraft] = createSignal<Draft | null>(null);
+  const active = currentSheet();
   let cam: CamHandle | undefined, fileIn!: HTMLInputElement;
 
   const ql = () => q().trim().toLowerCase();
@@ -43,60 +41,48 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const recipes = createMemo(() => state.recipes.filter(r => !excluded().has(r.id) && has(r.name)).slice(0, 8));
   // Common foods (domain/generic.ts) once you type: the ones you haven't already saved.
   const generic = createMemo(() => ql() ? GENERIC.filter((g) => has(g.name) && !state.foods.some((f) => f.id === g.id)).slice(0, 12) : []);
-  const addGeneric = async (g: Food) => { const f = { ...g }; await putFood(f); put(fromFood(f)); };
+  const addGeneric = async (g: Food) => { await putFood(g); if (active()) put(fromFood(g)); };
   // Quick add: a name and the energy (macros if you know them), for a meal you can't weigh.
-  type Quick = { name: string; kcal?: number; p?: number; c?: number; f?: number };
-  const [quickD, setQuickD] = createSignal<Quick | null>(null);
-  const setQ2 = (patch: Partial<Quick>) => setQuickD((d) => ({ ...d!, ...patch }));
-  const addQuick = () => { const d = quickD()!; put(quickAdd(d.name.trim(), { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 })); setQuickD(null); setQ(""); };
   const leftovers = createMemo(() => forMeal ? fridge(withMeal(state.events, meal)).filter((x) => has(x.cook.name)) : []);
 
   // Everything added on this trip: a count per source on its row, and a total in the foot.
   const [added, setAdded] = createSignal<Entry[]>([]);
-  const n = (id: string) => added().filter((e) => (e.src as { id?: string }).id === id).length;
+  const n = (id: string) => added().filter((e) => e.src.kind !== "quick" && e.src.id === id).length;
   const put = (e: Entry) => { haptic("press"); addTo([e], p.target); setAdded((l) => [...l, e]); toast(`Added ${e.name}`); };
   const add = (f: Food) => { put(fromFood(f)); };
   // A fridge portion goes in at what you last had of that cook, else a quarter of the pot, never more than is left.
-  const usual = (cookId: string, potG: number, left: number) => { let last: number | undefined; for (const e of state.events) if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cookId) last = it.amt; return Math.min(left, Math.round(last ?? potG / 4)); };
+  const usual = (cookId: string, potG: number, left: number) => { let last: number | undefined; for (const e of state.events) if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cookId) last = it.amt; return Math.min(left, Math.max(1, Math.round(last ?? potG / 4))); };
   const total = () => added().reduce((t, e) => t + macrosOf(e).kcal, 0);
-  const onCode = async (code: string) => {
-    if (busy() || draft()) return;
-    const mine = state.foods.find((f) => f.barcode === code);
-    if (mine) return add(mine);
-    setBusy(`Looking up ${code}…`); setNote();
-    try { const f = await offLookup(code, uid()); if (f) { await putFood(f); return add(f); } } catch {}
-    setBusy(); setDraft({ name: "", barcode: code, base: "g" }); setNote("Not found. Take a photo of its nutrition label, or type the numbers.");
-  };
-  const onLabel = async (photo: Blob) => {
-    const d = draft() ?? { name: q().trim(), base: "g" as Base };
-    if (!(await aiAvailable())) { setDraft(d); setNote("Reading labels needs the hosted app. Type the numbers from the label."); return; }
-    setBusy("Reading the label…"); setNote();
-    try {
-      const r = await readPhoto(await shrink(photo), []);
-      if (r.kind === "label" || r.kind === "product") {
-        const g = r.food, s = g.servings?.find((x) => x.g > 0);
-        setDraft({ ...d, name: d.name || "", base: "g", kcal: Math.round(toU(g.per100.kcal)), p: g.per100.p, c: g.per100.c, f: g.per100.f, serving: s?.g });
-        setNote(d.name ? undefined : "Read from the label. Give it a name.");
-      } else { setDraft(d); setNote("Couldn't read a label in that photo. Type the numbers, or try again."); }
-    } catch (e: any) { setDraft(d); setNote(e?.message ?? "Couldn't read the label."); }
-    setBusy();
-  };
-  const shoot = async () => { const b = await cam?.shot(); if (b) onLabel(b); else fileIn.click(); };
-
   const k = () => unit() === "kJ" ? KJ : 1;
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d!, ...patch }));
-  const ok = () => !!draft()?.name.trim() && draft()?.kcal !== undefined;
-  const save = async () => {
-    const d = draft()!;
-    const food: Food = { id: uid(), name: d.name.trim(), barcode: d.barcode, base: d.base,
-      per: { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 },
-      units: d.base !== "serving" && d.serving ? [{ label: `serving (${d.serving} ${d.base})`, amt: d.serving }] : [] };
-    await putFood(food); add(food); setDraft(null); setNote();
+  const flow = createIngredientFlow({
+    active, add, save: saveScannedFood, unitScale: k,
+    byCode: code => state.foods.find(f => f.barcode === code),
+    lookup: (code, signal) => offLookup(code, uid(), signal),
+    read: async photo => {
+      if (!(await aiAvailable())) throw new Error("Reading labels needs the hosted app. Type the numbers from the label.");
+      return readPhoto(await shrink(photo), []);
+    },
+  });
+  onCleanup(flow.cancel);
+  const { busy, note, draft, quick: quickD, edit: set, editQuick: setQ2, scan: onCode, canSave: ok, save } = flow;
+  const addQuick = () => {
+    const d = quickD();
+    if (!d || !flow.canAddQuick()) return;
+    put(quickAdd(d.name.trim(), { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 }));
+    flow.search();
+    setQ("");
+  };
+  const onLabel = (photo: Blob) => flow.label(photo, q().trim());
+  const shoot = async () => {
+    if (busy()) return;
+    const b = await cam?.shot();
+    if (!active()) return;
+    if (b) await onLabel(b); else fileIn.click();
   };
 
   return <div class="full addfood" role="dialog" aria-label={forMeal ? "Add food" : "Add ingredient"}>
     <div class="bhdr">
-      <button class="icon-btn" aria-label="Back" onClick={() => quickD() ? setQuickD(null) : draft() ? (setDraft(null), setNote()) : back()}><ChevronLeft size={22} /></button>
+      <button class="icon-btn" aria-label="Back" onClick={() => { if (!flow.back()) back(); }}><ChevronLeft size={22} /></button>
       <b>{quickD() ? "Quick add" : draft() ? "New ingredient" : forMeal ? "Add food" : "Add ingredient"}</b><div />
     </div>
     <Show when={!quickD()}><div class="af-cam-wrap">
@@ -121,7 +107,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       </Show>
       <Show when={!quickD()}><Show when={draft()} fallback={<>
         <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and dishes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
-        <div class="list"><Row element="button" onClick={() => setQuickD({ name: q().trim() })} label={ql() ? `Quick add “${q().trim()}”` : "Quick add"} /></div>
+        <div class="list"><Row element="button" onClick={() => flow.openQuick(q().trim())} label={ql() ? `Quick add “${q().trim()}”` : "Quick add"} /></div>
         <Show when={leftovers().length || recipes().length}><div class="lbl">{forMeal ? "Dishes" : "Recipes"}</div></Show>
         <Show when={leftovers().length}>
           <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => put(fromCook(x.cook, usual(x.cook.id, x.cook.cookedG, x.left)))} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={n(x.cook.id) ? "added" : `${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
@@ -151,7 +137,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       </Show></Show>
     </div>
     <Show when={!draft() && !quickD() && added().length}><div class="foot"><Button variant="primary" size="lg" class="block" onClick={back}>Done · {added().length} added · {E(total())}</Button></div></Show>
-    <Show when={quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!quickD()!.kcal} onClick={addQuick}>Add {quickD()!.kcal ? `${Math.round(quickD()!.kcal!)} ${unit()}` : ""}</Button></div></Show>
+    <Show when={quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!flow.canAddQuick()} onClick={addQuick}>Add {quickD()!.kcal ? `${Math.round(quickD()!.kcal!)} ${unit()}` : ""}</Button></div></Show>
     <Show when={draft() && !quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!ok()} onClick={save}><Check size={18} /> Save and add</Button></div></Show>
   </div>;
 }

@@ -1,28 +1,103 @@
-// Quick scan: one camera flow does everything. A code read live from the camera, or a photo → barcode? → your foods → web → else read the photo itself.
 import { setup, assign, fromPromise } from "xstate";
 import type { Food } from "../domain/types";
 import type { ScanRead } from "../services/ai";
+import { messageOf } from "../services/host";
 
-type Ctx = { photo?: Blob; code?: string; food?: Food; guess?: Food; read?: ScanRead; error?: string };
-export const scanMachine = setup({
-  types: { context: {} as Ctx, events: {} as { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "RETRY" } | { type: "LABEL" } },
-  actors: {
-    decode: fromPromise<string | null, Blob>(async () => null),
-    local: fromPromise<Food | null, string>(async () => null),
-    web: fromPromise<Food | null, string>(async () => null),
-    read: fromPromise<ScanRead, Blob>(async () => ({ kind: "unknown", note: "" })),
-  },
-}).createMachine({
-  id: "scan", initial: "waiting", context: {},
-  states: {
-    waiting: { on: { CODE: { target: "local", actions: assign({ code: ({ event }) => event.code, photo: undefined, food: undefined, guess: undefined, read: undefined, error: undefined }) }, PHOTO: { target: "decoding", actions: assign({ photo: ({ event }) => event.photo, code: undefined, food: undefined, guess: undefined, read: undefined, error: undefined }) } } },
-    decoding: { invoke: { src: "decode", input: ({ context }) => context.photo!, onDone: [{ guard: ({ event }) => !!event.output, target: "local", actions: assign({ code: ({ event }) => event.output! }) }, { target: "reading" }], onError: "reading" } },
-    local: { invoke: { src: "local", input: ({ context }) => context.code!, onDone: [{ guard: ({ event }) => !!event.output, target: "found", actions: assign({ food: ({ event }) => event.output! }) }, { target: "web" }], onError: "web" } },
-    web: { invoke: { src: "web", input: ({ context }) => context.code!, onDone: [{ guard: ({ event }) => !!event.output, target: "guessed", actions: assign({ guess: ({ event }) => event.output! }) }, { target: "notFound" }], onError: "notFound" } },
-    reading: { invoke: { src: "read", input: ({ context }) => context.photo!, onDone: { target: "read", actions: assign({ read: ({ event }) => event.output }) }, onError: { target: "failed", actions: assign({ error: ({ event }) => String((event.error as Error)?.message ?? event.error) }) } } },
-    found: {}, guessed: {}, read: { on: { CODE: { target: "local", actions: assign({ code: ({ event }) => event.code, photo: undefined, food: undefined, guess: undefined, read: undefined, error: undefined }) }, PHOTO: { target: "decoding", actions: assign({ photo: ({ event }) => event.photo }) } } },
-    // A barcode nobody knows: the next photo is the label, read and then saved against this barcode.
-    notFound: { on: { PHOTO: { target: "reading", actions: assign({ photo: ({ event }) => event.photo }) } } },
-    failed: { on: { CODE: { target: "local", actions: assign({ code: ({ event }) => event.code, photo: undefined, food: undefined, guess: undefined, read: undefined, error: undefined }) }, RETRY: "waiting", PHOTO: { target: "decoding", actions: assign({ photo: ({ event }) => event.photo }) } } },
-  },
-});
+type Read = Extract<ScanRead, { kind: "meal" | "unknown" }>;
+type Context = {
+  photo?: Blob;
+  code?: string;
+  food?: Food;
+  read?: Read;
+  error?: string;
+};
+type ScanEvent = { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "RETRY" };
+type Services = {
+  decode: (photo: Blob) => Promise<string | null>;
+  local: (code: string) => Food | undefined;
+  web: (code: string, signal: AbortSignal) => Promise<Food | null>;
+  read: (photo: Blob, code?: string) => Promise<Food | Read>;
+  pick: (food: Food) => Promise<void>;
+};
+
+// A new input replaces the entire attempt. Only an explicit follow-up
+// nutrition panel in notFound inherits the barcode from the last attempt.
+const empty: Context = { photo: undefined, code: undefined, food: undefined, read: undefined, error: undefined };
+function required<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("Incomplete scan");
+  return v;
+}
+export function scanMachine(services: Services) {
+  return setup({
+    types: { context: {} as Context, events: {} as ScanEvent },
+    actors: {
+      decode: fromPromise<string | null, Blob>(({ input }) => services.decode(input)),
+      lookup: fromPromise<Food | null, string>(async ({ input, signal }) => {
+        const local = services.local(input);
+        if (local) return local;
+        const result = await services.web(input, signal).catch(() => null);
+        return services.local(input) ?? result;
+      }),
+      read: fromPromise<Food | Read, Context>(({ input }) => services.read(required(input.photo), input.code)),
+      pick: fromPromise<void, Food>(({ input }) => services.pick(input)),
+    },
+  }).createMachine({
+    id: "scan", initial: "waiting", context: {},
+    on: {
+      RETRY: { target: ".waiting", actions: assign(empty) },
+      CODE: { target: ".lookup", guard: ({ event }) => !!event.code.trim(),
+        actions: assign(({ event }) => ({ ...empty, code: event.code.trim() })) },
+      PHOTO: { target: ".decoding", actions: assign(({ event }) => ({ ...empty, photo: event.photo })) },
+    },
+    states: {
+      waiting: {},
+      decoding: {
+        invoke: {
+          src: "decode", input: ({ context }) => required(context.photo),
+          onDone: [
+            { guard: ({ event }) => !!event.output, target: "lookup",
+              actions: assign({ code: ({ event }) => event.output ?? undefined }) },
+            { target: "reading" },
+          ],
+          onError: "reading",
+        },
+      },
+      lookup: {
+        invoke: {
+          src: "lookup", input: ({ context }) => required(context.code),
+          onDone: [
+            { guard: ({ event }) => !!event.output, target: "adding",
+              actions: assign({ food: ({ event }) => event.output ?? undefined }) },
+            { target: "notFound" },
+          ],
+          onError: { target: "failed", actions: assign({ error: ({ event }) => messageOf(event.error) }) },
+        },
+      },
+      notFound: {
+        on: { PHOTO: { target: "reading", actions: assign({ photo: ({ event }) => event.photo }) } },
+      },
+      reading: {
+        invoke: {
+          src: "read", input: ({ context }) => context,
+          onDone: {
+            target: "read",
+            actions: assign(({ event: { output } }) => "kind" in output ? { read: output } : { food: output }),
+          },
+          onError: { target: "failed", actions: assign({ error: ({ event }) => messageOf(event.error) }) },
+        },
+      },
+      read: { always: { guard: ({ context }) => !!context.food, target: "adding" } },
+      adding: {
+        // The write may already be durable. Never start a second add here.
+        on: { PHOTO: {}, CODE: {}, RETRY: {} },
+        invoke: {
+          src: "pick", input: ({ context }) => required(context.food),
+          onDone: "done",
+          onError: { target: "failed", actions: assign(({ event }) => ({ ...empty, error: messageOf(event.error) })) },
+        },
+      },
+      failed: {},
+      done: { type: "final" },
+    },
+  });
+}

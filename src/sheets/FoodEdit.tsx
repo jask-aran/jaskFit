@@ -4,7 +4,7 @@ import { For, Show, createSignal, Index } from "solid-js";
 import { Trash2, Plus } from "lucide-solid";
 import { state, putFood, deleteFood } from "../store/store";
 import { uid, KJ } from "../domain/calc";
-import { back, replace, open, unit } from "../ctx";
+import { back, currentSheet, unit } from "../ctx";
 import type { Target } from "../machines/app";
 import { pickFood } from "./pick";
 import { Full, NumInput, toast, Seg } from "../ui/kit";
@@ -13,6 +13,7 @@ import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
 export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string }) {
+  const active = currentSheet();
   const orig = p.foodId ? state.foods.find((f) => f.id === p.foodId) : undefined;
   const [name, setName] = createSignal(orig?.name ?? p.name0 ?? ""); const [brand, setBrand] = createSignal(orig?.brand ?? "");
   const [barcode, setBarcode] = createSignal(orig?.barcode ?? p.barcode ?? "");
@@ -21,9 +22,17 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
   const [kcal, setKcal] = createSignal<number | undefined>(orig ? Math.round(orig.per.kcal * k) : undefined);
   const [pr, setP] = createSignal<number | undefined>(orig?.per.p); const [c, setC] = createSignal<number | undefined>(orig?.per.c); const [f, setF] = createSignal<number | undefined>(orig?.per.f);
   const [servs, setServs] = createSignal<Unit[]>(orig?.units ?? []);
-  const ok = () => name().trim() && kcal() !== undefined;
-  const save = async () => { const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { kcal: (kcal() ?? 0) / k, p: pr() ?? 0, c: c() ?? 0, f: f() ?? 0 }, units: servs().filter((s) => s.label && s.amt > 0) }; await putFood(food); if (p.then) pickFood(food, p.then); else { back(); toast("Saved to your foods"); } };
-  const del = async () => { if (!orig) return; await deleteFood(orig.id); back(); toast(`Deleted ${orig.name}`, () => putFood(orig)); };
+  const ok = () => !!name().trim() && kcal() !== undefined &&
+    [kcal(), pr(), c(), f()].every(v => v === undefined || (Number.isFinite(v) && v >= 0));
+  const save = async () => {
+    if (!ok() || !active()) return;
+    const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { kcal: (kcal() ?? 0) / k, p: pr() ?? 0, c: c() ?? 0, f: f() ?? 0 }, units: servs().filter((s) => s.label && s.amt > 0) };
+    await putFood(food);
+    if (!active()) return;
+    if (p.then) await pickFood(food, p.then);
+    else { back(); toast("Saved to your foods"); }
+  };
+  const del = async () => { if (!orig) return; await deleteFood(orig.id); if (!active()) return; back(); toast(`Deleted ${orig.name}`, () => putFood(orig)); };
   return <Full title={orig ? "Food" : "New food"} onBack={back} action={orig ? <button class="icon-btn" aria-label="Delete food" onClick={del}><Trash2 size={18} /></button> : undefined}
     foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(kcal() ?? 0)} ${unit()} per ${perLabel(base())}` : undefined} />}>
     {/* The nutrition panel, as the board's Label screen: the name, what the figures are per, then one row per figure. */}

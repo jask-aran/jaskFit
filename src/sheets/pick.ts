@@ -1,4 +1,4 @@
-import { putFood, state } from "../store/store";
+import { saveScannedFood } from "../store/store";
 import { logTime, backToEditor, replace, currentSheet } from "../ctx";
 import { addItem } from "./mealDraft";
 import { setDraft } from "./draft";
@@ -22,12 +22,12 @@ export function addTo(es: Entry[], target: "meal" | "cook") {
 // Adding to your foods (the library): save it and open it, so you can check the numbers.
 export async function pickFood(food: Food, target: Target) {
   const active = currentSheet();
-  if (!state.foods.some(f => f.id === food.id)) await putFood(food);
+  const saved = await saveScannedFood(food);
   if (!active()) return;
   if (target === "library") {
-    replace({ name: "food", foodId: food.id });
-    toast(`Saved ${food.name} to your foods`);
+    replace({ name: "food", foodId: saved.id });
+    toast(`Saved ${saved.name} to your foods`);
     return;
   }
-  pickEntries([fromFood(food)], target);
+  pickEntries([fromFood(saved)], target);
 }

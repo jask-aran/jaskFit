@@ -1,31 +1,90 @@
-// Barcode from a still photo. Native BarcodeDetector where it exists (Android Chrome), ZXing otherwise (iOS Safari).
-import { BrowserMultiFormatReader, DecodeHintType, BarcodeFormat } from "@zxing/library";
+// One native/ZXing fallback for a still photo and live video frames.
+import { MultiFormatReader, HTMLCanvasElementLuminanceSource, BinaryBitmap, HybridBinarizer, DecodeHintType, BarcodeFormat } from "@zxing/library";
+
+type Frame = HTMLVideoElement | ImageBitmap;
+type Detector = { detect(source: Frame): Promise<{ rawValue: string }[]> };
+declare global {
+  interface Window { BarcodeDetector?: new (options: { formats: string[] }) => Detector }
+}
+function nativeDetector() {
+  try {
+    if (window.BarcodeDetector) return new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
+  } catch { /* Some WebViews expose the API without these formats. */ }
+}
+function render(canvas: HTMLCanvasElement, source: Frame, max: number) {
+  const width = "videoWidth" in source ? source.videoWidth : source.width;
+  const height = "videoHeight" in source ? source.videoHeight : source.height;
+  if (!width || !height) throw new Error("Empty camera frame");
+  const k = Math.min(1, max / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * k));
+  canvas.height = Math.max(1, Math.round(height * k));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not process the photo");
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+}
+
+export function barcodeReader() {
+  let detector = nativeDetector();
+  const canvas = document.createElement("canvas");
+  let reader: MultiFormatReader | undefined;
+  async function detect(source: Frame, still = false): Promise<string | null> {
+    if (detector) {
+      try {
+        const code = (await detector.detect(source))[0]?.rawValue;
+        if (code || !still) return code || null;
+      } catch { detector = undefined; }
+    }
+    if (!reader) {
+      const hints = new Map<DecodeHintType, unknown>();
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128]);
+      if (still) hints.set(DecodeHintType.TRY_HARDER, true);
+      reader = new MultiFormatReader();
+      reader.setHints(hints);
+    }
+    for (const max of still ? [1600, 900] : [960]) {
+      render(canvas, source, max);
+      try {
+        const image = new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(canvas)));
+        const code = reader.decodeWithState(image).getText();
+        if (code) return code;
+      } catch { /* No barcode in this frame. */ }
+    }
+    return null;
+  }
+  return { detect, delay: () => detector ? 120 : 300 };
+}
+
+// Fire once while a code stays in view. A different product is immediate.
+// A few missed frames do not count as taking the product away.
+export function barcodeLatch() {
+  let held: string | undefined;
+  let absentSince: number | undefined;
+  return (code: string | null, now: number) => {
+    if (!code) {
+      absentSince ??= now;
+      if (now - absentSince >= 1000) held = undefined;
+      return false;
+    }
+    const changed = held !== code || (absentSince !== undefined && now - absentSince >= 1000);
+    held = code;
+    absentSince = undefined;
+    return changed;
+  };
+}
 
 export async function decodeBarcode(file: Blob): Promise<string | null> {
   const bmp = await createImageBitmap(file);
-  try {
-    const BD = (window as any).BarcodeDetector;
-    if (BD) {
-      try { const det = new BD({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] }); const r = await det.detect(bmp); if (r[0]?.rawValue) return r[0].rawValue; } catch {}
-    }
-    const hints = new Map(); hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.CODE_128]); hints.set(DecodeHintType.TRY_HARDER, true);
-    const reader = new BrowserMultiFormatReader(hints);
-    // Try full size then a downscale; ZXing is sensitive to resolution.
-    for (const max of [1600, 900]) {
-      const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-      c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-      const img = new Image(); img.src = c.toDataURL("image/jpeg", 0.9); await img.decode();
-      try { const r = await reader.decodeFromImageElement(img); if (r?.getText()) return r.getText(); } catch {}
-    }
-    return null;
-  } finally { bmp.close?.(); }
+  try { return await barcodeReader().detect(bmp, true); }
+  finally { bmp.close(); }
 }
 
-// Downscale before sending to vision: faster upload, enough detail for a label.
 export async function shrink(file: Blob, max = 1400): Promise<Blob> {
-  const bmp = await createImageBitmap(file); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  return await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.85));
+  const bmp = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    render(canvas, bmp, max);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error("Could not encode the photo")), "image/jpeg", 0.85);
+    });
+  } finally { bmp.close(); }
 }
