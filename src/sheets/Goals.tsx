@@ -39,6 +39,8 @@ export default function Goals() {
   const [targetKg, setTargetKg] = createSignal<number | undefined>(cur()?.targetKg ?? Math.round((base.kg - 5) * 10) / 10);
   const [rate, setRate] = createSignal(0.75); // % of body weight per week
   const targetDate = () => dateKey(parseKey(today()).getTime() + Math.max(1, Math.round(Math.abs((targetKg() ?? m().kg) - m().kg) / (m().kg * rate() / 100) * 7)) * 864e5);
+  const setByDate = (k: string) => { const wk = daysBetween(today(), k) / 7; if (!k || wk < 1) return; setRate(Math.max(0.05, Math.abs(tk() - m().kg) / m().kg * 100 / wk)); };
+  const warn = () => kcal() < minKcal() ? `Under the ${E(minKcal())} minimum` : pace() < -m().kg * 0.01 ? "Faster than 1% a week" : undefined;
   const SAFE = [0.5, 1] as const, RMAX = 1.5; // losing 0.5–1% of body weight a week is the usual safe range
   const safe = () => tk() > m().kg || (rate() >= SAFE[0] && rate() <= SAFE[1]);
   const [intake, setIntake] = createSignal<number | undefined>(cur()?.mode === "byIntake" ? cur()?.kcal : undefined);
@@ -60,6 +62,39 @@ export default function Goals() {
   const prev = () => cur();
   // The projection: your weight now to where this budget takes you by the end (or 12 weeks for an intake goal).
   const proj = () => { const wk = mode() === "byDate" && !holding() ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12; const end = m().kg + pace() * wk; const lo = Math.min(m().kg, end) - 0.5, hi = Math.max(m().kg, end) + 0.5; const y = (v: number) => 8 + (hi - v) / (hi - lo) * 54; return { y0: y(m().kg), y1: y(end) }; };
+  // The projection with axes. The time axis is held at least as long as the goal takes at 0.5%/wk, so slowing the
+  // pace visibly pushes the end date right; after the goal the line carries on flat at the target.
+  const Chart = () => {
+    const W = 322, H = 128, L = 34, R = 8, T = 10, B = 20;
+    const c = createMemo(() => {
+      const kg0 = m().kg, byDate = mode() === "byDate" && !holding();
+      const wkGoal = byDate ? Math.max(1, daysBetween(today(), targetDate()) / 7) : 12;
+      const wkSafe = byDate ? Math.abs(tk() - kg0) / (kg0 * 0.005) : 12;
+      const span = Math.ceil(Math.max(wkGoal, wkSafe, 4) * 1.08) * 7; // days on the axis
+      const end = byDate ? tk() : kg0 + pace() * 12;
+      const lo = Math.min(kg0, end) - 0.6, hi = Math.max(kg0, end) + 0.6;
+      const t0 = parseKey(today()).getTime();
+      const x = (d: number) => L + d / span * (W - L - R), y = (v: number) => T + (hi - v) / (hi - lo) * (H - T - B);
+      const dGoal = wkGoal * 7;
+      const months: { x: number; l: string }[] = []; const d = new Date(t0); d.setDate(1);
+      for (let i = 0; i < 40; i++) { d.setMonth(d.getMonth() + 1); const dd = (d.getTime() - t0) / 864e5; if (dd > span) break; months.push({ x: x(dd), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
+      const step = months.length > 6 ? Math.ceil(months.length / 6) : 1;
+      return { x, y, kg0, end, dGoal, span, byDate, months: months.filter((_, i) => i % step === 0), ticks: [hi - 0.6, (hi + lo) / 2, lo + 0.6], L, W, H, T, B };
+    });
+    return <svg class="gl2-proj" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight over time">
+      <For each={c().ticks}>{(v) => <><line x1={c().L} x2={c().W - 8} y1={c().y(v)} y2={c().y(v)} class="gl2-grid" /><text x={c().L - 6} y={c().y(v) + 3.5} class="gl2-ax" text-anchor="end">{v.toFixed(1)}</text></>}</For>
+      <For each={c().months}>{(mo) => <><line x1={mo.x} x2={mo.x} y1={c().H - c().B} y2={c().H - c().B + 4} class="gl2-grid" /><text x={mo.x} y={c().H - 5} class="gl2-ax" text-anchor="middle">{mo.l}</text></>}</For>
+      <line x1={c().L} x2={c().W - 8} y1={c().H - c().B} y2={c().H - c().B} class="gl2-axis" />
+      <polyline class="gl2-line" points={`${c().x(0)},${c().y(c().kg0)} ${c().x(Math.min(c().dGoal, c().span))},${c().y(c().end)}`} />
+      <Show when={c().byDate}>
+        <line class="gl2-after" x1={c().x(c().dGoal)} x2={c().x(c().span)} y1={c().y(c().end)} y2={c().y(c().end)} />
+        <line class="gl2-grid" x1={c().x(c().dGoal)} x2={c().x(c().dGoal)} y1={c().y(c().end)} y2={c().H - c().B} stroke-dasharray="2 3" />
+        <circle cx={c().x(c().dGoal)} cy={c().y(c().end)} r="3.5" class="gl2-pt" />
+        <text x={Math.min(c().x(c().dGoal), c().W - 40)} y={c().y(c().end) - 8} class="gl2-lab" text-anchor="middle">{parseKey(targetDate()).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</text>
+      </Show>
+      <circle cx={c().x(0)} cy={c().y(c().kg0)} r="3" class="gl2-pt" />
+    </svg>;
+  };
   return <Full title="New goal period" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
     foot={<Button variant="primary" size="lg" class="block" onClick={start}>Start this goal</Button>}>
@@ -72,36 +107,34 @@ export default function Goals() {
       </Show>
     </div>
     <Show when={mode() === "byDate" && !holding()}>
-      <div class="gl2-h"><span class="lbl">Pace</span><span class="mono" classList={{ "gl2-safe": safe() }}>{(m().kg * rate() / 100).toFixed(2)} kg/wk · {rate().toFixed(2)}%</span></div>
-      <div class="gl2-pace" style={{ "--v": `${rate() / RMAX * 100}%`, "--a": `${SAFE[0] / RMAX * 100}%`, "--b": `${SAFE[1] / RMAX * 100}%` }} data-safe={safe() ? "" : undefined}>
+      <div class="gl2-h"><span class="lbl">Pace</span><span class="mono" classList={{ "gl2-safe": safe() && !warn(), "gl2-bad": !!warn() }}>{(m().kg * rate() / 100).toFixed(2)} kg/wk · {rate().toFixed(2)}%</span></div>
+      <div class="gl2-pace" style={{ "--v": `${rate() / RMAX * 100}%`, "--a": `${SAFE[0] / RMAX * 100}%`, "--b": `${SAFE[1] / RMAX * 100}%` }} data-safe={safe() && !warn() ? "" : undefined} data-warn={warn() ? "" : undefined}>
         <i class="gl2-band" /><i class="gl2-fill" />
         <input type="range" min="0.1" max={RMAX} step="0.05" value={rate()} onInput={(e) => setRate(+e.currentTarget.value)} aria-label="Pace, % of body weight per week" />
       </div>
-      <div class="gl2-zones"><span>Gentle</span><span>0.5–1% safe range</span><span>Fast</span></div>
+      <div class="gl2-zones"><span>Gentle</span><span data-warn={warn() ? "" : undefined}>{warn() ?? "0.5–1% safe range"}</span><span>Fast</span></div>
+      {/* The date and the pace are one setting seen two ways: pick a date and the pace follows, and the other way round. */}
+      <label class="gl2-date"><span>Reach {tk().toFixed(1)} kg by</span>
+        <input type="date" min={dateKey(parseKey(today()).getTime() + 7 * 864e5)} value={targetDate()} aria-label="Target date" onChange={(e) => setByDate(e.currentTarget.value)} /></label>
     </Show>
     <div class="gl2-out">
-      <div class="gl2-need"><span class="lbl">You need / day</span><span class="mono">{E(kcal())}</span></div>
+      <div class="gl2-need"><span class="lbl">Daily target<Show when={mode() === "byIntake" && warn()}><span class="gl2-wt"> · {warn()}</span></Show></span><span class="mono" classList={{ "gl2-bad": mode() === "byIntake" && !!warn() }}>{E(kcal())}</span></div>
       <div class="gl2-two">
         <div><div class="lbl">Maintenance</div><div class="mono gl2-v">{E(m().kcal)}</div><div class="gl2-s">{m().adaptive ? `from your log · formula ${E(m().formula)}` : "estimate from your profile"}</div></div>
         <div><div class="lbl">Pace</div><div class="mono gl2-v">{sign(pace())} kg/wk</div><div class="gl2-s">{E(Math.abs(m().kcal - kcal()))}/day {kcal() <= m().kcal ? "under" : "over"}</div></div>
       </div>
-      <div class="gl2-pl"><span class="mono">{m().kg.toFixed(1)} kg now</span><span class="mono">{(m().kg + pace() * (mode() === "byDate" && !holding() ? daysBetween(today(), targetDate()) / 7 : 12)).toFixed(1)} kg {mode() === "byDate" && !holding() ? "by " + parseKey(targetDate()).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : "in 12 weeks"}</span></div>
-      <svg class="gl2-proj" viewBox="0 0 322 70" preserveAspectRatio="none" role="img" aria-label="Projected weight">
-        <polyline points={`0,${proj().y0} 322,${proj().y1}`} fill="none" stroke="#ebecee" stroke-width="2" stroke-dasharray="4 4" />
-        <line x1="0" y1={proj().y1} x2="322" y2={proj().y1} stroke="rgba(255,255,255,.2)" stroke-dasharray="2 4" />
-      </svg>
-      <Show when={kcal() < minKcal()}><div class="notice"><span class="dot warn" />Under the {E(minKcal())} minimum</div></Show>
-      <Show when={pace() < -m().kg * 0.01}><div class="notice"><span class="dot warn" />Faster than 1% of body weight a week</div></Show>
+      <Chart />
     </div>
     <div class="gl2-h"><span class="lbl">Split the budget</span><span class="mono">P {(g().p / m().kg).toFixed(1)} g/kg</span></div>
-    <div class="chips gl2-pre"><For each={[...Object.keys(PRESETS), "Custom"]}>{(n) => <button class="chip" aria-pressed={presetName() === n} onClick={() => n !== "Custom" && setSplit({ ...PRESETS[n as keyof typeof PRESETS] })}>{n === "Protein" ? "High protein" : n}</button>}</For></div>
+    <Seg class="gl2-pre" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setSplit({ ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n === "Protein" ? "High protein" : n }))} />
+    <div class="gl2-mac gl2-mac-h"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div class="lbl" style={{ color: x.col }}>{x.n} <span class="mono">{split()[x.k]}%</span></div>}</For></div>
     <div class="gl2-bar" ref={bar}>
       <i style={{ width: `${split().p}%`, background: "var(--p)" }} /><i style={{ width: `${split().c}%`, background: "var(--c)" }} /><i style={{ width: `${split().f}%`, background: "var(--f)" }} />
       <b style={{ left: `${split().p}%` }} onPointerDown={drag(0)} aria-label="Protein and carbs boundary" /><b style={{ left: `${split().p + split().c}%` }} onPointerDown={drag(1)} aria-label="Carbs and fat boundary" />
     </div>
-    <div class="gl2-mac"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div>
-      <div class="lbl" style={{ color: x.col }}>{x.n}</div><div class="mono gl2-v">{g()[x.k]} g</div>
-      <div class="gl2-pct"><button aria-label={`Less ${x.n}`} onClick={() => bump(x.k, -5)}><Minus size={12} /></button><span class="mono">{split()[x.k]}%</span><button aria-label={`More ${x.n}`} onClick={() => bump(x.k, 5)}><Plus size={12} /></button></div></div>}</For></div>
+    <div class="gl2-mac"><For each={[{ k: "p", n: "Protein" }, { k: "c", n: "Carbs" }, { k: "f", n: "Fat" }] as const}>{(x) => <div class="gl2-g">
+      <span class="mono gl2-v">{g()[x.k]} g</span>
+      <span class="gl2-pct"><button aria-label={`Less ${x.n}`} onClick={() => bump(x.k, -5)}><Minus size={12} /></button><button aria-label={`More ${x.n}`} onClick={() => bump(x.k, 5)}><Plus size={12} /></button></span></div>}</For></div>
     <div class="gl2-s" style={{ "margin-top": "8px" }}>Drag the boundaries on the bar to fine-tune.</div>
     <Show when={history().length}>
       <div class="gl2-h" style={{ "padding-top": "20px" }}><span class="lbl">Goal history</span><span class="mono" style={{ "font-size": "10px", color: "var(--faint)" }}>actual vs target kg/wk</span></div>

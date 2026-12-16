@@ -535,9 +535,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-need { display: flex; justify-content: space-between; align-items: baseline; } .gl2-need .mono { font-size: 24px; }
 .gl2-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .gl2-v { font-size: 16px; margin-top: 4px; } .gl2-s { font-size: 11px; color: var(--faint); margin-top: 2px; }
-.gl2-proj { width: 100%; height: 70px; margin-top: 8px; display: block; }
 .gl2-h { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; } .gl2-h .mono { font-size: 11px; color: var(--muted); }
-.gl2-pre { margin-top: 8px; } .gl2-pre .chip { font-size: 12px; padding: 7px 10px; }
+
 .gl2-bar { position: relative; margin-top: 14px; height: 10px; border-radius: 5px; display: flex; touch-action: none; }
 .gl2-bar i:first-child { border-radius: 5px 0 0 5px; } .gl2-bar i:nth-child(3) { border-radius: 0 5px 5px 0; }
 .gl2-bar b { position: absolute; top: -9px; width: 28px; height: 28px; margin-left: -14px; cursor: ew-resize; }
@@ -559,7 +558,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-pace input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 999px; background: var(--fg); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .gl2-pace input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 999px; background: var(--fg); }
 .gl2-zones { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 2px; }
-.gl2-pl { display: flex; justify-content: space-between; margin-top: 12px; font-size: 11px; color: var(--muted); }
 /* A Conduit Button that fills its row: the commit at a screen's foot. */
 .ui-button.block { width: 100%; }
 /* Conduit's Row stacks a detail line only at nav and trail density; list rows here take trail's rule. (Gap to raise in
@@ -666,3 +664,21 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .set-tick { width: 18px; display: inline-flex; justify-content: flex-end; color: var(--fg); }
 /* Add food rows line up with their section headings, as the board's search list. */
 .ui-row-lead:empty { display: none; }
+/* Goals: the projection's axes, the date that pairs with the pace, the split as one line above and one below the bar. */
+.gl2-proj { height: auto; aspect-ratio: 322 / 128; margin-top: 10px; overflow: visible; }
+.gl2-grid { stroke: rgba(255,255,255,.08); stroke-width: 1; }
+.gl2-axis { stroke: rgba(255,255,255,.2); stroke-width: 1; }
+.gl2-ax { fill: var(--muted); font: 9px var(--font-data); }
+.gl2-lab { fill: var(--fg); font: 10px var(--font-data); }
+.gl2-line { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
+.gl2-after { stroke: rgba(255,255,255,.3); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.gl2-pt { fill: var(--fg); }
+.gl2-date { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13.5px; color: var(--muted); }
+.gl2-date input { background: rgba(255,255,255,.07); border: 0; border-radius: 8px; padding: 6px 10px; color: var(--fg); font: 13px var(--font-data); color-scheme: dark; }
+.gl2-mac-h { margin: 12px 0 6px; } .gl2-mac-h .mono { color: var(--muted); margin-left: 4px; }
+.gl2-mac { margin-top: 8px; }
+.gl2-g { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.gl2-g .gl2-v { font-size: 16px; }
+.gl2-pre { margin-top: 8px; }
+.gl2-pace[data-warn] .gl2-fill { background: var(--destructive); }
+.gl2-zones [data-warn], .gl2-bad, .gl2-wt { color: var(--destructive) !important; }
