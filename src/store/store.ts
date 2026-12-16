@@ -3,6 +3,7 @@ import { createStore, reconcile } from "solid-js/store";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { identifier } from "../domain/parse";
+import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
 import { DEFAULT_SETTINGS, type Event, type Food, type Recipe, type Settings, type WeighIn } from "../domain/types";
 import { beginWorkout, transitionWorkout, type WorkoutAction } from "../machines/workout";
@@ -151,8 +152,14 @@ export async function saveCook(events: Event[], recipe?: Recipe) {
   await write({ events: events.map(readEvent), recipes: recipe ? [readRecipe(recipe)] : undefined });
 }
 
-export function saveSettings(patch: Partial<Settings>) {
-  return transact(current => ({ changes: { settings: readSettings(patch, current.settings) }, result: undefined }));
+export function saveSettings(patch: Partial<Omit<Settings, "profileHistory">>, at = Date.now()) {
+  const day = dateKey(at);
+  return transact(current => {
+    const next = readSettings(patch, current.settings);
+    const hasPast = current.events.some(e => dateKey(e.at) < day);
+    const settings = reviseProfile(current.settings, next, day, hasPast);
+    return { changes: { settings }, result: undefined };
+  });
 }
 // Save the first actual measurement and onboarding state together locally.
 // A retry after a partial hosted write must not create a second observation.

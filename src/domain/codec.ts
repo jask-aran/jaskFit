@@ -2,6 +2,7 @@ import { isDateKey } from "./calendar";
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
   type Macros, type Recipe, type Settings, type Source, type Unit } from "./types";
+import { readProfile, readProfileHistory } from "./profile";
 import { readWorkout } from "./workout";
 
 const optionalText = (v: unknown, field: string) => v === undefined || v === "" ? undefined : text(v, field);
@@ -113,18 +114,10 @@ export function readEvent(value: unknown): Event {
 
 export function readSettings(value: unknown, initial = DEFAULT_SETTINGS): Settings {
   const v = { ...initial, ...record(value, "settings") };
-  if (v.sex !== "m" && v.sex !== "f") throw new Error("Invalid sex");
   if (v.unit !== "kcal" && v.unit !== "kJ") throw new Error("Invalid energy unit");
   if (typeof v.onboarded !== "boolean") throw new Error("Invalid onboarding state");
-  const activity = v.activity;
-  if (activity !== 1.2 && activity !== 1.375 && activity !== 1.55 && activity !== 1.725 && activity !== 1.9) {
-    throw new Error("Invalid activity multiplier");
-  }
-  return {
-    sex: v.sex, unit: v.unit, onboarded: v.onboarded, activity,
-    age: numberIn(v.age, "age", 1, 150), heightCm: numberIn(v.heightCm, "height", 1, 300),
-    bodyFat: v.bodyFat === undefined ? undefined : numberIn(v.bodyFat, "body fat", 0, 100),
-  };
+  const profileHistory = readProfileHistory(v.profileHistory);
+  return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }) };
 }
 
 export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[] };

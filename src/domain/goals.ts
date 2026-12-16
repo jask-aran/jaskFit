@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from "./calendar";
 import { KCAL_PER_KG, type EnergyHistory } from "./energy";
-import type { Event, GoalPeriod, Settings } from "./types";
+import { profileOn } from "./profile";
+import type { Event, GoalPeriod, Profile, Settings } from "./types";
 
 export const goals = (events: Event[]) => events
   .filter((e): e is GoalPeriod => e.kind === "goal")
@@ -18,7 +19,7 @@ export const PRESETS = {
   "Protein": { p: 35, c: 35, f: 30 },
   "Low carb": { p: 35, c: 20, f: 45 },
 } as const;
-export const minimumBudget = (s: Settings) => s.sex === "f" ? 1200 : 1500;
+export const minimumBudget = (s: Profile) => s.sex === "f" ? 1200 : 1500;
 export const MAX_WEEKLY_CHANGE = 150;
 
 // Reproducible weekly decisions. Never rewrite the initial goal, or use
@@ -43,7 +44,7 @@ export function budgetFor(g: GoalPeriod, settings: Settings, on: EnergyHistory) 
       const reached = (targetKg - start) * (targetKg - x.kg) <= 0;
       const desired = reached ? x.kcal : kcalForDate(x.kcal, x.kg, targetKg, daysBetween(review, targetDate));
       // Apply the existing New goal warning thresholds to automatic cuts.
-      const floor = Math.max(minimumBudget(settings), Math.ceil(x.kcal - x.kg * 0.01 * KCAL_PER_KG / 7));
+      const floor = Math.max(minimumBudget(profileOn(settings, review)), Math.ceil(x.kcal - x.kg * 0.01 * KCAL_PER_KG / 7));
       const next = Math.max(floor, desired);
       budgets.push(Math.min(last + MAX_WEEKLY_CHANGE, Math.max(last - MAX_WEEKLY_CHANGE, next)));
     }

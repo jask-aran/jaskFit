@@ -55,5 +55,10 @@ export type Workout = {
 export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod | IntakeStatus | Workout;
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
-export type Settings = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number; unit: "kcal" | "kJ"; onboarded: boolean };
+export type Profile = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number };
+export type Settings = Profile & {
+  unit: "kcal" | "kJ"; onboarded: boolean;
+  // One previous profile per effective date, end-exclusive. No rows on a fresh install.
+  profileHistory?: { before: string; profile: Profile }[];
+};
 export const DEFAULT_SETTINGS: Settings = { sex: "m", age: 30, heightCm: 178, activity: 1.375, unit: "kcal", onboarded: false };
