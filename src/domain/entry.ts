@@ -28,7 +28,8 @@ export const fmtQty = (e: Entry, units: Unit[]) => { const q = qtyOf(e, units); 
 
 // Constructors: the only ways an entry is made.
 export const fromFood = (f: Food, n?: number, unit?: Unit): Entry => {
-  const u = unit ?? f.units.find((x) => x.amt > 0) ?? { label: baseLabel(f.base), amt: 1 };
+  // Default to a serving when the food has one, else its base (100 g / 100 ml / 1 serving), never a whole pack.
+  const u = unit ?? f.units.find((x) => x.amt > 0 && x.label.startsWith("serving")) ?? { label: baseLabel(f.base), amt: 1 };
   const isBase = u.label === baseLabel(f.base);
   const count = n ?? (isBase ? (f.base === "serving" ? 1 : 100) : 1);
   return { id: id(), name: f.name, src: { kind: "food", id: f.id }, base: f.base, per: { ...f.per }, amt: count * u.amt, unit: isBase ? undefined : u.label };
