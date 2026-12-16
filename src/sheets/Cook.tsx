@@ -1,14 +1,14 @@
 import { Row } from "@/components/ui/row";
-import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
-import { Plus, Trash2 } from "lucide-solid";
+import { Trash2 } from "lucide-solid";
 import { state, putEvent, putRecipe, deleteEvent } from "../store/store";
-import { uid, cookRemaining, oneItemMeal } from "../domain/calc";
+import { uid, cookRemaining, oneItemMeal, ofGrams } from "../domain/calc";
 import { cookPer100, sumOf, rawG, fromCook, copy } from "../domain/entry";
 import { addItem } from "./mealDraft";
 import { back, close, open, E, unit } from "../ctx";
-import { SwitchRow, toast } from "../ui/kit";
-import { BuilderPanel, Totals, Lines, SetRow, GramField } from "./Builder";
+import { toast } from "../ui/kit";
+import { Items, Figures, BHead, Commit } from "./Builder";
+import { Switch } from "../ui/kit";
 import { picking, setPicking } from "./pick";
 import { draft, setDraft, resetDraft } from "./draft";
 import type { Cook as CookT } from "../domain/types";
@@ -47,27 +47,37 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     resetDraft();
   };
   const del = async () => { const c = existing(); if (!c) return; await deleteEvent(c); close(); toast(`Deleted ${c.name}`, () => putEvent(c)); };
-  return <BuilderPanel label={existing() ? "Cook" : "New cook"} onClose={() => { if (!existing()) resetDraft(); setPicking(null); back(); }}
-    head={<input class="mealname" placeholder="What are you cooking?" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Cook name" />}
-    foot={<><div class="ck-done">
-      <span class="lbl">When it's done</span>
-      <div class="ck-f">
-        <label><span>Cooked</span><GramField label="Cooked weight" value={draft.cookedG} placeholder={String(recipe()?.yieldG ?? (Math.round(raw()) || ""))} onInput={(v) => setDraft("cookedG", v)} /></label>
-        <Show when={!existing()}><label><span>{p.forMeal ? "Eat" : "Eat now"}</span><GramField label="Eat now grams" value={draft.eatNowG} onInput={(v) => setDraft("eatNowG", v)} /></label>
-          <button class="ck-rec" aria-pressed={draft.saveRecipe} onClick={() => setDraft("saveRecipe", !draft.saveRecipe)}><span>{recipe() ? "Update recipe" : "Save recipe"}</span><i /></button></Show>
-      </div>
-      <Show when={(draft.cookedG ?? 0) > 0}><span class="ck-per mono">{E(per().kcal)} {unit()}/100 g</span></Show>
-    </div><Button variant="primary" size="lg" class="block" disabled={!canFinish()} onClick={finish}>{existing() ? "Save" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh it when it's done" : p.forMeal ? (draft.eatNowG ? `Add ${draft.eatNowG} g to meal` : "Finish · to the fridge") : draft.eatNowG ? `Finish · eat ${draft.eatNowG} g` : "Finish · to the fridge"}</Button></>}>
-    <Show when={draft.ingredients.length}><Totals m={tot()} note={`${Math.round(raw())} g raw`} /></Show>
-    <Show when={!existing() && !recipe() && !draft.ingredients.length && state.recipes.length}>
-      <div class="lbl" style={{ "margin-top": "18px" }}>Cook again</div>
-      <div class="list"><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: p.forMeal ? r.yieldG : undefined, saveRecipe: false }); setPicking(null); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG} g` : ""}`} />}</For></div>
-    </Show>
-    <Lines items={draft.ingredients}
-      onChange={(i, e) => setDraft("ingredients", i, e)}
-      onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))}
-      after={<button class="pk-add" onClick={() => open({ name: "add", target: "cook" })}><Plus size={18} />Add ingredient</button>} />
-    <Show when={existing() && eaten() > 0}><div class="muted" style={{ "font-size": "13px", "margin-top": "10px" }}>{Math.round(eaten())} g already eaten or thrown out. Changes apply to what's left.</div></Show>
-    <Show when={existing()}><button class="bld-del" onClick={del}><Trash2 size={15} /> Delete cook</button></Show>
-  </BuilderPanel>;
+  const eatG = () => Math.min(draft.eatNowG ?? 0, draft.cookedG ?? 0);
+  const restG = () => Math.max(0, (draft.cookedG ?? 0) - eatG());
+  const close2 = () => { if (!existing()) resetDraft(); setPicking(null); back(); };
+  const sub = () => [`fridge ${restG().toLocaleString()} g`, draft.saveRecipe && !existing() ? (recipe() ? "recipe updated" : "recipe saved") : "", eatG() ? `${p.forMeal ? "meal" : "logged"} ${E(ofGrams(per(), eatG()).kcal)}` : ""].filter(Boolean).join(" · ");
+  const verb = () => existing() ? "Save cook" : !draft.name.trim() ? "Name it first" : !draft.ingredients.length ? "Add ingredients" : !draft.cookedG ? "Weigh the pot when it's done" : p.forMeal && eatG() ? `Add ${eatG()} g to the meal` : "Finish cook";
+  return <div class="full bld" role="dialog" aria-label={existing() ? "Cook" : "New cook"}>
+    <BHead onBack={close2} label={<>{existing() ? "Cook" : "New cook"}{recipe() ? " · from recipe" : ""}</>}
+      title={<input placeholder="What are you cooking?" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Cook name" />}
+      action={<Show when={existing()}><button aria-label="Delete cook" onClick={del}><Trash2 size={17} /></button></Show>} />
+    <div class="bld-scroll">
+      <Show when={!existing() && !recipe() && !draft.ingredients.length && state.recipes.length}>
+        <div class="lbl it-head"><span>Cook again</span></div>
+        <div class="list" style={{ padding: "0 20px" }}><For each={state.recipes.slice(0, 4)}>{(r) => <Row element="button" onClick={() => { resetDraft({ name: r.name, recipeId: r.id, ingredients: r.ingredients.map(copy), cookedG: r.yieldG, eatNowG: draft.eatNowG, saveRecipe: false }); setPicking(null); }} label={r.name} detail={`${r.ingredients.length} ingredients${r.yieldG ? ` · makes ${r.yieldG.toLocaleString()} g` : ""}`} />}</For></div>
+      </Show>
+      <Items head="Ingredients · as weighed" items={draft.ingredients} add={() => open({ name: "add", target: "cook" })} addLabel="Add ingredient"
+        onChange={(i, e) => setDraft("ingredients", i, e)} onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))} />
+      <Show when={draft.ingredients.length}><div class="pot">
+        <div class="pot-top"><div><div class="lbl">Weigh the pot (cooked)</div><small>{Math.round(raw()).toLocaleString()} g went in raw</small></div>
+          <label class="mono pot-g"><input inputmode="decimal" aria-label="Cooked weight" value={draft.cookedG ?? ""} placeholder={String(recipe()?.yieldG ?? (Math.round(raw()) || ""))} onInput={(e) => setDraft("cookedG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label></div>
+        <Figures items={[{ v: E(tot().kcal).replace(/ .*/, ""), l: unit() }, { v: (per().kcal / 100).toFixed(2), l: `${unit()}/g` }, { v: (per().p / 100).toFixed(2), l: "P/g", c: "var(--p)" }, { v: `${Math.round(tot().p)}`, l: "P g", c: "var(--p)" }]} />
+      </div></Show>
+      <Show when={existing() && eaten() > 0}><div class="note" style={{ margin: "12px 20px 0" }}>{Math.round(eaten())} g already eaten or thrown out. Changes apply to what's left.</div></Show>
+    </div>
+    <div class="bld-foot">
+      <Show when={!existing()}>
+        <div class="lbl" style={{ "margin-bottom": "6px" }}>Finish cook · the rest goes to the fridge</div>
+        <Row element="label" label={recipe() ? "Update recipe" : "Save as recipe"} detail={recipe() ? `updates "${recipe()!.name}"` : "cook it again in one tap"} end={<Switch label="Save as recipe" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} />} />
+        <Row label={p.forMeal ? "Eat in this meal" : "Eat some now"} detail={p.forMeal ? "a dish in the meal" : "logs a meal, the rest stays"}
+          end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Eat now grams" value={draft.eatNowG ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setDraft("eatNowG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} />
+      </Show>
+      <Commit onClick={finish} disabled={!canFinish()} label={verb()} sub={canFinish() && !existing() ? sub() : undefined} />
+    </div>
+  </div>;
 }

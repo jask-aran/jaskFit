@@ -944,3 +944,38 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* The meal's time, inline in its header label: just the digits, no picker glyph. */
 .meal-time { background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; padding: 0; width: 6.2ch; color-scheme: dark; }
 .meal-time::-webkit-calendar-picker-indicator { display: none; }
+
+/* Builders (sheets/Builder.tsx: BHead, Items, Figures, Commit), the layout of the board's cook screen. */
+.bld { display: flex; flex-direction: column; }
+.bld-scroll { flex: 1; overflow-y: auto; }
+.bh2 { padding: calc(22px + var(--safe-t)) 20px 0; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.bh2-back { width: 44px; height: 44px; display: flex; align-items: center; color: var(--muted); }
+.bh2-mid { text-align: center; min-width: 0; } .bh2-t { font-size: 17px; font-weight: 600; margin-top: 2px; }
+.bh2-t input { background: none; border: 0; outline: none; color: inherit; font: inherit; text-align: center; width: 100%; }
+.bh2-t input::placeholder { color: var(--faint); }
+.bh2-act { display: flex; justify-content: flex-end; color: var(--muted); }
+.bld-acts { margin: 16px 20px 0; display: flex; gap: 8px; }
+.it-head { margin: 20px 20px 6px; display: flex; justify-content: space-between; }
+.it-list { padding: 0 20px; }
+.it-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.it-name { flex: 1; min-width: 0; font-size: 14px; } .it-name > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it-name small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.it-amt { font-size: 14px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.07); background: var(--well); display: flex; align-items: baseline; gap: 3px; color: var(--muted); }
+.it-amt input { background: none; border: 0; color: var(--fg); font: inherit; padding: 0; text-align: right; outline: none; }
+.it-kc { width: 44px; text-align: right; font-size: 13px; color: var(--muted); }
+.it-x { width: 18px; display: flex; justify-content: center; color: var(--faint); }
+.it-add { display: block; width: 100%; text-align: left; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 14px; color: var(--muted); }
+.figs { margin: 12px 20px 0; padding: 16px; border-radius: 16px; background: rgba(255,255,255,.05); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.figs .mono { font-size: 18px; } .figs .lbl { margin-top: 3px; }
+.bld-foot { padding: 12px 20px calc(20px + var(--safe-b)); }
+.bld-foot .ui-row { border-top: 1px solid rgba(255,255,255,.06); }
+.commit { height: 52px !important; flex-direction: column; gap: 0 !important; margin-top: 8px; }
+.commit small { font-size: 10px; font-weight: 400; opacity: .7; }
+.pot { margin: 12px 20px 0; padding: 16px; border-radius: 16px; background: rgba(255,255,255,.05); }
+.pot-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pot-top small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.pot-g { font-size: 22px; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.07); background: var(--well); display: flex; align-items: baseline; gap: 4px; color: var(--muted); }
+.pot-g input { width: 5ch; background: none; border: 0; color: var(--fg); font: inherit; text-align: right; outline: none; padding: 0; }
+.pot .figs { margin: 16px 0 0; padding: 0; background: none; }
+.meal-band { display: inline-flex; align-items: center; gap: 4px; position: relative; } .meal-band svg { color: var(--muted); }
+.meal-band select { position: absolute; inset: 0; opacity: 0; }
