@@ -30,3 +30,17 @@ export function uniqueIds<T extends { id: string }>(values: T[], field: string) 
   if (new Set(values.map(v => v.id)).size !== values.length) throw new Error("Duplicate " + field + " id");
   return values;
 }
+
+// Object field order is not significant in JSON. The host may reorder
+// nested fields and omit optional undefined values when echoing a write.
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameJson(v, b[i]));
+  }
+  const keys = (v: object) => Object.keys(v).filter(k => Reflect.get(v, k) !== undefined);
+  const fields = keys(a);
+  return fields.length === keys(b).length &&
+    fields.every(k => Object.hasOwn(b, k) && sameJson(Reflect.get(a, k), Reflect.get(b, k)));
+}

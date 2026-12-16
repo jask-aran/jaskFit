@@ -1,7 +1,7 @@
 import { dateKey } from "../domain/calendar";
 import { readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { checkInventory } from "../domain/fridge";
-import { list, uniqueIds } from "../domain/parse";
+import { list, sameJson, uniqueIds } from "../domain/parse";
 import { resolveRecipes } from "../domain/recipes";
 import type { Event, Food, Recipe } from "../domain/types";
 import { activeWorkout } from "../domain/workout";
@@ -79,7 +79,6 @@ export function decode(docs: Documents, previous?: Snapshot): Snapshot {
   return { docs, ...log, settings, foods, recipes };
 }
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 function merge<T extends { id: string }>(base: T[], added: T[] = [], removed: string[] = []) {
   const map = new Map(base.map(row => [row.id, row]));
   for (const id of removed) map.delete(id);
@@ -90,7 +89,7 @@ function libraryWrites(collection: "foods" | "recipes", before: (Food | Recipe)[
   const saved = new Map(before.map(row => [row.id, row]));
   const changes: Write[] = [];
   for (const row of after) {
-    if (!same(saved.get(row.id), row)) changes.push({ collection, id: row.id, data: row });
+    if (!sameJson(saved.get(row.id), row)) changes.push({ collection, id: row.id, data: row });
     saved.delete(row.id);
   }
   for (const id of saved.keys()) changes.push({ collection, id, data: null });
@@ -126,7 +125,7 @@ function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) 
   for (const e of uniqueIds(changes.events ?? [], "event")) {
     const old = events.get(e.id);
     if (old && old.kind !== e.kind) throw new Error("An event id cannot change kind");
-    if (same(old, e)) continue;
+    if (sameJson(old, e)) continue;
     remove(e.id);
     const slot = daySlot(e);
     if (slot) {
@@ -172,7 +171,7 @@ export function plan(current: Snapshot, changes: Changes, options: PlanOptions =
     writes.push(...libraryWrites("foods", current.foods, foods), ...libraryWrites("recipes", current.recipes, recipes));
   }
   if (changes.events || changes.deleteEvents) writes.push(...eventWrites(current, changes, options));
-  if (changes.settings && !same(current.settings, changes.settings)) {
+  if (changes.settings && !sameJson(current.settings, changes.settings)) {
     writes.push({ collection: "root", id: "settings", data: changes.settings });
   }
   return writes;

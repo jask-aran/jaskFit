@@ -8,27 +8,38 @@ import { at, day, food, meal, recipe, weigh } from "./fixtures.mjs";
 
 // Model just the host methods used by the repository. No live account or network.
 function collection() {
-  const docs = new Map(), listeners = new Set();
+  const docs = new Map(), listeners = new Set(), errors = new Set();
   class Document {
     constructor(key, value) { this.key = key; this.value = value; }
     get id() { return this.key; }
     data() { return this.value; }
   }
   const c = {
-    docs, listeners, fail: false, failId: undefined,
+    docs, listeners, fail: false, failId: undefined, onWrite: undefined, transform: row => row,
+    error(reason) { for (const fail of errors) fail(reason); },
     emit() {
       for (const send of listeners) send({ get docs() { return [...docs].map(([key, value]) => new Document(key, value)); } });
     },
-    onSnapshot(send) {
+    onSnapshot(send, fail) {
       listeners.add(send);
-      return () => listeners.delete(send);
+      errors.add(fail);
+      return () => { listeners.delete(send); errors.delete(fail); };
     },
     doc(id) {
       return {
         async set(row) {
           if (c.fail || c.failId === id) throw new Error("offline");
-          docs.set(id, row);
+          const before = docs.get(id);
+          docs.set(id, c.transform(row));
           c.emit();
+          if (c.onWrite) {
+            try { await c.onWrite(id); }
+            catch (error) {
+              if (before) docs.set(id, before);
+              else docs.delete(id);
+              throw error;
+            }
+          }
         },
         async delete() { docs.delete(id); c.emit(); },
       };
@@ -43,7 +54,7 @@ async function hosted() {
   globalThis.window = { claude: { use: async k => k === "db" ? db : { id: async () => "test-user" } } };
   const backend = await claudeBackend();
   await startStore(backend);
-  return { root, foods, recipes };
+  return { root, foods, recipes, backend };
 }
 
 test("host startup waits for every collection and unsubscribes old listeners", async () => {
@@ -109,4 +120,95 @@ test("a hosted date edit cannot split or lose a record, including after a failed
   await deleteEvent(moved);
   assert.equal(root.docs.has("day-" + day(0)), false);
   assert.equal(dayView(state.events, day(1)).total.kcal, 200);
+});
+
+test("a subscription failure blocks edits until the failed collection itself recovers", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  await putEvent(weigh(0));
+  foods.error(new Error("food subscription lost"));
+  assert.equal(storeStatus().phase, "error");
+  root.emit(); recipes.emit();
+  assert.equal(storeStatus().phase, "error");
+  await assert.rejects(putEvent(weigh(1)), /unavailable/);
+  assert.equal(root.docs.size, 1);
+  foods.emit();
+  assert.equal(storeStatus().phase, "ready");
+  await putEvent(weigh(1));
+  assert.equal(state.events.length, 2);
+});
+
+test("a stopped subscription cannot publish stale data on a fresh connection", async () => {
+  const { root, foods, recipes, backend } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const stale = [...root.listeners][0];
+  await startStore(backend);
+  root.emit();
+  assert.equal(state.loaded, false);
+  foods.emit(); recipes.emit();
+  assert.equal(state.loaded, true);
+  stale({ docs: [{ id: "day-" + day(1), data: () => ({ events: [weigh(1)] }) }] });
+  assert.equal(state.events.length, 0);
+});
+
+test("a rejected optimistic echo cannot leak into a later acknowledged write", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  await putEvent(weigh(0, 78));
+  root.onWrite = () => {
+    root.docs.set("day-" + day(2), { events: [weigh(2)] });
+    root.emit();
+    throw new Error("server rejected edit");
+  };
+  await assert.rejects(putEvent(weigh(0, 88)), /server rejected/);
+  assert.deepEqual(state.events.map(e => e.kg), [78, 80]);
+  root.onWrite = undefined;
+  await putEvent(meal(0, 450));
+  assert.equal(root.docs.get("day-" + day(0)).events[0].kg, 78);
+  assert.equal(state.events.length, 3);
+});
+
+test("a later hosted write conflicts if that document changed during the batch", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const r = recipe("r", fromFood(food()));
+  const pot = { ...r, kind: "cook", at: at(0), cookedG: 100, recipeId: r.id, id: "pot" };
+  recipes.onWrite = () => {
+    root.docs.set("day-" + day(0), { events: [weigh(0)] });
+    root.emit();
+  };
+  await assert.rejects(saveCook([pot], r), /Only 1 of 2 documents saved.*changed/);
+  assert.deepEqual(state.events.map(e => e.id), ["w0"]);
+  await saveCook([pot], r);
+  assert.equal(state.events.length, 2);
+});
+
+test("a disconnected hosted batch cannot start its next document write", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const r = recipe("r", fromFood(food()));
+  const pot = { ...r, kind: "cook", at: at(0), cookedG: 100, recipeId: r.id, id: "pot" };
+  let replacement;
+  recipes.onWrite = async () => { replacement = await hosted(); };
+  await assert.rejects(saveCook([pot], r), /Only 1 of 2 documents saved.*not connected/);
+  assert.equal(root.docs.size, 0);
+  assert.equal(state.loaded, false);
+  replacement.root.emit(); replacement.foods.emit(); replacement.recipes.emit();
+  assert.equal(state.loaded, true);
+});
+
+test("host field ordering does not turn an acknowledgement into a conflict", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  root.transform = row => JSON.parse(JSON.stringify(row, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).reverse()) : value));
+  await putEvent(weigh(0, 78));
+  const first = state.events[0];
+  await putEvent(weigh(1, 82));
+  assert.equal(state.events[0], first);
+  assert.equal(state.events[1].kg, 82);
+  root.onWrite = () => { throw new Error("offline"); };
+  await assert.rejects(putEvent(weigh(0, 88)), /offline/);
+  assert.equal(state.events[0].kg, 78);
 });

@@ -1,7 +1,7 @@
 import { batch, createSignal } from "solid-js";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readBackup, readEvent, readFood, readRecipe, readSettings, type LogData } from "../domain/codec";
-import { identifier } from "../domain/parse";
+import { identifier, sameJson } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
 import { DEFAULT_SETTINGS, type Cook, type Event, type Food, type Recipe, type Settings, type WeighIn } from "../domain/types";
@@ -125,7 +125,7 @@ type Expected<T> = T | "absent";
 function checkRevision<T extends { id: string }>(rows: T[], id: string, expected: Expected<T> | undefined, label: string) {
   if (expected === undefined) return;
   const saved = rows.find(r => r.id === id);
-  if (expected === "absent" ? !!saved : JSON.stringify(saved) !== JSON.stringify(expected)) {
+  if (expected === "absent" ? !!saved : !sameJson(saved, expected)) {
     throw new Error("This " + label + " has changed. Reopen it before saving.");
   }
 }
@@ -148,8 +148,7 @@ export async function saveWeighIn(value: WeighIn, original?: WeighIn) {
   const day = dateKey(next.at);
   await transact(current => {
     const saved = current.events.filter(e => e.kind === "weigh" && dateKey(e.at) === day).at(-1);
-    if (saved?.id !== original?.id || (saved && (saved.kind !== "weigh" || saved.at !== original?.at ||
-      saved.kg !== original.kg || JSON.stringify(saved.photos) !== JSON.stringify(original.photos)))) {
+    if (!sameJson(saved, original)) {
       throw new Error("This weigh-in has changed. Reopen it before saving.");
     }
     if (saved && next.id !== saved.id) throw new Error("Weigh-in id changed");

@@ -1,4 +1,4 @@
-import { identifier, list, record } from "../domain/parse";
+import { identifier, list, record, sameJson } from "../domain/parse";
 import { member, messageOf, method } from "../services/host";
 
 // Documents retain the existing cal.v1 layout on both backends.
@@ -94,13 +94,29 @@ export function localBackend(): Backend {
   };
 }
 
-function remoteDocuments(snap: unknown): DocMap {
-  const docs = list(member(snap, "docs"), "snapshot documents");
-  return new Map(docs.map(d => {
-    const id = member(d, "id");
-    return [identifier(id), record(method(d, "data")(), "document data")];
-  }));
+function remoteDocuments(snap: unknown, previous: DocMap): DocMap {
+  const docs = new Map<string, Record<string, unknown>>();
+  let changed = false;
+  for (const d of list(member(snap, "docs"), "snapshot documents")) {
+    const id = identifier(member(d, "id"));
+    if (docs.has(id)) throw new Error("Duplicate document id");
+    const value = record(method(d, "data")(), "document data");
+    const old = previous.get(id);
+    if (old && sameJson(old, value)) docs.set(id, old);
+    else {
+      changed = true;
+      docs.set(id, structuredClone(value));
+    }
+  }
+  return !changed && previous.size === docs.size ? previous : docs;
 }
+
+type Subscription = {
+  on: Listener;
+  docs: Documents;
+  ready: Set<Collection>;
+  phase: "receiving" | "writing";
+};
 
 export async function claudeBackend(): Promise<Backend | null> {
   const host = window.claude;
@@ -123,49 +139,77 @@ export async function claudeBackend(): Promise<Backend | null> {
   const cols = await Promise.race([connect(), timeout]).finally(() => clearTimeout(timer));
   if (!cols) return null;
 
-  let docs = empty(), writing = false;
-  let listener: Listener | undefined;
-  const ready = new Set<Collection>();
-  function emit() {
-    if (!writing && ready.size === collections.length) listener?.snapshot(docs);
+  let active: Subscription | undefined;
+  function emit(s: Subscription) {
+    if (s === active && s.phase === "receiving" && s.ready.size === collections.length) s.on.snapshot(s.docs);
   }
   return {
     name: "claude-db",
     start(on) {
-      listener = on;
+      const s: Subscription = { on, docs: empty(), ready: new Set(), phase: "receiving" };
+      active = s;
       const stops: (() => void)[] = [];
-      const stop = () => { listener = undefined; for (const unsubscribe of stops) unsubscribe(); };
+      const stop = () => {
+        if (active === s) active = undefined;
+        for (const unsubscribe of stops.splice(0)) unsubscribe();
+      };
       try {
         for (const k of collections) {
-          const unsubscribe = method(cols[k], "onSnapshot")((s: unknown) => {
+          const fail = (error: unknown) => {
+            if (s !== active) return;
+            // Only a snapshot from this collection can make it current again.
+            s.ready.delete(k);
+            on.error(messageOf(error));
+          };
+          const unsubscribe = method(cols[k], "onSnapshot")((snap: unknown) => {
+            if (s !== active) return;
             try {
-              docs = { ...docs, [k]: remoteDocuments(s) };
-              ready.add(k);
-              emit();
-            } catch (error) { on.error(messageOf(error)); }
-          }, (error: unknown) => on.error(messageOf(error)));
+              s.docs = { ...s.docs, [k]: remoteDocuments(snap, s.docs[k]) };
+              s.ready.add(k);
+              emit(s);
+            } catch (error) { fail(error); }
+          }, fail);
           if (typeof unsubscribe === "function") stops.push(() => unsubscribe());
         }
       } catch (e) { stop(); throw e; }
       return stop;
     },
     async commit(changes) {
-      // The host exposes single-document operations. Don't advertise atomic
-      // writes across collections. Publish one coherent view after acknowledgements.
-      writing = true;
+      const s = active;
+      if (!s) throw new Error("Storage not connected");
+      if (s.phase === "writing") throw new Error("A save is already in progress");
+      const planned = s.docs;
+      s.phase = "writing";
       let saved = 0;
       try {
-        for (const change of changes) {
-          const ref = method(cols[change.collection], "doc")(change.id);
-          if (change.data === null) await method(ref, "delete")();
-          else await method(ref, "set")(JSON.parse(JSON.stringify(change.data)));
-          docs = apply(docs, [change]);
+        for (const { collection, id, data } of changes) {
+          if (s !== active || s.ready.size !== collections.length) throw new Error("Storage not connected");
+          const before = planned[collection].get(id);
+          if (s.docs[collection].get(id) !== before) throw new Error("Saved data changed. Check the current log and retry.");
+          const ref = method(cols[collection], "doc")(id);
+          const wire: Write["data"] = data === null ? null : JSON.parse(JSON.stringify(data));
+          try {
+            if (wire === null) await method(ref, "delete")();
+            else await method(ref, "set")(wire);
+          } catch (error) {
+            // Some hosts echo pending writes before they acknowledge them.
+            // Roll back just that echo and keep concurrent updates elsewhere.
+            const echoed = s.docs[collection].get(id) ?? null;
+            if (sameJson(echoed, wire)) s.docs = apply(s.docs, [{ collection, id, data: before ?? null }]);
+            throw error;
+          }
           saved++;
+          const received = s.docs[collection].get(id);
+          if (received === before) s.docs = apply(s.docs, [{ collection, id, data: wire }]);
+          else if (!sameJson(received ?? null, wire)) throw new Error("Saved data changed during the write. Check the current log.");
         }
       } catch (error) {
-        if (!saved) throw error;
+        if (!saved || saved === changes.length) throw error;
         throw new Error("Only " + saved + " of " + changes.length + " documents saved. " + messageOf(error));
-      } finally { writing = false; emit(); }
+      } finally {
+        s.phase = "receiving";
+        emit(s);
+      }
     },
   };
 }
