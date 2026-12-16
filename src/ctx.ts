@@ -12,7 +12,7 @@ app.subscribe((s) => setSnap(s));
 (window as any).__app = app;
 
 export const send = (e: AppEvent) => app.send(e);
-export const view = () => (snap().value as any).view as "day" | "week" | "month" | "fridge" | "recipes" | "trends";
+export const view = () => (snap().value as any).view as "day" | "week" | "month" | "fridge" | "recipes" | "trends" | "settings";
 export const date = () => snap().context.date;
 export const sheets = () => snap().context.sheets;
 export const open = (sheet: Sheet) => send({ type: "OPEN", sheet });

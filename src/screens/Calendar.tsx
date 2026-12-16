@@ -3,7 +3,8 @@ import { For, Show, createMemo } from "solid-js";
 import { state } from "../store/store";
 import { maintenance, gramsFromSplit, PRESETS, mealTitle, rangeView, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
 import { date, send, E, unit, mealKcal, today, open } from "../ctx";
-import { PeriodHeader } from "./Day";
+import { PeriodNav } from "./Day";
+import { Page } from "../ui/kit";
 
 const goDay = (k: string) => { send({ type: "DATE", date: k }); send({ type: "VIEW", view: "day" }); };
 
@@ -13,8 +14,7 @@ export function Week() {
   const from = () => weekStart(date());
   const days = createMemo(() => rangeView(state.events, from(), 7));
   const fmt = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-  return <div class="screen bd">
-    <PeriodHeader v="week" title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} prev="Previous week" next="Next week" onPrev={() => send({ type: "SHIFT", n: -7 })} onNext={() => send({ type: "SHIFT", n: 7 })} current={from() === weekStart(today())} />
+  return <Page class="bd" title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} right={<PeriodNav v="week" prev="Previous week" next="Next week" onPrev={() => send({ type: "SHIFT", n: -7 })} onNext={() => send({ type: "SHIFT", n: 7 })} current={from() === weekStart(today())} />}>
     <RangeHeader days={days()} />
     <div class="wk-list">
       <For each={days()}>{(d) => { const dd = parseKey(d.date); const isT = d.date === today(); const fut = d.date > today(); const over = d.target && d.total.kcal > d.target.kcal;
@@ -28,7 +28,7 @@ export function Week() {
           <span class="mono wk-k" data-over={over ? "" : undefined}>{d.meals.length ? E(d.total.kcal).replace(/ .*/, "") : ""}<Show when={d.target && d.meals.length}><small> / {E(d.target!.kcal).replace(/ .*/, "")}</small></Show></span>
         </button>; }}</For>
     </div>
-  </div>;
+  </Page>;
 }
 
 export function Month() {
@@ -53,8 +53,7 @@ export function Month() {
   });
   const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const RH = 76;
-  return <div class="screen">
-    <PeriodHeader v="month" title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} prev="Previous month" next="Next month" onPrev={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)) }); }} onNext={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)) }); }} current={first().slice(0, 7) === today().slice(0, 7)} />
+  return <Page class="" title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} right={<PeriodNav v="month" prev="Previous month" next="Next month" onPrev={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)) }); }} onNext={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)) }); }} current={first().slice(0, 7) === today().slice(0, 7)} />}>
     <RangeHeader days={cells().filter((d) => parseKey(d.date).getMonth() === month())} />
     <div style={{ padding: "12px 12px 0" }}>
       <div style={{ display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))" }}><For each={["M", "T", "W", "T", "F", "S", "S"]}>{(x) => <div class="lbl" style={{ "text-align": "center", "font-size": "9.5px", "padding-bottom": "6px" }}>{x}</div>}</For></div>
@@ -81,7 +80,7 @@ export function Month() {
         <Show when={!sel().meals.length && !sel().weigh && !sel().cooks.length}><div class="empty" style={{ padding: "14px 0" }}>Nothing logged.</div></Show>
       </div>
     </div>
-  </div>;
+  </Page>;
 }
 
 // Spec: week and month keep the day header, made cumulative. Daily average vs the daily target,

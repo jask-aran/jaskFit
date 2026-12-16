@@ -28,6 +28,14 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
     <Show when={p.foot}><div class="foot">{p.foot}</div></Show>
   </div>;
 }
+// Every tab is a Page: one header (title and an optional small line on the left, the page's controls on the right),
+// then its content. Same place, same type, on every tab; nothing else draws a tab's header.
+export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; children: JSX.Element }) {
+  return <div class={`screen page ${p.class ?? ""}`}>
+    <header class="pg-head"><div class="pg-t"><b>{p.title}</b><Show when={p.sub}><span class="lbl">{p.sub}</span></Show></div><div class="pg-r">{p.right}</div></header>
+    {p.children}
+  </div>;
+}
 // No slideovers: a small task is a full screen too, with back and its title, like every other process.
 export function Sheet(p: { label: string; onClose: () => void; children: JSX.Element; foot?: JSX.Element }) {
   return <Full title={p.label} onBack={p.onClose} foot={p.foot}>{p.children}</Full>;

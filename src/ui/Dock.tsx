@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, Apple } from "lucide-solid";
+import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
 import { Frost } from "@/components/ui/frost";
 import { Row } from "@/components/ui/row";
 import { send, open, view, sheets } from "../ctx";
@@ -12,6 +12,7 @@ const PAGES = [
   { v: "fridge", label: "Fridge", icon: Refrigerator },
   { v: "day", label: "Home", icon: House },
   { v: "trends", label: "Trends", icon: TrendingUp },
+  { v: "settings", label: "Settings", icon: Gear },
 ] as const;
 type Page = (typeof PAGES)[number]["v"];
 

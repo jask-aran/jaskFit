@@ -1,11 +1,11 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { ChevronLeft, Plus, Settings as Gear, Refrigerator, CookingPot, Ellipsis, Search, Camera } from "lucide-solid";
+import { ChevronLeft, Plus, Refrigerator, CookingPot, Ellipsis, Search, Camera } from "lucide-solid";
 import { resetDraft } from "../sheets/draft";
 import { state, putEvent, deleteEvent } from "../store/store";
 import { fridge, cookPer100, ofGrams, oneItemMeal } from "../domain/calc";
 import { fromCook, perLabel } from "../domain/entry";
 import { send, open, E, unit, logTime } from "../ctx";
-import { Seg, toast } from "../ui/kit";
+import { Seg, toast, Page } from "../ui/kit";
 import { uid } from "../domain/calc";
 import type { Discard } from "../domain/types";
 
@@ -23,8 +23,7 @@ export default function Kitchen(props: { page: "fridge" | "recipes" }) {
   const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short" });
   const ready = () => items().reduce((t, it) => t + ofGrams(cookPer100(it.cook), it.left).kcal, 0);
   // Laid out to the design board's Kitchen screen (project/Kitchen.dc.html).
-  return <div class="screen">
-    <div class="kt-top"><span /><b>{props.page === "fridge" ? "Fridge" : "Recipes"}</b><button class="kt-gear" aria-label="Settings" onClick={() => open({ name: "settings" })}><Gear size={17} /></button></div>
+  return <Page title={props.page === "fridge" ? "Fridge" : "Recipes"}>
     <Show when={props.page === "fridge"}>
       <div class="bh" style={{ "justify-content": "flex-start" }}><b>In the fridge</b><span class="mono">{items().length} · {E(ready())} {unit()} ready</span></div>
       <div class="kt-list">
@@ -49,5 +48,5 @@ export default function Kitchen(props: { page: "fridge" | "recipes" }) {
           <span>{r.name}</span><span class="kt-rr"><span class="mono">{cooked(r.id) ? `cooked ${cooked(r.id)}×` : `${r.ingredients.length} ingredients`}</span><button class="kt-cook" aria-label={`Cook ${r.name}`} onClick={(e) => { e.stopPropagation(); open({ name: "cook", recipeId: r.id }); }}>Cook</button></span></div>}</For>
       </div>
     </Show>
-  </div>;
+  </Page>;
 }

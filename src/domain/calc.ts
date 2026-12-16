@@ -48,19 +48,37 @@ export const trend = (ws: WeighIn[]) => { let t: number | undefined; const out: 
 export const currentKg = (events: Event[]) => { const tr = trend(weighIns(events)); return tr.length ? tr[tr.length - 1].trend : undefined; };
 
 // Adaptive TDEE: intake − energy implied by the trend change, once there are ≥14 logged days and 2+ weigh-ins.
-export const adaptiveTdee = (events: Event[], today: string) => {
-  const from = addDays(today, -28); const days = new Map<string, number>();
+// What you burn a day, learned from your own log. Over the last four weeks: average intake on days you logged, less
+// the energy that went into or out of your body (the slope of your weight, fitted through every weigh-in, at
+// 7,700 kcal a kg). That measurement is trusted in proportion to how much there is of it (full at three weeks of
+// logged days and three weeks between weigh-ins) and blended with the formula, so the estimate moves from the
+// formula to your own number gradually. A measurement far from the formula (a half-logged week) is held to 60–150%.
+export const WINDOW = 28, FULL = 21;
+export const expenditure = (events: Event[], s: Settings, today: string) => {
+  const kg = currentKg(events) ?? 75; const formula = formulaTdee(s, kg);
+  const from = addDays(today, -WINDOW); const days = new Map<string, number>();
   for (const e of events) if (e.kind === "meal") { const k = dateKey(e.at); if (k >= from && k < today) days.set(k, (days.get(k) ?? 0) + mealTotal(e).kcal); }
-  const tr = trend(weighIns(events)).filter((x) => dateKey(x.at) >= from);
-  if (days.size < 14 || tr.length < 2) return undefined;
-  const intake = [...days.values()].reduce((a, b) => a + b, 0) / days.size;
-  const span = Math.max(1, (tr[tr.length - 1].at - tr[0].at) / 864e5);
-  const perDay = (tr[tr.length - 1].trend - tr[0].trend) / span;
-  return Math.round(intake - perDay * KCAL_PER_KG);
+  const end = parseKey(today).getTime();
+  const tr = trend(weighIns(events)).filter((x) => dateKey(x.at) >= from && x.at < end + 864e5);
+  const spanDays = tr.length > 1 ? (tr[tr.length - 1].at - tr[0].at) / 864e5 : 0;
+  let measured: number | undefined;
+  if (days.size && tr.length > 1 && spanDays >= 3) {
+    // Fitted through the raw weigh-ins: the fit averages out the noise itself, and the smoothed trend lags real change.
+    const xs = tr.map((x) => (x.at - tr[0].at) / 864e5), ys = tr.map((x) => x.kg);
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / (xs.reduce((a, x) => a + (x - mx) ** 2, 0) || 1); // kg a day
+    const intake = [...days.values()].reduce((a, b) => a + b, 0) / days.size;
+    measured = Math.min(formula * 1.5, Math.max(formula * 0.6, intake - slope * KCAL_PER_KG));
+  }
+  const confidence = measured === undefined ? 0 : Math.min(1, days.size / FULL) * Math.min(1, spanDays / FULL);
+  const kcal = Math.round(confidence * (measured ?? formula) + (1 - confidence) * formula);
+  return { kcal, formula, measured: measured === undefined ? undefined : Math.round(measured), confidence, loggedDays: days.size, kg };
 };
+// Kept for callers that ask for maintenance: the same estimate. `adaptive` is the measured number once it carries
+// any weight, so screens can say the figure is from your log.
 export const maintenance = (events: Event[], s: Settings, today: string) => {
-  const kg = currentKg(events) ?? 75; const f = formulaTdee(s, kg); const a = adaptiveTdee(events, today);
-  return { kcal: a ?? f, formula: f, adaptive: a, kg };
+  const x = expenditure(events, s, today);
+  return { kcal: x.kcal, formula: x.formula, adaptive: x.confidence > 0 ? x.kcal : undefined, confidence: x.confidence, kg: x.kg };
 };
 
 // Goals are append-only periods; a period runs until the next one starts.

@@ -4,25 +4,20 @@ import { state, saveSettings, putEvent, deleteEvent } from "../store/store";
 import { toast } from "../ui/kit";
 import { BANDS, bandOf, dayView, currentKg, trend, weighIns, addDays, parseKey, mealTitle, mealTotal, uid, maintenance, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { Seg } from "../ui/kit";
+import { Seg, Page } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { photoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish, copy } from "../domain/entry";
 
-// The one header of Day, Week and Month: back and forward around the period's name, Today when you've moved off it,
-// and the D / W / M zoom. Same place, same parts, whichever zoom you're at.
-export function PeriodHeader(p: { v: "day" | "week" | "month"; title: string; sub: string; prev: string; next: string; onPrev: () => void; onNext: () => void; current: boolean }) {
-  return <div class="bd-hdr">
-    <div class="bd-nav">
-      <button class="bd-chev" aria-label={p.prev} onClick={p.onPrev}><ChevronLeft size={18} stroke-width={2} /></button>
-      <div class="bd-title"><div>{p.title}</div><div class="lbl">{p.sub}</div></div>
-      <button class="bd-chev" aria-label={p.next} onClick={p.onNext}><ChevronRight size={18} stroke-width={2} /></button>
-    </div>
-    <div class="bd-right">
-      <Show when={!p.current}><button class="bd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
-      <ZoomPill v={p.v} />
-    </div>
-  </div>;
+// What Day, Week and Month put on the right of their Page header: Today when you've moved off the period, back and
+// forward, and the D / W / M zoom.
+export function PeriodNav(p: { v: "day" | "week" | "month"; prev: string; next: string; onPrev: () => void; onNext: () => void; current: boolean }) {
+  return <>
+    <Show when={!p.current}><button class="bd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
+    <button class="bd-chev" aria-label={p.prev} onClick={p.onPrev}><ChevronLeft size={18} stroke-width={2} /></button>
+    <button class="bd-chev" aria-label={p.next} onClick={p.onNext}><ChevronRight size={18} stroke-width={2} /></button>
+    <ZoomPill v={p.v} />
+  </>;
 }
 export function ZoomPill(p: { v: "day" | "week" | "month" }) {
   return <Seg label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
@@ -66,8 +61,7 @@ export default function Day() {
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
-  return <div class="screen dayscreen bd">
-    <PeriodHeader v="day" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} prev="Previous day" next="Next day" onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} current={isToday()} />
+  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<PeriodNav v="day" prev="Previous day" next="Next day" onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} current={isToday()} />}>
     <div class="bd-hero">
       <div>
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
@@ -96,5 +90,5 @@ export default function Day() {
         </div>
       </div>; }}</For>
     </div>
-  </div>;
+  </Page>;
 }

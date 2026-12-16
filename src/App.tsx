@@ -14,7 +14,7 @@ import Cook from "./sheets/Cook";
 import { EatCook, Reconcile, Weigh } from "./sheets/Small";
 import Meal from "./sheets/Meal";
 import Goals from "./sheets/Goals";
-import Settings from "./sheets/Settings";
+import Settings, { SettingsPage } from "./sheets/Settings";
 import FoodEdit from "./sheets/FoodEdit";
 import AddFood from "./sheets/AddFood";
 import { Toast, Spinner } from "./ui/kit";
@@ -45,6 +45,7 @@ export default function App() {
         <Match when={view() === "fridge"}><Kitchen page="fridge" /></Match>
         <Match when={view() === "recipes"}><Kitchen page="recipes" /></Match>
         <Match when={view() === "trends"}><Trends /></Match>
+        <Match when={view() === "settings"}><SettingsPage /></Match>
       </Switch>
       <Dock />
       {/* Sheets stack; each keeps its own state while others sit on top. */}

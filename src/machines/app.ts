@@ -11,7 +11,7 @@ export type Sheet =
   | { name: "recipe"; recipeId?: string } | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string };
 
 export type AppEvent =
-  | { type: "VIEW"; view: "day" | "week" | "month" | "fridge" | "recipes" | "trends" } | { type: "DATE"; date: string } | { type: "SHIFT"; n: number }
+  | { type: "VIEW"; view: "day" | "week" | "month" | "fridge" | "recipes" | "trends" | "settings" } | { type: "DATE"; date: string } | { type: "SHIFT"; n: number }
   | { type: "OPEN"; sheet: Sheet } | { type: "REPLACE"; sheet: Sheet } | { type: "BACK" } | { type: "CLOSE" };
 
 export const appMachine = setup({
@@ -23,8 +23,8 @@ export const appMachine = setup({
   states: {
     view: {
       initial: "day",
-      on: { VIEW: (["day", "week", "month", "fridge", "recipes", "trends"] as const).map((v) => ({ guard: ({ event }: { event: AppEvent }) => event.type === "VIEW" && event.view === v, target: `.${v}` })) },
-      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, trends: {} },
+      on: { VIEW: (["day", "week", "month", "fridge", "recipes", "trends", "settings"] as const).map((v) => ({ guard: ({ event }: { event: AppEvent }) => event.type === "VIEW" && event.view === v, target: `.${v}` })) },
+      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, trends: {}, settings: {} },
     },
     sheet: {
       on: {
