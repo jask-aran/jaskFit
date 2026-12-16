@@ -50,11 +50,14 @@ export function readEntry(value: unknown, legacyId?: string): Entry {
   const src = readSource(legacy ? v.ref ?? fallback : v.src);
   const b = legacy ? "g" : base(v.base);
   if ((src.kind === "cook" || src.kind === "recipe") && b !== "g") throw new Error("Dish amounts must be grams");
-  const unit = legacy ? v.serving === "100 g" || v.serving === "portion" ? undefined : v.serving : v.unit;
+  const label = legacy ? v.serving === "100 g" || v.serving === "portion" ? undefined : v.serving : v.unit;
+  const unit = optionalText(label, "entry unit");
+  const unitAmt = optionalQuantity(v.unitAmt, "entry unit amount");
+  if (unitAmt !== undefined && (!unit || unit === b)) throw new Error("Expected a named entry unit");
   return {
     id: identifier(legacy ? v.id ?? legacyId : v.id), name: text(v.name, "entry name"), src, base: b,
     per: readMacros(legacy ? v.per100 : v.per), amt: positive(legacy ? v.g : v.amt, "entry amount"),
-    unit: optionalText(unit, "entry unit"),
+    unit, unitAmt,
   };
 }
 function entries(value: unknown, parent: string) {

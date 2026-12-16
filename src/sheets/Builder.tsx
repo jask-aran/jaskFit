@@ -5,7 +5,7 @@ import { X, ChevronLeft } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { E, unit } from "../ctx";
 import { state } from "../store/store";
-import { isDish, macrosOf, entryUnits, qtyOf, withQty, perLabel } from "../domain/entry";
+import { isDish, macrosOf, entryUnits, qtyOf, withQty, withUnit, perLabel } from "../domain/entry";
 import type { Entry, Macros } from "../domain/types";
 
 // Shared pieces of the meal and cook builders, so both read as the same kind of list.
@@ -25,7 +25,7 @@ export function Items(p: { items: Entry[]; onChange: (i: number, e: Entry) => vo
         <div class="it-name"><div>{e.name}</div><Show when={from(e)}><small>{from(e)}</small></Show></div>
         <label class="mono it-amt"><input inputmode="decimal" aria-label={`${e.name} amount`} value={amt(e).n} style={{ width: `${Math.max(2, String(amt(e).n).length) + 1}ch` }}
           onInput={(ev) => p.onChange(i(), withQty(e, Math.max(0, Number(ev.currentTarget.value) || 0), amt(e).u))} />
-          <Show when={units(e).length > 1} fallback={amt(e).label}><button class="it-unit" aria-label={`${e.name} unit`} onClick={(ev) => { ev.preventDefault(); const us = units(e); const nx = us[(us.findIndex((u) => u.label === amt(e).u.label) + 1) % us.length]; p.onChange(i(), { ...e, unit: nx.label === us[0].label ? undefined : nx.label }); }}>{amt(e).label}</button></Show></label>
+          <Show when={units(e).length > 1} fallback={amt(e).label}><button class="it-unit" aria-label={`${e.name} unit`} onClick={(ev) => { ev.preventDefault(); const us = units(e); const nx = us[(us.findIndex((u) => u.label === amt(e).u.label) + 1) % us.length]; p.onChange(i(), withUnit(e, nx)); }}>{amt(e).label}</button></Show></label>
         <span class="mono it-kc">{E(macrosOf(e).kcal).replace(/ .*/, "")}</span>
         <button class="it-x" aria-label={`Remove ${e.name}`} onClick={() => p.onRemove(i())}><X size={14} /></button>
       </div>}</For>

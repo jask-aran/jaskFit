@@ -1,4 +1,5 @@
-import { cookPer100, recipeYield } from "./entry";
+import { positive } from "./parse";
+import { cookPer100, recipeUnits, recipeYield } from "./entry";
 import type { Entry, Food, Macros, Recipe } from "./types";
 
 function parentsOf(recipes: Recipe[]) {
@@ -22,7 +23,7 @@ export function excludedRecipes(recipes: Recipe[], editing?: string) {
   return excluded;
 }
 
-type SourceValues = Pick<Food, "base" | "name" | "per">;
+type SourceValues = Pick<Food, "base" | "name" | "per" | "units">;
 const same = (a: Macros, b: Macros) => a.kcal === b.kcal && a.p === b.p && a.c === b.c && a.f === b.f;
 
 // Resolve each template once, after ALL of its ingredients. A missing source or
@@ -40,8 +41,15 @@ export function resolveRecipes(recipes: Recipe[], foods: Food[]): Recipe[] {
   const refresh = (e: Entry) => {
     const { src } = e;
     const source = src.kind === "food" ? foodById.get(src.id) : src.kind === "recipe" ? values.get(src.id) : undefined;
-    if (!source || source.base !== e.base || (source.name === e.name && same(source.per, e.per))) return e;
-    return { ...e, name: source.name, per: { ...source.per } };
+    if (!source || source.base !== e.base) return e;
+    // Named portions in a template track the *count* the author chose.
+    // Base amounts and legacy entries without a conversion keep their mass.
+    const unit = e.unitAmt && source.units.find(u => u.label === e.unit);
+    const unitAmt = unit ? unit.amt : e.unitAmt;
+    if (source.name === e.name && same(source.per, e.per) && unitAmt === e.unitAmt) return e;
+    const amt = unitAmt && e.unitAmt && unitAmt !== e.unitAmt
+      ? positive(e.amt / e.unitAmt * unitAmt, "ingredient amount") : e.amt;
+    return { ...e, amt, unitAmt, name: source.name, per: { ...source.per } };
   };
   const ready = recipes.filter(r => waiting.get(r.id) === 0);
   const result: Recipe[] = [];
@@ -49,7 +57,7 @@ export function resolveRecipes(recipes: Recipe[], foods: Food[]): Recipe[] {
     const ingredients = r.ingredients.map(refresh);
     const next = ingredients.some((e, i) => e !== r.ingredients[i]) ? { ...r, ingredients } : r;
     result.push(next);
-    values.set(r.id, { base: "g", name: r.name, per: cookPer100({ ingredients, cookedG: recipeYield(next) }) });
+    values.set(r.id, { base: "g", name: r.name, units: recipeUnits(next), per: cookPer100({ ingredients, cookedG: recipeYield(next) }) });
     for (const id of parents.get(r.id) ?? []) {
       const count = (waiting.get(id) ?? 0) - 1;
       waiting.set(id, count);

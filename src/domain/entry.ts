@@ -16,25 +16,58 @@ export const macrosOf = (e: Pick<Entry, "per" | "base" | "amt">): Macros => scal
 export const sumOf = (es: Pick<Entry, "per" | "base" | "amt">[]) => es.reduce((s, e) => add(s, macrosOf(e)), zero());
 
 // The units an amount of a food can be given in: its base first, then its own units.
-export const unitsOf = (base: Base, units: Unit[] = []): Unit[] => [{ label: baseLabel(base), amt: 1 }, ...units.filter((u) => u.amt > 0 && u.label)];
+export function unitsOf(base: Base, units: Unit[] = []): Unit[] {
+  const result: Unit[] = [{ label: baseLabel(base), amt: 1 }];
+  for (const unit of units) if (unit.amt > 0 && unit.label && !result.some(other => other.label === unit.label)) {
+    result.push(unit);
+  }
+  return result;
+}
 
-// The units for an entry, resolved from its source (a food's own units; cooks and quick items are grams).
-export const entryUnits = (e: Entry, foods: Food[], recipes: Recipe[] = []): Unit[] => {
-  const id = (e.src as { id?: string }).id;
-  if (e.src.kind === "recipe") { const r = recipes.find((x) => x.id === id); return unitsOf(e.base, r ? recipeUnits(r) : []); }
-  const f = e.src.kind === "food" ? foods.find((x) => x.id === id) : undefined;
-  return unitsOf(e.base, f?.units ?? []);
-};
-// An entry read back as "2 × serving (30 g)" or "150 g".
-export const qtyOf = (e: Entry, units: Unit[]) => { const u = units.find((x) => x.label === e.unit) ?? units[0]; return { n: Math.round((e.amt / u.amt) * 100) / 100, unit: u }; };
-export const fmtQty = (e: Entry, units: Unit[]) => { const q = qtyOf(e, units); if (q.unit.label === DISH_PCT) return `${Math.round(q.n)}% of recipe`; return q.unit.amt === 1 && q.unit.label === baseLabel(e.base) ? `${Math.round(q.n)} ${q.unit.label}` : `${q.n} × ${q.unit.label}`; };
+// Keep the selected conversion even if its source is corrected or deleted.
+// Older entries without a conversion continue to resolve against the library.
+export function entryUnits(e: Entry, foods: Food[], recipes: Recipe[] = []): Unit[] {
+  const { src } = e;
+  let available: Unit[] = [];
+  if (src.kind === "recipe") {
+    const r = recipes.find(x => x.id === src.id);
+    if (r) available = recipeUnits(r);
+  } else if (src.kind === "food") {
+    const f = foods.find(x => x.id === src.id);
+    if (f?.base === e.base) available = f.units;
+  }
+  const units = unitsOf(e.base, available);
+  if (e.unit && e.unitAmt && e.unit !== baseLabel(e.base)) {
+    const i = units.findIndex(u => u.label === e.unit);
+    units[i === -1 ? units.length : i] = { label: e.unit, amt: e.unitAmt };
+  }
+  return units;
+}
+export function qtyOf(e: Entry, units: Unit[]) {
+  const unit = units.find(u => u.label === e.unit) ?? units[0];
+  const value = e.amt / unit.amt;
+  const rounded = Math.round(value * 100) / 100;
+  return { n: rounded || (value > 0 ? Number(value.toPrecision(2)) : 0), unit };
+}
+export function fmtQty(e: Entry, units: Unit[]) {
+  const { n, unit } = qtyOf(e, units);
+  if (unit.label === DISH_PCT) return `${n}% of recipe`;
+  return unit.label === baseLabel(e.base) ? `${n} ${unit.label}` : `${n} × ${unit.label}`;
+}
+
+export function withUnit(e: Entry, u: Unit): Entry {
+  return u.label === baseLabel(e.base)
+    ? { ...e, unit: undefined, unitAmt: undefined }
+    : { ...e, unit: u.label, unitAmt: u.amt };
+}
 
 // Constructors: the only ways an entry is made.
 export const fromFood = (f: Food, n?: number, unit?: Unit): Entry => {
-  const u = unit ?? (f.base === "serving" ? undefined : f.units.find(x => x.amt > 0 && !/^pack\b/i.test(x.label))) ?? { label: baseLabel(f.base), amt: 1 };
+  const [base, ...other] = unitsOf(f.base, f.units);
+  const u = unit ?? (f.base === "serving" ? undefined : other.find(x => !/^pack\b/i.test(x.label))) ?? base;
   const isBase = u.label === baseLabel(f.base);
   const count = n ?? (isBase ? (f.base === "serving" ? 1 : 100) : 1);
-  return { id: uid(), name: f.name, src: { kind: "food", id: f.id }, base: f.base, per: { ...f.per }, amt: count * u.amt, unit: isBase ? undefined : u.label };
+  return withUnit({ id: uid(), name: f.name, src: { kind: "food", id: f.id }, base: f.base, per: { ...f.per }, amt: count * u.amt }, u);
 };
 // A dish: a portion of a recipe (or of a cook, from the fridge) eaten as one group in a meal. A recipe's dish is
 // given as a percentage of the recipe; its macros are per 100 g of what the recipe makes. It goes in as 100%.
@@ -44,12 +77,19 @@ export const SERVING = "serving";
 export const recipeUnits = (r: Recipe): Unit[] => [{ label: DISH_PCT, amt: recipeYield(r) / 100 }, ...(r.serves ? [{ label: SERVING, amt: recipeYield(r) / r.serves }] : [])];
 export const isDish = (e: Entry) => e.src.kind === "recipe" || e.src.kind === "cook";
 // A recipe goes in as one serving when it says how many it serves, else as the whole of it (100%).
-export const fromRecipe = (r: Recipe): Entry => ({ id: uid(), name: r.name, src: { kind: "recipe", id: r.id }, base: "g", per: cookPer100({ ingredients: r.ingredients, cookedG: recipeYield(r) }), amt: r.serves ? recipeYield(r) / r.serves : recipeYield(r), unit: r.serves ? SERVING : DISH_PCT });
+export function fromRecipe(r: Recipe): Entry {
+  const cookedG = recipeYield(r);
+  const unit = recipeUnits(r)[r.serves ? 1 : 0];
+  return withUnit({
+    id: uid(), name: r.name, src: { kind: "recipe", id: r.id }, base: "g",
+    per: cookPer100({ ingredients: r.ingredients, cookedG }), amt: r.serves ? unit.amt : cookedG,
+  }, unit);
+}
 export const fromCook = (c: Cook, g: number): Entry => ({ id: uid(), name: c.name, src: { kind: "cook", id: c.id }, base: "g", per: cookPer100(c), amt: g });
 // Quick add: an estimate with no source, e.g. a restaurant meal. One serving of exactly the macros given.
 export const quickAdd = (name: string, m: Macros): Entry => ({ id: uid(), name: name || "Quick add", src: { kind: "quick" }, base: "serving", per: { ...m }, amt: 1 });
 export const quick = (name: string, per100g: Macros, g: number): Entry => ({ id: uid(), name, src: { kind: "quick" }, base: "g", per: { ...per100g }, amt: g });
-export const withQty = (e: Entry, n: number, u: Unit): Entry => ({ ...e, amt: n * u.amt, unit: u.label === baseLabel(e.base) ? undefined : u.label });
+export const withQty = (e: Entry, n: number, u: Unit): Entry => withUnit({ ...e, amt: n * u.amt }, u);
 export const copy = (e: Entry): Entry => ({ ...e, id: uid(), src: { ...e.src }, per: { ...e.per } });
 
 // A cook's raw ingredients over its cooked weight give macros per 100 g of what's in the pot.

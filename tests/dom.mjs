@@ -227,6 +227,30 @@ async function recipes() {
   return "Created a recipe, cooked 400 g, ate 100 g and reconciled 24.5 g of waste";
 }
 
+async function unitConversions() {
+  const { assert, byLabel, type, click, button, sheet, top, home, events, open } = fixture;
+  open({ name: "meal" });
+  await sheet("Add meal");
+  click(top().querySelector(".it-add"));
+  await sheet("Add food");
+  const template = [...top().querySelectorAll("button")].find(el =>
+    el.textContent.includes("Porridge") && el.textContent.includes("Recipe ·"));
+  click(template);
+  click(button("Done"));
+  await sheet("Add meal");
+  const quantity = () => Number(byLabel("Porridge amount").value);
+  assert(quantity() === 1, "Expected one serving");
+  type("Porridge amount", "0.75");
+  for (const n of [150, 37.5, 0.75]) {
+    click(byLabel("Porridge unit"));
+    assert(quantity() === n, "Unit switch changed the amount, expected " + n + ", got " + quantity());
+  }
+  click(byLabel("Back"));
+  await home();
+  assert(events("meal").length === 2, "Discarded quantity draft was logged");
+  return "Converted 0.75 serving to 150 g to 37.5% and back without loss";
+}
+
 async function weigh() {
   const { assert, until, byLabel, click, type, sheet, home, top, events } = fixture;
   click(byLabel("Previous day"));
@@ -313,7 +337,7 @@ async function verifyReload() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, competingSave, goals, recipes, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, meals, staleEdit, competingSave, goals, recipes, unitConversions, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

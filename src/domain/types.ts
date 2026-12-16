@@ -18,7 +18,12 @@ export type Food = { id: string; name: string; brand?: string; barcode?: string;
 //   cook    a dish from the fridge: grams of a cook's pot
 //   quick   an estimate with no source
 export type Source = { kind: "food"; id: string } | { kind: "recipe"; id: string } | { kind: "cook"; id: string } | { kind: "quick" };
-export type Entry = { id: string; name: string; src: Source; base: Base; per: Macros; amt: number; unit?: string };
+// amt is always in the base unit. A named unit stores the conversion
+// actually used at entry time. Old entries may have just the label.
+export type Entry = {
+  id: string; name: string; src: Source; base: Base; per: Macros;
+  amt: number; unit?: string; unitAmt?: number;
+};
 
 // serves: how many servings the recipe makes, so a dish can be "1 serving" as well as a % of it.
 export type Recipe = { id: string; name: string; ingredients: Entry[]; yieldG?: number; serves?: number };
