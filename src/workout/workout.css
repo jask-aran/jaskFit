@@ -25,18 +25,20 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 .wo-sets { display: grid; grid-template-columns: var(--control-lg) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr) var(--control-lg); column-gap: var(--space-md); align-items: center; }
 .wo-hd { display: contents; }
 /* A row spans the table on the table's own columns, so it can slide as one when swiped away. */
-.wo-row { --dx: 0px; position: relative; isolation: isolate; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; touch-action: pan-y; }
-/* Done: a faint band edge to edge behind the row, as Strong marks a finished set. */
-.wo-row::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -1; background: var(--live-wash); opacity: 0; transform: translateX(var(--dx)); transition: opacity var(--duration-follow); }
-.wo-row[data-done]::before { opacity: var(--opacity-faint); }
-.wo-row > :not(.wo-del) { transform: translateX(var(--dx)); }
+.wo-row { --dx: 0px; position: relative; isolation: isolate; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding-block: var(--space-sm); touch-action: pan-y; }
+/* The row is one solid strip edge to edge (::before, the page colour) that slides as a piece; a done set tints it. */
+.wo-row::before, .wo-band { content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter)); transform: translateX(var(--dx)); pointer-events: none; }
+.wo-row::before { z-index: -1; background: var(--bg); }
+.wo-band { z-index: -1; background: var(--live-wash); opacity: 0; transition: opacity var(--duration-follow); }
+.wo-row[data-done] .wo-band { opacity: var(--opacity-faint); }
+.wo-row > :not(.wo-del, .wo-band) { transform: translateX(var(--dx)); }
 .wo-row[data-settling]::before, .wo-row[data-settling] > :not(.wo-del) { transition: transform var(--duration-quick) var(--ease-arrive), opacity var(--duration-follow); }
-/* Swiping: the band under the row turns red with a bin at the end. */
-.wo-del { position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -2; display: none; align-items: center; justify-content: flex-end; padding-inline-end: var(--gutter); background: var(--destructive); color: var(--on-fg); }
+/* Behind the strip, revealed as it slides: a full-height red panel with a white bin at the edge. */
+.wo-del { position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -2; display: none; align-items: center; justify-content: flex-end; padding-inline-end: var(--gutter); background: var(--destructive); color: var(--fg); }
 .wo-row[data-swiping] .wo-del { display: flex; }
 .wo-hd > span { white-space: nowrap; font-family: var(--font-label); font-size: var(--text-caption); font-weight: var(--weight-strong); letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg); text-align: center; padding-bottom: var(--space-sm); }
 .wo-hd > span:nth-child(2) { text-align: left; }
-.wo-row > * { margin-block: var(--space-sm); }
+
 .wo-n { height: var(--control-sm); width: 100%; border-radius: var(--radius-field); font-size: var(--text-row); font-weight: var(--weight-lift); color: var(--fg); font-variant-numeric: tabular-nums; }
 .wo-n[data-warm] { color: var(--warn); }
 .wo-row .fdrop { display: block; }
@@ -73,26 +75,27 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 
 .wo-ex + .wo-ex { margin-top: var(--space-2xl); }
 
-/* The head, by weight: a quiet caps line for when, the name, the clock as the one big figure, then three stats
-   whose numbers carry and whose labels whisper. */
-.wo-head { padding-top: var(--space-xs); }
+/* The clock lives in the bar, left of the actions. Under it: date and name on the left, the three stats on the right,
+   their numbers on the name's line and their labels on the date's. */
+.wo-barclock { flex: 1; text-align: center; font-family: var(--font-data); font-size: var(--text-title); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
+.wo-barclock[data-paused] { color: var(--warn); }
+.wo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); padding-top: var(--space-xs); }
+.wo-title { min-width: 0; }
 .wo-when { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.wo-head h1 { margin-top: var(--space-2xs); font-size: var(--text-heading); font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-clock2 { display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-md); }
-.wo-clock2 b { font-family: var(--font-data); font-size: var(--text-hero); font-weight: var(--weight-light); line-height: 1; font-variant-numeric: tabular-nums; color: var(--fg); }
-.wo-clock2 b[data-paused] { color: var(--muted); }
-.wo-tag { font-size: var(--text-caption); font-weight: var(--weight-strong); color: var(--warn); background: var(--fill-faint); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); }
-.wo-stats { display: flex; gap: var(--space-3xl); margin-top: var(--space-lg); }
-.wo-stats > div { display: grid; gap: var(--space-2xs); }
-.wo-stats b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1; }
+.wo-head h1 { margin-top: var(--space-xs); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-stats { display: flex; gap: var(--space-xl); flex: none; padding-bottom: var(--space-2xs); }
+.wo-stats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: var(--space-xs); }
+.wo-stats b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .wo-stats span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 
-/* Rest: the countdown is the figure, the nudges are small pills, Skip is plain text; a thin line drains under it. */
-.wo-rest { position: relative; display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-lg); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-field); background: var(--raise); overflow: hidden; }
-.wo-rest-t { flex: 1; display: grid; gap: var(--space-2xs); }
-.wo-rest-t span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.wo-rest-t b { font-family: var(--font-data); font-size: var(--text-display); font-weight: var(--weight-lift); line-height: 1; font-variant-numeric: tabular-nums; }
-.wo-rest-b { height: var(--control-sm); min-width: var(--size-3xl); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg); font-size: var(--text-row); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
-.wo-rest-skip { height: var(--control-sm); padding-inline: var(--space-md); color: var(--muted); font-size: var(--text-row); font-weight: var(--weight-lift); }
-.wo-rest-b[data-pressed], .wo-rest-skip[data-pressed] { background: var(--fill); opacity: 1; }
-.wo-rest-bar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--stroke); transform: scaleX(var(--p)); transform-origin: left; background: var(--fg-quiet); transition: transform var(--duration-gentle) linear; pointer-events: none; }
+/* Rest: one slim pill, the countdown centred between -15 and +15, Skip quiet at the end; the elapsed part fills in. */
+.wo-rest { position: relative; display: flex; align-items: center; gap: var(--space-xs); height: var(--control-lg); margin-top: var(--space-lg); padding-inline: var(--space-xs); border-radius: var(--radius-round); background: var(--raise); overflow: hidden; }
+.wo-rest-bar { position: absolute; inset: 0; transform: scaleX(var(--p)); transform-origin: left; background: var(--fill); transition: transform var(--duration-gentle) linear; pointer-events: none; }
+.wo-rest > b { position: relative; flex: 1; text-align: center; font-family: var(--font-data); font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.wo-rest > button { position: relative; height: var(--control-sm); min-width: var(--size-3xl); border-radius: var(--radius-round); font-size: var(--text-row); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; color: var(--fg); }
+.wo-rest > .wo-rest-skip { color: var(--muted); }
+.wo-rest > button[data-pressed] { background: var(--fill-faint); opacity: 1; }
+
+/* Alignment: the set number and its head sit on the gutter, as does Add exercise's mark. */
+.wo-n, .wo-hd > span:first-child { text-align: left; }
+.wo .fadd { padding-inline: 0; }

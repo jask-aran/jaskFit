@@ -143,14 +143,15 @@ export default function Workout(p: { workoutId: string }) {
   return <Show when={w()} fallback={<div class="full wo" role="dialog" aria-label="Workout"><Bar onBack={close} close /><div class="af2-empty">This workout isn't in your log any more.</div></div>}>{(x) =>
     <div class="full fmeal wo" role="dialog" aria-label={x().name} data-mobile-swipe-ignore={live() ? "" : undefined}>
       <Bar onBack={close} close down={live()} right={<>
+        <Show when={live()}><b class="wo-barclock" data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(activeDuration(x(), now()))}</b></Show>
+        <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />
         <Show when={live()}><button class="fbar-b" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause size={20} /> : <Play size={20} />}</button>
-          <button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show>
-        <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>} />
+          <button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show></>} />
       <div class="wo-head">
-        <div class="wo-when">{when()}{live() ? "" : " · Finished"}</div>
-        <h1>{x().name}</h1>
-        <div class="wo-clock2"><b data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)}</b>
-          <Show when={x().status === "paused"}><span class="wo-tag">Paused</span></Show></div>
+        <div class="wo-title">
+          <div class="wo-when">{when()}{live() ? "" : ` · ${fmtClock(x().activeMs)}`}</div>
+          <h1>{x().name}</h1>
+        </div>
         <div class="wo-stats">
           <div><b>{working(x()).length}</b><span>{working(x()).length === 1 ? "Set" : "Sets"}</span></div>
           <div><b>{fmtNum(Math.round(volume(x())))}</b><span>kg</span></div>
@@ -159,11 +160,11 @@ export default function Workout(p: { workoutId: string }) {
       </div>
       <Show when={restLeft() > 0}>
         <div><div class="wo-rest" role="timer" aria-label="Rest">
-          <div class="wo-rest-t"><span>Rest</span><b>{fmtClock(restLeft())}</b></div>
-          <button class="wo-rest-b" onClick={() => nudgeRest(-15)} aria-label="15 seconds less">−15</button>
-          <button class="wo-rest-b" onClick={() => nudgeRest(15)} aria-label="15 seconds more">+15</button>
-          <button class="wo-rest-skip" onClick={() => { haptic("dismiss"); setRest(undefined); }}>Skip</button>
           <div class="wo-rest-bar" style={{ "--p": restLeft() / ((rest()?.total ?? 1) * 1000) }} />
+          <button onClick={() => nudgeRest(-15)} aria-label="15 seconds less">−15</button>
+          <b>{fmtClock(restLeft())}</b>
+          <button onClick={() => nudgeRest(15)} aria-label="15 seconds more">+15</button>
+          <button class="wo-rest-skip" onClick={() => { haptic("dismiss"); setRest(undefined); }}>Skip</button>
         </div></div>
       </Show>
       <div class="fscroll" style={{ "padding-top": "var(--space-lg)" }}><div class="flist" style={{ "padding-bottom": "var(--space-3xl)" }}>
@@ -194,7 +195,7 @@ export default function Workout(p: { workoutId: string }) {
                     onInput={(e) => { const v = e.currentTarget.value; change(name, row(), { [field]: v === "" ? undefined : Number(v) }); }}
                     onBlur={() => commit(name, row().id)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
                 return <div class="wo-row" role="row" data-done={done() ? "" : undefined} {...swipeAway(() => removeRow(name, row()))}>
-                  <span class="wo-del" aria-hidden="true"><Trash2 size={20} /></span>
+                  <span class="wo-del" data-bleed aria-hidden="true"><Trash2 size={22} /></span><span class="wo-band" data-bleed aria-hidden="true" />
                   <DropMenu label={`Set ${label()}`} align="left" items={() => [
                     ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm }); commit(name, row().id); } }]),
                     { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
