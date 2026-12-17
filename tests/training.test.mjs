@@ -113,3 +113,27 @@ test("a finished workout saves as a preset and starts again with the same blocks
   assert.equal(again.rest["Bench press, barbell #2"], 120);
   assert.throws(() => readPreset({ id: "p", name: "", exercises: [] }));
 });
+
+test("progress: records, rep maxes and the PRs each session set", async () => {
+  const { sessions, records, prsIn, doneExercises } = await import("../src/domain/progress.ts");
+  const D = 86400e3;
+  const w1 = done("w1", T, [bench("a", 60, 8), bench("b", 40, 10, { warmup: true })]);
+  const w2 = done("w2", T + D, [bench("c", 70, 5), bench("d", 50, 12)]);
+  const w3 = done("w3", T + 2 * D, [bench("e", 60, 8)]);
+  const events = [w1, w2, w3];
+  const s = sessions(events, "bench press, BARBELL");
+  assert.deepEqual(s.map(x => x.workoutId), ["w1", "w2", "w3"]);
+  assert.equal(s[0].volume, 480, "a warm-up is not volume");
+  const r = records(s);
+  assert.equal(r.heaviest.value, 70);
+  assert.equal(r.e1rm.workoutId, "w2"); // 70×5 ≈ 81.7 beats 60×8 = 76
+  assert.equal(r.volume.workoutId, "w2"); // 350 + 600
+  assert.deepEqual(r.repMaxes.map(x => [x.reps, x.value]), [[5, 70], [8, 60], [12, 50]]);
+  assert.deepEqual(prsIn(events, w1), [], "a first session has nothing to beat");
+  // 5 and 12 reps are new rep counts: nothing to beat, so no rep PR.
+  assert.deepEqual(prsIn(events, w2)[0].kinds.sort(), ["e1rm", "heaviest", "volume"]);
+  const w4 = done("w4", T + 3 * D, [bench("f", 62.5, 8)]);
+  assert.deepEqual(prsIn([...events, w4], w4)[0].kinds, ["reps"], "more weight for 8 reps than ever");
+  assert.deepEqual(prsIn(events, w3), [], "matching a record is not a PR");
+  assert.deepEqual(doneExercises(events).map(x => x.name), ["Bench press, barbell"]);
+});

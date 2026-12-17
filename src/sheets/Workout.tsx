@@ -6,7 +6,7 @@ import { activeDuration, workouts } from "../domain/workout";
 import { uid } from "../domain/id";
 import { sameName } from "../domain/exercises";
 import {
-  DEFAULT_REST, bestYet, blockName, exerciseOrder, sameBlock, fill, fmtClock, fmtDur, fmtNum, fmtSet, isCardio, loggedIds, previousFor,
+  DEFAULT_REST, blockName, exerciseOrder, sameBlock, fill, fmtClock, fmtDur, fmtNum, fmtSet, isCardio, loggedIds, previousFor,
   rowFromSet, rowsFor, setFromRow, volume, working, type PlanRow,
 } from "../domain/training";
 import { close, open } from "../ctx";
@@ -15,6 +15,8 @@ import { Bar, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
 import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, setRest } from "../workout/plan";
 import { begin } from "../workout/start";
 import type { Workout as WorkoutT } from "../domain/types";
+import { prCount, prsIn } from "../domain/progress";
+import { PR_LABEL } from "./ExercisePage";
 import "../workout/workout.css";
 
 const RESTS = [0, 60, 90, 120, 180];
@@ -53,6 +55,7 @@ export default function Workout(p: { workoutId: string }) {
   const tick = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(tick));
   const plan = () => planOf(p.workoutId);
   const order = createMemo(() => { const x = w(); return x ? exerciseOrder(x, plan()) : []; });
+  const prs = createMemo(() => { const x = w(); return x ? prsIn(state.events, x) : []; });
   const logged = createMemo(() => { const x = w(); return x ? loggedIds(x) : new Set<string>(); });
   const live = () => w()?.status !== "completed";
   const save = (x: WorkoutT, action: Parameters<typeof updateWorkout>[1]) => updateWorkout(x.id, action).catch(reportSaveError);
@@ -121,7 +124,8 @@ export default function Workout(p: { workoutId: string }) {
     updateWorkout(x.id, { type: "finish", at: Date.now() }).then(done => {
       keepLayout(x.id, new Set(done.sets.map(s => s.id)));
       prunePlans(id => workouts(state.events).some(o => o.id === id));
-      close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}`);
+      const n = prCount(state.events, done);
+      close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}${n ? ` · ${n} PR${n === 1 ? "" : "s"}` : ""}`);
     }).catch(reportSaveError);
   };
   const discard = () => {
@@ -181,7 +185,7 @@ export default function Workout(p: { workoutId: string }) {
           ];
           return <div class="wo-ex">
             <Section right={<DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="fbar-b jf-touch-end wo-more" aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal size={20} /></button>} />}>
-              <span class="wo-name">{blockName(name)}</span><Show when={bestYet(state.events, x(), blockName(name))}><span class="wo-best">Best yet</span></Show>
+              <button class="wo-name" onClick={() => open({ name: "exercisePage", exercise: blockName(name) })}>{blockName(name)}</button><For each={prs().find(p => sameName(p.exercise, blockName(name)))?.kinds ?? []}>{(k) => <span class="wo-best">{PR_LABEL[k]} PR</span>}</For>
             </Section>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
               <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span><Check size={14} /></span></div>

@@ -1,0 +1,75 @@
+import type { Event, Workout, WorkoutSet } from "./types";
+import { exerciseHistory, workouts } from "./workout";
+import { sameName } from "./exercises";
+import { e1rm } from "./training";
+
+// Progress per exercise, worked out from the log each time (nothing stored): one point per finished workout, and the
+// records (PRs) those sessions hold. A PR is a session beating every earlier session on that measure.
+type Lift = Extract<WorkoutSet, { kind: "strength" }>;
+const lifts = (sets: readonly WorkoutSet[]) => sets.filter((s): s is Lift => s.kind === "strength" && !s.warmup && s.reps > 0);
+
+export type Session = {
+  workoutId: string; at: number; sets: WorkoutSet[];
+  // Strength: the best set by estimated one-rep max, the heaviest weight, kg × reps summed.
+  top?: Lift; e1rm?: number; heaviest?: number; volume: number;
+  // Cardio: the longest distance and time.
+  km?: number; min?: number;
+};
+export function session(workoutId: string, at: number, sets: WorkoutSet[]): Session {
+  const ls = lifts(sets);
+  let top: Lift | undefined;
+  for (const s of ls) if (s.loadKg > 0 && (!top || e1rm(s.loadKg, s.reps) > e1rm(top.loadKg, top.reps))) top = s;
+  const cardio = sets.filter(s => s.kind === "cardio");
+  const km = Math.max(0, ...cardio.map(s => (s.distanceM ?? 0) / 1000)), min = Math.max(0, ...cardio.map(s => s.durationSec / 60));
+  return {
+    workoutId, at, sets, top, volume: ls.reduce((t, s) => t + s.loadKg * s.reps, 0),
+    ...(top ? { e1rm: e1rm(top.loadKg, top.reps) } : {}),
+    ...(ls.some(s => s.loadKg > 0) ? { heaviest: Math.max(...ls.map(s => s.loadKg)) } : {}),
+    ...(km ? { km } : {}), ...(min ? { min } : {}),
+  };
+}
+// Oldest first.
+export const sessions = (events: readonly Event[], exercise: string): Session[] =>
+  exerciseHistory(events as Event[], exercise).map(h => session(h.workoutId, h.at, h.sets)).sort((a, b) => a.at - b.at);
+
+export type PRKind = "e1rm" | "heaviest" | "volume" | "reps" | "km" | "min";
+export type PR = { kind: PRKind; value: number; at: number; workoutId: string; set?: Lift; reps?: number };
+const better = (a: number | undefined, b: number | undefined) => a !== undefined && a > 0 && (b === undefined || a > b + 1e-9);
+
+// The all-time records: estimated 1RM, heaviest weight, best session volume, and the heaviest weight lifted for each
+// rep count from 1 to 12 (rep maxes).
+export function records(list: readonly Session[]) {
+  const out: Partial<{ [k in Exclude<PRKind, "reps">]: PR }> = {}, reps = new Map<number, PR>();
+  for (const s of list) {
+    if (better(s.e1rm, out.e1rm?.value)) out.e1rm = { kind: "e1rm", value: s.e1rm!, at: s.at, workoutId: s.workoutId, set: s.top };
+    if (better(s.heaviest, out.heaviest?.value)) out.heaviest = { kind: "heaviest", value: s.heaviest!, at: s.at, workoutId: s.workoutId };
+    if (better(s.volume, out.volume?.value)) out.volume = { kind: "volume", value: s.volume, at: s.at, workoutId: s.workoutId };
+    if (better(s.km, out.km?.value)) out.km = { kind: "km", value: s.km!, at: s.at, workoutId: s.workoutId };
+    if (better(s.min, out.min?.value)) out.min = { kind: "min", value: s.min!, at: s.at, workoutId: s.workoutId };
+    for (const l of lifts(s.sets)) if (l.reps <= 12 && better(l.loadKg, reps.get(l.reps)?.value)) reps.set(l.reps, { kind: "reps", value: l.loadKg, reps: l.reps, at: s.at, workoutId: s.workoutId, set: l });
+  }
+  return { ...out, repMaxes: [...reps.values()].sort((a, b) => a.reps! - b.reps!) };
+}
+
+// The PRs a workout set: for each exercise in it, every measure it beat all earlier sessions on. A first-ever session
+// sets none (there was nothing to beat).
+export function prsIn(events: readonly Event[], w: Workout): { exercise: string; kinds: PRKind[] }[] {
+  const names: string[] = [];
+  for (const s of w.sets) if (!names.some(n => sameName(n, s.exercise))) names.push(s.exercise);
+  return names.map(exercise => {
+    const before = sessions(events, exercise).filter(s => s.workoutId !== w.id && s.at < w.at);
+    if (!before.length) return { exercise, kinds: [] };
+    const mine = session(w.id, w.at, w.sets.filter(s => sameName(s.exercise, exercise))), r = records(before);
+    const kinds = (["e1rm", "heaviest", "volume", "km", "min"] as const).filter(k => better(mine[k === "e1rm" ? "e1rm" : k], r[k]?.value));
+    const repPr = lifts(mine.sets).some(l => { const m = r.repMaxes.find(x => x.reps === l.reps); return l.reps <= 12 && (m ? better(l.loadKg, m.value) : false); });
+    return { exercise, kinds: repPr ? [...kinds, "reps" as const] : kinds };
+  }).filter(x => x.kinds.length);
+}
+export const prCount = (events: readonly Event[], w: Workout) => prsIn(events, w).reduce((n, x) => n + x.kinds.length, 0);
+// Exercises you've done, most recent first.
+export function doneExercises(events: readonly Event[]) {
+  const out: { name: string; at: number }[] = [];
+  for (const w of workouts(events as Event[]).filter(x => x.status === "completed").sort((a, b) => b.at - a.at))
+    for (const s of w.sets) if (!out.some(o => sameName(o.name, s.exercise))) out.push({ name: s.exercise, at: w.at });
+  return out;
+}

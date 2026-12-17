@@ -13,6 +13,7 @@ import { DropMenu, Section, holdable } from "../ui/food";
 import { planOf } from "../workout/plan";
 import { begin, current } from "../workout/start";
 import type { Preset, Workout } from "../domain/types";
+import { doneExercises, prCount, records, sessions } from "../domain/progress";
 import "../workout/workout.css";
 
 const day = (at: number) => {
@@ -55,6 +56,8 @@ export default function Workouts() {
     const seen: string[] = [];
     return done().filter(w => w.sets.length && !state.presets.some(p => sameName(p.name, w.name)) && !seen.some(n => sameName(n, w.name)) && seen.push(w.name)).slice(0, 4);
   });
+  const prMap = createMemo(() => new Map(done().map(w => [w.id, prCount(state.events, w)])));
+  const lifts = createMemo(() => doneExercises(state.events).slice(0, 6));
   return <Page title="Workouts" sub={week() ? `${week()} in the last 7 days` : undefined}>
     <Show when={current()} fallback={<div class="wo-start"><button class="ui-frost" onClick={() => { haptic("confirm"); begin(); }}><Play size={18} />Start a workout</button></div>}>
       {(w) => <div class="flist"><button class="frow jf-row wo-live" role="button" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Open ${w().name}`}>
@@ -81,6 +84,16 @@ export default function Workouts() {
         <div class="frow-n"><div>{w.name}</div><small>{summary(w)}</small></div><span class="frow-a">{day(w.at)}</span>
       </button>}</For></div>
     </Show>
+    <Show when={lifts().length}>
+      <div class="fpad"><Section>Exercises</Section></div>
+      <div class="flist"><For each={lifts()}>{(x) => {
+        const r = () => records(sessions(state.events, x.name));
+        return <div class="frow jf-row" role="button" tabindex="0" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}>
+          <div class="frow-n"><div>{x.name}</div><small>{day(x.at)}</small></div>
+          <span class="frow-a mono">{r().e1rm ? `${fmtNum(Math.round(r().e1rm!.value))} kg 1RM` : r().km ? `${fmtNum(r().km!.value)} km` : ""}</span>
+        </div>;
+      }}</For></div>
+    </Show>
     <div class="fpad"><Section>{done().length ? `History · ${done().length}` : "History"}</Section></div>
     <div class="flist" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
       <For each={done()} fallback={<div class="af2-empty">Your finished workouts show up here.</div>}>{(w) => {
@@ -92,7 +105,7 @@ export default function Workouts() {
         <div ref={(x) => (el = x)} class="jf-row wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
           <div class="wo-card-h"><b>{w.name}</b><span>{day(w.at)}</span></div>
           <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span class="mono">{l.best}</span></div>}</For>
-          <div class="wo-card-f mono"><span>{fmtDur(w.activeMs)}</span><Show when={volume(w)}><span>{fmtNum(Math.round(volume(w)))} kg</span></Show></div>
+          <div class="wo-card-f mono"><span>{fmtDur(w.activeMs)}</span><Show when={volume(w)}><span>{fmtNum(Math.round(volume(w)))} kg</span></Show><Show when={prMap().get(w.id)}>{(n) => <span class="wo-best">{n()} PR{n() === 1 ? "" : "s"}</span>}</Show></div>
         </div>} />;
       }}</For>
     </div>

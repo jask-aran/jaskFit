@@ -490,6 +490,11 @@ async function workoutTab() {
   click(await until(() => byLabel("Add Bench press, barbell"), "Bench press, barbell offered again"));
   await until(() => [...top().querySelectorAll(".wo-name")].filter(n => n.textContent === "Bench press, barbell").length === 2, "the same exercise twice");
   assert(top().querySelectorAll('[aria-label^="Tick off set"], [aria-label^="Untick set"]').length === 6, "The second block should start with three empty sets");
+  click([...top().querySelectorAll("button.wo-name")][0]);
+  await until(() => top().getAttribute?.("aria-label") === "Bench press, barbell" || top().querySelector?.('[role=dialog][aria-label="Bench press, barbell"]'), "the exercise page");
+  assert(top().querySelector(".xp-recs") || top().textContent.includes("No sessions yet"), "The exercise page shows records or that there are none");
+  click(byLabel("Back"));
+  await until(() => button("Finish"), "back on the workout");
   click(button("Finish"));
   await until(() => w().status === "completed", "the workout finished");
   await home();

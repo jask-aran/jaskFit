@@ -12,6 +12,7 @@ import Trends from "./screens/Trends";
 import Workouts from "./screens/Workouts";
 import Workout from "./sheets/Workout";
 import Exercise from "./sheets/Exercise";
+import ExercisePage from "./sheets/ExercisePage";
 import Dock from "./ui/Dock";
 import Recipe from "./sheets/Recipe";
 import Kitchen from "./screens/Kitchen";
@@ -56,6 +57,7 @@ function renderSheet(s: Sheet) {
     case "amount": return <Amount {...s} />;
     case "workout": return <Workout {...s} />;
     case "exercise": return <Exercise {...s} />;
+    case "exercisePage": return <ExercisePage {...s} />;
     default: return s satisfies never;
   }
 }
