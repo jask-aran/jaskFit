@@ -73,7 +73,7 @@ export function Month() {
         <button onClick={() => goDay(date())} style={{ "text-align": "left" }}><b style={{ "font-size": "var(--text-body)" }}>{parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric" })}</b> <span class="muted" style={{ "font-size": "var(--text-row)" }}>{date() === today() ? "Today" : "Open day ›"}</span></button>
         <span class="mono" style={{ "font-size": "var(--text-row)" }}>{E(sel().total.kcal)}<Show when={sel().target}><span class="muted"> / {E(sel().target!.kcal)}</span></Show></span>
       </div>
-      <div class="list">
+      <div class="rows">
         <Show when={sel().weigh}><Row lead={<span class="mono">{t(sel().weigh!.at)}</span>} label="Weigh-in" meta={`${sel().weigh!.kg.toFixed(1)} kg`} /></Show>
         <For each={sel().meals}>{(m) => <Row element="button" onClick={() => open({ name: "meal", mealId: m.id })} lead={<span class="mono">{t(m.at)}</span>} label={mealTitle(m)} context={m.items.length > 1 ? `${m.items.length} items` : undefined} meta={E(mealKcal(m))} />}</For>
         <For each={sel().cooks}>{(c) => <Row element="button" quiet onClick={() => open({ name: "cook", cookId: c.id })} lead={<span class="mono">{t(c.at)}</span>} label={c.name} detail={`Cooked ${c.cookedG} g · to the fridge`} />}</For>

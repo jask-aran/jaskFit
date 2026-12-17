@@ -13,7 +13,7 @@ import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, ty
 import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, bandOf, type Disposition } from "../domain/calc";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, today } from "../ctx";
-import { Full, NumInput, Sheet, toast, Spinner } from "../ui/kit";
+import { Full, NumInput, Sheet, toast, Spinner, Seg } from "../ui/kit";
 import { PhotoInput } from "./PhotoButton";
 import { savePhoto, createPhotoUrl } from "../services/photos";
 import { diary, weightTrend } from "../store/derived";
@@ -118,7 +118,7 @@ export function Reconcile(p: { cookId: string }) {
       </div>
       <Show when={choice().kind !== "threw"}>
         <div class="lbl" style={{ margin: "var(--space-xl) 0 var(--space-md)" }}>Eaten on</div>
-        <div class="chips"><For each={days()}>{(k) => <button class="chip" aria-pressed={day() === k} onClick={() => setDay(k)}>{dayName(k)}</button>}</For></div>
+        <Seg label="Day" value={day()} onChange={setDay} options={days().map((k) => ({ v: k, label: dayName(k) }))} />
       </Show>
       <Show when={choice().kind === "split"}><Row label="I ate" detail="the rest was thrown out" end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} /></Show>
     </Show>

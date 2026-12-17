@@ -177,7 +177,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       <Show when={note()}><Note>{note()}</Note></Show>
       <Show when={quickD()}>
         <NameField placeholder="Quick add" value={quickD()!.name} onInput={(v) => setQ2({ name: v })} />
-        <div class="fe-tab"><LabelMacros value={quickD()!} energy={unit()} onInput={setQ2} /></div>
+        <div class="lf-form"><LabelMacros value={quickD()!} energy={unit()} onInput={setQ2} /></div>
       </Show>
       <Show when={draft() && !quickD()}>
         <NameField placeholder="Name it" value={draft()!.name} onInput={(v) => set({ name: v })}>

@@ -77,8 +77,8 @@ function Fields(p: { first?: boolean; editor?: ReturnType<typeof openProfile>; c
       <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Similar foods</div><Seg label="Similar foods" value={s().groupFoods === false ? "all" : "grouped"} onChange={(v) => change({ groupFoods: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></div>
     </div>
     <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Activity</div>
-    <div class="list">{ACT.map((a) => <Row element="button" class="jf-row" current={s().activity === a.v} onClick={() => change({ activity: a.v })} label={a.t} meta={a.s} />)}</div>
-    <div class="list"><Row label="Maintenance" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
+    <div class="rows">{ACT.map((a) => <Row element="button" class="jf-row" current={s().activity === a.v} onClick={() => change({ activity: a.v })} label={a.t} meta={a.s} />)}</div>
+    <div class="rows"><Row label="Maintenance" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
     <Show when={!p.first}>
       <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Data</div>
       <Note><span>{storeStatus().note ?? (storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : "Saved on this device only.")}</span></Note>
@@ -100,7 +100,7 @@ export function SettingsPage() {
   return <Page title="Settings">
     <div class="set-body">
       <div class="lbl">Goal</div>
-      <div class="list">
+      <div class="rows">
         <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "—"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={<ChevronRight size={16} class="faint" />} />
         <For each={all().filter((g) => g !== cur())}>{(g) => <Row quiet label={name(g)} meta={span(g)} />}</For>
       </div>

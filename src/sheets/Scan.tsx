@@ -1,9 +1,10 @@
+import { Bar } from "../ui/food";
 import { Note } from "@/components/ui/state";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Match, Show, Switch, createSignal, createMemo, createEffect, onCleanup } from "solid-js";
 import { createActor } from "xstate";
-import { Camera, ChevronLeft, ImagePlus } from "lucide-solid";
+import { Camera, ImagePlus } from "lucide-solid";
 import { scanMachine } from "../machines/scan";
 import { state } from "../store/store";
 import { decodeBarcode, shrink } from "../services/barcode";
@@ -98,14 +99,14 @@ export default function Scan(p: { target?: Target }) {
   const busy = () => !!status();
 
   return <div class="full scan-full" role="dialog" aria-label="Scan">
-    <div class="bhdr"><button class="icon-btn" aria-label="Back" onClick={back}><ChevronLeft size={22} /></button><b>{target() === "library" ? "Add to your foods" : target() === "cook" ? "Scan ingredient" : target() === "meal" ? "Scan item" : "Quick scan"}</b><div /></div>
+    <Bar onBack={back} title={target() === "library" ? "Add to your foods" : target() === "cook" ? "Scan ingredient" : target() === "meal" ? "Scan item" : "Quick scan"} />
     <div class="body" style={{ "padding-bottom": "var(--space-lg)" }}>
       <Switch>
         <Match when={st() === "waiting"}><span /></Match>
         <Match when={busy()}><div style={{ display: "flex", gap: "var(--space-lg)", "align-items": "center", "padding-top": "var(--space-md)" }}><Spinner /><span>{status()}</span></div></Match>
         <Match when={st() === "adding"}><div style={{ display: "flex", gap: "var(--space-lg)", "align-items": "center", "padding-top": "var(--space-md)" }}><Spinner /><span>Adding {ctx().food?.name}…</span></div></Match>
         <Match when={mealItems()}><div><div style={{ "font-size": "var(--text-title)", "font-weight": 600 }}>On the plate</div><div class="muted" style={{ "font-size": "var(--text-row)" }}>Estimated. Adjust the grams.</div>
-          <div class="list" style={{ "margin-top": "var(--space-md)" }}><For each={items()}>{(it, i) => <Row label={it.name} detail={`${E(ofGrams(it.per100, it.g).kcal)} ${unit()}`} end={<div style={{ width: "var(--size-5xl)" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div>} />}</For></div>
+          <div class="rows" style={{ "margin-top": "var(--space-md)" }}><For each={items()}>{(it, i) => <Row label={it.name} detail={`${E(ofGrams(it.per100, it.g).kcal)} ${unit()}`} end={<div style={{ width: "var(--size-5xl)" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div>} />}</For></div>
           <Button variant="primary" size="lg" class="block" style={{ "margin-top": "var(--space-lg)" }} onClick={logPlate}>Add {E(items().reduce((a, it) => a + ofGrams(it.per100, it.g).kcal, 0))} {unit()}</Button></div></Match>
         <Match when={st() === "notFound"}><div><div class="mono muted" style={{ "font-size": "var(--text-caption)", display: "flex", gap: "var(--space-md)", "align-items": "center" }}><span class="dot warn" />{ctx().code}</div>
           <div style={{ "font-size": "var(--text-heading)", "font-weight": 600, "margin-top": "var(--space-md)" }}>New product</div><div class="muted">Shoot the nutrition panel.</div>

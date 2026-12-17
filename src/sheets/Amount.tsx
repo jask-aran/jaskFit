@@ -1,5 +1,5 @@
 import { Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
-import { ChevronDown } from "lucide-solid";
+import { SelectTrigger } from "@/components/ui/controls";
 import { haptic } from "@/components/ui/haptics";
 import { state, addToMeal, changeMealItems, removeFromMeal } from "../store/store";
 import { macrosOf, cloneEntry } from "../domain/entry";
@@ -117,7 +117,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     <div class="amt-sub">
       <DropMenu label="Unit" align="center" items={() => [...units().filter(x => x.amt !== 1 || e().base === "serving"), ...units().filter(x => x.amt === 1 && e().base !== "serving")].map(x => ({ label: unitLabel(x), on: x.label === u().label,
             detail: <><span>{e().base === "serving" && x.amt !== 1 ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`}</span><span>{E(macrosOf({ ...e(), amt: x.amt }).kcal)} {unit()}</span></>, run: () => pick(x) }))}
-            trigger={(open, isOpen) => <button class="amt-unit" aria-label={`Unit: ${unitLabel(u())}`} aria-expanded={isOpen} onClick={open}>{unitLabel(u())}<ChevronDown size={16} /></button>} />
+            trigger={(open, isOpen) => <SelectTrigger look="title" class="amt-unit" value={unitLabel(u())} aria-label={`Unit: ${unitLabel(u())}`} aria-expanded={isOpen} onClick={open} />} />
       <div class="amt-g">{under()}</div>
     </div>
     <div class="amt-kc"><Ring m={m()} plus /><div style={{ display: "flex", "align-items": "baseline", gap: "var(--space-sm)" }}><b>{E(m().kcal)}</b><span>{unit()}</span></div></div>
