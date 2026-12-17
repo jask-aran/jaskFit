@@ -26,9 +26,11 @@ export function excludedRecipes(recipes: Recipe[], editing?: string) {
 type SourceValues = Pick<Food, "base" | "name" | "per" | "units">;
 const same = (a: Macros, b: Macros) => a.kcal === b.kcal && a.p === b.p && a.c === b.c && a.f === b.f;
 
-// Resolve each template once, after ALL of its ingredients. A missing source or
-// changed base keeps the original snapshot, just like a meal or a real cook.
-export function resolveRecipes(recipes: Recipe[], foods: Food[]): Recipe[] {
+type RecipeGraph = { recipes: Recipe[]; blockedRecipes: readonly string[] };
+
+// Resolve a template after all its ingredients. A missing source or
+// changed base keeps the original snapshot, like a meal or a real cook.
+export function resolveRecipes(recipes: Recipe[], foods: Food[]): RecipeGraph {
   const byId = new Map(recipes.map(r => [r.id, r]));
   const foodById = new Map(foods.map(f => [f.id, f]));
   const values = new Map<string, SourceValues>();
@@ -65,6 +67,27 @@ export function resolveRecipes(recipes: Recipe[], foods: Food[]): Recipe[] {
       if (count === 0 && parent) ready.push(parent);
     }
   }
-  if (result.length !== recipes.length) throw new Error("Recipe cycle. A recipe cannot contain itself.");
-  return result;
+  // Unprocessed vertices are cycles or depend on a cycle. Keep the
+  // original snapshots intact until a user repairs the links. Unrelated
+  // recipes still refresh. Loading this state never writes anything.
+  const blocked = recipes.filter(r => waiting.get(r.id));
+  return { recipes: result.concat(blocked), blockedRecipes: blocked.map(r => r.id) };
+}
+
+// Repairs may shrink a legacy cycle in stages. A new blocked vertex or
+// a new link between blocked vertices could introduce a different cycle,
+// even if the number of affected recipes stays the same.
+export function checkRecipeChanges(before: RecipeGraph, next: RecipeGraph) {
+  if (!next.blockedRecipes.length) return;
+  const blocked = new Set(next.blockedRecipes);
+  const prior = new Set(before.blockedRecipes);
+  const existingLinks = parentsOf(before.recipes);
+  const invalid = () => new Error("Recipe cycle. A recipe cannot contain itself.");
+  for (const r of next.recipes) {
+    if (!blocked.has(r.id)) continue;
+    if (!prior.has(r.id)) throw invalid();
+    for (const { src } of r.ingredients) {
+      if (src.kind === "recipe" && blocked.has(src.id) && !existingLinks.get(src.id)?.has(r.id)) throw invalid();
+    }
+  }
 }

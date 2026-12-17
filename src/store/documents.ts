@@ -3,7 +3,7 @@ import { readEvent, readFood, readGoal, readRecipe, readSettings, type LogData }
 import { checkBarcodes, checkEventBatch, daySlot } from "../domain/identity";
 import { checkInventory } from "../domain/fridge";
 import { list, sameJson, uniqueIds } from "../domain/parse";
-import { resolveRecipes } from "../domain/recipes";
+import { checkRecipeChanges, resolveRecipes } from "../domain/recipes";
 import type { Event, Food, Recipe } from "../domain/types";
 import { activeWorkout } from "../domain/workout";
 import type { Backend, DocMap, Documents, Write } from "./backend";
@@ -11,6 +11,7 @@ import type { Backend, DocMap, Documents, Write } from "./backend";
 export type Snapshot = LogData & {
   docs: Documents;
   origins: Map<string, string>;
+  blockedRecipes: readonly string[];
   rows: Map<string, Event[]>;
 };
 export type Changes = Partial<LogData> & {
@@ -78,9 +79,9 @@ export function decode(docs: Documents, previous?: Snapshot): Snapshot {
     ? previous.settings : immutable(readSettings(raw ?? {}));
   const foods = previous && previous.docs.foods === docs.foods
     ? previous.foods : immutable(library(docs.foods, readFood));
-  const recipes = previous && previous.docs.recipes === docs.recipes && foods === previous.foods
-    ? previous.recipes : immutable(resolveRecipes(library(docs.recipes, readRecipe), foods));
-  return { docs, ...log, settings, foods, recipes };
+  const { recipes, blockedRecipes } = previous && previous.docs.recipes === docs.recipes && foods === previous.foods
+    ? previous : immutable(resolveRecipes(library(docs.recipes, readRecipe), foods));
+  return { docs, ...log, settings, foods, recipes, blockedRecipes };
 }
 
 function merge<T extends { id: string }>(base: T[], added: T[] = [], removed: string[] = []) {
@@ -186,8 +187,9 @@ export function plan(current: Snapshot, changes: Changes, options: PlanOptions =
   if (changes.foods || changes.recipes || changes.deleteFoods || changes.deleteRecipes) {
     const foods = merge(current.foods, changes.foods, changes.deleteFoods);
     if (changes.foods) checkBarcodes(foods, current.foods);
-    const recipes = resolveRecipes(merge(current.recipes, changes.recipes, changes.deleteRecipes), foods);
-    writes.push(...libraryWrites("foods", current.foods, foods), ...libraryWrites("recipes", current.recipes, recipes));
+    const graph = resolveRecipes(merge(current.recipes, changes.recipes, changes.deleteRecipes), foods);
+    checkRecipeChanges(current, graph);
+    writes.push(...libraryWrites("foods", current.foods, foods), ...libraryWrites("recipes", current.recipes, graph.recipes));
   }
   if (changes.events || changes.deleteEvents) writes.push(...eventWrites(current, changes, options));
   if (changes.settings && !sameJson(current.settings, changes.settings)) {

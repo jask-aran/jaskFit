@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { copy, entryUnits, fromCook, fromFood, fromRecipe, fmtQty, qtyOf, recipeUnits, sumOf, withQty, withUnit } from "../src/domain/entry.ts";
 import { readEntry } from "../src/domain/codec.ts";
 import { oneItemMeal, mealTotal } from "../src/domain/calc.ts";
-import { food, recipe, at, localStore } from "./fixtures.mjs";
+import { food, recipe, at, day, localStore, memoryStorage, weigh } from "./fixtures.mjs";
 
 test("both branches of a shared subrecipe refresh before a parent, through a reload", async () => {
   const store = await localStore();
@@ -30,6 +30,55 @@ test("reject indirect recipe cycles before changing either stored recipe", async
   await assert.rejects(store.putRecipe(recipe("a", fromRecipe(b))), /cycle/i);
   await store.startStore();
   assert.equal(store.state.recipes.find(r => r.id === "a").ingredients[0].src.kind, "food");
+});
+
+test("legacy cycles preserve the log, isolate dependent snapshots and admit repairs in stages", async () => {
+  const disk = memoryStorage();
+  const from = (id, child) => recipe(id, fromRecipe(recipe(child, fromFood(food()))));
+  const templates = [
+    from("a", "b"), from("b", "a"), from("parent", "a"), from("other", "other"),
+    recipe("independent", fromFood(food())),
+  ];
+  const historical = oneItemMeal(at(0), fromRecipe(templates[0]));
+  const raw = JSON.stringify({
+    recipes: Object.fromEntries(templates.map(r => [r.id, r])),
+    foods: { food: food(350) },
+    root: { ["day-" + day(0)]: { events: [historical, weigh(0)] } },
+  });
+  disk.setItem("cal.v1", raw);
+  const store = await localStore(disk);
+  const status = store.storeStatus;
+  const serving = id => sumOf(store.state.recipes.find(r => r.id === id).ingredients).kcal;
+  assert.equal(status().access, "writable");
+  assert.deepEqual(status().blockedRecipes, ["a", "b", "parent", "other"]);
+  assert.ok(Object.isFrozen(status().blockedRecipes));
+  assert.match(status().note, /Recipe cycle affecting 4 recipes/);
+  assert.equal(disk.getItem("cal.v1"), raw);
+  assert.equal(serving("independent"), 350);
+  assert.equal(serving("parent"), 200);
+  assert.equal(store.state.events.length, 2);
+  await store.putEvent(weigh(1));
+  await store.putFood(food(450));
+  assert.equal(serving("independent"), 450);
+  assert.equal(serving("a"), 200);
+  const snapshot = store.exportData();
+  await assert.rejects(store.putRecipe(from("a", "a")), /cycle/i);
+  await assert.rejects(store.putRecipe(from("new", "b")), /cycle/i);
+  await assert.rejects(store.importData({ recipes: [from("parent", "parent")] }), /cycle/i);
+  assert.equal(store.exportData(), snapshot);
+  await store.putRecipe(recipe("a", fromFood(food())));
+  assert.deepEqual(status().blockedRecipes, ["other"]);
+  assert.equal(serving("parent"), 450);
+  await store.deleteRecipe("other");
+  await store.startStore();
+  assert.deepEqual(status().blockedRecipes, []);
+  assert.doesNotMatch(status().note, /cycle/i);
+  assert.equal(serving("b"), 450);
+  assert.equal(mealTotal(store.state.events.find(e => e.kind === "meal")).kcal, 200);
+  assert.equal(store.state.events.length, 3);
+  const clean = await localStore();
+  await assert.rejects(clean.importData(JSON.parse(snapshot)), /cycle/i);
+  assert.equal(clean.state.events.length, 0);
 });
 
 test("units, deleted sources and base changes leave recipe quantities meaningful", async () => {

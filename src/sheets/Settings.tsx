@@ -63,7 +63,7 @@ function Fields(p: { first?: boolean; kg?: number; setKg?: (v: number | undefine
     <div class="list"><Row label="Maintenance" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
     <Show when={!p.first}>
       <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Data</div>
-      <div class="notice"><span class={`dot ${storeStatus().backend === "claude-db" ? "live" : "warn"}`} /><span>{storeStatus().phase === "error" ? storeStatus().note : storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : storeStatus().note ?? "Saved on this device only."}</span></div>
+      <div class="notice"><span class={`dot ${storeStatus().backend === "claude-db" ? "live" : "warn"}`} /><span>{storeStatus().note ?? (storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : "Saved on this device only.")}</span></div>
       <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
         <Button variant="secondary" onClick={copy}>Copy all data</Button>
         <label class="btn secondary" style={{ cursor: "pointer" }}>Import<input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) importData(f); e.currentTarget.value = ""; }} /></label>

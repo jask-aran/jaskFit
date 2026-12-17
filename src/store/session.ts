@@ -38,7 +38,11 @@ export function createLogSession() {
     const current = model();
     const { snapshot, ...status } = current;
     const access = !snapshot ? "unavailable" : writable(current) ? "writable" : "read-only";
-    return Object.freeze({ ...status, access });
+    const blockedRecipes = snapshot?.blockedRecipes ?? Object.freeze([]);
+    const warning = blockedRecipes.length ? "Recipe cycle affecting " + blockedRecipes.length +
+      (blockedRecipes.length === 1 ? " recipe." : " recipes.") + " Saved nutrition is shown until the links are repaired." : undefined;
+    const note = status.phase === "ready" && warning ? warning : status.note;
+    return Object.freeze({ ...status, access, blockedRecipes, note });
   });
   const empty: LogData = { events: [], recipes: [], foods: [], settings: { ...DEFAULT_SETTINGS } };
   for (const value of Object.values(empty)) Object.freeze(value);
