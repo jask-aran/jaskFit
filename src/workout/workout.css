@@ -120,11 +120,16 @@ button.wo-name { text-align: left; color: var(--fg); }
 .xp-tile { flex: none; display: flex; flex-direction: column; gap: var(--space-xs); min-width: var(--size-5xl); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: var(--fill-faint); }
 .xp-tile b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .xp-tile small { margin-left: var(--space-2xs); font-size: var(--text-caption); color: var(--muted); font-weight: var(--weight-rest); }
-.xp-sess { min-height: var(--size-touch); gap: var(--space-lg); padding-block: var(--space-sm); align-items: baseline; }
-.xp-date { flex: none; width: var(--size-5xl); font-size: var(--text-row); color: var(--muted); }
-.xp-sets { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); line-height: var(--leading-row); font-size: var(--text-row); color: var(--fg); }
-.xp-sets [data-warm] { color: var(--muted); }
-.xp-best { flex: none; font-size: var(--text-row); color: var(--fg-quiet); font-weight: var(--weight-rest); }
+.xp-day { display: grid; gap: var(--space-sm); padding: var(--space-lg); margin-bottom: var(--space-sm); border-radius: var(--radius-card); background: var(--fill-faint); cursor: pointer; }
+.xp-day[data-pressed] { background: var(--fill); opacity: 1; }
+@media (hover: hover) { .xp-day:hover { background: var(--fill); } }
+.xp-day-h { display: flex; align-items: center; gap: var(--space-md); }
+.xp-day-h b { font-size: var(--text-body); font-weight: var(--weight-strong); }
+.xp-day-sum { margin-left: auto; font-variant-numeric: tabular-nums; font-size: var(--text-caption); color: var(--muted); }
+.xp-runs { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); }
+.xp-run { font-size: var(--text-row); color: var(--fg); font-variant-numeric: tabular-nums; }
+.xp-run small { margin-left: var(--space-xs); color: var(--live); font-weight: var(--weight-strong); }
+.xp-run[data-warm] { color: var(--muted); }
 .xp-chart { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-md); margin-bottom: var(--space-xl); }
 .xp-chart svg { display: block; width: 100%; height: var(--size-5xl); overflow: visible; }
 .xp-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }

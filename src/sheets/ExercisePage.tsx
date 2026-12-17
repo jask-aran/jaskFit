@@ -7,6 +7,7 @@ import { workouts } from "../domain/workout";
 import { dateKey } from "../domain/calendar";
 import { back, open } from "../ctx";
 import { Bar, Section } from "../ui/food";
+import type { WorkoutSet } from "../domain/types";
 import "../workout/workout.css";
 
 const date = (at: number) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "2-digit" });
@@ -17,7 +18,8 @@ export const PR_LABEL: Record<PRKind, string> = { e1rm: "1RM", heaviest: "Weight
 export default function ExercisePage(p: { exercise: string }) {
   const def = () => findExercise(p.exercise);
   const list = createMemo(() => sessions(state.events, p.exercise));
-  const rec = createMemo(() => records(list()));
+  // Records count a day as one session, as the history shows it.
+  const rec = createMemo(() => records(byDay(list())));
   const cardio = () => !!def()?.cardio || (list().length > 0 && list().every(s => s.e1rm === undefined && (s.km || s.min)));
   const prs = createMemo(() => {
     const byId = new Map(workouts(state.events).map(w => [w.id, w]));
@@ -60,15 +62,27 @@ export default function ExercisePage(p: { exercise: string }) {
         </Show>
         <Section>History · {days().length}</Section>
         <For each={[...days()].reverse()}>{(s) =>
-          <div class="frow jf-row xp-sess" role="button" tabindex="0" aria-label={`Session ${date(s.at)}`} onClick={() => open({ name: "workout", workoutId: s.workoutId })}>
-            <span class="xp-date">{date(s.at)}</span>
-            <span class="xp-sets mono"><For each={s.sets}>{(x) => <span data-warm={x.kind === "strength" && x.warmup ? "" : undefined}>{fmtSet(x).replace(" kg", "").replace(" × ", "×")}</span>}</For></span>
-            <Show when={dayPR(s)} fallback={<b class="xp-best mono">{point(s) ? fmtNum(Math.round(point(s)!)) : ""}</b>}>
-              <span class="wo-best">PR</span></Show>
+          <div class="jf-row xp-day" role="button" tabindex="0" aria-label={`Session ${date(s.at)}`} onClick={() => open({ name: "workout", workoutId: s.workoutId })}>
+            <div class="xp-day-h">
+              <b>{date(s.at)}</b>
+              <Show when={dayPR(s)}><span class="wo-best">PR</span></Show>
+              <span class="xp-day-sum">{s.sets.length} {s.sets.length === 1 ? "set" : "sets"}{s.volume ? ` · ${fmtNum(Math.round(s.volume))} kg` : ""}</span>
+            </div>
+            <div class="xp-runs"><For each={runs(s.sets)}>{(r) => <span class="xp-run" data-warm={r.warm ? "" : undefined}>{r.label}<Show when={r.n > 1}><small>×{r.n}</small></Show></span>}</For></div>
           </div>}</For>
       </Show>
     </div></div>
   </div>;
+}
+
+// Repeated sets collapse: 60 kg × 8 three times in a row is one chip, ×3.
+function runs(sets: readonly WorkoutSet[]) {
+  const out: { label: string; n: number; warm: boolean }[] = [];
+  for (const x of sets) {
+    const label = fmtSet(x), warm = x.kind === "strength" && !!x.warmup, last = out.at(-1);
+    if (last && last.label === label && last.warm === warm) last.n++; else out.push({ label, n: 1, warm });
+  }
+  return out;
 }
 
 // Best per session over time: a line through each session, the last one marked.
