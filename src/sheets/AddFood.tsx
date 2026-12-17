@@ -168,7 +168,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onLabel(f); e.currentTarget.value = ""; }} />
       </LiveCam>
     </div></Show>
-    <Show when={!quickD() && !draft()}><div class="af2-tabs fwide"><Seg label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>
+    <Show when={!quickD() && !draft()}><div class="af2-tabs"><Seg label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>
 
     <div class="fscroll" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
       <Show when={note()}><div class="notice" style={{ margin: "var(--space-md) var(--space-2xl)" }}><span class="dot warn" />{note()}</div></Show>

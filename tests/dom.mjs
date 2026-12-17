@@ -34,7 +34,7 @@ async function ready() {
   };
   const button = text => [...top().querySelectorAll("button")].find(el => visible(el) && el.textContent.trim().startsWith(text));
   const sheet = name => until(() => byLabel(name), name);
-  const home = () => until(() => top() === document && byLabel("Day"), "no open sheets");
+  const home = () => until(() => top() === document && byLabel("Day"), "no open sheets (" + new Error().stack.split("\n")[2]?.trim() + " · " + JSON.stringify(window.__app.getSnapshot().context.sheets?.map(s => s.name)) + ")");
   const log = () => JSON.parse(localStorage.getItem("cal.v1"));
   const events = kind => Object.values(log().root).flatMap(d => d.events ?? []).filter(e => e.kind === kind);
   const open = sheet => window.__app.send({ type: "OPEN", sheet });
@@ -511,6 +511,11 @@ async function workoutTab() {
   click(await until(() => [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === "Discard workout"), "Discard workout"));
   await until(() => !events("workout").some(x => x.id === again), "the started workout discarded");
   await home();
+  click(await until(() => byLabel("Exercises"), "the Exercises tile"));
+  click(await until(() => top() !== document && byLabel("Bench press, barbell"), "bench press in Exercises"));
+  await until(() => top().querySelector?.(".xp-hero"), "bench press's exercise page with its records");
+  window.__app.send({ type: "BACK" }); window.__app.send({ type: "BACK" });
+  await home();
   click(byLabel("Day"));
   await until(() => fixture.shown(".dayscreen"), "Day");
   return "Started a workout from its tab, added bench press, ticked 60 kg × 8 into the log, skipped the rest, added bench press a second time, finished it, saved it as a workout and started that";
@@ -587,6 +592,34 @@ async function verifyGutters() {
   await home();
   assert(!bad.length, "Outside the gutter:\n" + [...new Set(bad)].slice(0, 30).join("\n"));
   return `Every view and sheet keeps its content inside the ${g}px gutter`;
+}
+
+// Same thing, same place (src/ui/layout.css): every tab's header puts its title, subtitle line and controls at the
+// same spot and size, content starts the same distance below, and every segmented control is one height.
+async function verifyHeads() {
+  const { assert, until } = fixture;
+  const settle = () => new Promise(r => setTimeout(r, 450)), send = e => window.__app.send(e);
+  const rows = {}, segs = [];
+  const box = el => { const r = el.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), h: Math.round(r.height) }; };
+  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"]) {
+    send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle();
+    const page = fixture.shown(".page"); page.scrollTop = 0; await settle();
+    const head = page.querySelector(".pg-head"), title = head.querySelector(".pg-t b"), next = head.nextElementSibling;
+    rows[view] = { title: box(title), font: getComputedStyle(title).fontSize, head: box(head).h, content: next ? box(next).t : null };
+    for (const g of page.querySelectorAll("[role=radiogroup]")) if (g.getBoundingClientRect().height) segs.push([view, box(g).h, getComputedStyle(g.querySelector("[role=radio]") ?? g).fontSize]);
+  }
+  for (const sheet of [{ name: "add", target: "meal" }, { name: "food" }, { name: "goals" }, { name: "settings" }, { name: "recipe" }]) {
+    window.__app.send({ type: "OPEN", sheet }); await settle();
+    for (const g of fixture.top().querySelectorAll("[role=radiogroup]")) if (g.getBoundingClientRect().height) segs.push([sheet.name, box(g).h, getComputedStyle(g.querySelector("[role=radio]") ?? g).fontSize]);
+    for (let i = 0; i < 4 && fixture.top() !== document; i++) { send({ type: "BACK" }); await settle(); }
+  }
+  const bad = [], first = Object.entries(rows)[0];
+  for (const [v, r] of Object.entries(rows)) for (const k of ["title", "font", "head", "content"]) {
+    if (JSON.stringify(r[k]) !== JSON.stringify(first[1][k])) bad.push(`${v}: ${k} ${JSON.stringify(r[k])} vs ${first[0]} ${JSON.stringify(first[1][k])}`);
+  }
+  for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
+  assert(!bad.length, "Headers differ:\n" + bad.join("\n"));
+  return "Every tab's title, header and content start sit in one place, and every segmented control is one size";
 }
 
 // Feel (src/ui: stack, tabs, press, stretch): tabs switch instantly and keep their scroll; a pushed screen slides in
@@ -681,5 +714,6 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(verifyReload));
   console.log(await evaluate(workoutTab));
   console.log(await evaluate(verifyGutters));
+  console.log(await evaluate(verifyHeads));
   console.log(await evaluate(verifyFeel));
 });

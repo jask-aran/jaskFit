@@ -36,7 +36,7 @@ export default function Kitchen(props: { page: KPage }) {
     <Show when={q()}><button aria-label="Clear search" onClick={() => setQ("")}><X size={18} /></button></Show></label></div>;
 
   return <Page title="Kitchen">
-    <div class="ktabs fwide"><Seg label="Kitchen" value={props.page} onChange={(v) => { setQ(""); send({ type: "VIEW", view: v }); }}
+    <div class="ktabs"><Seg label="Kitchen" value={props.page} onChange={(v) => { setQ(""); send({ type: "VIEW", view: v }); }}
       options={[{ v: "fridge", label: "Fridge" }, { v: "recipes", label: "Recipes" }, { v: "foods", label: "Ingredients" }]} /></div>
 
     <Show when={props.page === "fridge"}>

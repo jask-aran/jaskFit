@@ -29,7 +29,7 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
 // then its content. Same place, same type, on every tab; nothing else draws a tab's header.
 export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; children: JSX.Element }) {
   return <div class={`screen page ${p.class ?? ""}`}>
-    <header class="pg-head"><div class="pg-t"><b>{p.title}</b><Show when={p.sub}><span class="lbl">{p.sub}</span></Show></div><div class="pg-r">{p.right}</div></header>
+    <header class="pg-head"><div class="pg-t"><b>{p.title}</b><span class="lbl" aria-hidden={p.sub ? undefined : "true"}>{p.sub ?? "\u00a0"}</span></div><div class="pg-r">{p.right}</div></header>
     {p.children}
   </div>;
 }

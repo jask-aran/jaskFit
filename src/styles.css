@@ -416,11 +416,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-den { font-size: var(--text-body); color: var(--muted); margin-left: var(--space-xs); }
 .bd-big[data-over] { color: var(--warn); }
 /* Page (ui/kit.tsx): the one tab header. Title left, the page's controls right. */
-.pg-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: var(--size-field); padding-top: calc(var(--space-xl) + var(--safe-t)); }
+/* One header for every tab, by construction: the title line and the subtitle line are always there (an empty
+   subtitle keeps its room), and the controls on the right centre on the title line, so nothing a tab puts in its
+   header can move its title or where its content starts. tests/dom.mjs verifyHeads checks it. */
+.pg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding-top: calc(var(--space-xl) + var(--safe-t)); }
 .pg-t { display: flex; flex-direction: column; min-width: 0; }
 .pg-t b { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-t .lbl { margin-top: var(--space-2xs); }
-.pg-r { display: flex; align-items: center; gap: var(--space-2xs); flex: none; }
+.pg-r { display: flex; align-items: center; gap: var(--space-2xs); flex: none; height: calc(var(--text-heading) * 1.2); }
 .pg-r .bd-chev { width: var(--control); height: var(--control); }
 .pg-r .bd-today { margin-right: var(--space-xs); }
 .pg-r > div:last-child { margin-left: var(--space-sm); }

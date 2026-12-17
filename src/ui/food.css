@@ -44,7 +44,7 @@
 .fbig { display: flex; align-items: flex-end; gap: var(--space-lg); padding: var(--space-xl) 0 0; }
 .fbig > div:first-child { flex: 1; display: flex; align-items: baseline; gap: var(--space-md); }
 .fbig b { font-size: var(--text-figure); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; font-variant-numeric: tabular-nums; }
-.fbig span { font-size: var(--text-title); color: var(--muted); }
+.fbig > div:first-child > span { font-size: var(--text-title); color: var(--muted); }
 .fmac { display: flex; gap: var(--space-xl); padding: var(--space-md) 0 0; font-size: var(--text-row); color: var(--muted); align-items: center; flex-wrap: wrap; }
 .fmac[data-center] { justify-content: center; padding-top: var(--space-lg); }
 .fmac b { font-weight: var(--weight-lift); }
@@ -152,11 +152,8 @@
 
 /* Kitchen */
 .ktabs { padding-top: var(--space-lg); }
-.ktabs [role=radiogroup] { width: 100%; }
 /* Full-width tabs: each segment is as wide as its label plus an equal share of the spare room, so a long label
    ("Ingredients") keeps the same padding as a short one ("All"); the thumb follows the measured button. */
-.fwide .ui-seg { display: grid; width: 100%; grid-template-columns: repeat(var(--segments), auto); justify-content: stretch; border-radius: var(--radius-field); --seg-inner: calc(var(--radius-field) - var(--seg-pad)); }
-.fwide .ui-seg button { min-height: calc(var(--control-lg) - 2 * var(--seg-pad)); padding-inline: var(--space-sm); font-size: var(--text-control); white-space: nowrap; }
 .af2-more button:not([data-quiet]) { font-weight: var(--weight-strong); }
 /* Toasts sit at the foot of the screen, over the buttons, as on the canvas. */
 /* The app's toast (the canvas): one line in the frost, its action at the end; a swipe dismisses it, so no icon or close.
