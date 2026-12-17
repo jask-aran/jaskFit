@@ -17,7 +17,7 @@ import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
-import { NumInput, Seg, Spinner, toast, reportSaveError } from "../ui/kit";
+import { Seg, Spinner, toast, reportSaveError } from "../ui/kit";
 import { Bar, Chip, DropMenu, FoodRow, Ring, RingPlus, Section } from "../ui/food";
 import { createIngredientFlow } from "../machines/ingredient";
 import { takeBack } from "./mealDraft";
@@ -164,16 +164,16 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     <Show when={(scanning() || draft()) && !quickD()}><div class="af2-cam">
       <LiveCam class="af-cam" ref={(h) => (cam = h)} onCode={onCode} fallback={<div class="af-cam-off"><Camera size={22} /><span>Camera unavailable. The shutter takes a photo instead.</span></div>}>
         <Show when={busy()}><div class="af-busy"><Spinner /><span>{busy()}</span></div></Show>
-        <button class="af-shutter" aria-label="Photo of the nutrition label" onClick={shoot}><span>Scan label</span></button>
+        <button class="af-shutter ui-frost" aria-label="Photo of the nutrition label" onClick={shoot}><Camera size={18} /><span>Photo of label</span></button>
         <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onLabel(f); e.currentTarget.value = ""; }} />
       </LiveCam>
     </div></Show>
     <Show when={!quickD() && !draft()}><div class="af2-tabs"><Seg label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>
 
     <div class="fscroll" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
-      <Show when={note()}><div class="notice" style={{ margin: "var(--space-md) var(--space-2xl)" }}><span class="dot warn" />{note()}</div></Show>
+      <Show when={note()}><div class="af-note"><span class="dot warn" /><span>{note()}</span></div></Show>
       <Show when={quickD()}>
-        <div class="fe-tab" style={{ padding: "0 var(--space-2xl)" }}>
+        <div class="fe-tab">
           <label class="fe-row"><span>Name</span><input value={quickD()!.name} placeholder="Quick add" onInput={(e) => setQ2({ name: e.currentTarget.value })} aria-label="Quick add name" /></label>
           <QuickFig label="Energy" unit={unit()} value={quickD()!.kcal} onInput={(v) => setQ2({ kcal: v })} />
           <QuickFig label="Protein" unit="g" value={quickD()!.p} onInput={(v) => setQ2({ p: v })} color="var(--p)" />
@@ -182,17 +182,17 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         </div>
       </Show>
       <Show when={draft() && !quickD()}>
-        <div class="af-form" style={{ padding: "0 var(--space-2xl)" }}>
-          <input class="input" placeholder="Name" value={draft()!.name} onInput={(e) => set({ name: e.currentTarget.value })} aria-label="Name" />
-          <Show when={draft()!.barcode}><div class="faint mono af-code">Barcode {draft()!.barcode}</div></Show>
-          <div class="af-per"><span class="lbl">Per {perLabel(draft()!.base)}</span><Seg label="Per" value={draft()!.base} onChange={(v) => set({ base: v })} options={[{ v: "g", label: "100 g" }, { v: "ml", label: "100 ml" }, { v: "serving", label: "Serving" }]} /></div>
-          <div class="grid2">
-            <NumInput label={`Energy ${unit()}`} value={draft()!.kcal} unit={unit()} onInput={(v) => set({ kcal: v })} />
-            <NumInput label="Protein" value={draft()!.p} unit="g P" onInput={(v) => set({ p: v })} />
-            <NumInput label="Carbs" value={draft()!.c} unit="g C" onInput={(v) => set({ c: v })} />
-            <NumInput label="Fat" value={draft()!.f} unit="g F" onInput={(v) => set({ f: v })} />
+        <div class="af-form">
+          <div class="fhead"><input class="fname" placeholder="Name it" value={draft()!.name} onInput={(e) => set({ name: e.currentTarget.value })} aria-label="Name" />
+            <Show when={draft()!.barcode}><small class="af-code">Barcode {draft()!.barcode}</small></Show></div>
+          <div class="af-per"><span class="lbl">Per</span><Seg label="Per" value={draft()!.base} onChange={(v) => set({ base: v })} options={[{ v: "g", label: "100 g" }, { v: "ml", label: "100 ml" }, { v: "serving", label: "Serving" }]} /></div>
+          <div class="fe-tab">
+            <QuickFig label="Energy" unit={unit()} value={draft()!.kcal} onInput={(v) => set({ kcal: v })} aria={`Energy ${unit()}`} />
+            <QuickFig label="Protein" unit="g" value={draft()!.p} onInput={(v) => set({ p: v })} color="var(--p)" aria="Protein" />
+            <QuickFig label="Carbs" unit="g" value={draft()!.c} onInput={(v) => set({ c: v })} color="var(--c)" aria="Carbs" />
+            <QuickFig label="Fat" unit="g" value={draft()!.f} onInput={(v) => set({ f: v })} color="var(--f)" aria="Fat" />
+            <Show when={draft()!.base !== "serving"}><QuickFig label="Serving" unit={draft()!.base} value={draft()!.serving} onInput={(v) => set({ serving: v })} aria="Serving size" optional /></Show>
           </div>
-          <Show when={draft()!.base !== "serving"}><NumInput label="Serving size" value={draft()!.serving} unit={`${draft()!.base} serving`} placeholder="Serving size (optional)" onInput={(v) => set({ serving: v })} /></Show>
         </div>
       </Show>
       <Show when={!quickD() && !draft()}><div class="flist">
@@ -218,7 +218,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   </div>;
 }
 
-function QuickFig(p: { label: string; unit: string; value?: number; onInput: (v: number | undefined) => void; color?: string }) {
+// A labelled number row (Quick add and a new ingredient): the label on the left in its colour, the number on the right.
+function QuickFig(p: { label: string; unit: string; value?: number; onInput: (v: number | undefined) => void; color?: string; aria?: string; optional?: boolean }) {
   return <label class="fe-row"><span style={{ color: p.color }}>{p.label}</span>
-    <span class="fe-v"><input class="mono" inputmode="decimal" value={p.value ?? ""} placeholder="0" aria-label={`Quick add ${p.label}`} onInput={(e) => p.onInput(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><small class="mono">{p.unit}</small></span></label>;
+    <span class="fe-v"><input inputmode="decimal" value={p.value ?? ""} placeholder={p.optional ? "–" : "0"} aria-label={p.aria ?? `Quick add ${p.label}`} onInput={(e) => p.onInput(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><small>{p.unit}</small></span></label>;
 }

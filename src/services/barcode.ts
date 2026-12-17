@@ -11,16 +11,19 @@ function nativeDetector() {
     if (window.BarcodeDetector) return new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
   } catch { /* Some WebViews expose the API without these formats. */ }
 }
-function render(canvas: HTMLCanvasElement, source: Frame, max: number) {
+// band: only the middle of the frame (where the frame marks are), which is all a live scan needs and a fraction of
+// the pixels to decode.
+function render(canvas: HTMLCanvasElement, source: Frame, max: number, band = false) {
   const width = "videoWidth" in source ? source.videoWidth : source.width;
   const height = "videoHeight" in source ? source.videoHeight : source.height;
   if (!width || !height) throw new Error("Empty camera frame");
-  const k = Math.min(1, max / Math.max(width, height));
-  canvas.width = Math.max(1, Math.round(width * k));
-  canvas.height = Math.max(1, Math.round(height * k));
-  const context = canvas.getContext("2d");
+  const sw = band ? width * 0.8 : width, sh = band ? height * 0.5 : height, sx = (width - sw) / 2, sy = (height - sh) / 2;
+  const k = Math.min(1, max / Math.max(sw, sh));
+  canvas.width = Math.max(1, Math.round(sw * k));
+  canvas.height = Math.max(1, Math.round(sh * k));
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Could not process the photo");
-  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  context.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 }
 
 export function barcodeReader() {
@@ -41,8 +44,8 @@ export function barcodeReader() {
       reader = new MultiFormatReader();
       reader.setHints(hints);
     }
-    for (const max of still ? [1600, 900] : [960]) {
-      render(canvas, source, max);
+    for (const max of still ? [1600, 900] : [720]) {
+      render(canvas, source, max, !still);
       try {
         const image = new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(canvas)));
         const code = reader.decodeWithState(image).getText();
@@ -51,7 +54,7 @@ export function barcodeReader() {
     }
     return null;
   }
-  return { detect, delay: () => detector ? 120 : 300 };
+  return { detect, delay: () => detector ? 80 : 120 };
 }
 
 // Fire once while a code stays in view. A different product is immediate.

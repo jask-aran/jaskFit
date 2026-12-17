@@ -36,7 +36,7 @@ export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandl
     p.ref?.({ shot: () => new Promise((r) => { if (stopped || !video?.videoWidth) return r(null); const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext("2d")!.drawImage(video, 0, 0); c.toBlob((b) => r(b), "image/jpeg", 0.92); }) });
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("no camera");
-      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: p.front ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1440 } } });
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: p.front ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 960 } } });
       if (stopped) return s.getTracks().forEach((t) => t.stop());
       stream = s;
       video.srcObject = s;

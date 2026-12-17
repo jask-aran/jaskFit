@@ -16,8 +16,7 @@ import { useEditors } from "./editors";
 
 export type AmountTarget = "meal" | "cook" | "log";
 
-// How much (canvas 2 · How much): a big amount with − and +, its unit as a menu right after it, the grams always under
-// it, then the energy, the macros and a few facts about the food. Add more goes back to Add food for the next thing;
+// How much (canvas 2 · How much): a big amount between − and +, its unit as a menu under it, then the grams, then the energy, the macros and a few facts about the food. Add more goes back to Add food for the next thing;
 // Add & done goes back to what you are building. Opened on an item already in the list, it saves or removes it.
 export default function Amount(p: { entry: Entry; target: AmountTarget; editing?: boolean }) {
   const { kitchen: { draft, setDraft }, meal: { addItems, currentMeal, mealAt } } = useEditors();
@@ -90,7 +89,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     return submit(() => removeFromMeal(id, [entry.id], [entry]), () => { back(); toast(`Removed ${entry.name}`); });
   };
 
-  // The number shrinks to fit between − and + beside its unit, however many digits and however long the unit's name.
+  // The number shrinks to fit between − and +, however many digits.
   let numEl: HTMLInputElement | undefined;
   const [room, setRoom] = createSignal(0);
   const ems = () => Math.max(1.4, txt().length * 0.62);
@@ -111,13 +110,15 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
             onFocus={(ev) => ev.currentTarget.select()}
             onInput={(ev) => { const v = ev.currentTarget.value.replace(",", "."); setTxt(v); const x = Number(v); if (v !== "" && Number.isFinite(x)) setE({ ...e(), amt: Math.max(0, x) * u().amt }); }}
             onBlur={() => setTxt(String(n()))} />
-          <DropMenu label="Unit" align="center" items={() => [...units().filter(x => x.amt !== 1 || e().base === "serving"), ...units().filter(x => x.amt === 1 && e().base !== "serving")].map(x => ({ label: unitLabel(x), on: x.label === u().label,
-            detail: <><span>{e().base === "serving" && x.amt !== 1 ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`}</span><span>{E(macrosOf({ ...e(), amt: x.amt }).kcal)} {unit()}</span></>, run: () => pick(x) }))}
-            trigger={(open, isOpen) => <button class="amt-unit" aria-label={`Unit: ${unitLabel(u())}`} aria-expanded={isOpen} onClick={open}>{unitLabel(u())}<ChevronDown size={16} /></button>} />
         </div>
-        <div class="amt-g">{under()}</div>
       </div>
       <button class="amt-pm" aria-label="More" onClick={() => step(1)}>+</button>
+    </div>
+    <div class="amt-sub">
+      <DropMenu label="Unit" align="center" items={() => [...units().filter(x => x.amt !== 1 || e().base === "serving"), ...units().filter(x => x.amt === 1 && e().base !== "serving")].map(x => ({ label: unitLabel(x), on: x.label === u().label,
+            detail: <><span>{e().base === "serving" && x.amt !== 1 ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`}</span><span>{E(macrosOf({ ...e(), amt: x.amt }).kcal)} {unit()}</span></>, run: () => pick(x) }))}
+            trigger={(open, isOpen) => <button class="amt-unit" aria-label={`Unit: ${unitLabel(u())}`} aria-expanded={isOpen} onClick={open}>{unitLabel(u())}<ChevronDown size={16} /></button>} />
+      <div class="amt-g">{under()}</div>
     </div>
     <div class="amt-kc"><Ring m={m()} plus /><div style={{ display: "flex", "align-items": "baseline", gap: "var(--space-sm)" }}><b>{E(m().kcal)}</b><span>{unit()}</span></div></div>
     <Macros m={m()} center />

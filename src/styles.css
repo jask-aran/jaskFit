@@ -387,7 +387,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .fe-row > input { flex: 1; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font: inherit; font-size: var(--text-row); min-width: 0; }
 .fe-v { display: flex; align-items: baseline; gap: var(--space-xs); }
 .fe-v input { width: 7ch; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font-size: var(--text-body); padding: 0; }
-.fe-v small { font-size: var(--text-caption); color: var(--muted); min-width: 3ch; }
+.fe-v small { font-size: var(--text-caption); color: var(--muted); min-width: 4ch; }
 .fe-warn { display: flex; gap: var(--space-md); align-items: baseline; font-size: var(--text-caption); color: var(--fg-strong); margin-top: var(--space-md); }
 /* Scanner (sheets/Scan.tsx): a full screen; what was found on top, the live camera card filling the rest. */
 .scan-full .body { flex: none; max-height: 45%; padding-bottom: var(--space-lg); }

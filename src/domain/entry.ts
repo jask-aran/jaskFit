@@ -75,7 +75,8 @@ export function normalAmount(kcalPerUnit: number, units: Unit[] = []): number {
 // as one serving.
 export const fromFood = (f: Food, n?: number, unit?: Unit): Entry => {
   const [base] = unitsOf(f.base, f.units);
-  const u = unit ?? base;
+  // A food with a known serving starts at one serving; otherwise at its usual amount in its base unit.
+  const u = unit ?? f.units.find(x => /^serving\b/i.test(x.label)) ?? base;
   const isBase = u.label === baseLabel(f.base);
   const count = n ?? (isBase ? (f.base === "serving" ? 1 : normalAmount(f.per.kcal / perAmt(f.base), f.units)) : 1);
   return withUnit({ id: uid(), name: f.name, src: { kind: "food", id: f.id }, base: f.base, per: { ...f.per }, amt: count * u.amt }, u);

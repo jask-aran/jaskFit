@@ -87,14 +87,14 @@
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 .ffacts { padding-top: var(--space-3xl); }
-.ffacts > div { display: flex; align-items: baseline; gap: var(--space-lg); min-height: var(--control); padding: 0 0; font-size: var(--text-body); }
+.ffacts > div { display: flex; align-items: baseline; gap: var(--space-lg); min-height: var(--control); padding: 0 0; font-size: var(--text-body); font-variant-numeric: tabular-nums; }
 .ffacts > div > span:first-child { flex: 1; color: var(--muted); }
 .ffacts > div > span:nth-child(2) { width: var(--size-4xl); text-align: right; }
 .ffacts > div > span:nth-child(3) { width: var(--size-5xl); text-align: right; }
 .ffacts small { color: var(--muted); font-size: var(--text-body); font-family: var(--sans); }
 
 /* How much */
-.amt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding: var(--space-4xl) var(--space-3xl) 0; }
+.amt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding-top: var(--space-4xl); }
 .amt-pm { width: var(--size-field); height: var(--size-field); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-heading); flex: none; display: grid; place-items: center; transition: transform var(--duration-follow) var(--ease); }
 .amt-pm[data-pressed] { transform: scale(var(--press-deep)); opacity: 1; }
 .amt-mid { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); min-width: 0; width: 100%; }
@@ -103,6 +103,7 @@
 .amt-num input { font-size: calc(var(--text-colossal) * var(--fit, 1)); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; background: transparent; border: 0; outline: 0; text-align: center; color: var(--fg); padding: 0; font-variant-numeric: tabular-nums; caret-color: var(--fg); }
 .amt-unit { height: var(--control-lg); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-title); padding: 0 var(--space-md) 0 var(--space-lg); display: inline-flex; align-items: center; gap: var(--space-sm); white-space: nowrap; }
 .amt-unit svg { color: var(--muted); }
+.amt-sub { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding-top: var(--space-md); }
 .amt-g { font-size: var(--text-body); color: var(--muted); min-height: var(--space-2xl); }
 .amt-kc { display: flex; align-items: center; justify-content: center; gap: var(--space-lg); padding: var(--space-4xl) 0 0; }
 .amt-kc b { font-size: var(--text-display); font-weight: var(--weight-rest); line-height: 1; font-variant-numeric: tabular-nums; }
@@ -119,6 +120,13 @@
 .af2-more button { flex: 1; height: var(--size-touch); border-radius: var(--radius-round); font-size: var(--text-body); font-weight: var(--weight-lift); }
 .af2-cam { padding: 0 0 var(--space-md); }
 .af2-cam .af-cam { height: var(--measure-xs); border-radius: var(--radius-card); overflow: hidden; }
+.af-shutter { position: absolute; left: 50%; bottom: var(--space-md); translate: -50% 0; height: var(--control-lg); display: inline-flex; align-items: center; gap: var(--space-sm); padding: 0 var(--space-xl); border-radius: var(--radius-round); color: var(--fg); font-size: var(--text-row); font-weight: var(--weight-action); }
+.af-busy { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); background: var(--dim); color: var(--fg); font-size: var(--text-row); }
+.af-note { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-sm) var(--space-md); padding-block: var(--space-md); font-size: var(--text-row); color: var(--fg-quiet); }
+.af-form { display: grid; gap: var(--space-lg); }
+.af-per { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.fe-v input { font-variant-numeric: tabular-nums; }
+.af-code { font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
 .af2-empty { padding: var(--space-3xl) 0; color: var(--muted); font-size: var(--text-body); text-align: center; }
 
 /* Meal */

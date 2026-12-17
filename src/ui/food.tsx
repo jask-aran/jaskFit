@@ -128,5 +128,5 @@ export const MoreButton = (p: { onClick: () => void; open?: boolean }) => <butto
 
 // Key / grams / kcal: the facts about a food that help you pick an amount.
 export function Facts(p: { rows: { k: string; g: string; kcal: string }[]; unit: string }) {
-  return <div class="ffacts"><For each={p.rows}>{(r) => <div><span>{r.k}</span><span class="mono">{r.g}</span><span class="mono">{r.kcal} <small>{p.unit}</small></span></div>}</For></div>;
+  return <div class="ffacts"><For each={p.rows}>{(r) => <div><span>{r.k}</span><span>{r.g}</span><span>{r.kcal} <small>{p.unit}</small></span></div>}</For></div>;
 }
