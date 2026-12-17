@@ -100,6 +100,7 @@ export function readEvent(value: unknown): Event {
       id, kind, at, name: text(v.name, "cook name"), recipeId: optionalId(v.recipeId),
       ingredients: entries(v.ingredients, id),
       cookedG: v.done === false ? numberIn(v.cookedG ?? 0, "pot weight") : positive(v.cookedG, "pot weight"),
+      ...(v.serves === undefined ? {} : { serves: optionalQuantity(v.serves, "servings") }),
       ...(v.done === false ? { done: false as const } : {}),
     };
     case "discard": return { id, kind, at, cookId: identifier(v.cookId), g: positive(v.g, "discard amount") };

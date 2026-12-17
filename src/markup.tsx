@@ -30,7 +30,7 @@ const Tool = lazy(async () => {
 // innermost thing under the pointer, and the comment names it as the code does.
 const SKIP = ".ui-markup-layer, .markup-toggle";
 // Shared utility classes say how something looks, not what it is: name a piece by its first other class.
-const UTIL = new Set(["mono", "lbl", "muted", "faint", "block", "frost", "dot", "live", "warn", "bad", "list", "chip", "chips"]);
+const UTIL = new Set(["mono", "lbl", "muted", "faint", "block", "ui-frost", "dot", "live", "warn", "bad", "list", "chip", "chips"]);
 function markPieces(root: Element) {
   const all = [root, ...root.querySelectorAll("*")];
   for (const el of all) {

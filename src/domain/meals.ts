@@ -23,6 +23,16 @@ export function bandTime(day: string, name: string) {
   if (!band || !isDateKey(day)) throw new Error("Invalid meal band or date");
   return atHour(day, band.at);
 }
+// A meal is a band of a day (Breakfast, Lunch, Snack, Dinner). Where several events share a band (older logs), the
+// first is the one you add to.
+export type MealAt = { day: string; band: string; id?: string };
+export function findMeal(events: Event[], at: MealAt): Meal | undefined {
+  if (at.id) { const m = events.find((e): e is Meal => e.kind === "meal" && e.id === at.id); if (m) return m; }
+  return events.filter((e): e is Meal => e.kind === "meal" && dateKey(e.at) === at.day && bandOf(e.at).name === at.band)
+    .sort((a, b) => a.at - b.at)[0];
+}
+export const mealAtOf = (m: Meal): MealAt => ({ day: dateKey(m.at), band: bandOf(m.at).name, id: m.id });
+
 export const mealTotal = (m: Pick<Meal, "items">) => sumOf(m.items);
 export const mealTitle = (m: Meal) => m.items.length === 1 ? m.items[0].name : bandOf(m.at).name;
 

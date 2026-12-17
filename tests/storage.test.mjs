@@ -375,3 +375,24 @@ test("returned workout records cannot be used to bypass the next transaction", a
   assert.equal(store.state.events[0].name, "Walk");
   assert.equal(JSON.parse(store.exportData()).events[0].name, "Walk");
 });
+
+test("a meal is its band: adds land in one meal, undo takes exactly those items out, and an emptied meal goes", async () => {
+  const store = await localStore();
+  const lunch = { day: day(3), band: "Lunch" };
+  const a = fromFood(food(100)), b = fromFood(food(50)), c = fromFood(food(10));
+  await Promise.all([store.addToMeal(lunch, [a]), store.addToMeal(lunch, [b])]);
+  const meals = () => store.state.events.filter(e => e.kind === "meal" && e.at >= at(3, 0) && e.at < at(4, 0));
+  assert.equal(meals().length, 1);
+  assert.deepEqual(meals()[0].items.map(i => i.id), [a.id, b.id]);
+  await store.addToMeal({ day: day(3), band: "Dinner" }, [c]);
+  assert.equal(meals().length, 2);
+  const id = meals().find(m => m.items.length === 2).id;
+  await store.changeMealItems(id, new Map([[a.id, { ...a, amt: 250 }]]));
+  assert.equal(store.state.events.find(e => e.id === id).items[0].amt, 250);
+  await store.removeFromMeal(id, [b.id]);
+  assert.deepEqual(store.state.events.find(e => e.id === id).items.map(i => i.id), [a.id]);
+  await store.removeFromMeal(id, [a.id]);
+  assert.equal(store.state.events.some(e => e.id === id), false);
+  await store.moveMeal(meals()[0].id, at(3, 13));
+  assert.equal(meals()[0].at, at(3, 13));
+});

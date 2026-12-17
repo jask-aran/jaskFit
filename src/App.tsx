@@ -19,6 +19,7 @@ import Goals from "./sheets/Goals";
 import Settings, { SettingsPage } from "./sheets/Settings";
 import FoodEdit from "./sheets/FoodEdit";
 import AddFood from "./sheets/AddFood";
+import Amount from "./sheets/Amount";
 import { Toast, Spinner, toast } from "./ui/kit";
 import type { Sheet } from "./machines/app";
 
@@ -46,7 +47,7 @@ if (Capacitor.isNativePlatform()) CapApp.addListener("backButton", () => {
   if (view() !== "day") return send({ type: "VIEW", view: "day" });
   CapApp.minimizeApp();
 });
-const SHEETS: Record<Sheet["name"], (p: any) => any> = { recipe: Recipe, scan: Scan, meal: Meal, cook: Cook, eatCook: EatCook, reconcile: Reconcile, weigh: Weigh, goals: Goals, settings: Settings, food: FoodEdit, add: AddFood };
+const SHEETS: Record<Sheet["name"], (p: any) => any> = { recipe: Recipe, scan: Scan, meal: Meal, cook: Cook, eatCook: EatCook, reconcile: Reconcile, weigh: Weigh, goals: Goals, settings: Settings, food: FoodEdit, add: AddFood, amount: Amount };
 
 // A save that fails (storage full, offline database) surfaces here instead of vanishing.
 window.addEventListener("unhandledrejection", (e) => toast(`Couldn't save: ${e.reason?.message ?? e.reason ?? "unknown error"}`));
@@ -63,6 +64,7 @@ export default function App() {
         <Match when={view() === "month"}><Month /></Match>
         <Match when={view() === "fridge"}><Kitchen page="fridge" /></Match>
         <Match when={view() === "recipes"}><Kitchen page="recipes" /></Match>
+        <Match when={view() === "foods"}><Kitchen page="foods" /></Match>
         <Match when={view() === "trends"}><Trends /></Match>
         <Match when={view() === "settings"}><SettingsPage /></Match>
       </Switch>

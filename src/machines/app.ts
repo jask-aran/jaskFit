@@ -2,12 +2,13 @@ import { setup, assign } from "xstate";
 import { addDays, dateKey, isDateKey } from "../domain/calendar";
 import type { Entry } from "../domain/types";
 
-export const VIEWS = ["day", "week", "month", "fridge", "recipes", "trends", "settings"] as const;
+export const VIEWS = ["day", "week", "month", "fridge", "recipes", "foods", "trends", "settings"] as const;
 export type View = typeof VIEWS[number];
 export type Target = "meal" | "cook" | "log" | "library";
 export type Sheet =
   | { name: "scan"; target?: Target }
   | { name: "add"; target: "meal" | "cook" }
+  | { name: "amount"; entry: Entry; target: "meal" | "cook" | "log"; editing?: boolean }
   | { name: "meal"; mealId: string }
   | { name: "meal"; at?: number; items?: Entry[] }
   | { name: "cook"; cookId: string }
@@ -51,7 +52,7 @@ export const appMachine = setup({
     view: {
       initial: "day",
       on: { VIEW: VIEWS.map(v => ({ guard: ({ event }: { event: AppEvent }) => event.type === "VIEW" && event.view === v, target: "." + v })) },
-      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, trends: {}, settings: {} },
+      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, foods: {}, trends: {}, settings: {} },
     },
     sheet: {
       on: {

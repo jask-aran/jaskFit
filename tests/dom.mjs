@@ -31,11 +31,13 @@ async function ready() {
   };
   const button = text => [...top().querySelectorAll("button")].find(el => el.textContent.trim().startsWith(text));
   const sheet = name => until(() => byLabel(name), name);
-  const home = () => until(() => top() === document && byLabel("Home"), "no open sheets");
+  const home = () => until(() => top() === document && byLabel("Day"), "no open sheets");
   const log = () => JSON.parse(localStorage.getItem("cal.v1"));
   const events = kind => Object.values(log().root).flatMap(d => d.events ?? []).filter(e => e.kind === kind);
   const open = sheet => window.__app.send({ type: "OPEN", sheet });
-  window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open };
+  const itemRow = name => top().querySelector('[role=button][aria-label^="' + name + ',"]');
+  const lunchToday = () => { const d = new Date(); d.setHours(12, 30, 0, 0); return d.getTime(); };
+  window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday };
   return { title: document.title, top: top().querySelector("[role=dialog]")?.ariaLabel, origin: location.origin };
 }
 
@@ -60,34 +62,32 @@ async function onboard() {
   return "Saved a fixed goal and a single measurement";
 }
 
+// Meals save as they change: a meal is its band of the day, and How much edits an item in place.
+
 async function meals() {
-  const { assert, until, byLabel, type, click, button, sheet, top, home, events } = fixture;
+  const { assert, until, byLabel, type, click, button, sheet, top, home, events , itemRow, lunchToday } = fixture;
   click(byLabel("Add to Lunch"));
-  await sheet("Add meal");
-  click(top().querySelector(".it-add"));
+  await sheet("Lunch");
+  click(button("Add food"));
   await sheet("Add food");
   click(button("Quick add"));
   type("Quick add name", "Lunch fixture");
   type("Quick add Energy", "520");
   click(button("Add 520"));
-  click(await until(() => button("Done"), "Done after quick add"));
-  await sheet("Add meal");
-  const commit = button("Log meal");
-  click(commit);
-  commit.click();
-  await home();
-  assert(events("meal").length === 1, "Expected one saved meal");
+  await until(() => events("meal").length === 1, "Quick add saved straight into Lunch");
+  click(byLabel("Back"));
+  await sheet("Lunch");
   const initial = events("meal")[0];
   assert(initial.items[0].per.kcal === 520, "Quick add calories lost");
-  click(document.querySelector(".dl-row"));
-  await sheet("Meal");
-  type("Lunch fixture amount", "0");
-  assert(button("Save meal").disabled, "Clearing an amount could delete a meal");
-  type("Lunch fixture amount", "0.5");
-  click(button("Save meal"));
-  window.__app.send({ type: "BACK" });
+  click(await until(() => itemRow("Lunch fixture"), "Lunch fixture in the meal"));
+  await sheet("How much Lunch fixture");
+  type("Amount", "0");
+  assert(button("Save").disabled, "Clearing an amount could save a zero");
+  type("Amount", "0.5");
+  click(button("Save"));
+  window.__app.send({ type: "CLOSE" });
   window.__app.send({ type: "OPEN", sheet: { name: "weigh" } });
-  // The commit can wait for an origin-wide Web Lock. Observe its
+  // The write can wait for an origin-wide Web Lock. Observe its
   // consequence instead of assuming a single task is enough.
   await until(() => document.querySelector(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
   assert(byLabel("Weight in kg"), "A late save closed a new editor");
@@ -96,37 +96,41 @@ async function meals() {
   const edited = events("meal")[0];
   assert(events("meal").length === 1 && initial.id === edited.id, "Edit made a new record");
   assert(edited.items[0].amt === 0.5, "Edit was not saved");
-  return "Logged a 520 kcal meal, edited it to half and checked the 260 kcal day total";
+  return "Quick-added 520 kcal into Lunch, edited it to half and checked the 260 kcal day total";
 }
 
 async function staleEdit() {
-  const { assert, until, byLabel, type, click, button, sheet, top, home, events, log } = fixture;
+  const { assert, until, byLabel, type, click, button, sheet, top, home, events, log , itemRow, lunchToday } = fixture;
   click(document.querySelector(".dl-row"));
-  await sheet("Meal");
-  type("Lunch fixture amount", "0.75");
+  await sheet("Lunch");
+  click(await until(() => itemRow("Lunch fixture"), "item"));
+  await sheet("How much Lunch fixture");
+  type("Amount", "0.75");
   const fromAnotherTab = log();
   const saved = Object.values(fromAnotherTab.root).flatMap(doc => doc.events ?? []).find(e => e.kind === "meal");
   saved.items[0].amt = 0.25;
   const newValue = JSON.stringify(fromAnotherTab);
   localStorage.setItem("cal.v1", newValue);
   window.dispatchEvent(new StorageEvent("storage", { key: "cal.v1", newValue }));
-  click(button("Save meal"));
+  click(button("Save"));
   await until(() => document.body.innerText.includes("meal has changed"), "edit conflict notice");
-  assert(top() !== document && byLabel("Lunch fixture amount").value === "0.75", "Conflict lost the draft");
-  assert(events("meal")[0].items[0].amt === 0.25, "Old draft overwrote the other tab");
-  click(byLabel("Back"));
+  assert(top() !== document && byLabel("Amount").value === "0.75", "Conflict lost the edit");
+  assert(events("meal")[0].items[0].amt === 0.25, "Old edit overwrote the other tab");
+  window.__app.send({ type: "CLOSE" });
   await home();
   await until(() => document.querySelector(".bd-big")?.textContent.trim() === "130", "130 kcal after external edit");
-  return "Simulated a storage event from a second tab. The open draft and newer saved meal both survived";
+  return "Simulated a storage event from a second tab. The open edit and the newer saved meal both survived";
 }
 
 async function competingSave() {
-  const { assert, until, byLabel, type, click, button, sheet, home, events, log } = fixture;
+  const { assert, until, byLabel, type, click, button, sheet, home, events, log , itemRow, lunchToday } = fixture;
   click(document.querySelector(".dl-row"));
-  await sheet("Meal");
-  type("Lunch fixture amount", "0.75");
+  await sheet("Lunch");
+  click(await until(() => itemRow("Lunch fixture"), "item"));
+  await sheet("How much Lunch fixture");
+  type("Amount", "0.75");
   await navigator.locks.request("cal.v1", async () => {
-    click(button("Save meal"));
+    click(button("Save"));
     await new Promise(resolve => setTimeout(resolve, 0));
     const { pending } = await navigator.locks.query();
     assert(pending.some(lock => lock.name === "cal.v1"), "Write bypassed the held Web Lock");
@@ -136,15 +140,15 @@ async function competingSave() {
     localStorage.setItem("cal.v1", newValue);
     window.dispatchEvent(new StorageEvent("storage", { key: "cal.v1", newValue }));
   });
-  await until(() => document.body.innerText.includes("Data changed in another tab"), "queued save conflict");
+  await until(() => /Data changed in another tab|meal has changed/.test(document.body.innerText), "queued save conflict");
   assert(events("meal")[0].items[0].amt === 0.5, "Queued write overwrote a newer save");
-  click(byLabel("Back"));
+  window.__app.send({ type: "CLOSE" });
   await home();
-  return "Held the Web Lock, applied a competing update and verified queued writes recheck the original log";
+  return "Held the Web Lock, applied a competing update and verified queued writes recheck the latest log";
 }
 
 async function repeatBand() {
-  const { assert, until, byLabel, click, events, sheet, home } = fixture;
+  const { assert, until, byLabel, click, button, events, sheet, home , itemRow, lunchToday } = fixture;
   click(byLabel("Next day"));
   const repeat = await until(() => document.querySelector(".dl-again"), "Repeat yesterday's lunch");
   click(repeat);
@@ -152,9 +156,14 @@ async function repeatBand() {
   const row = await until(() => document.querySelector(".dl-row"), "Repeated meal");
   assert(events("meal").length === 2, "Two taps repeated the same lunch twice");
   click(row);
-  await sheet("Meal");
-  assert(byLabel("Lunch fixture amount").value === "0.5", "Again changed the saved portion");
-  click(byLabel("Delete meal"));
+  await sheet("Lunch");
+  click(await until(() => itemRow("Lunch fixture"), "item"));
+  await sheet("How much Lunch fixture");
+  assert(byLabel("Amount").value === "0.5", "Again changed the saved portion");
+  click(byLabel("Back"));
+  await sheet("Lunch");
+  click(byLabel("More"));
+  click(await until(() => button("Delete"), "Delete in the meal menu"));
   await home();
   assert(events("meal").length === 1, "Deleting the repeat affected the original");
   click(byLabel("Previous day"));
@@ -203,42 +212,47 @@ async function goals() {
 async function recipes() {
   const { assert, until, byLabel, type, click, button, sheet, top, home, log, events, open } = fixture;
   open({ name: "recipe" });
-  await sheet("Add recipe");
+  await sheet("New recipe");
   type("Recipe name", "Porridge");
-  click(top().querySelector(".it-add"));
+  click(button("Add ingredient"));
   await sheet("Add ingredient");
   type("Search", "Rolled oats");
-  click(button("Rolled oats, dry"));
-  click(await until(() => button("Done"), "Done after adding oats"));
-  await sheet("Add recipe");
-  type("Expected yield grams", "400");
-  type("Serves", "2");
-  const create = button("Add recipe");
+  click(await until(() => top().querySelector('[role=button][aria-label="Rolled oats, dry"]'), "Rolled oats in common foods"));
+  await sheet("How much Rolled oats, dry");
+  click(top().querySelector('[aria-label^="Unit:"]'));
+  click([...top().querySelectorAll("[role=menuitem]")].find(m => m.textContent.trim().startsWith("g")));
+  type("Amount", "100");
+  click(button("Add & done"));
+  await sheet("New recipe");
+  type("Cooked weight", "400");
+  click(byLabel("More servings"));
+  const create = button("Save");
   click(create);
   create.click();
-  await home();
+  await sheet("Recipe");
   assert(Object.keys(log().recipes).length === 1, "Duplicate recipe");
   const r = Object.values(log().recipes)[0];
-  assert(r.ingredients[0].per.kcal === 379 && r.serves === 2, "Incorrect recipe");
-  open({ name: "recipe", recipeId: r.id });
-  await sheet("Recipe");
-  click(button("Cook it now"));
-  await sheet("New cook");
-  assert(byLabel("Cook name").value === "Porridge", "Lost recipe on Cook it now");
-  type("Cooked weight", "400");
-  type("Eat now grams", "100");
-  const finish = top().querySelector(".commit");
+  assert(r.ingredients[0].per.kcal === 379 && r.ingredients[0].amt === 100 && r.serves === 2, "Incorrect recipe");
+  click(byLabel("More"));
+  click(await until(() => button("Cook it"), "Cook it in the recipe menu"));
+  await sheet("Cooking");
+  assert(byLabel("Cook name").value === "Porridge", "Lost recipe on Cook it");
+  click(button("Done cooking"));
+  for (const k of ["4", "0", "0"]) click(await until(() => byLabel(k), "key " + k));
+  click(button("Next"));
+  click(await until(() => byLabel("More now"), "Eat now stepper"));
+  const finish = await until(() => button("Eat 1"), "Eat 1, fridge 1");
   click(finish);
   finish.click();
   await home();
   assert(events("cook").length === 1, "Duplicate cook");
   const cook = events("cook")[0];
   const portion = events("meal").flatMap(m => m.items).find(e => e.src.id === cook.id);
-  assert(cook.cookedG === 400 && portion.amt === 100, "Pot/meal save failed");
+  assert(cook.cookedG === 400 && cook.serves === 2 && portion.amt === 200, "Pot/meal save failed");
   assert(portion.per.kcal === 94.75, "Incorrect cooked portion");
   open({ name: "reconcile", cookId: cook.id });
   await sheet("Weigh what's left");
-  type("Actually left", "275.5");
+  type("Actually left", "175.5");
   click(button("Some of each"));
   assert(top().querySelector(".commit").disabled, "Unfilled split counted as a discard");
   type("Ate grams", "25");
@@ -249,63 +263,73 @@ async function recipes() {
   click(top().querySelector(".commit"));
   await home();
   assert(events("discard")[0]?.g === 24.5, "Expected a 24.5 g discard");
-  return "Created a recipe, cooked 400 g, ate 100 g and reconciled 24.5 g of waste";
+  return "Built a recipe in How much, cooked 400 g in two portions, ate one and reconciled 24.5 g of waste";
 }
 
 async function unitConversions() {
-  const { assert, byLabel, type, click, button, sheet, top, home, events, open } = fixture;
-  open({ name: "meal" });
-  await sheet("Add meal");
-  click(top().querySelector(".it-add"));
+  const { assert, until, byLabel, type, click, button, sheet, top, home, events, open , itemRow, lunchToday } = fixture;
+  const before = events("meal").length;
+  open({ name: "meal", at: lunchToday() });
+  await sheet("Lunch");
+  click(button("Add food"));
   await sheet("Add food");
-  const template = [...top().querySelectorAll("button")].find(el =>
-    el.textContent.includes("Porridge") && el.textContent.includes("Recipe ·"));
-  click(template);
-  click(button("Done"));
-  await sheet("Add meal");
-  const quantity = () => Number(byLabel("Porridge amount").value);
-  assert(quantity() === 1, "Expected one serving");
-  type("Porridge amount", "0.75");
-  for (const n of [150, 37.5, 0.75]) {
-    click(byLabel("Porridge unit"));
-    assert(quantity() === n, "Unit switch changed the amount, expected " + n + ", got " + quantity());
+  click([...top().querySelectorAll("button[role=radio]")].find(b => b.textContent.trim() === "Recipes"));
+  click(await until(() => top().querySelector('[role=button][aria-label="Porridge"]'), "Porridge in recipes"));
+  await sheet("How much Porridge");
+  assert(byLabel("Amount").value === "1", "Expected one serving");
+  type("Amount", "0.75");
+  for (const [unit, n] of [["g", "150"], ["%", "37.5"], ["serving", "0.75"]]) {
+    click(top().querySelector('[aria-label^="Unit:"]'));
+    click([...top().querySelectorAll("[role=menuitem]")].find(m => m.querySelector(".fdrop-l").textContent.trim() === unit));
+    assert(byLabel("Amount").value === n, "Unit switch changed the amount, expected " + n + ", got " + byLabel("Amount").value);
   }
-  click(byLabel("Back"));
+  window.__app.send({ type: "CLOSE" });
   await home();
-  assert(events("meal").length === 2, "Discarded quantity draft was logged");
+  assert(events("meal").length === before, "Discarded amount was logged");
   return "Converted 0.75 serving to 150 g to 37.5% and back without loss";
 }
 
 async function cookForMeal() {
-  const { assert, byLabel, type, click, button, sheet, top, home, events, until, open } = fixture;
-  open({ name: "meal" });
-  await sheet("Add meal");
-  click(button("Cook something"));
-  await sheet("New cook");
-  click(button("Porridge"));
+  const { assert, byLabel, type, click, button, sheet, top, home, events, until, open , itemRow, lunchToday } = fixture;
+  open({ name: "meal", at: lunchToday() });
+  await sheet("Lunch");
+  click(byLabel("More"));
+  click(await until(() => button("Cook something"), "Cook something"));
+  await sheet("Cooking");
   type("Cook name", "Meal prep");
-  type("Cooked weight", "300");
-  type("Eat now grams", "75");
-  click(top().querySelector(".commit"));
-  await sheet("Add meal");
-  const cook = events("cook").find(c => c.name === "Meal prep");
-  assert(cook && byLabel("Meal prep amount").value === "75", "Lost portion in the parent draft");
-  assert(events("meal").length === 2, "Draft portion already logged");
+  click(button("Add ingredient"));
+  await sheet("Add ingredient");
+  type("Search", "Rolled oats");
+  click(await until(() => byLabel("Add Rolled oats, dry"), "ring on oats"));
   click(byLabel("Back"));
+  await sheet("Cooking");
+  click(button("Done cooking"));
+  for (const k of ["3", "0", "0"]) click(await until(() => byLabel(k), "key " + k));
+  click(button("Next"));
+  const finish = await until(() => button("Eat 1, fridge 3"), "one portion of four into Lunch");
+  click(finish);
+  finish.click();
+  await sheet("Lunch");
+  const cook = events("cook").find(c => c.name === "Meal prep");
+  assert(cook && await until(() => itemRow("Meal prep"), "portion in Lunch"), "Lost the portion in the meal");
+  assert(events("meal").flatMap(m => m.items).filter(i => i.src.id === cook.id).length === 1 && events("meal").flatMap(m => m.items).find(i => i.src.id === cook.id).amt === 75, "Portion missing or duplicated");
+  window.__app.send({ type: "CLOSE" });
   await home();
-  click(byLabel("Fridge"));
-  const card = await until(() => [...document.querySelectorAll(".kt-item")].find(row =>
-    row.innerText.includes("Meal prep")), "Cooked pot in Fridge");
-  assert(card.innerText.includes("300 / 300 g left"), "Cancelled meal deducted fridge inventory");
-  const discard = [...card.querySelectorAll("button")].find(b => b.textContent.includes("Threw out"));
+  click(byLabel("Kitchen"));
+  const row = await until(() => document.querySelector('.page [role=button][aria-label="Meal prep"]'), "Cooked pot in the fridge");
+  assert(row.innerText.includes("225 / 300 g"), "Fridge did not take the portion");
+  click(row);
+  await sheet("Meal prep");
+  const discard = button("Threw it out");
   click(discard);
   discard.click();
-  await until(() => !card.isConnected, "Empty pot to leave Fridge");
+  await home();
   const waste = events("discard").filter(d => d.cookId === cook.id);
-  assert(waste.length === 1 && waste[0].g === 300, "Double tap lost or duplicated waste");
-  click(byLabel("Home"));
-  await until(() => document.querySelector(".dayscreen"), "Day after checking Fridge");
-  return "Cancelled a meal draft, kept all 300 g in the pot and verified double-tapping discard saved once";
+  assert(waste.length === 1 && waste[0].g === 225, "Double tap lost or duplicated waste");
+  localStorage.setItem("fixture.meals", String(events("meal").length));
+  click(byLabel("Day"));
+  await until(() => document.querySelector(".dayscreen"), "Day after checking the fridge");
+  return "Cooked from a meal, ate one of four portions into it, and threw out the rest once from the fridge";
 }
 
 async function weigh() {
@@ -368,7 +392,7 @@ async function finishTraining() {
   assert(!w.active() && totals.sessions === 2 && totals.activeMs === 2100000, "Incorrect time or count");
   assert(w.records("Squat").heaviestKg === 75 && totals.volumeKg === 450, "Missing strength record");
   assert(w.history("Bike")[0].sets[0].distanceM === 3000 && totals.reportedKcal === 200, "Missing cardio totals");
-  assert(events("meal").length === 2 && api.intake(day).status === "missing", "Training created food");
+  assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && api.intake(day).status === "missing", "Training created food");
   assert(JSON.stringify(api.maintenance("2026-05-02")) === before, "Training energy counted twice");
   return "Resumed after reload, finished and backfilled training. The 200 kcal report left maintenance unchanged";
 }
@@ -379,17 +403,18 @@ async function verifyReload() {
   const photo = await until(() => document.querySelector(".bd-pic img"), "Stored progress photo");
   await photo.decode();
   assert(photo.naturalWidth === 1, "Photo did not survive reload");
-  assert(events("meal").length === 2 && events("weigh").length === 1, "Lost or duplicated events");
-  assert(Object.keys(log().recipes).length === 1, "Missing recipe");
-  for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"],
-    ["Recipes", "recipes"], ["Fridge", "fridge"], ["Trends", "trends"], ["Settings", "settings"], ["Home", "day"]]) {
-    const tab = byLabel(name) ?? document.querySelector('button[role=radio][title="' + name + '"]');
+  assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
+  assert(Object.keys(log().recipes).length === 2, "Missing recipe: Porridge and the Meal prep cook kept as one");
+  for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
+    ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Settings", "settings"], ["Day", "day"]]) {
+    const tab = byLabel(name) ?? document.querySelector('button[role=radio][title="' + name + '"]')
+      ?? [...document.querySelectorAll("button[role=radio]")].find(b => b.textContent.trim() === name);
     assert(tab, "No control for " + name);
     click(tab);
     await until(() => window.__app.getSnapshot().value.view === key && document.querySelector(".page"), name);
     assert(top() === document, "Unexpected open sheet after " + name);
   }
-  return "Reloaded the same IndexedDB photo and diary, and visited all seven views";
+  return "Reloaded the same IndexedDB photo and diary, and visited every view";
 }
 
 await runChrome(async ({ navigate, evaluate }) => {

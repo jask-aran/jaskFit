@@ -1,68 +1,72 @@
-import { Button } from "@/components/ui/controls";
-import { Show, createMemo, createSignal, onMount } from "solid-js";
-import { Trash2, CookingPot } from "lucide-solid";
+import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { state, putRecipe, deleteRecipe } from "../store/store";
 import { uid } from "../domain/calc";
-import { sumOf, rawG, cloneEntry, cookPer100 } from "../domain/entry";
-import { close, open, replace, E, unit } from "../ctx";
+import { sumOf, rawG, cloneEntry, cookPer100, macrosOf, fromRecipe, scale } from "../domain/entry";
+import { amountText } from "../domain/amount";
+import { sameJson } from "../domain/parse";
+import { close, open, replace, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { toast } from "../ui/kit";
+import { Seg, toast } from "../ui/kit";
 import { draft, setDraft, resetDraft } from "./draft";
-import { Items, Figures, BHead, Commit } from "./Builder";
+import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, Stepper } from "../ui/food";
+import { mealAtTime } from "./mealDraft";
 import type { Recipe as R } from "../domain/types";
 
-// Add recipe (spec N2): the Add meal screen without a meal type or time. A recipe has a name; you don't have to cook to make one.
+// A recipe (canvas B2, B6, B7): a name, its ingredients raw, and what it makes (servings, and optionally the cooked
+// weight). The big number is a serving, or 100 g. You don't have to cook to make one; Cook it starts a pot from it.
 export default function Recipe(p: { recipeId?: string }) {
   const { busy, submit } = createSheetSubmission();
-  const existing = p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
-  const [serves, setServes] = createSignal<number | undefined>(existing?.serves);
-  onMount(() => {
-    const recipe = existing;
-    resetDraft(recipe ? { kind: "recipe", recipe } : { kind: "blank" });
-  });
+  const existing = () => p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
+  const opened = existing();
+  onMount(() => resetDraft(opened ? { kind: "recipe", recipe: opened } : { kind: "blank", serves: 1 }));
+  const recipeId = opened?.id ?? uid();
+  const [per, setPer] = createSignal<"serving" | "100g">("serving");
   const tot = createMemo(() => sumOf(draft.ingredients));
-  const raw = () => rawG(draft.ingredients);
-  const ok = () => !busy() && draft.name.trim() && draft.ingredients.length > 0 &&
+  const yieldG = () => draft.cookedG || rawG(draft.ingredients) || 0;
+  const shown = () => per() === "serving" ? scale(tot(), 1 / (draft.serves || 1)) : yieldG() ? cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG }) : tot();
+  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
+  const next = (): R => ({ id: recipeId, name: draft.name.trim(), ingredients: draft.ingredients.map(cloneEntry), yieldG: draft.cookedG, serves: draft.serves });
+  const dirty = () => { const o = existing(); return !o || !sameJson(o, { ...o, ...next() }); };
+  const ok = () => !busy() && !!draft.name.trim() && draft.ingredients.length > 0 &&
     draft.ingredients.every(i => i.amt > 0 && Number.isFinite(i.amt)) &&
-    (draft.cookedG === undefined || (Number.isFinite(draft.cookedG) && draft.cookedG > 0)) &&
-    (serves() === undefined || (Number.isFinite(serves()) && (serves() ?? 0) > 0));
-  const recipeId = existing?.id ?? uid();
-  function commit(cook: boolean) {
+    (draft.cookedG === undefined || (Number.isFinite(draft.cookedG) && draft.cookedG > 0));
+  const save = () => {
     if (!ok()) return;
-    const old = existing;
-    const r: R = { id: recipeId, name: draft.name.trim(), ingredients: draft.ingredients.map(cloneEntry),
-      yieldG: draft.cookedG, serves: serves() };
-    return submit(() => putRecipe(r, old ?? "absent"), () => {
-      if (cook) replace({ name: "cook", recipeId: r.id });
-      else { close(); toast(`${old ? "Saved" : "Added"} ${r.name}`); }
-    });
-  }
-  const save = () => commit(false);
-  const cookNow = () => commit(true);
-  const per = () => cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG });
-  const cooked = () => existing ? state.events.filter((e) => e.kind === "cook" && e.recipeId === existing.id).length : 0;
+    const old = existing(), r = next();
+    return submit(() => putRecipe(r, old ?? "absent"), () => { toast(`${r.name} saved`); if (!old) replace({ name: "recipe", recipeId: r.id }); });
+  };
+  const cookIt = () => { const r = existing(); if (r) replace({ name: "cook", recipeId: r.id }); };
+  const addTo = () => { const r = existing(); if (r) open({ name: "amount", entry: fromRecipe(r), target: "log" }); };
   const del = () => {
-    const r = existing;
+    const r = existing();
     if (r) return submit(() => deleteRecipe(r.id, r), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r, "absent")); });
   };
-  return <div class="full bld" role="dialog" aria-label={existing ? "Recipe" : "Add recipe"}>
-    <BHead onBack={close} label={existing ? `Recipe${cooked() ? ` · cooked ${cooked()}×` : ""}` : "New recipe"}
-      title={<input placeholder="Recipe name" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Recipe name" />}
-      action={<Show when={existing}><button aria-label="Delete recipe" onClick={del}><Trash2 size={17} /></button></Show>} />
-    <div class="bld-scroll">
-      <Items head="Ingredients · raw" items={draft.ingredients} add={() => open({ name: "add", target: "cook" })} addLabel="Add ingredient"
-        onChange={(i, e) => setDraft("ingredients", i, e)} onRemove={(i) => setDraft("ingredients", (l) => l.filter((_, j) => j !== i))} />
-      <Show when={draft.ingredients.length}><div class="pot">
-        <div class="pot-top"><div><div class="lbl">Makes (cooked)</div><small>{Math.round(raw()).toLocaleString()} g raw · a cook's pot weight wins</small></div>
-          <label class="mono pot-g"><input inputmode="decimal" aria-label="Expected yield grams" value={draft.cookedG ?? ""} placeholder={String(Math.round(raw()) || "")} onInput={(e) => setDraft("cookedG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label></div>
-        <div class="pot-top" style={{ "margin-top": "10px" }}><div><div class="lbl">Serves</div></div>
-          <label class="mono pot-g"><input inputmode="numeric" aria-label="Serves" value={serves() ?? ""} placeholder="—" onInput={(e) => setServes(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value) || undefined)} /></label></div>
-        <Figures items={[{ v: E(tot().kcal).replace(/ .*/, ""), l: unit() }, { v: E(per().kcal).replace(/ .*/, ""), l: "per 100 g" }, { v: `${Math.round(tot().p)}`, l: "P g", c: "var(--p)" }, { v: `${Math.round(tot().c)}`, l: "C g", c: "var(--c)" }]} />
-      </div></Show>
+  const cooked = () => opened ? state.events.filter((e) => e.kind === "cook" && e.recipeId === opened.id).length : 0;
+  const label = () => existing() ? [`Recipe`, draft.serves ? `serves ${draft.serves}` : "", cooked() ? `cooked ${cooked()}×` : ""].filter(Boolean).join(" · ") : "New recipe";
+  const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };
+
+  return <div class="full frecipe" role="dialog" aria-label={existing() ? "Recipe" : "New recipe"}>
+    <Bar onBack={close} close={!existing()} right={<Show when={existing()}><DropMenu label="Recipe actions" items={() => [{ label: "Cook it", run: cookIt }, { label: "Delete recipe", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>} />
+    <div class="fscroll">
+      <div class="fhead"><label><span class="lbl">{label()}</span>
+        <input class="fname" placeholder="Name it" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Recipe name" /></label></div>
+      <Big n={E(shown().kcal)} unit={unit()} right={<Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} />} />
+      <Macros m={shown()} />
+      <div class="fpad"><Section>Ingredients · {draft.ingredients.length}</Section></div>
+      <div class="flist">
+        <For each={draft.ingredients}>{(e) => <FoodRow name={e.name} amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+          onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
+      </div>
+      <div class="fpad"><Section>Makes</Section></div>
+      <div class="fline"><span>Serves</span><Stepper label="servings" value={draft.serves ?? 1} sub={`${E(tot().kcal / (draft.serves || 1))} ${unit()}`} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
+      <label class="fline"><span>Cooked weight</span>
+        <input class="quiet" inputmode="decimal" aria-label="Cooked weight" placeholder="optional" value={draft.cookedG ?? ""} onInput={(e) => setDraft("cookedG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value) || undefined)} />
+        <Show when={draft.cookedG}><span class="muted">g</span></Show></label>
     </div>
-    <div class="bld-foot">
-      <Show when={existing}><Button variant="secondary" size="lg" class="block" onClick={cookNow}><CookingPot size={16} /> Cook it now</Button></Show>
-      <Commit onClick={save} disabled={!ok()} label={existing ? "Save recipe" : "Add recipe"} sub={ok() ? `${draft.ingredients.length} ingredient${draft.ingredients.length > 1 ? "s" : ""} · ${E(tot().kcal)}` : undefined} />
-    </div>
+    <Foot>
+      <Show when={!draft.ingredients.length}><Btn small onClick={save} disabled={!ok()}>Save</Btn><Btn onClick={addIng}>Add ingredient</Btn></Show>
+      <Show when={draft.ingredients.length && dirty()}><Btn small onClick={addIng}>Add ingredient</Btn><Btn onClick={save} disabled={!ok()}>Save</Btn></Show>
+      <Show when={draft.ingredients.length && !dirty()}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show>
+    </Foot>
   </div>;
 }

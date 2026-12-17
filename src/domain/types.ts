@@ -32,7 +32,8 @@ export type Recipe = { id: string; name: string; ingredients: Entry[]; yieldG?: 
 // weight less what meals took from it and what was thrown out (Discard).
 export type Meal = { id: string; kind: "meal"; at: number; items: Entry[] };
 // done exists only for unfinished cooks from the original log format.
-export type Cook = { id: string; kind: "cook"; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG: number; done?: false };
+// serves splits the pot into portions (a portion is cookedG / serves).
+export type Cook = { id: string; kind: "cook"; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG: number; serves?: number; done?: false };
 export type Discard = { id: string; kind: "discard"; at: number; cookId: string; g: number };
 export type WeighIn = { id: string; kind: "weigh"; at: number; kg: number; photos: string[] };
 // A goal runs from its day until the next one starts: a daily budget and how it splits into macros (percent of energy).

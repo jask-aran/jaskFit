@@ -5,9 +5,10 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 import { Trash2, Camera, X, Minus, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
 import { state, reconcileCook, deleteEvents, saveWeighIn } from "../store/store";
-import { fromCook } from "../domain/entry";
-import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, type Disposition } from "../domain/calc";
-import { addItem } from "./mealDraft";
+import { macrosOf } from "../domain/entry";
+import { amountText, fmt, potEntry, potServes } from "../domain/amount";
+import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, type MenuItem } from "../ui/food";
+import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, bandOf, type Disposition } from "../domain/calc";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, currentSheet, today } from "../ctx";
 import { Full, NumInput, Sheet, toast, Spinner } from "../ui/kit";
@@ -18,31 +19,43 @@ import { createSheetSubmission } from "./submit";
 import { createWeighIn } from "../machines/weigh";
 import type { Cook } from "../domain/types";
 
+// A pot in the fridge (canvas 6): what's left of it, what you've eaten from it, and what to do with the rest.
+// Eat a portion opens How much on the pot; the rest can be logged as eaten or thrown out in one tap.
 export function EatCook(p: { cookId: string; target?: Target }) {
   const { busy, submit } = createSheetSubmission();
   const cook = () => state.events.find((e): e is Cook => e.kind === "cook" && e.id === p.cookId);
   const left = () => cook() ? cookRemaining(cook()!, state.events) : 0;
-  const [g, setG] = createSignal<number | undefined>();
+  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
   const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
-  const valid = () => !busy() && Number.isFinite(g()) && (g() ?? 0) > 0 && (g() ?? 0) <= left();
-  const log = () => {
-    const c = cook(), amount = g();
-    if (!c || !amount || !valid()) return;
-    if (p.target === "meal") return submit(async () => fromCook(c, amount), item => { addItem(item); back(); });
-    const expected = left(), now = Date.now();
-    return submit(() => reconcileCook(c, expected, grams(expected - amount), { kind: "ate", day: dateKey(now) }, now), made => {
+  const n = () => cook() ? potServes(cook()!, state.recipes) : undefined;
+  const history = createMemo(() => state.events.flatMap(e => e.kind === "meal" ? e.items.filter(i => i.src.kind === "cook" && i.src.id === p.cookId).map(i => ({ at: e.at, item: i })) : []).sort((a, b) => a.at - b.at));
+  const age = () => cook() ? daysBetween(dateKey(cook()!.at), today()) : 0;
+  const finish = (kind: "ate" | "threw") => {
+    const c = cook(), l = left();
+    if (!c || !(l > 0)) return;
+    const now = Date.now(), choice: Disposition = kind === "ate" ? { kind, day: dateKey(now) } : { kind };
+    return submit(() => reconcileCook(c, l, 0, choice, now), made => {
       close();
-      toast(`Logged ${amount} g ${c.name}`, () => deleteEvents(made));
+      toast(kind === "threw" ? `Threw out ${fmt(l)} g ${c.name}` : `Logged the rest of ${c.name} · ${E(ofGrams(per(), l).kcal)} ${unit()}`, () => deleteEvents(made));
     });
   };
-  return <Sheet label="Eat from fridge" onClose={close} foot={<Commit onClick={log} disabled={!valid()} label={p.target === "meal" ? "Add to meal" : "Log it"} sub={g() ? `${g()} g · ${E(ofGrams(per(), g()!).kcal)} · ${Math.max(0, grams(left() - g()!))} g stays` : undefined} />}><Show when={cook()}>
-    <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · {left()} g left</div>
-    <div class="chips"><For each={[0.25, 0.5, 1].map((k) => ({ l: k === 1 ? "All" : k === .5 ? "Half" : "Quarter", g: grams(left() * k) }))}>{(o) => <button class="chip" aria-pressed={g() === o.g} onClick={() => setG(o.g)}>{o.l} · {o.g} g</button>}</For></div>
-    <div style={{ display: "flex", gap: "12px", "align-items": "center", "margin-top": "14px" }}>
-      <div style={{ width: "140px" }}><NumInput label="Grams" value={g()} unit="g" onInput={setG} autofocus /></div>
-      <div style={{ flex: 1, "text-align": "right" }}><span class="mono" style={{ "font-size": "28px" }}>{E(ofGrams(per(), g() ?? 0).kcal)}</span><span class="muted"> {unit()}</span></div>
+  const eat = () => { const c = cook(); if (c && left() > 0) open({ name: "amount", entry: potEntry(c, lib()), target: p.target === "meal" ? "meal" : "log" }); };
+  const menu = (): MenuItem[] => [{ label: "Weigh what's left", run: () => open({ name: "reconcile", cookId: p.cookId }) }, { label: "Edit the cook", run: () => open({ name: "cook", cookId: p.cookId }) }];
+  return <div class="full fpot" role="dialog" aria-label={cook()?.name ?? "Pot"}><Show when={cook()}>
+    <Bar onBack={back} right={<DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />} />
+    <div class="fscroll">
+      <div class="fhead"><div class="lbl">In the fridge · {age() === 0 ? "today" : `${age()} day${age() === 1 ? "" : "s"}`}</div><h1>{cook()!.name}</h1></div>
+      <Big n={fmt(left())} unit={`/ ${fmt(cook()!.cookedG)} g`} />
+      <Macros m={ofGrams(per(), left())} lead={<span style={{ color: "var(--fg)" }}>{E(ofGrams(per(), left()).kcal)} {unit()}</span>} />
+      <div class="fbars" aria-hidden="true"><For each={Array.from({ length: Math.min(n() ?? 4, 12) })}>{(_, i) => <i data-on={(i() + 0.5) / (n() ?? 4) > 1 - left() / cook()!.cookedG ? "" : undefined} />}</For></div>
+      <div class="fpad"><Section>{history().length ? `Eaten · ${history().length}` : "Not eaten yet"}</Section></div>
+      <div class="flist"><For each={history()}>{(h) => <FoodRow name={new Date(h.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} sub={bandOf(h.at).name}
+        amount={amountText(h.item, lib())} kcal={E(macrosOf(h.item).kcal)} m={macrosOf(h.item)} />}</For></div>
+      <Show when={left() > 0}><div class="fpad"><Section>The rest</Section></div>
+        <div class="fpair"><button disabled={busy()} onClick={() => finish("ate")}>Ate it, not logged</button><button disabled={busy()} onClick={() => finish("threw")}>Threw it out</button></div></Show>
     </div>
-  </Show></Sheet>;
+    <Foot><Btn onClick={eat} disabled={busy() || !(left() > 0)}>{n() ? "Eat a portion" : "Eat some"}</Btn></Foot>
+  </Show></div>;
 }
 
 // After not tracking exactly: weigh what's actually left, then say where the difference went.
@@ -148,15 +161,15 @@ export function Weigh() {
     <Show when={camOn()}>
       <LiveCam class="wg-cam" front={true} ref={(h) => (cam = h)}>
         <div class="scan-ctl">
-          <PhotoInput label="Choose from gallery" capture={false} class="frost scan-side" onPhoto={(f) => { add(f); setCamOn(false); }}><ImagePlus size={18} /></PhotoInput>
+          <PhotoInput label="Choose from gallery" capture={false} class="ui-frost scan-side" onPhoto={(f) => { add(f); setCamOn(false); }}><ImagePlus size={18} /></PhotoInput>
           <button class="scan-shutter" aria-label="Take progress photo" onClick={async () => { const b = await cam?.shot(); if (b && active() && camOn()) { add(b); setCamOn(false); } }}><span><Camera size={22} /></span></button>
-          <button class="frost scan-side" aria-label="Close camera" onClick={() => setCamOn(false)}><X size={18} /></button>
+          <button class="ui-frost scan-side" aria-label="Close camera" onClick={() => setCamOn(false)}><X size={18} /></button>
         </div>
       </LiveCam>
     </Show>
     <div style={{ display: "flex", gap: "8px", "overflow-x": "auto" }}>
       <For each={photos()}>{(id) => { const url = createPhotoUrl(() => id); return <div style={{ position: "relative", width: "88px", height: "116px", flex: "none", "border-radius": "12px", overflow: "hidden", background: "#2a2b2f" }}><img src={url()} alt="Progress photo" style={{ width: "100%", height: "100%", "object-fit": "cover" }} />
-        <button aria-label="Remove photo" onClick={() => editor.remove(id)} class="frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>; }}</For>
+        <button aria-label="Remove photo" onClick={() => editor.remove(id)} class="ui-frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>; }}</For>
       <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
     </div>
   </Sheet>;

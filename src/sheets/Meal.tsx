@@ -1,100 +1,104 @@
 import { For, Show, createMemo, onMount } from "solid-js";
-import { Trash2, ChevronDown, CookingPot, Copy, BookOpen } from "lucide-solid";
-import { diary } from "../store/derived";
-import { state, putEvent, deleteEvent, putRecipe } from "../store/store";
-import { BANDS, bandOf, bandTime, atHour, mealTotal, mealTitle, uid, remainingAfterMeal, dateKey, withMeal, cookBalance } from "../domain/calc";
-import { cloneEntry, copy } from "../domain/entry";
+import { Plus } from "lucide-solid";
+import { state, putEvent, deleteEvent, putRecipe, moveMeal } from "../store/store";
+import { BANDS, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTotal, mealTitle, parseKey, uid, addDays } from "../domain/calc";
+import { copy, fromFood, fromRecipe, macrosOf, zero } from "../domain/entry";
+import { amountText } from "../domain/amount";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { toast } from "../ui/kit";
-import { meal, setMeal, resetMeal } from "./mealDraft";
-import { Items, Figures, BHead, Commit } from "./Builder";
-import { Row } from "@/components/ui/row";
-import { Button } from "@/components/ui/controls";
-import type { Meal as MealT, Cook } from "../domain/types";
+import { toast, reportSaveError } from "../ui/kit";
+import { Bar, Big, DropMenu, FoodRow, Macros, MoreButton, RingPlus, Section, type MenuItem } from "../ui/food";
+import { addItems, mealAt, mealAtTime, setMealAt, takeBack } from "./mealDraft";
+import type { Entry, Meal as MealT } from "../domain/types";
 
-const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
-function withTime(t: number, value: string) {
-  const [h, m] = value.split(":").map(Number);
-  return atHour(dateKey(t), h + m / 60);
-}
-
-// Add meal (spec N1): no name. A meal type and a time, what it adds up to and what's left today, a numbered list, and a frosted action bar.
-export default function Meal(p: { mealId?: string; items?: MealT["items"]; at?: number }) {
+// A meal (canvas 3 · Meal): Breakfast, Lunch, Snack or Dinner of a day. What's in it, each food with its amount and
+// energy; tap one to change how much. It saves as you go: Add food writes straight in, so there is nothing to commit.
+// Under it, what you often have at this meal, one tap each.
+export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number }) {
   const { busy, submit } = createSheetSubmission();
-  const existing = p.mealId ? state.events.find((e): e is MealT => e.kind === "meal" && e.id === p.mealId) : undefined;
   onMount(() => {
-    const m = existing;
-    resetMeal(m ? { id: m.id, at: m.at, items: m.items.map(cloneEntry) }
-      : { at: p.at ?? logTime(), items: p.items ?? [] });
+    const saved = p.mealId ? state.events.find((e): e is MealT => e.kind === "meal" && e.id === p.mealId) : undefined;
+    const at = saved ? mealAtOf(saved) : mealAtTime(p.at ?? logTime());
+    setMealAt({ ...at, id: findMeal(state.events, at)?.id });
+    if (p.items?.length) addItems(p.items).catch(reportSaveError);
   });
-  const tot = createMemo(() => mealTotal(meal));
-  // What's left today once this meal is in: the day's other meals plus this one, against the day's target.
-  const day = createMemo(() => diary().day(dateKey(meal.at)));
-  const left = () => remainingAfterMeal(day(), meal);
-  const recent = createMemo(() => { const seen = new Set<string>(); return state.events.filter(e => e.kind === "meal").sort((a, b) => b.at - a.at)
-    .filter((m) => { const k = m.items.map((i) => i.name).join("|"); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4); });
-  const addFrom = (m: MealT) => setMeal("items", (l) => [...l, ...m.items.map(copy)]);
-  const valid = () => Number.isFinite(meal.at) && meal.items.length > 0 &&
-    meal.items.every(i => Number.isFinite(i.amt) && i.amt > 0);
-  const save = () => {
-    if (!valid()) return;
-    const editing = !!existing;
-    const m: MealT = { id: meal.id ?? uid(), kind: "meal", at: meal.at,
-      items: meal.items.map(cloneEntry) };
-    return submit(() => putEvent(m, existing ?? "absent"), () => {
-      close();
-      toast(`${editing ? "Saved" : "Logged"} ${mealTitle(m)} · ${E(mealTotal(m).kcal)} ${unit()}`,
-        editing ? undefined : () => deleteEvent(m));
+  const meal = createMemo(() => findMeal(state.events, mealAt()));
+  const items = () => meal()?.items ?? [];
+  const tot = createMemo(() => meal() ? mealTotal(meal()!) : zero());
+  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
+  const d = () => parseKey(mealAt().day);
+  const dayLabel = () => d().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+
+  // Often at this meal: the foods and recipes you've had most at this band over the last eight weeks, not already in.
+  const often = createMemo(() => {
+    const since = addDays(mealAt().day, -56), count = new Map<string, { n: number; e: Entry }>();
+    for (const ev of state.events) {
+      if (ev.kind !== "meal" || bandOf(ev.at).name !== mealAt().band || dateKey(ev.at) < since) continue;
+      for (const it of ev.items) if (it.src.kind === "food" || it.src.kind === "recipe") {
+        const k = it.src.id, c = count.get(k);
+        count.set(k, { n: (c?.n ?? 0) + 1, e: it });
+      }
+    }
+    const inMeal = new Set(items().map(i => i.src.kind === "quick" ? "" : i.src.id));
+    return [...count.entries()].filter(([k]) => !inMeal.has(k)).sort((a, b) => b[1].n - a[1].n).slice(0, 3).flatMap(([k, { e }]) => {
+      const f = state.foods.find(x => x.id === k), r = state.recipes.find(x => x.id === k);
+      // The amount you usually have, at today's label.
+      const fresh = f ? { ...fromFood(f), amt: e.amt, unit: e.unit, unitAmt: e.unitAmt } : r ? fromRecipe(r) : undefined;
+      return fresh ? [fresh] : [];
     });
+  });
+  const addNow = async (e: Entry) => {
+    try {
+      const entry = copy(e), m = await addItems([entry]);
+      toast(`${e.name} added to ${mealAt().band}`, () => takeBack(m.id, [entry]));
+    } catch (error) { reportSaveError(error); }
   };
-  const del = () => {
-    const m = existing;
-    if (m) return submit(() => deleteEvent(m), () => { close(); toast("Meal deleted", () => putEvent(m, "absent")); });
+
+  const moveTo = (band: string) => {
+    const m = meal();
+    if (!m || band === mealAt().band) return setMealAt({ day: mealAt().day, band });
+    const at = bandTime(mealAt().day, band);
+    return submit(() => moveMeal(m.id, at), () => { setMealAt({ day: mealAt().day, band, id: m.id }); toast(`Moved to ${band}`, () => moveMeal(m.id, m.at)); });
   };
   const again = () => {
-    if (!valid()) return;
-    const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: meal.items.map(copy) };
+    const m = meal();
+    if (!m) return;
+    const n: MealT = { id: uid(), kind: "meal", at: Date.now(), items: m.items.map(copy) };
     return submit(() => putEvent(n, "absent"), () => { close(); toast(`Logged ${mealTitle(n)} today`, () => deleteEvent(n)); });
   };
   const asRecipe = () => {
-    const m = existing;
-    if (!m || !valid()) return;
-    const r = { id: uid(), name: mealTitle({ ...m, items: meal.items }), ingredients: meal.items.map(copy) };
+    const m = meal();
+    if (!m) return;
+    const r = { id: uid(), name: mealTitle(m), ingredients: m.items.map(copy) };
     return submit(() => putRecipe(r, "absent"), () => { close(); open({ name: "recipe", recipeId: r.id }); });
   };
-  // Preview all pot deductions together, substituting this draft exactly once.
-  const short = createMemo(() => {
-    const ev = withMeal(state.events, meal);
-    const ids = new Set(meal.items.flatMap(i => i.src.kind === "cook" ? [i.src.id] : []));
-    return state.events.filter((e): e is Cook => e.kind === "cook" && ids.has(e.id) && cookBalance(e, ev) < 0);
-  });
-  const band = () => bandOf(meal.at).name;
-  const go = () => { if (!busy()) open({ name: "add", target: "meal" }); };
-  const cookNow = () => { if (!busy()) open({ name: "cook", forMeal: true }); };
-  return <div class="full bld" role="dialog" aria-label={existing ? "Meal" : "Add meal"}>
-    <BHead onBack={close}
-      label={<>{existing ? "Meal" : "New meal"} · <input class="meal-time" type="time" aria-label="Time" value={hhmm(meal.at)} onInput={(e) => { if (e.currentTarget.value) setMeal({ at: withTime(meal.at, e.currentTarget.value) }); }} /></>}
-      title={<label class="meal-band">{band()}<ChevronDown size={14} />
-        <select aria-label="Meal type" value={band()} onChange={(e) => setMeal({ at: bandTime(dateKey(meal.at), e.currentTarget.value) })}><For each={BANDS}>{(b) => <option value={b.name}>{b.name}</option>}</For></select></label>}
-      action={<Show when={existing}><button aria-label="Delete meal" onClick={del}><Trash2 size={17} /></button></Show>} />
-    <div class="bld-scroll">
-      <Items head="Food items" items={meal.items} add={go} addLabel="Add food"
-        onChange={(i, e) => setMeal("items", i, e)} onRemove={(i) => setMeal("items", (l) => l.filter((_, j) => j !== i))} />
-      <div class="bld-acts"><Button variant="secondary" size="sm" onClick={cookNow}><CookingPot size={14} /> Cook something</Button>
-        <Show when={existing}>
-          <Button variant="secondary" size="sm" onClick={again}><Copy size={14} /> {existing && dateKey(existing.at) === today() ? "Log again now" : "Copy to today"}</Button>
-          <Button variant="secondary" size="sm" onClick={asRecipe}><BookOpen size={14} /> Save as recipe</Button>
-        </Show></div>
-      <Show when={meal.items.length}><Figures items={[{ v: E(tot().kcal).replace(/ .*/, ""), l: unit() }, { v: `${Math.round(tot().p)}`, l: "P g", c: "var(--p)" }, { v: `${Math.round(tot().c)}`, l: "C g", c: "var(--c)" }, { v: `${Math.round(tot().f)}`, l: "F g", c: "var(--f)" }]} /></Show>
-      <Show when={!meal.items.length && recent().length}>
-        <div class="lbl it-head"><span>Again? · one tap adds it</span></div>
-        <div class="list" style={{ padding: "0 20px" }}><For each={recent()}>{(m) => <Row element="button" onClick={() => addFrom(m)} label={m.items.map((x) => x.name).join(", ")} detail={bandOf(m.at).name} meta={E(mealTotal(m).kcal).replace(/ .*/, "")} />}</For></div>
+  const del = () => {
+    const m = meal();
+    if (m) return submit(() => deleteEvent(m), () => { close(); toast(`${mealAt().band} deleted`, () => putEvent(m, "absent")); });
+  };
+  const menu = (): MenuItem[] => [
+    ...(items().length ? [{ label: "Save as recipe", run: asRecipe }, { label: mealAt().day === today() ? "Log again now" : "Log again today", run: again }] : []),
+    { label: "Cook something", run: () => open({ name: "cook", forMeal: true }) },
+    ...BANDS.filter(b => b.name !== mealAt().band).map(b => ({ label: `Move to ${b.name}`, run: () => moveTo(b.name) })),
+    ...(meal() ? [{ label: "Delete", danger: true, run: del }] : []),
+  ];
+
+  return <div class="full fmeal" role="dialog" aria-label={mealAt().band}>
+    <Bar onBack={close} right={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />} />
+    <div class="fhead"><div class="lbl">{dayLabel()}</div><h1>{mealAt().band}</h1></div>
+    <Big n={E(tot().kcal)} unit={unit()} />
+    <Macros m={tot()} />
+    <div class="fscroll" style={{ "padding-top": "22px" }}><div class="flist" style={{ "padding-bottom": "calc(24px + var(--safe-b))" }}>
+      <For each={items()}>{(e) => <FoodRow name={e.name} sub={e.src.kind === "recipe" ? "Recipe" : e.src.kind === "cook" ? "From the fridge" : e.src.kind === "quick" ? "Quick add" : undefined}
+        amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+        onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For>
+      <button class="fadd" onClick={() => { if (!busy()) open({ name: "add", target: "meal" }); }}><span><Plus size={16} /></span>Add food</button>
+      <Show when={often().length}>
+        <Section>Often at {mealAt().band.toLowerCase()}</Section>
+        <For each={often()}>{(e) => <FoodRow name={e.name} sub={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={e.name}
+          onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })}
+          end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />}</For>
       </Show>
-    </div>
-    <div class="bld-foot">
-      <Show when={left()}>{(l) => <Row label="Left today" meta={<span style={l().kcal < 0 ? { color: "var(--warn)" } : undefined}>{E(Math.abs(l().kcal))}{l().kcal < 0 ? " over" : ""}</span>} />}</Show>
-      <Commit onClick={save} disabled={busy() || !valid() || short().length > 0} label={existing ? "Save meal" : "Log meal"} sub={short().length ? `More ${short()[0].name} than is left` : meal.items.length ? `${meal.items.length} item${meal.items.length > 1 ? "s" : ""} · ${E(tot().kcal)} · ${band().toLowerCase()}` : undefined} />
-    </div>
+    </div></div>
   </div>;
 }

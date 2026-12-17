@@ -1,61 +1,95 @@
-import { haptic } from "@/components/ui/haptics";
-import { Row } from "@/components/ui/row";
+import { For, Show, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { Search, ScanBarcode, X, Camera, Check } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { ChevronLeft, Search, Camera, Check } from "lucide-solid";
 import { state, putFood, saveScannedFood } from "../store/store";
-import { fridge, cookPer100, uid, KJ, byRecent, withMeal } from "../domain/calc";
-import { meal } from "./mealDraft";
-import { draft as cookDraft } from "./draft";
-import { fromRecipe, perLabel, quickAdd } from "../domain/entry";
+import { fridge, byRecent, uid, KJ, BANDS } from "../domain/calc";
+import { fromFood, fromRecipe, macrosOf, perLabel, quickAdd } from "../domain/entry";
+import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
 import { GENERIC } from "../domain/generic";
-import type { Entry } from "../domain/types";
-import { back, currentSheet, E, unit } from "../ctx";
+import type { Entry, Food, Recipe } from "../domain/types";
+import { back, currentSheet, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
-import { NumInput, Seg, Spinner } from "../ui/kit";
-import { addTo } from "./pick";
-import { fromFood, fromCook, macrosOf } from "../domain/entry";
-import { toast } from "../ui/kit";
+import { NumInput, Seg, Spinner, toast, reportSaveError } from "../ui/kit";
+import { Bar, Chip, DropMenu, FoodRow, RingPlus, Section } from "../ui/food";
 import { createIngredientFlow } from "../machines/ingredient";
-import type { Food } from "../domain/types";
+import { addItems, mealAt, setMealAt, takeBack } from "./mealDraft";
+import { draft as cookDraft, setDraft } from "./draft";
 
-// Add food: the one screen for putting a food item into a meal (target "meal") or an ingredient into a recipe or cook
-// ("cook"). The camera is live the whole time: a barcode in view finds the product (your ingredients, then Open Food
-// Facts); the shutter reads a nutrition label into a new ingredient, which you name. Below it, search what you have.
+type Tab = "all" | "fridge" | "recipes" | "foods";
+type Pick = { key: string; name: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
 
+// Add food (canvas 1 · Add food): one screen for a food into a meal (target "meal") or an ingredient into a recipe or a
+// cook ("cook"). Search, then a list in sections; each row shows its usual amount and energy. Tap a row for How much;
+// tap its ring to add it at that amount, which ticks the row and offers Undo. Barcodes and labels are behind the scan
+// button in the search field.
 export default function AddFood(p: { target: "meal" | "cook" }) {
   const forMeal = p.target === "meal";
   const [q, setQ] = createSignal("");
+  const [tab, setTab] = createSignal<Tab>("all");
+  const [scanning, setScanning] = createSignal(false);
   const active = currentSheet();
   let cam: CamHandle | undefined, fileIn!: HTMLInputElement;
+  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
 
   const ql = () => q().trim().toLowerCase();
   const has = (s: string) => !ql() || s.toLowerCase().includes(ql());
-  const foods = createMemo(() => state.foods.filter((f) => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).slice(0, ql() ? 40 : 8));
-  // Recipes can be dishes in a meal and ingredients of a cook or another recipe (a batch of sauce in a bowl).
-  const excluded = createMemo(() => excludedRecipes(state.recipes, forMeal ? undefined : cookDraft.recipeId));
-  const recipes = createMemo(() => state.recipes.filter(r => !excluded().has(r.id) && has(r.name)).slice(0, 8));
-  // Common foods (domain/generic.ts) once you type: the ones you haven't already saved.
-  const generic = createMemo(() => ql() ? GENERIC.filter((g) => has(g.name) && !state.foods.some((f) => f.id === g.id)).slice(0, 12) : []);
-  const addGeneric = async (g: Food) => { await putFood(g); if (active()) put(fromFood(g)); };
-  // Quick add: a name and the energy (macros if you know them), for a meal you can't weigh.
-  const leftovers = createMemo(() => forMeal ? fridge(withMeal(state.events, meal)).filter((x) => has(x.cook.name)) : []);
+  const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "long" });
 
-  // Everything added on this trip: a count per source on its row, and a total in the foot.
-  const [added, setAdded] = createSignal<Entry[]>([]);
-  const n = (id: string) => added().filter((e) => e.src.kind !== "quick" && e.src.id === id).length;
-  const put = (e: Entry) => { haptic("press"); addTo([e], p.target); setAdded((l) => [...l, e]); toast(`Added ${e.name}`); };
-  const add = (f: Food) => { put(fromFood(f)); };
-  // A fridge portion goes in at what you last had of that cook, else a quarter of the pot, never more than is left.
-  const usual = (cookId: string, potG: number, left: number) => { let last: number | undefined; for (const e of state.events) if (e.kind === "meal") for (const it of e.items) if (it.src.kind === "cook" && it.src.id === cookId) last = it.amt; return Math.min(left, Math.max(1, Math.round(last ?? potG / 4))); };
-  const total = () => added().reduce((t, e) => t + macrosOf(e).kcal, 0);
+  const pots = createMemo<Pick[]>(() => forMeal ? fridge(state.events).filter(x => has(x.cook.name)).map(({ cook, left }) => {
+    const pg = portionG(cook, state.recipes), amt = amountText(potEntry(cook, lib()), lib());
+    return { key: cook.id, name: `${cook.name} · ${day(cook.at)}`, entry: () => potEntry(cook, lib()),
+      sub: pg ? `${amt} · ${Math.max(0, Math.floor(left / pg + 1e-6))} left` : `${amt} · ${Math.round(left).toLocaleString("en-AU")} g left` };
+  }) : []);
+  const excluded = createMemo(() => excludedRecipes(state.recipes, forMeal ? undefined : cookDraft.recipeId));
+  const recipeRow = (r: Recipe): Pick => ({ key: r.id, name: r.name, entry: () => fromRecipe(r),
+    sub: r.serves ? `Serves ${r.serves} · 1 serving` : `${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}` });
+  const recipes = createMemo(() => state.recipes.filter(r => !excluded().has(r.id) && has(r.name)).sort(byRecent(state.events)).map(recipeRow));
+  const foodRow = (f: Food): Pick => ({ key: f.id, name: f.name, food: f, entry: () => fromFood(f),
+    sub: [f.brand, amountText(fromFood(f), lib())].filter(Boolean).join(" · ") });
+  const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).map(foodRow));
+  // Common foods once you type, leaving out the ones you already saved.
+  const generic = createMemo(() => ql() ? GENERIC.filter(g => has(g.name) && !state.foods.some(f => f.id === g.id)).slice(0, 12).map(foodRow) : []);
+  const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(e => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true })));
+
+  // Ticks: what went in on this trip (a meal), or what's already in the recipe.
+  const [added, setAdded] = createSignal<string[]>([]);
+  const srcId = (e: Entry) => e.src.kind === "quick" ? e.id : e.src.id;
+  const done = (x: Pick) => x.inList || added().includes(x.key) || (!forMeal && cookDraft.ingredients.some(e => srcId(e) === x.key));
+  const where = () => forMeal ? mealAt().band : (cookDraft.name.trim() || "the recipe");
+  const unAdd = (key: string) => setAdded(l => { const i = l.lastIndexOf(key); return i < 0 ? l : [...l.slice(0, i), ...l.slice(i + 1)]; });
+
+  const saveGeneric = async (food?: Food) => { if (food && food.id.startsWith("gen-") && !state.foods.some(f => f.id === food.id)) await putFood(food); };
+  // A ring tap is a finished decision: it lands even if the screen is left before a common food's first save ends.
+  async function put(e: Entry, food?: Food) {
+    const key = srcId(e);
+    setAdded(l => [...l, key]);
+    if (!forMeal) {
+      setDraft("ingredients", l => [...l, e]);
+      toast(`${e.name} added to ${where()}`, () => { setDraft("ingredients", l => l.filter(x => x.id !== e.id)); unAdd(key); });
+      return saveGeneric(food);
+    }
+    try {
+      await saveGeneric(food);
+      const meal = await addItems([e]);
+      toast(`${e.name} added to ${where()}`, async () => { await takeBack(meal.id, [e]); unAdd(key); });
+    } catch (error) { unAdd(key); reportSaveError(error); }
+  }
+  const quickPut = (x: Pick) => { if (x.inList) return editInList(x); put(x.entry(), x.food).catch(reportSaveError); };
+  const openAmount = async (x: Pick) => {
+    if (x.inList) return editInList(x);
+    await saveGeneric(x.food);
+    if (active()) open({ name: "amount", entry: x.entry(), target: p.target });
+  };
+  const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
+
+  // Barcodes, labels and quick add: the ingredient flow (machines/ingredient.ts). A food it finds opens How much.
   const k = () => unit() === "kJ" ? KJ : 1;
   const flow = createIngredientFlow({
-    active, add, save: saveScannedFood, unitScale: k,
+    active, add: (f) => { setScanning(false); openAmount(foodRow(f)); }, save: saveScannedFood, unitScale: k,
     byCode: code => state.foods.find(f => f.barcode === code),
     lookup: (code, signal) => offLookup(code, uid(), signal),
     read: async photo => {
@@ -68,9 +102,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const addQuick = () => {
     const d = quickD();
     if (!d || !flow.canAddQuick()) return;
-    put(quickAdd(d.name.trim(), { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 }));
-    flow.search();
-    setQ("");
+    put(quickAdd(d.name.trim(), { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 })).catch(reportSaveError);
+    flow.search(); setQ("");
   };
   const onLabel = (photo: Blob) => flow.label(photo, q().trim());
   const shoot = async () => {
@@ -80,24 +113,40 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     if (b) await onLabel(b); else fileIn.click();
   };
 
-  return <div class="full addfood" role="dialog" aria-label={forMeal ? "Add food" : "Add ingredient"}>
-    <div class="bhdr">
-      <button class="icon-btn" aria-label="Back" onClick={() => { if (!flow.back()) back(); }}><ChevronLeft size={22} /></button>
-      <b>{quickD() ? "Quick add" : draft() ? "New ingredient" : forMeal ? "Add food" : "Add ingredient"}</b><div />
-    </div>
-    <Show when={!quickD()}><div class="af-cam-wrap">
+  const row = (x: Pick) => { const m = () => macrosOf(x.entry()); return <FoodRow name={x.name} sub={x.sub} kcal={E(m().kcal)} m={m()} onClick={() => openAmount(x)} label={x.name}
+    end={<RingPlus m={m()} label={`Add ${x.name}`} done={done(x)} onClick={() => quickPut(x)} />} />; };
+  const sec = (title: string, list: Pick[], max?: number): JSX.Element => <Show when={list.length}><Section>{title}</Section><For each={max ? list.slice(0, max) : list}>{row}</For></Show>;
+  const tabs = () => forMeal
+    ? [{ v: "all" as Tab, label: "All" }, { v: "fridge" as Tab, label: "Fridge" }, { v: "recipes" as Tab, label: "Recipes" }, { v: "foods" as Tab, label: "Ingredients" }]
+    : [{ v: "all" as Tab, label: "All" }, { v: "foods" as Tab, label: "Ingredients" }, { v: "recipes" as Tab, label: "Recipes" }];
+  const nothing = () => !pots().length && !recipes().length && !foods().length && !generic().length && !inList().length;
+  const title = () => quickD() ? "Quick add" : draft() ? "New ingredient" : forMeal ? "Add food" : "Add ingredient";
+
+  return <div class="full addfood2" role="dialog" aria-label={forMeal ? "Add food" : "Add ingredient"}>
+    <Bar onBack={() => { if (!flow.back()) back(); }} title={title()}
+      right={forMeal ? <DropMenu label="Meal" items={() => BANDS.map(b => ({ label: b.name, on: b.name === mealAt().band, run: () => setMealAt({ day: mealAt().day, band: b.name }) }))}
+        trigger={(o) => <Chip menu onClick={o} label={`Meal: ${mealAt().band}`}>{mealAt().band}</Chip>} /> : <Chip>{cookDraft.name.trim() || (cookDraft.recipeId ? "Recipe" : "New recipe")}</Chip>} />
+
+    <Show when={!quickD() && !draft()}>
+      <div class="af2-search"><label><Search size={18} />
+        <input placeholder="Search" value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" />
+        <Show when={q()} fallback={<button aria-label={scanning() ? "Stop scanning" : "Scan a barcode or label"} aria-pressed={scanning()} onClick={() => setScanning(!scanning())}><ScanBarcode size={20} /></button>}>
+          <button aria-label="Clear search" onClick={() => setQ("")}><X size={18} /></button></Show>
+      </label></div>
+    </Show>
+    <Show when={(scanning() || draft()) && !quickD()}><div class="af2-cam">
       <LiveCam class="af-cam" ref={(h) => (cam = h)} onCode={onCode} fallback={<div class="af-cam-off"><Camera size={22} /><span>Camera unavailable. The shutter takes a photo instead.</span></div>}>
         <Show when={busy()}><div class="af-busy"><Spinner /><span>{busy()}</span></div></Show>
         <button class="af-shutter" aria-label="Photo of the nutrition label" onClick={shoot}><span>Scan label</span></button>
         <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onLabel(f); e.currentTarget.value = ""; }} />
       </LiveCam>
-      <div class="af-hint">{draft() ? "Scan the nutrition label to fill this in" : "Point at a barcode, or scan a label for something new"}</div>
     </div></Show>
+    <Show when={!quickD() && !draft()}><div class="af2-tabs fwide"><Seg label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>
 
-    <div class="body">
-      <Show when={note()}><div class="notice"><span class="dot warn" />{note()}</div></Show>
+    <div class="fscroll" style={{ "padding-bottom": "calc(90px + var(--safe-b))" }}>
+      <Show when={note()}><div class="notice" style={{ margin: "8px 20px" }}><span class="dot warn" />{note()}</div></Show>
       <Show when={quickD()}>
-        <div class="fe-tab">
+        <div class="fe-tab" style={{ padding: "0 20px" }}>
           <label class="fe-row"><span>Name</span><input value={quickD()!.name} placeholder="Quick add" onInput={(e) => setQ2({ name: e.currentTarget.value })} aria-label="Quick add name" /></label>
           <QuickFig label="Energy" unit={unit()} value={quickD()!.kcal} onInput={(v) => setQ2({ kcal: v })} />
           <QuickFig label="Protein" unit="g" value={quickD()!.p} onInput={(v) => setQ2({ p: v })} color="var(--p)" />
@@ -105,24 +154,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
           <QuickFig label="Fat" unit="g" value={quickD()!.f} onInput={(v) => setQ2({ f: v })} color="var(--f)" />
         </div>
       </Show>
-      <Show when={!quickD()}><Show when={draft()} fallback={<>
-        <div class="pk-field"><Search size={18} /><input placeholder={forMeal ? "Search ingredients and dishes" : "Search ingredients"} value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search" /></div>
-        <div class="list"><Row element="button" onClick={() => flow.openQuick(q().trim())} label={ql() ? `Quick add “${q().trim()}”` : "Quick add"} /></div>
-        <Show when={leftovers().length || recipes().length}><div class="lbl">{forMeal ? "Dishes" : "Recipes"}</div></Show>
-        <Show when={leftovers().length}>
-          <div class="list"><For each={leftovers()}>{(x) => <Row element="button" onClick={() => put(fromCook(x.cook, usual(x.cook.id, x.cook.cookedG, x.left)))} label={x.cook.name} detail={`From the fridge · ${x.left} g left`} meta={n(x.cook.id) ? "added" : `${E(cookPer100(x.cook).kcal)}/100 g`} />}</For></div></Show>
-        <Show when={recipes().length}>
-          <div class="list"><For each={recipes()}>{(r) => <Row element="button" onClick={() => put(fromRecipe(r))} label={r.name} detail={`Recipe · ${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}`} meta={n(r.id) ? `added${n(r.id) > 1 ? ` ×${n(r.id)}` : ""}` : `${E(fromRecipe(r).per.kcal)}/100 g`} />}</For></div></Show>
-        <Show when={foods().length}><div class="lbl">{ql() ? "Ingredients" : "Recent ingredients"}</div></Show>
-        <Show when={foods().length || generic().length} fallback={<div class="faint af-empty">{state.foods.length ? "No match. Scan its barcode or label." : "Nothing saved yet. Scan a barcode or a label."}</div>}>
-          <div class="list"><For each={foods()}>{(f) => <Row element="button" onClick={() => add(f)} label={f.name} detail={f.brand} meta={n(f.id) ? `added${n(f.id) > 1 ? ` ×${n(f.id)}` : ""}` : `${E(f.per.kcal)}/${perLabel(f.base)}`} />}</For></div>
-        </Show>
-        <Show when={generic().length}>
-          <div class="lbl">Common foods</div>
-          <div class="list"><For each={generic()}>{(g) => <Row element="button" onClick={() => addGeneric(g)} label={g.name} meta={`${E(g.per.kcal)}/${perLabel(g.base)}`} />}</For></div>
-        </Show>
-      </>}>
-        <div class="af-form">
+      <Show when={draft() && !quickD()}>
+        <div class="af-form" style={{ padding: "0 20px" }}>
           <input class="input" placeholder="Name" value={draft()!.name} onInput={(e) => set({ name: e.currentTarget.value })} aria-label="Name" />
           <Show when={draft()!.barcode}><div class="faint mono af-code">Barcode {draft()!.barcode}</div></Show>
           <div class="af-per"><span class="lbl">Per {perLabel(draft()!.base)}</span><Seg label="Per" value={draft()!.base} onChange={(v) => set({ base: v })} options={[{ v: "g", label: "100 g" }, { v: "ml", label: "100 ml" }, { v: "serving", label: "Serving" }]} /></div>
@@ -134,9 +167,25 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
           </div>
           <Show when={draft()!.base !== "serving"}><NumInput label="Serving size" value={draft()!.serving} unit={`${draft()!.base} serving`} placeholder="Serving size (optional)" onInput={(v) => set({ serving: v })} /></Show>
         </div>
-      </Show></Show>
+      </Show>
+      <Show when={!quickD() && !draft()}><div class="flist">
+        <Show when={tab() === "all"}>
+          {sec(`In the recipe · ${inList().length}`, inList())}
+          {sec("In the fridge", pots(), ql() ? undefined : 3)}
+          {sec(ql() ? "Yours" : forMeal ? "Recent" : "Recent ingredients", foods(), ql() ? 20 : 8)}
+          {sec("Recipes", recipes(), ql() ? 10 : 4)}
+          {sec("Common foods", generic())}
+        </Show>
+        <Show when={tab() === "fridge"}>{sec(`${pots().length} pot${pots().length === 1 ? "" : "s"}`, pots())}</Show>
+        <Show when={tab() === "recipes"}>{sec(`Yours · ${recipes().length}`, recipes())}</Show>
+        <Show when={tab() === "foods"}>{sec(`Yours · ${foods().length}`, foods())}{sec("Common foods", generic())}</Show>
+        <Show when={nothing()}><div class="af2-empty">{ql() ? `Nothing called “${q().trim()}”. Scan it, or add it below.` : "Nothing saved yet. Scan a barcode or a label."}</div></Show>
+        <div class="af2-more">
+          <button class="ui-frost" data-quiet onClick={() => flow.openQuick(q().trim())}>Quick add</button>
+          <button class="ui-frost" data-quiet onClick={() => open({ name: "food", name0: q().trim() || undefined, then: p.target })}>New ingredient</button>
+        </div>
+      </div></Show>
     </div>
-    <Show when={!draft() && !quickD() && added().length}><div class="foot"><Button variant="primary" size="lg" class="block" onClick={back}>Done · {added().length} added · {E(total())}</Button></div></Show>
     <Show when={quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!flow.canAddQuick()} onClick={addQuick}>Add {quickD()!.kcal ? `${Math.round(quickD()!.kcal!)} ${unit()}` : ""}</Button></div></Show>
     <Show when={draft() && !quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!ok()} onClick={save}><Check size={18} /> Save and add</Button></div></Show>
   </div>;

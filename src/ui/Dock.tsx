@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { Soup, BookOpen, Refrigerator, House, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
+import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
 import { Frost } from "@/components/ui/frost";
 import { Menu, Section, Item } from "@/components/ui/popover";
 import { haptic } from "@/components/ui/haptics";
@@ -8,10 +8,9 @@ import { send, open, view, sheets } from "../ctx";
 // Conduit's frosted pills: one pill of pages with a sliding thumb, and the plus in its own bubble.
 // The plus is each page's own menu: on Home it opens the add overlay; elsewhere a short list of that page's actions.
 const PAGES = [
-  { v: "recipes", label: "Recipes", icon: BookOpen },
-  { v: "fridge", label: "Fridge", icon: Refrigerator },
-  { v: "day", label: "Home", icon: House },
+  { v: "day", label: "Day", icon: CalendarDays },
   { v: "trends", label: "Trends", icon: TrendingUp },
+  { v: "fridge", label: "Kitchen", icon: Refrigerator },
   { v: "settings", label: "Settings", icon: Gear },
 ] as const;
 type Page = (typeof PAGES)[number]["v"];
@@ -25,7 +24,7 @@ const ADD = [
   { label: "Add recipe", icon: BookOpen, run: () => open({ name: "recipe" }) },
 ];
 export default function Dock() {
-  const page = (): Page => { const v = view(); return v === "week" || v === "month" ? "day" : v; };
+  const page = (): Page => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" || v === "foods" ? "fridge" : v; };
   const at = () => PAGES.findIndex((p) => p.v === page());
   const [menu, setMenu] = createSignal(false);
   // Plus opens a small menu on every tab: add a meal (today, in the meal it's closest to now), a cook or a recipe.
@@ -38,11 +37,11 @@ export default function Dock() {
       </Section></Menu>
     </Show>
     <nav class="dk" aria-label="Pages">
-      <div class="dk-pill frost" role="tablist" style={{ "--at": at() }}>
+      <div class="dk-pill ui-frost" role="tablist" style={{ "--at": at() }}>
         <i class="dk-thumb" />
         <For each={PAGES}>{(p) => <button role="tab" aria-selected={page() === p.v} aria-label={p.label} onClick={() => { if (page() !== p.v) haptic("select"); setMenu(false); send({ type: "VIEW", view: p.v }); }}><p.icon size={21} /></button>}</For>
       </div>
-      <button class="dk-plus frost" aria-label="Add" aria-expanded={menu()} data-open={menu() ? "" : undefined} onClick={plus}><Plus size={24} stroke-width={2.4} /></button>
+      <button class="dk-plus ui-frost" aria-label="Add" aria-expanded={menu()} data-open={menu() ? "" : undefined} onClick={plus}><Plus size={24} stroke-width={2.4} /></button>
     </nav>
   </Show>;
 }

@@ -6,7 +6,6 @@ import { appMachine, VIEWS } from "../src/machines/app.ts";
 import { addDays } from "../src/domain/calendar.ts";
 import { fromFood } from "../src/domain/entry.ts";
 import { draft, resetDraft, setDraft } from "../src/sheets/draft.ts";
-import { meal, resetMeal, addItem } from "../src/sheets/mealDraft.ts";
 import { food, recipe, at } from "./fixtures.mjs";
 
 test("all views work independently of the stack, and return to the nearest editor in one transition", t => {
@@ -74,11 +73,10 @@ test("editor drafts never inherit an old id, recipe, clock, or quantity", () => 
   assert.equal(draft.eatNowG, undefined);
   assert.equal(draft.ingredients.length, 0);
   assert.equal(draft.saveRecipe, true);
-  resetMeal({ id: "saved", at: at(0), items: [] });
-  addItem(fromFood(food()));
-  resetMeal({ at: at(1), items: [] });
-  assert.equal(meal.id, undefined);
-  assert.equal(meal.items.length, 0);
+  resetDraft({ kind: "blank", serves: 4 });
+  assert.equal(draft.serves, 4);
+  resetDraft({ kind: "cook", cook: { ...r, id: "pot", kind: "cook", at: at(0), cookedG: 80, serves: 2 } });
+  assert.equal(draft.serves, 2);
 });
 
 test("Save, Delete and a late completion cannot race or navigate away from a reopened sheet", async () => {

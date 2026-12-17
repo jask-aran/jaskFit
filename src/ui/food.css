@@ -1,0 +1,156 @@
+/* The food screens, to the design canvas (Add food, How much, Meal, Recipe, Kitchen). Frost is Conduit's:
+   fill #ffffff2b, stroke #ffffff4d, blur 24px. */
+/* One material: Conduit's .ui-frost (frost.css: --frost-fill, --frost-stroke, --frost-blur, --frost-highlight, lift).
+   Components here never set their own glass. data-quiet is the same material with a fainter fill and stroke, for a
+   secondary button beside a primary one. */
+.ui-frost[data-quiet] { --frost-fill: #ffffff10; --frost-stroke: #ffffff24; }
+.mring { flex: none; display: block; }
+.mring circle { fill: none; }
+.mring .mring-bg { stroke: rgba(255,255,255,.14); }
+
+.ringplus { position: relative; width: 44px; height: 44px; border-radius: 22px; flex: none; display: grid; place-items: center; color: var(--fg); transition: transform var(--duration-quick, 120ms) var(--ease), background-color var(--duration-quick, 120ms); }
+.ringplus > * { grid-area: 1 / 1; }
+.ringplus:active { transform: scale(.9); }
+.ringplus[data-done] { background: rgba(255,255,255,.12); animation: ring-done 260ms var(--ease); }
+@keyframes ring-done { from { transform: scale(.7); } to { transform: none; } }
+
+.frow { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 12px; border-radius: 14px; cursor: default; transition: background-color 120ms; }
+.frow[role=button] { cursor: pointer; }
+.frow[role=button]:active { background: rgba(255,255,255,.05); }
+.frow:has(.ringplus) { padding-right: 4px; }
+.frow-n { flex: 1; min-width: 0; }
+.frow-n > div { font-size: 16px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow-n small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow-n small[data-warn] { color: var(--f); }
+.frow-a { font-size: 15px; color: var(--muted); text-align: right; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.frow-k { width: 46px; text-align: right; font-size: 14px; flex: none; }
+.flist { padding: 0 8px; }
+
+.fbar { display: flex; align-items: center; gap: 8px; padding: calc(14px + var(--safe-t)) 12px 6px; }
+.fbar-b { width: 44px; height: 44px; display: grid; place-items: center; color: var(--fg); border-radius: 22px; flex: none; }
+.fbar-b:active { background: rgba(255,255,255,.06); }
+.fbar-t { font-size: 20px; font-weight: 600; }
+.fchip { height: 36px; border-radius: 18px; background: #26272b; color: var(--fg); padding: 0 14px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fchip svg { color: var(--muted); flex: none; }
+
+.fhead { padding: 4px 24px 0; }
+.fhead .lbl { font-size: 11px; }
+.fhead h1, .fhead input.fname { margin: 6px 0 0; font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+.fhead input.fname { display: block; width: 100%; border: 0; outline: 0; background: transparent; padding: 0; color: var(--fg); }
+.fhead input.fname::placeholder { color: var(--faint); }
+.fhead > small { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+.fbig { display: flex; align-items: flex-end; gap: 12px; padding: 18px 24px 0; }
+.fbig > div:first-child { flex: 1; display: flex; align-items: baseline; gap: 8px; }
+.fbig b { font-size: 56px; font-weight: 300; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.fbig span { font-size: 18px; color: var(--muted); }
+.fmac { display: flex; gap: 18px; padding: 10px 24px 0; font-size: 14px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.fmac[data-center] { justify-content: center; padding-top: 12px; }
+.fmac b { font-weight: 500; }
+.fsec { display: flex; align-items: center; padding: 22px 12px 4px; }
+.fsec .lbl { flex: 1; font-size: 11px; }
+.fpad > .fsec { padding-left: 24px; padding-right: 24px; }
+
+.ffoot { margin-top: auto; padding: 12px 16px calc(24px + var(--safe-b)); display: flex; gap: 10px; }
+.fbtn { flex: 1; height: 56px; border-radius: 28px; color: #fff; font-size: 17px; font-weight: 600; transition: transform 120ms var(--ease), opacity 120ms; white-space: nowrap; }
+.fbtn[data-small] { flex: 0 0 auto; padding: 0 22px; font-weight: 500; }
+.fbtn:active { transform: scale(.97); }
+.fbtn:disabled { opacity: .4; }
+
+.fstep { display: flex; align-items: center; gap: 6px; }
+.fstep button { width: 40px; height: 40px; border-radius: 20px; background: #26272b; color: var(--fg); font-size: 18px; }
+.fstep button:disabled { opacity: .35; }
+.fstep > div { min-width: 56px; text-align: center; }
+.fstep b { display: block; font-size: 20px; font-weight: 500; }
+.fstep small { display: block; font-size: 12px; color: var(--muted); }
+.fline { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 24px; }
+.fline > span:first-child { flex: 1; font-size: 16px; }
+.fline .quiet { height: 44px; color: var(--muted); font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+.fline input.quiet { width: 90px; text-align: right; background: transparent; border: 0; outline: 0; color: var(--fg); }
+.fline input.quiet::placeholder { color: var(--muted); }
+
+.fdrop { position: relative; display: inline-flex; }
+.fdrop-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.35); animation: fade-in 160ms ease; }
+.fdrop-menu { position: absolute; top: calc(100% + 8px); z-index: 61; min-width: 240px; max-width: calc(100vw - 32px); border-radius: 16px; padding: 6px 0; transform-origin: top; animation: drop-in 180ms var(--ease); }
+.fdrop-menu[data-align=right] { right: 0; } .fdrop-menu[data-align=left] { left: 0; }
+.fdrop-menu[data-align=center] { left: 50%; translate: -50% 0; }
+.fdrop-menu button { width: 100%; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 16px; text-align: left; color: var(--fg); }
+.fdrop-menu button:active { background: rgba(255,255,255,.06); }
+.fdrop-menu button[data-danger] { color: var(--destructive); }
+.fdrop-l { flex: 1; white-space: nowrap; }
+.fdrop-d { display: flex; gap: 10px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fdrop-d > span { min-width: 56px; text-align: right; }
+.fdrop-t { width: 16px; display: grid; place-items: center; }
+@keyframes drop-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.ffacts { padding-top: 26px; }
+.ffacts > div { display: flex; align-items: baseline; gap: 12px; min-height: 34px; padding: 0 24px; font-size: 15px; }
+.ffacts > div > span:first-child { flex: 1; color: var(--muted); }
+.ffacts > div > span:nth-child(2) { width: 80px; text-align: right; }
+.ffacts > div > span:nth-child(3) { width: 96px; text-align: right; }
+.ffacts small { color: var(--muted); font-size: 15px; font-family: var(--sans); }
+
+/* How much */
+.amt-row { display: flex; align-items: center; justify-content: space-between; padding: 34px 24px 0; }
+.amt-pm { width: 52px; height: 52px; border-radius: 26px; background: #26272b; color: var(--fg); font-size: 24px; flex: none; display: grid; place-items: center; transition: transform 120ms var(--ease); }
+.amt-pm:active { transform: scale(.92); }
+.amt-mid { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.amt-num { display: flex; align-items: center; gap: 10px; }
+.amt-num input { width: 3.2ch; max-width: 4.6ch; font-size: 80px; font-weight: 300; letter-spacing: -.03em; line-height: 1; background: transparent; border: 0; outline: 0; text-align: center; color: var(--fg); padding: 0; font-variant-numeric: tabular-nums; caret-color: var(--fg); }
+.amt-unit { height: 40px; border-radius: 20px; background: #26272b; color: var(--fg); font-size: 18px; padding: 0 10px 0 14px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.amt-unit svg { color: var(--muted); }
+.amt-g { font-size: 15px; color: var(--muted); min-height: 22px; }
+.amt-kc { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 30px 24px 0; }
+.amt-kc b { font-size: 32px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
+.amt-kc span { font-size: 15px; color: var(--muted); }
+
+/* Add food */
+.af2-search { padding: 6px 16px 10px; }
+.af2-search label { display: flex; align-items: center; gap: 10px; height: 48px; border-radius: 24px; background: #26272b; padding: 0 6px 0 16px; color: var(--muted); }
+.af2-search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: 16px; }
+.af2-search button { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--muted); }
+.af2-tabs { padding: 0 16px 6px; }
+.af2-tabs > div, .af2-tabs [role=radiogroup] { width: 100%; }
+.af2-more { display: flex; gap: 10px; padding: 18px 12px 0; }
+.af2-more button { flex: 1; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 500; }
+.af2-cam { padding: 0 16px 10px; }
+.af2-cam .af-cam { height: 180px; border-radius: 18px; overflow: hidden; }
+.af2-empty { padding: 28px 24px; color: var(--muted); font-size: 15px; text-align: center; }
+
+/* Meal */
+.fscroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
+.fadd { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 12px; color: var(--fg); font-size: 16px; border-radius: 14px; }
+.fadd:active { background: rgba(255,255,255,.05); }
+.fadd > span { width: 28px; height: 28px; border-radius: 14px; background: #26272b; display: grid; place-items: center; flex: none; }
+
+/* Weigh the pot */
+.keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 12px; }
+.keypad button { height: 56px; border-radius: 14px; background: #ffffff0d; color: var(--fg); font-size: 24px; transition: background-color 100ms; }
+.keypad button:active { background: #ffffff21; }
+.weigh-n { display: flex; flex-direction: column; align-items: center; padding: 44px 24px 0; }
+.weigh-n > div { display: flex; align-items: baseline; gap: 8px; }
+.weigh-n b { font-size: 80px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.weigh-n span { font-size: 22px; color: var(--muted); }
+.weigh-n small { font-size: 15px; color: var(--muted); margin-top: 10px; }
+
+/* Portions bar (Cooked, a pot in the fridge) */
+.fbars { margin: 30px 24px 0; display: flex; height: 8px; gap: 3px; }
+.fbars i { flex: 1; border-radius: 4px; background: #3a3b40; transition: background-color 200ms; }
+.fbars i[data-on] { background: var(--fg); }
+.fsplit { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 24px 0; }
+.fsplit > div:last-child { text-align: right; }
+.fsplit .lbl { font-size: 11px; }
+.fsplit .fbig-s { margin-top: 10px; height: 44px; display: flex; flex-direction: column; justify-content: center; }
+.fsplit .fbig-s b { font-size: 22px; font-weight: 500; }
+.fsplit .fbig-s small { font-size: 12px; color: var(--muted); }
+.fpair { padding: 4px 16px 0; display: flex; gap: 10px; }
+.fpair button { flex: 1; height: 48px; border-radius: 24px; background: #26272b; color: var(--fg); font-size: 15px; }
+
+/* Kitchen */
+.ktabs { padding: 14px 16px 0; }
+.ktabs [role=radiogroup] { width: 100%; }
+.fwide .ui-seg { display: grid; width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); }
+.af2-more button:not([data-quiet]) { font-weight: 600; }
+/* Toasts sit at the foot of the screen, over the buttons, as on the canvas. */
+.ui-notifications[data-sonner-toaster][data-y-position] { top: auto !important; bottom: calc(20px + var(--safe-b)) !important; left: 16px !important; right: 16px !important; width: auto !important; height: var(--front-toast-height) !important; transform: none !important; }
