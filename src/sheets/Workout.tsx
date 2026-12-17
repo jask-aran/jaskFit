@@ -11,7 +11,7 @@ import {
 } from "../domain/training";
 import { close, open } from "../ctx";
 import { toast, reportSaveError } from "../ui/kit";
-import { Bar, Big, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
+import { Bar, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
 import { changePlan, nudgeRest, planOf, prunePlans, rest, setRest } from "../workout/plan";
 import { begin } from "../workout/start";
 import type { Workout as WorkoutT } from "../domain/types";
@@ -145,9 +145,8 @@ export default function Workout(p: { workoutId: string }) {
         <Show when={live()}><button class="fbar-b" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause size={20} /> : <Play size={20} />}</button>
           <button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show>
         <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>} />
-      <div class="fhead"><div class="lbl">{when()}{live() ? "" : " · Finished"}</div><h1>{x().name}</h1></div>
-      <Big n={fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)} unit={x().status === "paused" ? "paused" : live() ? "" : "active"} />
-      <div class="fmac"><span><b>{working(x()).length}</b> set{working(x()).length === 1 ? "" : "s"}</span><Show when={volume(x())}><span><b>{fmtNum(Math.round(volume(x())))}</b> kg</span></Show><span><b>{order().length}</b> exercise{order().length === 1 ? "" : "s"}</span></div>
+      <div class="wo-head"><h1>{x().name}</h1><b class="mono" data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)}</b></div>
+      <div class="fmac wo-stats"><span>{when()}{live() ? "" : " · Finished"}</span><span><b>{working(x()).length}</b> set{working(x()).length === 1 ? "" : "s"}</span><Show when={volume(x())}><span><b>{fmtNum(Math.round(volume(x())))}</b> kg</span></Show><span><b>{order().length}</b> exercise{order().length === 1 ? "" : "s"}</span></div>
 
       <Show when={restLeft() > 0}>
         <div><div class="wo-rest" role="timer" aria-label="Rest">
@@ -174,7 +173,7 @@ export default function Workout(p: { workoutId: string }) {
               <span class="wo-name">{name}</span><Show when={bestYet(state.events, x(), name)}><span class="wo-best">Best yet</span></Show>
             </Section>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
-              <div class="wo-hd" role="row"><span>Set</span><span>Last time</span><span>{cardio() ? "min" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span><Check size={14} /></span></div>
+              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span><Check size={14} /></span></div>
               <Index each={rowsOf(name)}>{(row, i) => {
                 const done = () => logged().has(row().id);
                 const p0 = () => prev()?.[i];
