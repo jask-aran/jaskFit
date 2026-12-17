@@ -8,8 +8,10 @@ type PCF = { p: number; c: number; f: number };
 
 // The macro ring: a food's energy split into protein, carbs and fat. It is the app's motif: it sits on every food row
 // and, with a plus inside it, it is the add button.
-export function Ring(p: { m: PCF; size?: number; plus?: boolean; done?: boolean }) {
-  const r = () => p.plus ? 10 : 8, L = () => 2 * Math.PI * r();
+// Its drawing area ends at the ring's outer edge, so a ring lines up wherever its box does; CSS sizes it (--ring,
+// --ring-add).
+export function Ring(p: { m: PCF; plus?: boolean; done?: boolean }) {
+  const r = () => p.plus ? 10 : 8, L = () => 2 * Math.PI * r(), sw = () => p.plus ? 2.2 : 3.2, o = () => r() + sw() / 2;
   const segs = () => {
     const e = [p.m.p * 4, p.m.c * 4, p.m.f * 9], t = e[0] + e[1] + e[2];
     if (!(t > 0)) return [];
@@ -20,23 +22,23 @@ export function Ring(p: { m: PCF; size?: number; plus?: boolean; done?: boolean 
       at += len; return [s];
     });
   };
-  return <svg class="mring" width={p.size ?? 20} height={p.size ?? 20} viewBox="0 0 24 24" aria-hidden="true">
-    <Show when={!segs().length}><circle cx="12" cy="12" r={r()} class="mring-bg" stroke-width={p.plus ? 2.2 : 3.2} /></Show>
-    <For each={segs()}>{(s) => <circle cx="12" cy="12" r={r()} stroke={s.col} stroke-width={p.plus ? 2.2 : 3.2} stroke-dasharray={`${s.len} ${L()}`} stroke-dashoffset={-s.at} transform="rotate(-90 12 12)" />}</For>
+  return <svg class="mring" data-plus={p.plus ? "" : undefined} viewBox={`${12 - o()} ${12 - o()} ${2 * o()} ${2 * o()}`} aria-hidden="true">
+    <Show when={!segs().length}><circle cx="12" cy="12" r={r()} class="mring-bg" stroke-width={sw()} /></Show>
+    <For each={segs()}>{(s) => <circle cx="12" cy="12" r={r()} stroke={s.col} stroke-width={sw()} stroke-dasharray={`${s.len} ${L()}`} stroke-dashoffset={-s.at} transform="rotate(-90 12 12)" />}</For>
   </svg>;
 }
 
 // The ring with a plus in it: adds the row's food at its usual amount. Once added it turns into a tick.
 export function RingPlus(p: { m: PCF; label: string; done?: boolean; onClick: () => void }) {
-  return <button class="ringplus" data-done={p.done ? "" : undefined} aria-label={p.done ? `Added ${p.label.replace(/^Add /, "")}` : p.label}
+  return <button class="ringplus jf-touch-end" data-done={p.done ? "" : undefined} aria-label={p.done ? `Added ${p.label.replace(/^Add /, "")}` : p.label}
     onClick={(e) => { e.stopPropagation(); haptic("press"); p.onClick(); }}>
-    <Show when={p.done} fallback={<><Ring m={p.m} size={44} plus /><Plus size={18} stroke-width={2} /></>}><Check size={18} stroke-width={2.4} /></Show>
+    <Show when={p.done} fallback={<><Ring m={p.m} plus /><Plus size={18} stroke-width={2} /></>}><Check size={18} stroke-width={2.4} /></Show>
   </button>;
 }
 
 // A food row: name and a quiet line under it, the amount, its kcal, then a ring (or a ring button).
 export function FoodRow(p: { name: string; sub?: string; amount?: string; kcal: string; m: PCF; onClick?: () => void; end?: JSX.Element; warn?: boolean; label?: string }) {
-  return <div class="frow" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label}
+  return <div class="frow jf-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label}
     onClick={p.onClick} onKeyDown={(e) => { if (p.onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); p.onClick(); } }}>
     <div class="frow-n"><div>{p.name}</div><Show when={p.sub}><small data-warn={p.warn ? "" : undefined}>{p.sub}</small></Show></div>
     <Show when={p.amount}><span class="frow-a">{p.amount}</span></Show>

@@ -4,11 +4,13 @@
    Components here never set their own glass. data-quiet is the same material with a fainter fill and stroke, for a
    secondary button beside a primary one. */
 .ui-frost[data-quiet] { --frost-fill: var(--fill-faint); --frost-stroke: var(--fill-strong); }
-.mring { flex: none; display: block; }
+/* Ring boxes end at the ring's edge (see Ring), so --ring and --ring-add are the rings' visible sizes. */
+.mring { flex: none; display: block; width: var(--ring); height: var(--ring); }
+.mring[data-plus] { width: var(--ring-add); height: var(--ring-add); }
 .mring circle { fill: none; }
 .mring .mring-bg { stroke: var(--fill-strong); }
 
-.ringplus { position: relative; width: var(--size-touch); height: var(--size-touch); border-radius: var(--radius-round); flex: none; display: grid; place-items: center; color: var(--fg); transition: transform var(--duration-quick, var(--duration-follow)) var(--ease), background-color var(--duration-quick, var(--duration-follow)); }
+.ringplus { --ink: var(--ring-add); position: relative; width: var(--size-touch); height: var(--size-touch); border-radius: var(--radius-round); flex: none; display: grid; place-items: center; color: var(--fg); transition: transform var(--duration-quick, var(--duration-follow)) var(--ease), background-color var(--duration-quick, var(--duration-follow)); }
 .ringplus > * { grid-area: 1 / 1; }
 .ringplus:active { transform: scale(var(--press-deep)); }
 .ringplus[data-done] { background: var(--fill); animation: ring-done var(--duration-gentle) var(--ease); }
@@ -17,14 +19,12 @@
 .frow { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--size-button); padding: 0 var(--space-lg); border-radius: var(--radius-field); cursor: default; transition: background-color var(--duration-follow); }
 .frow[role=button] { cursor: pointer; }
 .frow[role=button]:active { background: var(--fill-faint); }
-.frow:has(.ringplus) { padding-right: var(--space-xs); }
 .frow-n { flex: 1; min-width: 0; }
 .frow-n > div { font-size: var(--text-body); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frow-n small { display: block; font-size: var(--text-row); color: var(--muted); margin-top: var(--space-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frow-n small[data-warn] { color: var(--f); }
 .frow-a { font-size: var(--text-body); color: var(--muted); text-align: right; white-space: nowrap; max-width: var(--measure-2xs); overflow: hidden; text-overflow: ellipsis; }
 .frow-k { width: var(--size-touch); text-align: right; font-size: var(--text-row); flex: none; }
-.flist { padding: 0 var(--space-md); }
 
 .fbar { display: flex; align-items: center; gap: var(--space-md); padding: calc(var(--space-lg) + var(--safe-t)) var(--space-lg) var(--space-sm); }
 .fbar-b { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; color: var(--fg); border-radius: var(--radius-round); flex: none; }
@@ -33,25 +33,24 @@
 .fchip { height: var(--control); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); padding: 0 var(--space-lg); font-size: var(--text-body); display: inline-flex; align-items: center; gap: var(--space-sm); max-width: var(--measure-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fchip svg { color: var(--muted); flex: none; }
 
-.fhead { padding: var(--space-xs) var(--space-3xl) 0; }
+.fhead { padding: var(--space-xs) 0 0; }
 .fhead .lbl { font-size: var(--text-caption); }
 .fhead h1, .fhead input.fname { margin: var(--space-sm) 0 0; font-size: var(--text-display); font-weight: var(--weight-strong); line-height: 1.2; letter-spacing: normal; }
 .fhead input.fname { display: block; width: 100%; border: 0; outline: 0; background: transparent; padding: 0; color: var(--fg); }
 .fhead input.fname::placeholder { color: var(--faint); }
 .fhead > small { display: block; font-size: var(--text-row); color: var(--muted); margin-top: var(--space-xs); }
 
-.fbig { display: flex; align-items: flex-end; gap: var(--space-lg); padding: var(--space-xl) var(--space-3xl) 0; }
+.fbig { display: flex; align-items: flex-end; gap: var(--space-lg); padding: var(--space-xl) 0 0; }
 .fbig > div:first-child { flex: 1; display: flex; align-items: baseline; gap: var(--space-md); }
 .fbig b { font-size: var(--text-figure); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; font-variant-numeric: tabular-nums; }
 .fbig span { font-size: var(--text-title); color: var(--muted); }
-.fmac { display: flex; gap: var(--space-xl); padding: var(--space-md) var(--space-3xl) 0; font-size: var(--text-row); color: var(--muted); align-items: center; flex-wrap: wrap; }
+.fmac { display: flex; gap: var(--space-xl); padding: var(--space-md) 0 0; font-size: var(--text-row); color: var(--muted); align-items: center; flex-wrap: wrap; }
 .fmac[data-center] { justify-content: center; padding-top: var(--space-lg); }
 .fmac b { font-weight: var(--weight-lift); }
-.fsec { display: flex; align-items: center; padding: var(--space-2xl) var(--space-lg) var(--space-xs); }
+.fsec { display: flex; align-items: center; padding: var(--space-2xl) 0 var(--space-xs); }
 .fsec .lbl { flex: 1; font-size: var(--text-caption); }
-.fpad > .fsec { padding-left: var(--space-3xl); padding-right: var(--space-3xl); }
 
-.ffoot { margin-top: auto; padding: var(--space-lg) var(--space-xl) calc(var(--space-3xl) + var(--safe-b)); display: flex; gap: var(--space-md); }
+.ffoot { margin-top: auto; padding: var(--space-lg) 0 calc(var(--space-3xl) + var(--safe-b)); display: flex; gap: var(--space-md); }
 .fbtn { flex: 1; height: var(--size-button); border-radius: var(--radius-round); color: var(--fg); font-size: var(--text-body); font-weight: var(--weight-strong); transition: transform var(--duration-follow) var(--ease), opacity var(--duration-follow); white-space: nowrap; }
 .fbtn[data-small] { flex: 0 0 auto; padding: 0 var(--space-2xl); font-weight: var(--weight-lift); }
 .fbtn:active { transform: scale(var(--press)); }
@@ -63,7 +62,7 @@
 .fstep > div { min-width: var(--size-button); text-align: center; }
 .fstep b { display: block; font-size: var(--text-title); font-weight: var(--weight-lift); }
 .fstep small { display: block; font-size: var(--text-caption); color: var(--muted); }
-.fline { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--size-field); padding: 0 var(--space-3xl); }
+.fline { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--size-field); padding: 0 0; }
 .fline > span:first-child { flex: 1; font-size: var(--text-body); }
 .fline .quiet { height: var(--size-touch); color: var(--muted); font-size: var(--text-body); display: inline-flex; align-items: center; gap: var(--space-sm); }
 .fline input.quiet { width: var(--size-5xl); text-align: right; background: transparent; border: 0; outline: 0; color: var(--fg); }
@@ -85,7 +84,7 @@
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 .ffacts { padding-top: var(--space-3xl); }
-.ffacts > div { display: flex; align-items: baseline; gap: var(--space-lg); min-height: var(--control); padding: 0 var(--space-3xl); font-size: var(--text-body); }
+.ffacts > div { display: flex; align-items: baseline; gap: var(--space-lg); min-height: var(--control); padding: 0 0; font-size: var(--text-body); }
 .ffacts > div > span:first-child { flex: 1; color: var(--muted); }
 .ffacts > div > span:nth-child(2) { width: var(--size-4xl); text-align: right; }
 .ffacts > div > span:nth-child(3) { width: var(--size-5xl); text-align: right; }
@@ -102,22 +101,22 @@
 .amt-unit { height: var(--control-lg); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-title); padding: 0 var(--space-md) 0 var(--space-lg); display: inline-flex; align-items: center; gap: var(--space-sm); white-space: nowrap; }
 .amt-unit svg { color: var(--muted); }
 .amt-g { font-size: var(--text-body); color: var(--muted); min-height: var(--space-2xl); }
-.amt-kc { display: flex; align-items: center; justify-content: center; gap: var(--space-lg); padding: var(--space-4xl) var(--space-3xl) 0; }
+.amt-kc { display: flex; align-items: center; justify-content: center; gap: var(--space-lg); padding: var(--space-4xl) 0 0; }
 .amt-kc b { font-size: var(--text-display); font-weight: var(--weight-rest); line-height: 1; font-variant-numeric: tabular-nums; }
 .amt-kc span { font-size: var(--text-body); color: var(--muted); }
 
 /* Add food */
-.af2-search { padding: var(--space-sm) var(--space-xl) var(--space-md); }
+.af2-search { padding-block: var(--space-sm) var(--space-md); }
 .af2-search label { display: flex; align-items: center; gap: var(--space-md); height: var(--size-field); border-radius: var(--radius-round); background: var(--raise); padding: 0 var(--space-sm) 0 var(--space-xl); color: var(--muted); }
 .af2-search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: var(--text-body); }
 .af2-search button { width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-round); display: grid; place-items: center; color: var(--muted); }
-.af2-tabs { padding: 0 var(--space-xl) var(--space-sm); }
+.af2-tabs { padding: 0 0 var(--space-sm); }
 .af2-tabs > div, .af2-tabs [role=radiogroup] { width: 100%; }
-.af2-more { display: flex; gap: var(--space-md); padding: var(--space-xl) var(--space-lg) 0; }
+.af2-more { display: flex; gap: var(--space-md); padding: var(--space-xl) 0 0; }
 .af2-more button { flex: 1; height: var(--size-touch); border-radius: var(--radius-round); font-size: var(--text-body); font-weight: var(--weight-lift); }
-.af2-cam { padding: 0 var(--space-xl) var(--space-md); }
+.af2-cam { padding: 0 0 var(--space-md); }
 .af2-cam .af-cam { height: var(--measure-xs); border-radius: var(--radius-card); overflow: hidden; }
-.af2-empty { padding: var(--space-3xl) var(--space-3xl); color: var(--muted); font-size: var(--text-body); text-align: center; }
+.af2-empty { padding: var(--space-3xl) 0; color: var(--muted); font-size: var(--text-body); text-align: center; }
 
 /* Meal */
 .fscroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
@@ -129,27 +128,27 @@
 .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); padding: 0 var(--space-xl) var(--space-lg); }
 .keypad button { height: var(--size-button); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-heading); transition: background-color var(--duration-follow); }
 .keypad button:active { background: var(--fill-strong); }
-.weigh-n { display: flex; flex-direction: column; align-items: center; padding: var(--size-touch) var(--space-3xl) 0; }
+.weigh-n { display: flex; flex-direction: column; align-items: center; padding: var(--size-touch) 0 0; }
 .weigh-n > div { display: flex; align-items: baseline; gap: var(--space-md); }
 .weigh-n b { font-size: var(--text-colossal); font-weight: var(--weight-light); line-height: 1; font-variant-numeric: tabular-nums; }
 .weigh-n span { font-size: var(--text-heading); color: var(--muted); }
 .weigh-n small { font-size: var(--text-body); color: var(--muted); margin-top: var(--space-md); }
 
 /* Portions bar (Cooked, a pot in the fridge) */
-.fbars { margin: var(--space-4xl) var(--space-3xl) 0; display: flex; height: var(--icon-dot); gap: var(--space-2xs); }
+.fbars { margin: var(--space-4xl) 0 0; display: flex; height: var(--icon-dot); gap: var(--space-2xs); }
 .fbars i { flex: 1; border-radius: var(--radius-inset); background: var(--raise-strong); transition: background-color var(--duration-quick); }
 .fbars i[data-on] { background: var(--fg); }
-.fsplit { display: flex; justify-content: space-between; align-items: flex-start; padding: var(--space-xl) var(--space-3xl) 0; }
+.fsplit { display: flex; justify-content: space-between; align-items: flex-start; padding: var(--space-xl) 0 0; }
 .fsplit > div:last-child { text-align: right; }
 .fsplit .lbl { font-size: var(--text-caption); }
 .fsplit .fbig-s { margin-top: var(--space-md); height: var(--size-touch); display: flex; flex-direction: column; justify-content: center; }
 .fsplit .fbig-s b { font-size: var(--text-heading); font-weight: var(--weight-lift); }
 .fsplit .fbig-s small { font-size: var(--text-caption); color: var(--muted); }
-.fpair { padding: var(--space-xs) var(--space-xl) 0; display: flex; gap: var(--space-md); }
+.fpair { padding: var(--space-xs) 0 0; display: flex; gap: var(--space-md); }
 .fpair button { flex: 1; height: var(--size-field); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-body); }
 
 /* Kitchen */
-.ktabs { padding: var(--space-lg) var(--space-xl) 0; }
+.ktabs { padding-top: var(--space-lg); }
 .ktabs [role=radiogroup] { width: 100%; }
 /* Full-width tabs: each segment is as wide as its label plus an equal share of the spare room, so a long label
    ("Ingredients") keeps the same padding as a short one ("All"); the thumb follows the measured button. */
@@ -169,7 +168,7 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 
 /* A group of near-identical common foods: a chevron where the ring would be, and its members indented beneath it. */
 /* The chevron sits where the ring button would, inside the macro ring when every member has the same macros. */
-.fgroup-x { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; color: var(--muted); flex: none; }
+.fgroup-x { --ink: var(--ring-add); width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; color: var(--muted); flex: none; }
 .fgroup-x > * { grid-area: 1 / 1; }
 .fgroup-chev { width: var(--icon-lg); height: var(--icon-lg); transition: transform var(--duration-quick) var(--ease); }
 .fgroup-x:has(.mring) { color: var(--fg); }

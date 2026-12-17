@@ -1,0 +1,25 @@
+/* jaskFit layout contract: the part of the component library that decides where things sit on a screen. The rules
+   are !important inside a cascade layer (jf-layout). An important declaration in a layer beats every unlayered rule,
+   important or not, at any specificity, so component CSS styles what a thing looks like and can't move it off the grid.
+
+   1. The gutter belongs to the screen. Every direct child of a screen (.screen: a tab's Page; .full: a pushed sheet)
+      is padded to --gutter on both sides, so every piece of content starts and ends on the same edges. A section
+      inside a screen adds no inline padding of its own.
+   2. A child that is meant to run edge to edge (a camera, a chart, a photo) says so with data-bleed.
+   3. A row that highlights edge to edge (.jf-row) reaches past the gutter by --row-pad and pads back by the same, so
+      its content stays on the gutter.
+   4. A control whose mark is smaller than its touch box (.jf-touch-end, with --ink set to the mark's size) lets the
+      box overhang so the mark, not the box, meets the edge.
+
+   tests/dom.mjs (verifyGutters) measures every view and sheet on a phone-sized page and fails on anything visible
+   outside the gutter. */
+@layer jf-layout {
+  :root {
+    --gutter: var(--space-2xl);
+    --row-pad: var(--space-md);
+  }
+  :is(.screen, .full) > * { padding-inline: var(--gutter) !important; }
+  :is(.screen, .full) > [data-bleed] { padding-inline: 0 !important; }
+  .jf-row { margin-inline: calc(-1 * var(--row-pad)) !important; padding-inline: var(--row-pad) !important; }
+  .jf-touch-end { margin-inline-end: calc((var(--ink) - var(--size-touch)) / 2) !important; }
+}

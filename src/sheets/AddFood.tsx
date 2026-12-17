@@ -129,7 +129,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   // A group of near-identical common foods: one row named by what they share; tap it to show them all.
   const groupRow = (g: Extract<CommonRow, { members: Food[] }>) => { const lead = foodRow(g.members[0]), m = () => macrosOf(lead.entry()), on = () => openGroups().includes(g.key);
     return <><FoodRow name={g.name} sub={`${g.members.length} kinds · ${amountText(lead.entry(), lib())}`} kcal={E(m().kcal)} m={m()} label={`${g.name}, ${g.members.length} kinds`} onClick={() => toggleGroup(g.key)}
-      end={<span class="fgroup-x" data-open={on() ? "" : undefined} aria-hidden="true"><Show when={sameMacros(g.members)}><Ring m={m()} size={44} plus /></Show><ChevronDown class="fgroup-chev" /></span>} />
+      end={<span class="fgroup-x jf-touch-end" data-open={on() ? "" : undefined} aria-hidden="true"><Show when={sameMacros(g.members)}><Ring m={m()} plus /></Show><ChevronDown class="fgroup-chev" /></span>} />
       <Show when={on()}><div class="fgroup"><For each={g.members.map(foodRow)}>{row}</For></div></Show></>; };
   const commonSec = (title: string) => <Show when={commonRows().length}><Section>{title}</Section><For each={commonRows()}>{(r) => "food" in r ? row(foodRow(r.food)) : groupRow(r)}</For></Show>;
   const sec = (title: string, list: Pick[], max?: number): JSX.Element => <Show when={list.length}><Section>{title}</Section><For each={max ? list.slice(0, max) : list}>{row}</For></Show>;

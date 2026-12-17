@@ -417,6 +417,57 @@ async function verifyReload() {
   return "Reloaded the same IndexedDB photo and diary, and visited every view";
 }
 
+// The layout contract (src/ui/layout.css): nothing visible on any view or sheet sits outside the gutter. Ink is text
+// (clipped to its box), drawn shapes, fields and anything with a fill or a border; fixed overlays (dock, toasts) and
+// anything marked data-bleed are exempt.
+async function verifyGutters() {
+  const { assert, until, top, open, home } = fixture;
+  const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: "position:absolute;width:var(--gutter)" }));
+  const g = probe.getBoundingClientRect().width; probe.remove();
+  assert(g > 0, "No --gutter");
+  const W = document.documentElement.clientWidth, bad = [];
+  const exempt = el => el.closest("[data-bleed], .ui-notifications, [data-sonner-toaster]") || (() => { for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed") return true; return false; })();
+  const clip = (el, r, self) => { let { left, right } = r; for (let e = self ? el : el.parentElement; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.overflowX !== "visible") { const c = e.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); } } return { left, right }; };
+  const check = (where) => {
+    const root = top() === document ? document.querySelector(".page") : top();
+    const ink = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) { const t = walker.currentNode; if (!t.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(t); ink.push([t.parentElement, r.getBoundingClientRect(), JSON.stringify(t.textContent.trim().slice(0, 24)), true]); }
+    for (const el of root.querySelectorAll("svg, input, textarea, select, button, [class]")) {
+      if (el.closest("svg") && el.tagName !== "svg") continue;
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      const filled = !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) || parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0;
+      if (el.tagName === "svg" || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (filled && !(r.left <= 0 && r.right >= W))) ink.push([el, r, el.tagName.toLowerCase() + "." + String(el.className.baseVal ?? el.className).split(" ")[0]]);
+    }
+    for (const [el, r, what, text] of ink) {
+      if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || exempt(el) || getComputedStyle(el).visibility === "hidden") continue;
+      const { left, right } = clip(el, r, text);
+      if (right - left < 1) continue;
+      if (left < g - 0.5 || right > W - g + 0.5) bad.push(`${where}: ${what} at ${Math.round(left)}–${Math.round(W - right)} from the edges (gutter ${g})`);
+    }
+  };
+  const settle = () => new Promise(r => setTimeout(r, 450));
+  const send = e => window.__app.send(e);
+  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "settings", "day"]) {
+    send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle(); check(view);
+  }
+  const sheets = [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]];
+  for (const [name, s] of sheets) { open(s); await settle(); check(name); }
+  const search = top().querySelector("input[aria-label=Search]");
+  search.value = "oil"; search.dispatchEvent(new Event("input", { bubbles: true }));
+  await until(() => top().querySelector(".fgroup-x"), "grouped oils"); await settle(); check("add: oil");
+  top().querySelector(".fgroup-x").closest("[role=button]").click(); await settle(); check("add: oil opened");
+  top().querySelectorAll(".frow-n")[1].click(); await settle(); check("amount");
+  for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
+  for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }]]) {
+    open(s); await settle(); check(name);
+    for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
+  }
+  await home();
+  assert(!bad.length, "Outside the gutter:\n" + [...new Set(bad)].slice(0, 30).join("\n"));
+  return `Every view and sheet keeps its content inside the ${g}px gutter`;
+}
+
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
   for (const scenario of [onboard, meals, staleEdit, competingSave, repeatBand, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
@@ -424,4 +475,5 @@ await runChrome(async ({ navigate, evaluate }) => {
   await evaluate(ready);
   console.log(await evaluate(finishTraining));
   console.log(await evaluate(verifyReload));
+  console.log(await evaluate(verifyGutters));
 });

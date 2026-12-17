@@ -103,6 +103,8 @@ export async function runChrome(run) {
     await page("Page.addScriptToEvaluateOnNewDocument", {
       source: "Object.defineProperty(navigator, 'mediaDevices', { value: undefined });",
     });
+    // The phone the app is built for (CSS px), so layout checks measure what the phone shows.
+    await page("Emulation.setDeviceMetricsOverride", { width: 384, height: 832, deviceScaleFactor: 1, mobile: true });
     let loads = 0;
     async function navigate() {
       await page("Page.navigate", { url: origin + "/index.html?visit=" + ++loads });

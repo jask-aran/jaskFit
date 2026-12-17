@@ -9,6 +9,7 @@ import { Seg, Page, reportSaveError, toast } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
+import { Ring } from "../ui/food";
 
 // What Day, Week and Month put on the right of their Page header: Today when you've moved off the period, back and
 // forward, and the D / W / M zoom.
@@ -33,15 +34,6 @@ const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-di
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
-
-// A food item's energy split as a ring: protein, carbs, fat, by the energy each gives.
-function MacroRing(p: { m: { p: number; c: number; f: number } }) {
-  const r = 7, C = 2 * Math.PI * r;
-  const segs = () => { const e = [p.m.p * 4, p.m.c * 4, p.m.f * 9], t = e[0] + e[1] + e[2] || 1; let at = 0;
-    return e.map((v, k) => { const len = (v / t) * C; const s = { len, at, col: ["var(--p)", "var(--c)", "var(--f)"][k] }; at += len; return s; }); };
-  return <svg class="dl-ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r={r} class="dl-ring-bg" />
-    <For each={segs()}>{(s) => <circle cx="9" cy="9" r={r} stroke={s.col} stroke-dasharray={`${Math.max(0, s.len - 0.6)} ${C}`} stroke-dashoffset={-s.at} transform="rotate(-90 9 9)" />}</For></svg>;
-}
 
 export default function Day() {
   const dv = createMemo(() => diary().day(date()));
@@ -100,11 +92,11 @@ export default function Day() {
         <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
         <div class="dl-items">
           <For each={b().items} fallback={<Show when={yesterday(name).length} fallback={<button class="dl-empty" onClick={() => open({ name: "meal", at: atBand(name) })}>Nothing yet</button>}>
-            <button class="dl-again" onClick={() => again(name)}><span>Again: {yesterday(name).map(mealTitle).join(", ")}</span><span class="mono">{E(yesterday(name).reduce((t, m) => t + mealTotal(m).kcal, 0)).replace(/ .*/, "")}</span></button></Show>}>{(i) => i.kind === "meal"
-            ? <For each={i.m.items}>{(e) => <button class="dl-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
+            <button class="dl-again jf-row" onClick={() => again(name)}><span>Again: {yesterday(name).map(mealTitle).join(", ")}</span><span class="mono">{E(yesterday(name).reduce((t, m) => t + mealTotal(m).kcal, 0)).replace(/ .*/, "")}</span></button></Show>}>{(i) => i.kind === "meal"
+            ? <For each={i.m.items}>{(e) => <button class="dl-row jf-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
                 <span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
-                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><MacroRing m={macrosOf(e)} /></button>}</For>
-            : <button class="dl-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n">{i.c.name} → fridge</span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
+                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>}</For>
+            : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n">{i.c.name} → fridge</span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
         </div>
       </div>; }}</For>
     </div>

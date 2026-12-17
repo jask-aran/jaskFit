@@ -118,7 +118,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
       </div>
       <button class="amt-pm" aria-label="More" onClick={() => step(1)}>+</button>
     </div>
-    <div class="amt-kc"><Ring m={m()} size={40} /><div style={{ display: "flex", "align-items": "baseline", gap: "var(--space-sm)" }}><b>{E(m().kcal)}</b><span>{unit()}</span></div></div>
+    <div class="amt-kc"><Ring m={m()} plus /><div style={{ display: "flex", "align-items": "baseline", gap: "var(--space-sm)" }}><b>{E(m().kcal)}</b><span>{unit()}</span></div></div>
     <Macros m={m()} center />
     <Facts rows={rows()} unit={unit()} />
     <Foot>
