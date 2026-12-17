@@ -1,7 +1,6 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo } from "solid-js";
 import { TrendingUp } from "lucide-solid";
-import { Button } from "@/components/ui/controls";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
 import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
@@ -12,12 +11,9 @@ import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 import { Ring } from "../ui/food";
 
-// Under a period page's header: the D / W / M zoom across the width, and Today when you've moved off the period.
-export function PeriodBar(p: { v: "day" | "week" | "month"; current: boolean }) {
-  return <div class="pd-bar">
-    <Seg class="pd-zoom" label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "Day" }, { v: "week", label: "Week" }, { v: "month", label: "Month" }]} />
-    <Show when={!p.current}><Button variant="secondary" class="pd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</Button></Show>
-  </div>;
+// The D / W / M zoom on the right of a period page's header.
+export function Zoom(p: { v: "day" | "week" | "month" }) {
+  return <Seg class="pg-zoom" label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
 }
 
 
@@ -50,8 +46,8 @@ export default function Day() {
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
-  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} nav={{ prev: "Previous day", next: "Next day", go: (n) => send({ type: "SHIFT", n }) }}>
-    <PeriodBar v="day" current={isToday()} />
+  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<Zoom v="day" />}
+    nav={{ prev: "Previous day", next: "Next day", go: (n) => send({ type: "SHIFT", n }), current: isToday(), today: () => send({ type: "DATE", date: today() }) }}>
     <div class="bd-hero">
       <div>
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}

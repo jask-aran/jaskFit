@@ -73,7 +73,7 @@ export default function Trends() {
   // chart, then the range across the width under it.
   return <Page title="Trends">
     <div class="ts">
-      <Seg class="jf-fill pd-bar" label="Show" value={m()} onChange={(v) => { setM(v); setCur(null); }} options={[{ v: "weight", label: "Weight" }, { v: "burn", label: "Expenditure" }, { v: "intake", label: "Intake" }]} />
+      <Seg class="jf-fill" label="Show" value={m()} onChange={(v) => { setM(v); setCur(null); }} options={[{ v: "weight", label: "Weight" }, { v: "burn", label: "Expenditure" }, { v: "intake", label: "Intake" }]} />
       <div class="bd-hero"><div class="bd-kc"><span class="mono bd-big">{read().v}</span><span class="mono bd-den"> {read().u}</span><Show when={read().s}><span class="mono ts-s" data-good={read().good ? "" : undefined}>{read().s}</span></Show></div></div>
 
       <svg ref={svg} class="ts-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${m()} over time`}

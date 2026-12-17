@@ -421,22 +421,16 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 
 /* A run of Conduit rows with nothing to show takes no room. */
 .rows:empty { display: none; }
-/* A period page's header (ui/kit.tsx Page nav): the date centred between back and forward, each a full touch target
-   whose icon sits on the gutter. Under it, the D / W / M zoom across the width, with Today beside it when away. */
+/* A period page's header (ui/kit.tsx Page nav): back and forward hug the date on the left (the back mark on the
+   gutter), the D / W / M zoom on the right, a touch target per letter. Today sits in the subtitle line when away. */
 :where(.page[data-period], .page[data-period] *) { touch-action: pan-y; }
 .page[data-period] > .pg-head { align-items: center; }
-.page[data-period] .pg-t { flex: 1; align-items: center; text-align: center; }
-.pg-chev { --ink: var(--icon-lg); width: var(--size-touch); height: var(--size-touch); flex: none; color: var(--muted-foreground); }
+.pg-date { display: flex; align-items: center; min-width: 0; }
+.pg-chev { --ink: var(--icon-lg); width: var(--size-touch); height: var(--size-touch); flex: none; border: 0; color: var(--muted-foreground); }
 .pg-chev svg { width: var(--icon-lg); height: var(--icon-lg); }
-.pd-bar { display: flex; gap: var(--space-md); }
-.pd-zoom { flex: 1; }
-/* A segmented control across its row, every option the same width. */
-:is(.jf-fill, .pd-zoom) .ui-seg { width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); }
-:is(.jf-fill, .pd-zoom) .ui-seg button { padding-inline: var(--space-xs); white-space: nowrap; }
-.ts-r { margin-top: var(--space-lg); }
-/* One segmented size everywhere: a comfortable touch height, not Conduit's compact desktop one. */
-.ui-seg:not([data-pill], [data-icons]) button { min-height: calc(var(--control-lg) - 2 * var(--seg-pad)); padding-inline: var(--space-md); font-size: var(--text-control); white-space: nowrap; }
-.pd-today { height: var(--control-lg); }
+.pg-date .pg-t { margin-inline: calc((var(--icon-lg) - var(--size-touch)) / 2 + var(--space-xs)); }
+.pg-today { margin-left: var(--space-sm); color: var(--fg); font: inherit; letter-spacing: inherit; }
+.pg-zoom .ui-seg button { min-width: var(--size-touch); }
 /* No ground-black wells: a secondary button and a text field are a raised fill with no edge (the Weigh-in pill's),
    not Conduit's dark well with a hairline. A field shows focus by its edge. */
 .ui-button[data-variant="secondary"], .ui-input:not([data-bare], [data-look]) { background: var(--fill-faint); border-color: transparent; }

@@ -28,18 +28,19 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
 }
 // Every tab is a Page: one header (title and an optional small line on the left, the page's controls on the right),
 // then its content. Same place, same type, on every tab; nothing else draws a tab's header.
-// A tab's page: its title and subtitle line, controls on the right. A period page (Day, Week, Month) instead centres
-// its date between back and forward, and swipes sideways to the period before or after.
-export type PeriodNav = { prev: string; next: string; go: (dir: -1 | 1) => void };
+// A tab's page: its title and subtitle line, controls on the right. A period page (Day, Week, Month) puts back and
+// forward either side of its date, Today in the subtitle line when away, and swipes sideways between periods.
+export type PeriodNav = { prev: string; next: string; go: (dir: -1 | 1) => void; current: boolean; today: () => void };
 export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; nav?: PeriodNav; children: JSX.Element }) {
-  const t = () => <div class="pg-t"><b>{p.title}</b><span class="lbl" aria-hidden={p.sub ? undefined : "true"}>{p.sub ?? "\u00a0"}</span></div>;
+  const t = () => <div class="pg-t"><b>{p.title}</b><span class="lbl" aria-hidden={p.sub ? undefined : "true"}>{p.sub ?? "\u00a0"}
+    <Show when={p.nav && !p.nav.current}><button class="pg-today" onClick={() => p.nav!.today()}>Today</button></Show></span></div>;
   return <div class={`screen page ${p.class ?? ""}`} data-period={p.nav ? "" : undefined} ref={(el) => { if (p.nav) periodSwipe(el, (d) => p.nav!.go(d)); }}>
     <Show when={p.nav} fallback={<header class="pg-head">{t()}<div class="pg-r">{p.right}</div></header>}>{(n) =>
-      <header class="pg-head">
+      <header class="pg-head"><div class="pg-date">
         <Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label={n().prev} onClick={() => n().go(-1)}><ChevronLeft /></Button>
         {t()}
-        <Button variant="ghost" size="icon" class="pg-chev jf-touch-end" aria-label={n().next} onClick={() => n().go(1)}><ChevronRight /></Button>
-      </header>}</Show>
+        <Button variant="ghost" size="icon" class="pg-chev" aria-label={n().next} onClick={() => n().go(1)}><ChevronRight /></Button>
+      </div><div class="pg-r">{p.right}</div></header>}</Show>
     {p.children}
   </div>;
 }
