@@ -470,7 +470,7 @@ async function verifyReload() {
   assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
   assert(Object.keys(log().recipes).length === 3, "Missing recipe: Porridge, the kept Dinner and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
-    ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Settings", "settings"], ["Day", "day"]]) {
+    ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
     const tab = byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
       ?? [...document.querySelectorAll("button[role=radio]")].find(b => fixture.visible(b) && b.textContent.trim() === name);
     assert(tab, "No control for " + name);
@@ -512,7 +512,7 @@ async function verifyGutters() {
   };
   const settle = () => new Promise(r => setTimeout(r, 450));
   const send = e => window.__app.send(e);
-  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "settings", "day"]) {
+  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle(); check(view);
   }
   const sheets = [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]];
@@ -595,7 +595,7 @@ async function verifyFeel() {
       if (before === after) dead.push(`${where}: ${el.getAttribute("aria-label") ?? el.textContent.trim().slice(0, 24)} (${el.className})`);
     }
   };
-  for (const view of ["day", "fridge", "recipes", "foods", "trends", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
+  for (const view of ["day", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
   for (const [name, s] of [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]]) { open(s); await settle(); sweep(name); }
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   still.remove();

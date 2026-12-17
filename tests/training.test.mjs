@@ -1,0 +1,76 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readWorkout } from "../src/domain/workout.ts";
+import { LIBRARY, findExercise, sameName } from "../src/domain/exercises.ts";
+import {
+  bestYet, emptyPlan, exerciseOrder, fill, fmtClock, fmtDur, isCardio, newRows, planFrom, previousFor, rowsFor,
+  setFromRow, volume,
+} from "../src/domain/training.ts";
+
+const T = Date.UTC(2026, 11, 10, 8);
+const done = (id, at, sets) => readWorkout({ id, kind: "workout", name: "Push", at, status: "completed", endedAt: at + 3600e3, activeMs: 3600e3, sets });
+const bench = (id, loadKg, reps, extra = {}) => ({ id, exercise: "Bench press, barbell", kind: "strength", loadKg, reps, ...extra });
+
+test("the exercise list has unique names and matches names loosely", () => {
+  assert.equal(new Set(LIBRARY.map(e => e.name.toLowerCase())).size, LIBRARY.length);
+  assert.ok(sameName("  bench  press, BARBELL", "Bench press, barbell"));
+  assert.equal(findExercise("treadmill")?.cardio, true);
+  assert.ok(isCardio("Treadmill") && !isCardio("Bench press, barbell"));
+});
+
+test("a row becomes a set only when it has what the log needs", () => {
+  assert.equal(typeof setFromRow({ id: "a", kg: 60 }, "Bench press, barbell", false), "string");
+  assert.equal(typeof setFromRow({ id: "a", kg: 60, reps: 2.5 }, "Bench press, barbell", false), "string");
+  assert.deepEqual(setFromRow({ id: "a", reps: 10 }, "Pull-up", false), { id: "a", exercise: "Pull-up", kind: "strength", reps: 10, loadKg: 0 });
+  assert.deepEqual(setFromRow({ id: "a", kg: 60, reps: 8, warm: true }, "Bench", false), { id: "a", exercise: "Bench", kind: "strength", reps: 8, loadKg: 60, warmup: true });
+  assert.deepEqual(setFromRow({ id: "c", min: 20.5, km: 4.2 }, "Treadmill", true), { id: "c", exercise: "Treadmill", kind: "cardio", durationSec: 1230, distanceM: 4200 });
+  assert.equal(typeof setFromRow({ id: "c" }, "Treadmill", true), "string");
+});
+
+test("last time comes from the latest finished session before this one, and fills an empty row", () => {
+  const events = [done("w1", T, [bench("a", 60, 8)]), done("w2", T + 86400e3, [bench("b", 62.5, 8), bench("c", 62.5, 6)])];
+  const prev = previousFor(events, "bench press, barbell", T + 2 * 86400e3);
+  assert.equal(prev.length, 2);
+  assert.equal(prev[0].loadKg, 62.5);
+  assert.deepEqual(previousFor(events, "Bench press, barbell", T + 1), [bench("a", 60, 8)]);
+  assert.equal(previousFor(events, "Bench press, barbell", T), undefined);
+  assert.deepEqual(fill({ id: "r", reps: 5 }, prev[0]), { id: "r", kg: 62.5, reps: 5 });
+  assert.equal(newRows(prev).length, 2);
+  assert.equal(newRows(undefined).length, 3);
+});
+
+test("rows show the plan, then any saved set the plan doesn't know", () => {
+  const w = readWorkout({ id: "w", kind: "workout", name: "Push", at: T, status: "running", since: T, activeMs: 0, sets: [bench("s1", 60, 8)] });
+  const plan = emptyPlan();
+  assert.deepEqual(exerciseOrder(w, plan), ["Bench press, barbell"]);
+  assert.deepEqual(rowsFor(w, plan, "Bench press, barbell"), [{ id: "s1", kg: 60, reps: 8 }]);
+  plan.ex = ["Squat, barbell"]; plan.rows["Squat, barbell"] = [{ id: "q" }];
+  assert.deepEqual(exerciseOrder(w, plan), ["Squat, barbell", "Bench press, barbell"]);
+  assert.deepEqual(rowsFor(w, plan, "squat, barbell"), [{ id: "q" }]);
+});
+
+test("doing a workout again copies its exercises and numbers with new ids, nothing ticked", () => {
+  const old = done("w1", T, [bench("a", 60, 8, { warmup: true }), bench("b", 80, 5), { id: "t", exercise: "Treadmill", kind: "cardio", durationSec: 600 }]);
+  const plan = planFrom(old);
+  assert.deepEqual(plan.ex, ["Bench press, barbell", "Treadmill"]);
+  assert.deepEqual(plan.rows["Bench press, barbell"].map(({ id, ...r }) => r), [{ kg: 60, reps: 8, warm: true }, { kg: 80, reps: 5 }]);
+  assert.ok(plan.rows["Bench press, barbell"].every(r => !["a", "b"].includes(r.id)));
+  assert.deepEqual(plan.rows.Treadmill.map(({ id, ...r }) => r), [{ min: 10 }]);
+});
+
+test("volume leaves out warm-ups; best yet needs an earlier session to beat", () => {
+  const first = done("w1", T, [bench("a", 40, 10, { warmup: true }), bench("b", 80, 5)]);
+  assert.equal(volume(first), 400);
+  assert.equal(bestYet([first], first, "Bench press, barbell"), false);
+  const second = done("w2", T + 86400e3, [bench("c", 82.5, 5)]);
+  assert.equal(bestYet([first, second], second, "Bench press, barbell"), true);
+  const third = done("w3", T + 2 * 86400e3, [bench("d", 80, 5)]);
+  assert.equal(bestYet([first, second, third], third, "Bench press, barbell"), false);
+});
+
+test("clock and duration read like a stopwatch", () => {
+  assert.equal(fmtClock(65e3), "1:05");
+  assert.equal(fmtClock(3725e3), "1:02:05");
+  assert.equal(fmtDur(45 * 60e3), "45 min");
+  assert.equal(fmtDur(75 * 60e3), "1 h 15");
+});
