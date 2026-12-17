@@ -210,7 +210,7 @@ export default function Workout(p: { workoutId: string }) {
             <button class="wo-addset" onClick={() => addSet(name)}><Plus size={16} />Add set</button>
           </div>;
         }}</For>
-        <button class="fadd" onClick={() => open({ name: "exercise", workoutId: x().id })}><span><Plus size={16} /></span>Add exercise</button>
+        <div class="wo-start wo-addex"><button class="ui-frost" onClick={() => { haptic("open"); open({ name: "exercise", workoutId: x().id }); }}><Plus size={18} />Add exercise</button></div>
       </div></div>
 
     </div>}

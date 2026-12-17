@@ -54,7 +54,7 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 .wo-tick[data-pressed], .wo-n[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .wo-addset { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); width: 100%; height: var(--control-lg); margin-top: var(--space-xs); border-radius: var(--radius-field); color: var(--fg-quiet); font-size: var(--text-row); font-weight: var(--weight-strong); letter-spacing: 0.08em; text-transform: uppercase; }
 .wo-addset[data-pressed] { background: var(--fill); opacity: 1; }
-.wo .fadd { margin-top: var(--space-xl); }
+.wo-addex { padding-block: var(--space-2xl) 0; }
 
 
 /* Finish: a thin accent pill in the header, not a frosted slab. */
@@ -98,4 +98,4 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 
 /* Alignment: the set number and its head sit on the gutter, as does Add exercise's mark. */
 .wo-n, .wo-hd > span:first-child { text-align: left; }
-.wo .fadd { padding-inline: 0; }
+
