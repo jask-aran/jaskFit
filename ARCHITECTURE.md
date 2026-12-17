@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-At `c3896d7`, the TypeScript syntax tree contains 66 source modules and 260 static runtime links between them. `tests/architecture.test.mjs` parses local import and re-export declarations, excluding type-only imports. The counts exclude dynamic imports, package internals and the external Conduit UI library. No static cycle was found. The domain imports neither a rendering framework nor a storage adapter.
+At `55a369d`, 86 TypeScript modules have 344 static runtime links. `tests/architecture.test.mjs` parses local import and re-export declarations, excluding type-only imports. The counts exclude dynamic imports, package internals and the external Conduit UI library. The scan found no static cycle. It checks for rendering and storage dependencies in the domain and for direct browser API references such as `fetch` or `localStorage`. This is a dependency check. It cannot prove runtime isolation.
 
 The review covers the installed app and the injected hosted adapter. Hosted checks use a test double for the repository's existing methods. No real account or personal diary was used.
 
@@ -11,10 +11,12 @@ The review covers the installed app and the injected hosted adapter. Hosted chec
 | Responsibility | Source | Invariant |
 | --- | --- | --- |
 | Navigation | `machines/app.ts`, `ctx.ts`, `App.tsx` | XState owns the selected date, active view and sheet stack. A leaving sheet may still exist in the DOM after it loses ownership. |
-| In-progress edits | `sheets/mealDraft.ts`, `sheets/draft.ts`, `sheets/pick.ts` | The picker must append to its originating editor. A cancelled draft must leave no diary entry. |
+| In-progress edits | `sheets/editors.ts`, `sheets/mealDraft.ts`, `sheets/draft.ts`, `sheets/pick.ts` | A picker inherits its editor from the stack. Meals save immediately. Recipes and pots remain drafts until saved. |
 | Durable records | `domain/types.ts`, `domain/codec.ts` | Foods, recipe templates, events and settings are JSON. IDs identify records. A timestamp determines the diary date. |
-| Storage and consistency | `store/store.ts`, `store/documents.ts`, `store/backend.ts` | Validate and plan before writing. Publish immutable copies after a successful write or a subscription snapshot. |
+| Storage and consistency | `store/session.ts`, `store/documents.ts`, `store/backend.ts` | Validate and plan before writing. Publish immutable copies after a successful write or a subscription snapshot. |
 | Derived data | `store/derived.ts`, `domain/diary.ts`, `domain/fridge.ts`, `domain/goals.ts`, `domain/workout.ts` | Daily totals, inventory, training summaries and reviewed targets are recomputed. They have no second editable copy. |
+| Public commands | `store/store.ts`, `store/{events,meals,kitchen,workouts,profile,backup}.ts`, `services/tracker.ts` | Screens call feature commands. Only the session owns document maps. In-page workout and intake commands use the same write queue. |
+| Food search | `services/foods.ts`, `domain/foodSearch.ts` | The service validates the bundled tuples and shares one load. The domain ranks and groups foods. A local correction survives another lookup. |
 | Media | `services/photos.ts` | The weigh-in contains references. Local image bytes live in IndexedDB. Hosted bytes use the assets service. |
 
 ### Record semantics
@@ -25,15 +27,21 @@ An event is a tagged union. A meal can draw from several cooks. Each cook has a 
 
 A document is a storage partition. Local `cal.v1` writes replace one JSON value. Hosted storage supports single-document writes. An event edited on the host retains its original document key even if the diary date changes. Related fridge records can share a document. A recipe and a cook still live in separate collections. A failure between them can leave the recipe saved, and a retry must reuse its ID.
 
-## Findings at the review checkpoint
+## Findings and changes
 
-1. **Draft ownership can cross editors.** `appMachine` can stack editors. `mealDraft.ts` has one module-level store with five direct importers. `draft.ts` has another shared by recipe and cook, with four direct importers. A second mount calls `resetMeal` or `resetDraft` even while an older editor remains mounted. The submission guard protects completion callbacks but cannot restore overwritten draft content. Verify nested editors, Back, picker targeting and delayed results.
-2. **Connection state has several writers.** Twenty modules import `store/store.ts`. The same module owns startup, subscription callbacks, readiness, the save queue, conflict checks, imports and feature commands. `state.loaded` can remain true when `session.current` is unavailable following a subscription error. Preserve the last readable snapshot while stating explicitly whether a write can proceed. Separate connection and transaction ownership from feature commands.
-3. **Import identity and recovery need explicit policies.** A unique ID check alone misses two goals or intake decisions for one effective date. A merge can accept both and keep only the last. A legacy recipe cycle can block loading otherwise valid records. Reject ambiguous new imports before writing and preserve access to recoverable historical data without rewriting it on startup.
-4. **Settings have two edit lifecycles.** Profile fields write on each keystroke. Weight stays in a local signal until Done, while `completeOnboarding` skips a reading if one already exists. The Settings sheet can show a weight edit that is ignored when a reading already exists. The ordinary Settings page omits the weight field. Exercise an onboarding restore with existing readings separately from a first run.
-5. **The hosted API cannot guarantee a cross-device transaction.** Revision checks catch observed changes, and Web Locks serialise cooperating local tabs. The injected hosted API exposes no conditional write or cross-document transaction in this repository. Simultaneous remote writes between observation and acknowledgement remain a risk.
-6. **A JSON export is incomplete for photos.** It contains photo references. A restore on a clean device does not carry local image bytes. A successful image upload followed by an unsuccessful diary save can also leave an unreferenced asset. Avoid deleting assets automatically without a verified ownership and reference policy.
+1. **Editor ownership.** Two singletons previously served the entire stack. The browser reproduced a switch from Lunch to Dinner that lost Lunch on Back. `EditorContext` now gives each editor its own selection or draft. A picker and a delayed callback retain the correct owner. A new opening of the same route has a distinct identity. Recipe Save and Delete compare against the last revision this editor saved or opened. Back, a second tab and repeated saves have browser regression tests.
+2. **Connection state.** The original store handled startup, subscriptions, a write queue and every feature command. `createLogSession` now publishes one model with a phase, snapshot and access policy. A failed write leaves the previous snapshot available for retry. A failed source makes the snapshot read-only until a valid update arrives. The session rejects commands from an old connection. The dependency test checks that only the session imports the adapters or document planner.
+3. **Identity and recovery.** New backup merges reject ambiguous decisions for one day, duplicate barcodes and empty meals before writing. Different meals can share the same band. A command naming a saved meal cannot fall through to another one. A legacy recipe cycle keeps its original snapshots and reports affected IDs in `storeStatus().blockedRecipes`. Unrelated recipes continue to refresh. Edits can repair the cycle in stages. New cycles are rejected.
+4. **Profile lifetime.** First run uses the saved onboarding flag and sheet stack. The profile sheet stages edits until confirmation. Close skips the unconfirmed changes. The Settings tab commits numeric fields on blur, Enter, navigation or app suspension. An untouched weight field never creates a reading. An explicit correction for the same day retains its timestamp and photos. The profile history keeps formula inputs as of each day.
+5. **Cook lifetime.** `createCookFlow` owns the steps from cooking through weighing to portion allocation. It rejects typed zero, refuses to shrink a pot below withdrawals and bounds the portion count after Back. `CookPlan` carries the pot and a possible portion instruction. The save command appends against the latest meal and writes it with the pot, including when the hosted meal moved across dates.
+6. **Food database.** The bundled data has 12,456 foods. One tablet rounded to zero grams and prevented the containing food from being saved. The loader retains the usable units and excludes that unknown conversion and a redundant gram unit. All 25,386 remaining named units pass the library reader. The generator preserves very small weights and parses mixed fractions. The original CSV releases were unavailable locally. The generator checks used synthetic rows.
+
+## Remaining limits
+
+- The hosted API exposes no conditional write or cross-document transaction. Revision checks catch observed changes. Two independent devices can still race between observation and acknowledgement. A hosted recipe update may succeed before a pot write fails. Retry reuses the original IDs. Locally, Web Locks serialise cooperating tabs when available.
+- JSON exports currently contain photo references. A clean device needs the local image bytes as well. A successful upload followed by an unsuccessful diary save may leave an unreferenced asset. Deleting assets safely would require a verified ownership and reference policy.
+- The browser checks use synthetic diaries. They do not prove the accuracy of an individual's maintenance estimate. Incomplete intake, systematic omissions and delayed or noisy weigh-ins limit what the estimator can learn.
 
 ## Verification
 
-Run `npm test` for domain, transition, dependency and storage checks. Run `npm run test:dom` for flows in a private Chrome profile using an in-memory production build and synthetic data. The browser test checks state and DOM content. It does not verify visual fidelity, a real device, camera hardware or hosted service behaviour.
+Run `npm test` for domain, transition, dependency and storage checks. Run `npm run test:recovery` for competing changes, onboarding restores and profile edits. Run `npm run test:dom` for flows in a private Chrome profile using an in-memory production build and synthetic data. The browser test checks state and DOM content. It does not verify visual fidelity, a real device, camera hardware or hosted service behaviour.
