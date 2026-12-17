@@ -340,9 +340,11 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
    Conduit: a list Row with a detail.) */
 .ui-row-title:where([data-density="list"] *)[data-stacked], .ui-row[data-density="list"] > .ui-row-title[data-stacked] { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .ui-row[data-density="list"] .ui-row-detail { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
-.ui-row[data-density="list"] .ui-row-meta { font-family: var(--font-data); color: var(--muted-foreground); }
 /* Conduit lists group by heading and space: no hairline between rows. */
 .ui-row[data-density="list"] { width: 100%; text-align: left; }
+/* Conduit insets a list row by --row-inset for its highlight; here only rows that highlight edge to edge (.jf-row,
+   layout.css) reach past the gutter, so the rest sit on it. */
+.ui-row[data-density="list"]:not(.jf-row) { padding-inline: 0; }
 .ui-row[data-density="list"] > .ui-row-title { flex: 1; }
 /* The meal's time, inline in its header label: just the digits */
 /* Reconcile (sheets/Small.tsx): the question and three choices, the chosen one the only wash. */
@@ -388,7 +390,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Scanner (sheets/Scan.tsx): a full screen; what was found on top, the live camera card filling the rest. */
 .scan-full .body { flex: none; max-height: 45%; padding-bottom: var(--space-lg); }
 .scan-full .scan-cam { flex: 1; min-height: var(--measure-sm); max-height: none; }
-.set-tick { width: var(--icon-lg); display: inline-flex; justify-content: flex-end; color: var(--fg); }
+
 /* Add food rows line up with their section headings, as the board's search list. */
 .ui-row-lead:empty { display: none; }
 /* Goals: the projection's axes, the date that pairs with the pace, the split as one line above and one below the bar. */
@@ -488,3 +490,8 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 .dk-pill button[data-pressed], .dk-plus[data-pressed], .commit:not(:disabled)[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .it-add[data-pressed], .wk-day[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .bd-bar i { transition: none; } }
+/* A list row's lead here is sometimes a time, not an icon: it takes its content's width, never less than an icon's. */
+.ui-row-lead:where([data-density="list"] *) { width: auto; min-width: var(--icon); }
+/* Conduit keeps a list row's context slot even when empty; empty, it would take half the row from the title. */
+.ui-row-context:where([data-density="list"] *):empty { display: none; }
+.ui-row-title:where([data-density="list"] *)[data-stacked] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

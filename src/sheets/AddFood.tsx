@@ -196,8 +196,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         <Show when={tab() === "foods"}>{sec(`Yours · ${foods().length}`, foods())}{commonSec(commonLabel())}</Show>
         <Show when={nothing()}><div class="af2-empty">{ql() ? `Nothing called “${q().trim()}”. Scan it, or add it below.` : "Nothing saved yet. Scan a barcode or a label."}</div></Show>
         <div class="af2-more">
-          <button class="ui-frost" data-quiet onClick={() => flow.openQuick(q().trim())}>Quick add</button>
-          <button class="ui-frost" data-quiet onClick={() => open({ name: "food", name0: q().trim() || undefined, then: p.target })}>New ingredient</button>
+          <Button variant="secondary" size="lg" onClick={() => flow.openQuick(q().trim())}>Quick add</Button>
+          <Button variant="secondary" size="lg" onClick={() => open({ name: "food", name0: q().trim() || undefined, then: p.target })}>New ingredient</Button>
         </div>
       </div></Show>
     </div>

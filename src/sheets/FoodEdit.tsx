@@ -43,7 +43,7 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
   const del = () => {
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
-  return <Full title={orig ? "Food" : "New food"} onBack={back} action={orig ? <button class="icon-btn" aria-label="Delete food" onClick={del}><Trash2 size={18} /></button> : undefined}
+  return <Full untitled title={orig ? "Food" : "New food"} onBack={back} action={orig ? <button class="icon-btn" aria-label="Delete food" onClick={del}><Trash2 size={18} /></button> : undefined}
     foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
     <NameField placeholder="Name it" value={name()} onInput={setName} />
     <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />

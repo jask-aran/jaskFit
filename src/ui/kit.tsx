@@ -2,6 +2,7 @@ import { messageOf } from "../services/host";
 import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
 import { Row } from "@/components/ui/row";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Field as CField, Input } from "@/components/ui/controls";
+import { PaneHeader, HeaderButton } from "@/components/ui/header";
 import { For, JSX, Show, createSignal, splitProps } from "solid-js";
 import { ChevronLeft, ChevronRight, X } from "lucide-solid";
 
@@ -18,10 +19,10 @@ export function NumInput(p: { value: number | undefined; onInput: (v: number | u
     value={p.value ?? ""} onInput={(e) => { const v = e.currentTarget.value; p.onInput(v === "" ? undefined : Number(v)); }} /><Show when={p.unit}><span>{p.unit}</span></Show></div>;
 }
 // Full-screen pushed sheet: chevron left, centred title, one quiet action right.
-export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean }) {
+export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean }) {
   return <div class="full" role="dialog" aria-label={p.title}>
-    <div class="bhdr"><button class="icon-btn" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.close ? <X size={20} /> : <ChevronLeft size={22} />}</button><b>{p.title}</b><div style={{ display: "flex", "justify-content": "flex-end" }}>{p.action}</div></div>
-    <div class="body">{p.children}</div>
+    <PaneHeader class="fbar" lead={<HeaderButton label={p.close ? "Close" : "Back"} icon={p.close ? <X /> : <ChevronLeft />} onClick={p.onBack} tabIndex={0} />} actions={p.action} />
+    <div class="body"><Show when={!p.untitled}><div class="fhead ftitle"><h1>{p.title}</h1></div></Show>{p.children}</div>
     <Show when={p.foot}><div class="foot">{p.foot}</div></Show>
   </div>;
 }

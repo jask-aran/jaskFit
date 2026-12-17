@@ -20,15 +20,10 @@
 .frow[role=button] { cursor: pointer; }
 @media (hover: hover) { .frow[role=button]:hover { background: var(--fill-faint); } }
 .frow[role=button][data-pressed] { background: var(--fill-faint); opacity: 1; }
-.frow-n { flex: 1; min-width: 0; }
-.frow-n > div { font-size: var(--text-body); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frow-n small { display: block; font-size: var(--text-row); color: var(--muted); margin-top: var(--space-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frow-n small[data-warn] { color: var(--f); }
-.frow-a { font-size: var(--text-body); color: var(--muted); text-align: right; white-space: nowrap; max-width: var(--measure-2xs); overflow: hidden; text-overflow: ellipsis; }
+.frow [data-warn] { color: var(--f); }
 .frow-k { width: var(--size-touch); text-align: right; font-size: var(--text-row); flex: none; }
 
 .fbar { display: flex; align-items: center; gap: var(--space-md); padding: calc(var(--space-lg) + var(--safe-t)) var(--space-lg) var(--space-sm); }
-.fbar-t { font-size: var(--text-title); font-weight: var(--weight-strong); }
 
 .fhead { padding: var(--space-xs) 0 0; }
 .fhead .lbl { font-size: var(--text-caption); }
@@ -52,6 +47,7 @@
 .fbtn[data-small] { flex: 0 0 auto; }
 
 .fstep { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); }
+.fstep .ui-stepper > .ui-input { flex: none; width: var(--size-button); }
 .fstep small { display: block; font-size: var(--text-caption); color: var(--muted); }
 .fline { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--size-field); padding: 0 0; }
 .fline > span:first-child { flex: 1; font-size: var(--text-body); }
@@ -99,7 +95,7 @@
 .af2-tabs { padding: 0 0 var(--space-sm); }
 .af2-tabs > div, .af2-tabs [role=radiogroup] { width: 100%; }
 .af2-more { display: flex; gap: var(--space-md); padding: var(--space-xl) 0 0; }
-.af2-more button { flex: 1; height: var(--size-touch); border-radius: var(--radius-round); font-size: var(--text-body); font-weight: var(--weight-lift); }
+.af2-more > * { flex: 1; }
 .af2-cam { padding: 0 0 var(--space-md); }
 .af2-cam .af-cam { height: var(--measure-xs); border-radius: var(--radius-card); overflow: hidden; }
 .af-shutter { position: absolute; left: 50%; bottom: var(--space-md); translate: -50% 0; height: var(--control-lg); display: inline-flex; align-items: center; gap: var(--space-sm); padding: 0 var(--space-xl); border-radius: var(--radius-round); color: var(--fg); font-size: var(--text-row); font-weight: var(--weight-action); }
@@ -174,3 +170,6 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 .fe-add svg { color: var(--muted); }
 /* Conduit's menus, sized to what they hold: a short list of actions needs no minimum width. */
 [data-slot="ui-menu-content"] { min-width: 0; }
+/* A screen's title under Conduit's phone header (which carries none). */
+.ftitle { margin-bottom: var(--space-lg); }
+.frow .ui-row-end { display: inline-flex; align-items: center; gap: var(--space-lg); }

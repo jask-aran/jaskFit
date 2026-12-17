@@ -1,3 +1,4 @@
+import { Row } from "@/components/ui/row";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Search, X, Plus } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
@@ -53,11 +54,9 @@ export default function Exercise(p: { workoutId?: string }) {
     back();
   };
   // Rows are role=button divs, as in Add food: a drag that starts anywhere on one scrolls the list.
-  const row = (n: string) => <div class="frow jf-row" role="button" tabindex="0" aria-label={browse() ? n : `Add ${n}`} onClick={() => add(n)}
-    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(n); } }}>
-    <div class="frow-n"><div>{n}</div><small>{inIt(n) ? `${sub(n)} · In this workout` : sub(n)}</small></div>
-    <Show when={browse() && bestOf(n)}><span class="frow-a">{bestOf(n)}</span></Show>
-  </div>;
+  const row = (n: string) => <Row class="frow jf-row" role="button" tabindex="0" aria-label={browse() ? n : `Add ${n}`} onClick={() => add(n)}
+    onKeyDown={(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(n); } }}
+    label={n} detail={inIt(n) ? `${sub(n)} · In this workout` : sub(n)} meta={browse() ? bestOf(n) || undefined : undefined} />;
 
   return <div class="full addfood2 wo" role="dialog" aria-label={browse() ? "Exercises" : "Add exercise"}>
     <Bar onBack={back} title={browse() ? "Exercises" : "Add exercise"} />

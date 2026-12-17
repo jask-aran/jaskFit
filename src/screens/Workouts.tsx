@@ -1,3 +1,4 @@
+import { Row } from "@/components/ui/row";
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Play, Pause } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
@@ -60,11 +61,10 @@ export default function Workouts() {
   const monthPRs = createMemo(() => { const from = Date.now() - 30 * 86400e3; return done().filter(w => w.at >= from).reduce((n, w) => n + (prMap().get(w.id) ?? 0), 0); });
   return <Page title="Workouts" sub={week() ? `${week()} in the last 7 days` : undefined}>
     <Show when={current()} fallback={<div class="wo-start"><button class="ui-frost" onClick={() => { haptic("confirm"); begin(); }}><Play size={18} />Start a workout</button></div>}>
-      {(w) => <div class="flist"><button class="frow jf-row wo-live" role="button" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Open ${w().name}`}>
-        <span class="wo-dot" data-paused={w().status === "paused" ? "" : undefined}>{w().status === "paused" ? <Pause size={14} /> : null}</span>
-        <div class="frow-n"><div>{w().name}</div><small>{w().status === "paused" ? "Paused" : "In progress"} · {summary(w()) || "No sets yet"}</small></div>
-        <b class="wo-clock">{fmtClock(activeDuration(w(), now()))}</b>
-      </button></div>}
+      {(w) => <div class="flist"><Row element="button" class="frow jf-row wo-live" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Open ${w().name}`}
+        lead={<span class="wo-dot" data-paused={w().status === "paused" ? "" : undefined}>{w().status === "paused" ? <Pause size={14} /> : null}</span>}
+        label={w().name} detail={`${w().status === "paused" ? "Paused" : "In progress"} · ${summary(w()) || "No sets yet"}`}
+        end={<b class="wo-clock">{fmtClock(activeDuration(w(), now()))}</b>} /></div>}
     </Show>
     <div class="wo-tiles">
       <div class="jf-row wo-tile" role="button" tabindex="0" aria-label="Exercises" onClick={() => open({ name: "exercise" })}>
@@ -79,17 +79,14 @@ export default function Workouts() {
       <div class="flist"><For each={[...state.presets].sort((a, b) => a.name.localeCompare(b.name))}>{(p) => {
         return <DropMenu label={`${p.name} actions`} align="right" block
           items={() => [{ label: "Start", run: () => { haptic("confirm"); begin(p); } }, { label: "Delete", danger: true, run: () => deletePreset(p.id).catch(reportSaveError) }]}
-          trigger={(open) => <div class="frow jf-row" role="button" tabindex="0" aria-label={`Start ${p.name}`}
-            {...holdable(open, () => { haptic("confirm"); begin(p); })}>
-            <div class="frow-n"><div>{p.name}</div><small>{presetLine(p)}</small></div>
-          </div>} />;
+          trigger={(open) => <Row class="frow jf-row" role="button" tabindex="0" aria-label={`Start ${p.name}`}
+            {...holdable(open, () => { haptic("confirm"); begin(p); })} label={p.name} detail={presetLine(p)} />} />;
       }}</For></div>
     </Show>
     <Show when={repeats().length}>
       <div class="fpad"><Section>Do again</Section></div>
-      <div class="flist"><For each={repeats()}>{(w) => <button class="frow jf-row" role="button" onClick={() => { haptic("confirm"); begin(w); }} aria-label={`Start ${w.name} again`}>
-        <div class="frow-n"><div>{w.name}</div><small>{summary(w)}</small></div><span class="frow-a">{day(w.at)}</span>
-      </button>}</For></div>
+      <div class="flist"><For each={repeats()}>{(w) => <Row element="button" class="frow jf-row" onClick={() => { haptic("confirm"); begin(w); }} aria-label={`Start ${w.name} again`}
+        label={w.name} detail={summary(w)} meta={day(w.at)} />}</For></div>
     </Show>
     <Show when={lifts().length}>
       <div class="fpad"><Section>Recent exercises</Section></div>
@@ -98,12 +95,11 @@ export default function Workouts() {
         const pts = createMemo(() => byDay(sessions(state.events, x.name)).map(s => s.e1rm ?? s.km).filter((v): v is number => v !== undefined));
         const unit = () => sessions(state.events, x.name).some(s => s.e1rm) ? "kg" : "km";
         const delta = () => { const p = pts(); return p.length > 1 ? Math.max(...p) - p[0] : 0; };
-        return <div class="frow jf-row wo-lift" role="button" tabindex="0" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}>
-          <div class="frow-n"><div>{x.name}</div><small>{day(x.at)} · {pts().length} {pts().length === 1 ? "day" : "days"}</small></div>
-          <Show when={pts().length > 1}><Spark values={pts()} /></Show>
-          <div class="wo-lift-v"><b>{pts().length ? fmtNum(Math.round(Math.max(...pts()) * 10) / 10) : "–"}<small>{unit()}</small></b>
-            <Show when={delta() >= 0.5}><span>+{fmtNum(Math.round(delta()))}</span></Show></div>
-        </div>;
+        return <Row class="frow jf-row wo-lift" role="button" tabindex="0" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}
+          label={x.name} detail={`${day(x.at)} · ${pts().length} ${pts().length === 1 ? "day" : "days"}`}
+          end={<><Show when={pts().length > 1}><Spark values={pts()} /></Show>
+            <div class="wo-lift-v"><b>{pts().length ? fmtNum(Math.round(Math.max(...pts()) * 10) / 10) : "–"}<small>{unit()}</small></b>
+              <Show when={delta() >= 0.5}><span>+{fmtNum(Math.round(delta()))}</span></Show></div></>} />;
       }}</For></div>
     </Show>
     <div class="fpad"><Section>{done().length ? `History · ${done().length}` : "History"}</Section></div>

@@ -2,6 +2,8 @@ import { For, Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, X } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
+import { PaneHeader, HeaderButton } from "@/components/ui/header";
+import { Row } from "@/components/ui/row";
 import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";
 import "./food.css";
 
@@ -41,14 +43,12 @@ export function RingPlus(p: { m: PCF; label: string; done?: boolean; onClick: ()
 }
 
 // A food row: name and a quiet line under it, the amount, its kcal, then a ring (or a ring button).
+// A food, dish or pot in a list: Conduit's list row — the name over its line, then the amount, the energy and its ring.
 export function FoodRow(p: { name: string; sub?: string; amount?: string; kcal: string; m: PCF; onClick?: () => void; end?: JSX.Element; warn?: boolean; label?: string }) {
-  return <div class="frow jf-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label}
-    onClick={p.onClick} onKeyDown={(e) => { if (p.onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); p.onClick(); } }}>
-    <div class="frow-n"><div>{p.name}</div><Show when={p.sub}><small data-warn={p.warn ? "" : undefined}>{p.sub}</small></Show></div>
-    <Show when={p.amount}><span class="frow-a">{p.amount}</span></Show>
-    <span class="mono frow-k">{p.kcal}</span>
-    {p.end ?? <Ring m={p.m} />}
-  </div>;
+  return <Row class="frow jf-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label}
+    onClick={p.onClick} onKeyDown={(e: KeyboardEvent) => { if (p.onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); p.onClick(); } }}
+    label={p.name} detail={p.sub ? <span data-warn={p.warn ? "" : undefined}>{p.sub}</span> : undefined} meta={p.amount}
+    end={<><span class="frow-k">{p.kcal}</span>{p.end ?? <Ring m={p.m} />}</>} />;
 }
 
 // A big number with its unit, and the three macros under it.
@@ -65,11 +65,12 @@ export const Section = (p: { children: JSX.Element; right?: JSX.Element }) => <d
 // The top bar: back (or close) on the left, a chip and actions on the right.
 // down: the screen goes away but keeps going (a live workout), so its mark points down, not back.
 export function Bar(p: { onBack: () => void; close?: boolean; down?: boolean; right?: JSX.Element; title?: string }) {
-  return <div class="fbar"><Button variant="ghost" size="icon" class="fbar-b" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />}</Button>
-    <Show when={p.title}><b class="fbar-t">{p.title}</b></Show><div style={{ flex: 1 }} />{p.right}</div>;
+  // Conduit's phone header carries no title: the screen's title is its first heading.
+  return <><PaneHeader class="fbar" lead={<HeaderButton label={p.close ? "Close" : "Back"} icon={p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />} onClick={p.onBack} tabIndex={0} />}
+    actions={p.right} /><Show when={p.title}><div class="fhead ftitle"><h1>{p.title}</h1></div></Show></>;
 }
 export const Chip = (p: { children: JSX.Element; onClick?: () => void; menu?: boolean; label?: string }) =>
-  <Button variant="secondary" size="sm" aria-label={p.label} onClick={p.onClick} haptic={p.onClick ? undefined : false}>{p.children}<Show when={p.menu}><ChevronDown /></Show></Button>;
+  <Button variant="ghost" size="sm" aria-label={p.label} onClick={p.onClick} haptic={p.onClick ? undefined : false}>{p.children}<Show when={p.menu}><ChevronDown /></Show></Button>;
 
 // Frost buttons at a screen's foot: the big one is what you do most.
 export function Btn(p: { children: JSX.Element; onClick: () => void; small?: boolean; disabled?: boolean; label?: string }) {
