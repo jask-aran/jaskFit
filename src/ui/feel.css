@@ -1,0 +1,36 @@
+/* jaskFit feel (library): how screens move and answer a touch. Paired with stack.tsx (pushed screens and swipe back),
+   tabs.tsx (instant tabs that keep their place), press.ts (pressed the moment a finger lands) and stretch.ts (lists
+   stretch past their ends). */
+:root {
+  /* How far the screen beneath a pushed one moves, as a share of the width (negative: to the left). */
+  --stack-under: -0.25;
+  /* The most a list stretches past its end, as a share of its height. */
+  --stretch-max: 0.06;
+}
+
+/* The stack. The base (tab page and dock) is one layer, so the two move together under a pushed screen. A pushed
+   screen's scrim dims what is beneath it; stack.tsx moves both. */
+.stack-base { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sheet-host { display: contents; }
+.stack-scrim { position: absolute; inset: 0; z-index: var(--layer-drawer); background: var(--dim); pointer-events: none; opacity: 0; }
+.sheet-host[data-leaving] > * { pointer-events: none; }
+/* The browser pans a screen up and down only, so a sideways drag reaches the swipe back. A sideways scroller inside
+   is its own scroll container and keeps its own panning. */
+:where(.full, .full *) { touch-action: pan-y; }
+
+/* Tabs: hidden ones are out of layout; a shown one is laid out as if the slot weren't there. */
+.tab-slot { display: contents; }
+.tab-slot[hidden] { display: none; }
+
+/* No browser overscroll anywhere (no glow, bounce or pull to refresh, no scroll chaining); stretch.ts draws the
+   stretch instead. */
+:where(*) { overscroll-behavior: none; }
+
+/* Press. Any tappable thing dims while pressed, unless it has a look of its own below: a fill for rows and menu
+   items, a press-in for buttons and rings. A look of its own resets the dim. */
+:where(button, [role=button], [role=tab], [role=radio], [role=menuitem], [role=option], [role=switch], a[href], label, summary) {
+  transition: opacity var(--duration-quick) var(--ease), background-color var(--duration-quick) var(--ease), transform var(--duration-quick) var(--ease-arrive);
+}
+:where(button, [role=button], [role=tab], [role=radio], [role=menuitem], [role=option], [role=switch], a[href], label, summary)[data-pressed] {
+  opacity: var(--opacity-rest); transition-duration: 0s;
+}

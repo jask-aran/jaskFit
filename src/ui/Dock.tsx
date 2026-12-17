@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal } from "solid-js";
 import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
 import { Frost } from "@/components/ui/frost";
 import { Menu, Section, Item } from "@/components/ui/popover";
@@ -29,7 +29,9 @@ export default function Dock() {
   const [menu, setMenu] = createSignal(false);
   // Plus opens a small menu on every tab: add a meal (today, in the meal it's closest to now), a cook or a recipe.
   const plus = () => { haptic(menu() ? "dismiss" : "open"); setMenu(!menu()); };
-  return <Show when={!sheets().length}>
+  // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
+  createEffect(() => { if (sheets().length) setMenu(false); });
+  return <div class="dk-layer" inert={sheets().length ? true : undefined}>
     <Show when={menu()}><div class="dk-scrim" onClick={() => setMenu(false)} /></Show>
     <Show when={menu()}>
       <Menu class="dk-menu" aria-label="Add" width="xs"><Section>
@@ -43,5 +45,5 @@ export default function Dock() {
       </div>
       <button class="dk-plus ui-frost" aria-label="Add" aria-expanded={menu()} data-open={menu() ? "" : undefined} onClick={plus}><Plus size={24} stroke-width={2.4} /></button>
     </nav>
-  </Show>;
+  </div>;
 }

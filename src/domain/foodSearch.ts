@@ -4,10 +4,14 @@
 // public/foods-db.json, which loads the first time you search so the app starts as fast as before.
 import type { Food } from "./types";
 
-const words = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter(Boolean);
+const split = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter(Boolean);
+// A name is split into words once and kept: search runs on every keystroke over twelve thousand names, which never
+// change. (Callers never mutate the arrays these return.)
+const memo = <T,>(make: (s: string) => T) => { const seen = new Map<string, T>(); return (s: string) => { let v = seen.get(s); if (v === undefined) seen.set(s, v = make(s)); return v; }; };
+const words = memo(split);
 
 // The words of a query, ready to test names against.
-export const queryOf = (q: string) => words(q);
+export const queryOf = (q: string) => split(q);
 export function matches(name: string, query: string[]) {
   if (!query.length) return true;
   const ws = words(name);
@@ -18,21 +22,24 @@ export function matches(name: string, query: string[]) {
 // fat" is oil; "Potatoes, hash brown, pan-fried in canola oil" is potatoes), plus the next part when the first is a single
 // word, as the USDA writes "Cheese, Cheddar" and "Oil, canola".
 const cut = (part: string) => part.split(/\s(?:with|in|or|and|on|from)\s/i)[0];
-function subjectOf(name: string) {
+const subjectOf = memo((name: string) => {
   const parts = name.split(",");
-  const first = words(cut(parts[0]));
-  return first.length === 1 && parts[1] ? [...first, ...words(cut(parts[1]))] : first;
-}
+  const first = split(cut(parts[0]));
+  return first.length === 1 && parts[1] ? [...first, ...split(cut(parts[1]))] : first;
+});
 const aboutQuery = (name: string, query: string[]) => { const sub = subjectOf(name); return query.some(t => sub.some(w => w.startsWith(t))); };
 
 // Lower is better: the exact name, then a food that is what you typed (its subject), then fewer extra words and
 // fewer qualifiers.
-function score(name: string, query: string[]) {
+// What a score needs from a name alone, worked out once per name.
+const shape = memo((name: string) => {
   const ws = words(name);
-  const first = words(name.split(",")[0]).join(" "), q = query.join(" ");
-  const lead = ws.join(" ") === q ? -1 : first === q ? -0.5 : aboutQuery(name, query) ? 0 : 1;
-  const commas = (name.match(/,/g) ?? []).length;
-  return lead * 1000 + commas * 40 + ws.length * 8 + name.length * 0.1;
+  return { whole: ws.join(" "), first: split(name.split(",")[0]).join(" "), base: (name.match(/,/g) ?? []).length * 40 + ws.length * 8 + name.length * 0.1 };
+});
+function score(name: string, query: string[]) {
+  const { whole, first, base } = shape(name), q = query.join(" ");
+  const lead = whole === q ? -1 : first === q ? -0.5 : aboutQuery(name, query) ? 0 : 1;
+  return lead * 1000 + base;
 }
 
 // The USDA survey foods (FNDDS) are foods as people report eating them; SR Legacy is a lab reference with many rare
@@ -51,9 +58,11 @@ export const loadFoodDb = (load = fetchDb) => db ??= load().then(({ foods }) => 
 
 // Common foods for a query, best first, at most `limit`. When nothing has every word you typed ("takeaway sushi"),
 // the nearest foods come instead, by how many of your words they have: an analogue to weigh your portion against.
+// One letter matches thousands of foods and says nothing yet, so common foods start at two.
+export const COMMON_FROM = 2;
 export function searchCommon(all: Food[], q: string, limit = 30): { foods: Food[]; exact: boolean } {
   const query = queryOf(q);
-  if (!query.length) return { foods: [], exact: true };
+  if (query.join("").length < COMMON_FROM) return { foods: [], exact: true };
   const pick = (scored: { f: Food; s: number }[]) => scored.sort((a, b) => a.s - b.s).slice(0, limit).map(({ f }) => f);
   const exact = all.filter(f => matches(f.name, query));
   if (exact.length) return { foods: pick(exact.map(f => ({ f, s: score(f.name, query) + lab(f) }))), exact: true };
@@ -76,7 +85,7 @@ const LOOSE = { kcal: Math.log(1.15), share: 0.08, words: 0.5 };
 const shares = (f: Food) => { const { p, c, f: fat } = f.per; const e = p * 4 + c * 4 + fat * 9 || 1; return [p * 4 / e, c * 4 / e, fat * 9 / e]; };
 const STOP = new Set(["or", "and", "with", "without", "in", "of", "for", "the", "a", "to", "from", "on", "as", "nfs", "ns"]);
 const stem = (w: string) => w.length > 3 ? w.replace(/(es|s)$/, "") : w;
-const bag = (name: string) => new Set(words(name).filter(w => !STOP.has(w)).map(stem));
+const bag = memo((name: string) => new Set(words(name).filter(w => !STOP.has(w)).map(stem)));
 const overlap = (a: Set<string>, b: Set<string>) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / (a.size + b.size - n || 1); };
 function within(a: Food, b: Food, r: { kcal: number; share: number }) {
   const ka = a.per.kcal, kb = b.per.kcal;
@@ -87,7 +96,7 @@ function within(a: Food, b: Food, r: { kcal: number; share: number }) {
 }
 // The tight range compares subjects ("Corn oil" and "Oil, olive, salad or cooking" are both oil); the loose range
 // compares whole names.
-const subjectBag = (name: string) => new Set(subjectOf(name).filter(w => !STOP.has(w)).map(stem));
+const subjectBag = memo((name: string) => new Set(subjectOf(name).filter(w => !STOP.has(w)).map(stem)));
 const near = (a: Food, b: Food) =>
   (within(a, b, TIGHT) && overlap(subjectBag(a.name), subjectBag(b.name)) >= TIGHT.words) ||
   (within(a, b, LOOSE) && overlap(bag(a.name), bag(b.name)) >= LOOSE.words);

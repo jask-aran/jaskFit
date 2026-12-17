@@ -21,7 +21,10 @@ async function ready() {
   await until(() => document.querySelector(".dayscreen"), "Home");
   const assert = (ok, message) => { if (!ok) throw new Error(message); };
   const top = () => [...document.querySelectorAll(".sheet-host:not([data-leaving])")].at(-1) ?? document;
-  const byLabel = name => top().querySelector('[aria-label="' + name + '"]');
+  // Tabs once visited stay mounted, hidden: every lookup skips what isn't on screen ([hidden], [inert]).
+  const visible = el => el && !el.closest("[hidden], [inert]");
+  const shown = sel => [...document.querySelectorAll(sel)].find(visible) ?? null;
+  const byLabel = name => [...top().querySelectorAll('[aria-label="' + name + '"]')].find(visible) ?? null;
   const click = el => { assert(el && !el.disabled, "Missing or disabled " + el?.outerHTML?.slice(0, 120) + " in " + (top().innerText ?? document.body.innerText).slice(0, 360)); el.click(); };
   const type = (name, value) => {
     const el = byLabel(name);
@@ -29,15 +32,15 @@ async function ready() {
     el.value = value;
     el.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  const button = text => [...top().querySelectorAll("button")].find(el => el.textContent.trim().startsWith(text));
+  const button = text => [...top().querySelectorAll("button")].find(el => visible(el) && el.textContent.trim().startsWith(text));
   const sheet = name => until(() => byLabel(name), name);
   const home = () => until(() => top() === document && byLabel("Day"), "no open sheets");
   const log = () => JSON.parse(localStorage.getItem("cal.v1"));
   const events = kind => Object.values(log().root).flatMap(d => d.events ?? []).filter(e => e.kind === kind);
   const open = sheet => window.__app.send({ type: "OPEN", sheet });
-  const itemRow = name => top().querySelector('[role=button][aria-label^="' + name + ',"]');
+  const itemRow = name => [...top().querySelectorAll('[role=button][aria-label^="' + name + ',"]')].find(visible) ?? null;
   const lunchToday = () => { const d = new Date(); d.setHours(12, 30, 0, 0); return d.getTime(); };
-  window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday };
+  window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday, visible, shown };
   return { title: document.title, top: top().querySelector("[role=dialog]")?.ariaLabel, origin: location.origin };
 }
 
@@ -115,7 +118,7 @@ async function meals() {
   window.__app.send({ type: "OPEN", sheet: { name: "weigh" } });
   // The write can wait for an origin-wide Web Lock. Observe its
   // consequence instead of assuming a single task is enough.
-  await until(() => document.querySelector(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
+  await until(() => fixture.shown(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
   assert(byLabel("Weight in kg"), "A late save closed a new editor");
   click(byLabel("Back"));
   await home();
@@ -127,7 +130,7 @@ async function meals() {
 
 async function staleEdit() {
   const { assert, until, byLabel, type, click, button, sheet, top, home, events, log , itemRow, lunchToday } = fixture;
-  click(document.querySelector(".dl-row"));
+  click(fixture.shown(".dl-row"));
   await sheet("Lunch");
   click(await until(() => itemRow("Lunch fixture"), "item"));
   await sheet("How much Lunch fixture");
@@ -144,13 +147,13 @@ async function staleEdit() {
   assert(events("meal")[0].items[0].amt === 0.25, "Old edit overwrote the other tab");
   window.__app.send({ type: "CLOSE" });
   await home();
-  await until(() => document.querySelector(".bd-big")?.textContent.trim() === "130", "130 kcal after external edit");
+  await until(() => fixture.shown(".bd-big")?.textContent.trim() === "130", "130 kcal after external edit");
   return "Simulated a storage event from a second tab. The open edit and the newer saved meal both survived";
 }
 
 async function competingSave() {
   const { assert, until, byLabel, type, click, button, sheet, home, events, log , itemRow, lunchToday } = fixture;
-  click(document.querySelector(".dl-row"));
+  click(fixture.shown(".dl-row"));
   await sheet("Lunch");
   click(await until(() => itemRow("Lunch fixture"), "item"));
   await sheet("How much Lunch fixture");
@@ -176,10 +179,10 @@ async function competingSave() {
 async function repeatBand() {
   const { assert, until, byLabel, click, button, events, sheet, home , itemRow, lunchToday } = fixture;
   click(byLabel("Next day"));
-  const repeat = await until(() => document.querySelector(".dl-again"), "Repeat yesterday's lunch");
+  const repeat = await until(() => fixture.shown(".dl-again"), "Repeat yesterday's lunch");
   click(repeat);
   repeat.click();
-  const row = await until(() => document.querySelector(".dl-row"), "Repeated meal");
+  const row = await until(() => fixture.shown(".dl-row"), "Repeated meal");
   assert(events("meal").length === 2, "Two taps repeated the same lunch twice");
   click(row);
   await sheet("Lunch");
@@ -193,7 +196,7 @@ async function repeatBand() {
   await home();
   assert(events("meal").length === 1, "Deleting the repeat affected the original");
   click(byLabel("Previous day"));
-  await until(() => document.querySelector(".dl-row"), "Original lunch");
+  await until(() => fixture.shown(".dl-row"), "Original lunch");
   return "Double-tapped Again and removed the copy without changing the original meal";
 }
 
@@ -342,8 +345,8 @@ async function cookForMeal() {
   window.__app.send({ type: "CLOSE" });
   await home();
   click(byLabel("Kitchen"));
-  const row = await until(() => document.querySelector('.page [role=button][aria-label="Meal prep"]'), "Cooked pot in the fridge");
-  assert(row.innerText.includes("225 / 300 g"), "Fridge did not take the portion");
+  const row = await until(() => fixture.shown('.page [role=button][aria-label="Meal prep"]'), "Cooked pot in the fridge");
+  assert(row.innerText.includes("225 / 300 g"), "Fridge did not take the portion: " + row.innerText.replace(/\n/g, " · ") + " in " + row.closest(".tab-slot")?.outerHTML.slice(0, 80));
   click(row);
   await sheet("Meal prep");
   const discard = button("Threw it out");
@@ -354,7 +357,7 @@ async function cookForMeal() {
   assert(waste.length === 1 && waste[0].g === 225, "Double tap lost or duplicated waste");
   localStorage.setItem("fixture.meals", String(events("meal").length));
   click(byLabel("Day"));
-  await until(() => document.querySelector(".dayscreen"), "Day after checking the fridge");
+  await until(() => fixture.shown(".dayscreen"), "Day after checking the fridge");
   return "Cooked from a meal, ate one of four portions into it, and threw out the rest once from the fridge";
 }
 
@@ -426,18 +429,18 @@ async function finishTraining() {
 async function verifyReload() {
   const { assert, until, byLabel, click, events, log, home, top } = fixture;
   await home();
-  const photo = await until(() => document.querySelector(".bd-pic img"), "Stored progress photo");
+  const photo = await until(() => fixture.shown(".bd-pic img"), "Stored progress photo");
   await photo.decode();
   assert(photo.naturalWidth === 1, "Photo did not survive reload");
   assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
   assert(Object.keys(log().recipes).length === 2, "Missing recipe: Porridge and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
     ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Settings", "settings"], ["Day", "day"]]) {
-    const tab = byLabel(name) ?? document.querySelector('button[role=radio][title="' + name + '"]')
-      ?? [...document.querySelectorAll("button[role=radio]")].find(b => b.textContent.trim() === name);
+    const tab = byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
+      ?? [...document.querySelectorAll("button[role=radio]")].find(b => fixture.visible(b) && b.textContent.trim() === name);
     assert(tab, "No control for " + name);
     click(tab);
-    await until(() => window.__app.getSnapshot().value.view === key && document.querySelector(".page"), name);
+    await until(() => window.__app.getSnapshot().value.view === key && fixture.shown(".page"), name);
     assert(top() === document, "Unexpected open sheet after " + name);
   }
   return "Reloaded the same IndexedDB photo and diary, and visited every view";
@@ -455,7 +458,7 @@ async function verifyGutters() {
   const exempt = el => el.closest("[data-bleed], .ui-notifications, [data-sonner-toaster]") || (() => { for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed") return true; return false; })();
   const clip = (el, r, self) => { let { left, right } = r; for (let e = self ? el : el.parentElement; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.overflowX !== "visible") { const c = e.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); } } return { left, right }; };
   const check = (where) => {
-    const root = top() === document ? document.querySelector(".page") : top();
+    const root = top() === document ? fixture.shown(".page") : top();
     const ink = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) { const t = walker.currentNode; if (!t.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(t); ink.push([t.parentElement, r.getBoundingClientRect(), JSON.stringify(t.textContent.trim().slice(0, 24)), true]); }
@@ -494,6 +497,89 @@ async function verifyGutters() {
   return `Every view and sheet keeps its content inside the ${g}px gutter`;
 }
 
+// Feel (src/ui: stack, tabs, press, stretch): tabs switch instantly and keep their scroll; a pushed screen slides in
+// over a shifted base and a swipe takes it back (a short one springs back); a press shows the moment a finger lands;
+// every tappable thing on every screen looks different while pressed; a list stretches past its top and settles.
+async function verifyFeel() {
+  const { assert, until, top, open, home, byLabel, visible, shown } = fixture;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const settle = () => wait(700);
+  const send = e => window.__app.send(e);
+  const W = document.documentElement.clientWidth;
+  const x = el => new DOMMatrix(getComputedStyle(el).transform).m41;
+  await home();
+
+  // Tabs: instant, and back where you were.
+  send({ type: "VIEW", view: "settings" }); await settle();
+  const page = shown(".page"); page.scrollTop = 200;
+  assert(page.scrollTop > 0, "Settings does not scroll at phone size");
+  const offset = page.scrollTop;
+  send({ type: "VIEW", view: "day" }); await wait(50);
+  assert(visible(shown(".dayscreen")) && !shown(".dayscreen").getAnimations({ subtree: true }).some(a => a.playState === "running" && a.effect?.getKeyframes().some(k => "translate" in k || "opacity" in k && k.opacity === 0)), "Day animated in on a tab switch");
+  send({ type: "VIEW", view: "settings" }); await wait(100);
+  assert(shown(".page").scrollTop === offset, `Settings lost its scroll: ${shown(".page").scrollTop} after ${offset}`);
+  send({ type: "VIEW", view: "day" }); await settle();
+
+  // Stack: slides in, base shifted beneath; a short swipe springs back; a long one goes back.
+  const base = document.querySelector(".stack-base");
+  open({ name: "weigh" }); await settle();
+  const screen = () => top().querySelector(":scope > .full");
+  assert(top() !== document && Math.abs(x(screen())) < 1, "Pushed screen did not land in place");
+  assert(x(base) < -W * 0.1, "Base did not move aside under a pushed screen: " + x(base));
+  const drag = async (to, gap) => {
+    const el = top().querySelector(".bhdr b") ?? screen(), y = 300, steps = 8;
+    const ev = (type, cx) => el.dispatchEvent(new PointerEvent(type, { clientX: cx, clientY: y, pointerId: 7, isPrimary: true, pointerType: "touch", bubbles: true }));
+    ev("pointerdown", 40);
+    for (let i = 1; i <= steps; i++) { await wait(gap); ev("pointermove", 40 + (to - 40) * i / steps); }
+    await wait(gap * 6); ev("pointermove", to); await wait(gap * 6);
+    ev("pointerup", to);
+  };
+  await drag(W * 0.3, 30); await settle();
+  assert(top() !== document && Math.abs(x(screen())) < 1, "A short slow swipe did not spring back");
+  await drag(W * 0.85, 16); await settle();
+  assert(top() === document, "A long swipe did not go back");
+  assert(Math.abs(x(base)) < 1 && getComputedStyle(base).transform === "none", "Base did not come back after the swipe");
+
+  // Press: on the way down, gone on the way up.
+  const tab = byLabel("Trends");
+  tab.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 8, isPrimary: true, pointerType: "touch", bubbles: true }));
+  assert(tab.dataset.pressed === "", "No pressed state on pointerdown");
+  tab.dispatchEvent(new PointerEvent("pointerup", { pointerId: 8, isPrimary: true, pointerType: "touch", bubbles: true }));
+  assert(tab.dataset.pressed === undefined, "Pressed state stuck after pointerup");
+
+  // Every tappable thing reacts to a press.
+  const still = document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { transition: none !important; }" }));
+  const look = el => { const cs = getComputedStyle(el); return [cs.opacity, cs.transform, cs.backgroundColor, cs.color].join("|"); };
+  const dead = [];
+  const sweep = where => {
+    const root = top() === document ? document : top();
+    for (const el of root.querySelectorAll("button, [role=button], [role=tab], [role=radio], [role=menuitem], a[href]")) {
+      const r = el.getBoundingClientRect();
+      if (!visible(el) || el.matches(":disabled") || r.width < 1 || r.bottom < 0 || r.top > innerHeight) continue;
+      const before = look(el); el.dataset.pressed = ""; const after = look(el); delete el.dataset.pressed;
+      if (before === after) dead.push(`${where}: ${el.getAttribute("aria-label") ?? el.textContent.trim().slice(0, 24)} (${el.className})`);
+    }
+  };
+  for (const view of ["day", "fridge", "recipes", "foods", "trends", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
+  for (const [name, s] of [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]]) { open(s); await settle(); sweep(name); }
+  for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
+  still.remove();
+  assert(!dead.length, "No pressed look:\n" + [...new Set(dead)].slice(0, 30).join("\n"));
+
+  // Stretch: pull a list down past its top.
+  send({ type: "VIEW", view: "settings" }); await settle();
+  const list = shown(".page"); list.scrollTop = 0;
+  const touch = (type, y) => { const t = new Touch({ identifier: 9, target: list, clientX: 200, clientY: y }); list.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true })); };
+  touch("touchstart", 200); for (let y = 210; y <= 360; y += 15) touch("touchmove", y);
+  const scaled = new DOMMatrix(getComputedStyle(list).transform).d;
+  assert(scaled > 1.005, "No stretch past the top: " + scaled);
+  touch("touchend", 360); await settle();
+  assert(getComputedStyle(list).transform === "none", "Stretch did not settle");
+  send({ type: "VIEW", view: "day" }); await settle();
+  await home();
+  return "Tabs switch instantly and keep their scroll; screens slide over the page and swipe back; every control shows a press at once; lists stretch and settle";
+}
+
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
   for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
@@ -502,4 +588,5 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(finishTraining));
   console.log(await evaluate(verifyReload));
   console.log(await evaluate(verifyGutters));
+  console.log(await evaluate(verifyFeel));
 });

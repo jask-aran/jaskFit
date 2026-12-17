@@ -1,4 +1,6 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Show, createDeferred, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { duration } from "@/components/ui/motion";
+import { progressive } from "../ui/progressive";
 import { Search, ScanBarcode, X, Camera, Check, ChevronDown } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { haptic } from "@/components/ui/haptics";
@@ -57,9 +59,13 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const [db, setDb] = createSignal<Food[]>([]);
   createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
   const grouping = () => state.settings.groupFoods !== false;
-  const common = createMemo(() => searchCommon(db(), q(), grouping() ? 400 : 30));
+  // The database search trails the typing by a beat (when the browser is idle, at most a quick beat later), so each
+  // letter shows the moment it's typed and the list follows.
+  const typed = createDeferred(q, { timeoutMs: duration("--duration-quick") });
+  const common = createMemo(() => searchCommon(db(), typed(), grouping() ? 400 : 30));
   const commonRows = createMemo<CommonRow[]>(() => { const fs = common().foods.filter(g => !state.foods.some(f => f.id === g.id));
-    return grouping() ? groupCommon(fs, q()) : fs.map(food => ({ food })); });
+    return grouping() ? groupCommon(fs, typed()) : fs.map(food => ({ food })); });
+  const commonShown = progressive(commonRows);
   const generic = createMemo(() => commonRows().flatMap(r => "food" in r ? [foodRow(r.food)] : r.members.map(foodRow)));
   const [openGroups, setOpenGroups] = createSignal<string[]>([]);
   const toggleGroup = (key: string) => { haptic("select"); setOpenGroups(l => l.includes(key) ? l.filter(k => k !== key) : [...l, key]); };
@@ -129,10 +135,11 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     end={<RingPlus m={m()} label={`Add ${x.name}`} done={done(x)} onClick={() => quickPut(x)} />} />; };
   // A group of near-identical common foods: one row named by what they share; tap it to show them all.
   const groupRow = (g: Extract<CommonRow, { members: Food[] }>) => { const lead = foodRow(g.members[0]), m = () => macrosOf(lead.entry()), on = () => openGroups().includes(g.key);
+    const members = progressive(() => on() ? g.members.map(foodRow) : []);
     return <><FoodRow name={g.name} sub={`${g.members.length} kinds · ${amountText(lead.entry(), lib())}`} kcal={E(m().kcal)} m={m()} label={`${g.name}, ${g.members.length} kinds`} onClick={() => toggleGroup(g.key)}
       end={<span class="fgroup-x jf-touch-end" data-open={on() ? "" : undefined} aria-hidden="true"><Show when={sameMacros(g.members)}><Ring m={m()} plus /></Show><ChevronDown class="fgroup-chev" /></span>} />
-      <Show when={on()}><div class="fgroup"><For each={g.members.map(foodRow)}>{row}</For></div></Show></>; };
-  const commonSec = (title: string) => <Show when={commonRows().length}><Section>{title}</Section><For each={commonRows()}>{(r) => "food" in r ? row(foodRow(r.food)) : groupRow(r)}</For></Show>;
+      <Show when={on()}><div class="fgroup"><For each={members()}>{row}</For></div></Show></>; };
+  const commonSec = (title: string) => <Show when={commonRows().length}><Section>{title}</Section><For each={commonShown()}>{(r) => "food" in r ? row(foodRow(r.food)) : groupRow(r)}</For></Show>;
   const sec = (title: string, list: Pick[], max?: number): JSX.Element => <Show when={list.length}><Section>{title}</Section><For each={max ? list.slice(0, max) : list}>{row}</For></Show>;
   const tabs = () => forMeal
     ? [{ v: "all" as Tab, label: "All" }, { v: "fridge" as Tab, label: "Fridge" }, { v: "recipes" as Tab, label: "Recipes" }, { v: "foods" as Tab, label: "Ingredients" }]

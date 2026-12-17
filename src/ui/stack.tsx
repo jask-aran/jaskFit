@@ -1,0 +1,135 @@
+import { For, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { duration, easing, reducedMotion } from "@/components/ui/motion";
+import { beginEdgeSwipe, swipeBlocked, type EdgeSwipe } from "@/components/ui/edge-swipe";
+
+/* The screen stack (library): pushed screens slide in from the right across the whole width, the screen beneath moves
+   a little way left and dims (--stack-under, --dim), and leaving runs the same way back. A sideways swipe on the top
+   screen pulls it back under the finger and lands it on release (Conduit's edge-swipe rules: lock, flick, commit), so
+   there is no separate animation to wait for.
+
+   Positions are declared, not animated by hand: after every change sync() works out where each layer belongs (the top
+   screen in place, everything beneath shifted, leaving screens off to the right) and moves each from wherever it is
+   now, so a swipe let go halfway, a second push or Back mid-move all carry on without a jump. Moves are Web
+   Animations on transform and opacity only, which run on the compositor. */
+
+// One entry per screen for its whole life: closing flips its leaving flag, so a screen is never remounted (a remount
+// would rerun its camera, draft resets and other setup while it moves out). create() makes what a screen keeps for its
+// lifetime (its editors), given the screen beneath's.
+type Shown<S, D> = { s: S; d: D; leaving: () => boolean; leave: () => void; host?: HTMLElement };
+
+const xOf = (el: HTMLElement) => new DOMMatrix(getComputedStyle(el).transform).m41;
+const opacityOf = (el: HTMLElement) => Number(getComputedStyle(el).opacity);
+function move(el: HTMLElement | null | undefined, x: number, opacity: number | undefined, how: { ms: number; ease: string }) {
+  if (!el) return Promise.resolve();
+  const fromX = xOf(el), fromO = opacity === undefined ? undefined : opacityOf(el);
+  el.getAnimations().forEach((a) => a.cancel());
+  const rest = x === 0 ? "" : `translateX(${x}px)`;
+  el.style.transform = rest;
+  if (opacity !== undefined) el.style.opacity = String(opacity);
+  if (how.ms <= 0 || (Math.abs(fromX - x) < 0.5 && (fromO === undefined || Math.abs(fromO - (opacity ?? 0)) < 0.01))) return Promise.resolve();
+  const frames: Keyframe[] = [{ transform: `translateX(${fromX}px)` }, { transform: `translateX(${x}px)` }];
+  if (opacity !== undefined) { frames[0].opacity = fromO; frames[1].opacity = opacity; }
+  return el.animate(frames, { duration: how.ms, easing: how.ease }).finished.catch(() => {});
+}
+function place(el: HTMLElement | null | undefined, x: number, opacity?: number) {
+  if (!el) return;
+  el.getAnimations().forEach((a) => a.cancel());
+  el.style.transform = x === 0 ? "" : `translateX(${x}px)`;
+  if (opacity !== undefined) el.style.opacity = String(opacity);
+}
+
+export function Stack<S, D = undefined>(p: {
+  items: () => S[];
+  /** The layer under the first screen: the tab page and dock. */
+  base: () => HTMLElement | undefined;
+  /** A swipe landed: go back as the top screen's own Back would (a screen with a step inside steps back first). */
+  onSwipeBack: (top: HTMLElement) => void;
+  create?: (s: S, beneath: D | undefined) => D;
+  children: (s: S, d: D) => JSX.Element;
+}) {
+  const [shown, setShown] = createSignal<Shown<S, D>[]>([]);
+  const entry = (s: S, beneath?: Shown<S, D>): Shown<S, D> => {
+    const [l, setL] = createSignal(false);
+    return { s, d: p.create ? p.create(s, beneath?.d) : (undefined as D), leaving: l, leave: () => setL(true) };
+  };
+  const live = () => shown().filter((x) => !x.leaving() && x.host);
+  const screenOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > :not(.stack-scrim)");
+  const scrimOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > .stack-scrim");
+  const under = () => Number(getComputedStyle(document.documentElement).getPropertyValue("--stack-under")) || 0;
+  const timing = (leaving: boolean) => ({ ms: reducedMotion() ? 0 : duration("--duration-gentle"), ease: easing(leaving ? "--ease-leave" : "--ease-arrive") });
+
+  function sync() {
+    const W = document.documentElement.clientWidth, u = under() * W, on = live();
+    move(p.base(), on.length ? u : 0, undefined, timing(!on.length));
+    on.forEach((x, i) => { move(screenOf(x), i === on.length - 1 ? 0 : u, undefined, timing(false)); move(scrimOf(x), 0, 1, timing(false)); });
+    for (const x of shown().filter((y) => y.leaving() && y.host)) {
+      move(scrimOf(x), 0, 0, timing(true));
+      move(screenOf(x), W, undefined, timing(true)).then(() => setShown((l) => l.filter((y) => y !== x)));
+    }
+  }
+
+  createEffect(() => {
+    const now = p.items();
+    untrack(() => {
+      const prev = shown(), stack: Shown<S, D>[] = [];
+      for (const s of now) stack.push(prev.find((x) => x.s === s && !x.leaving()) ?? entry(s, stack.at(-1)));
+      const gone = prev.filter((x) => !x.leaving() && !now.includes(x.s)); gone.forEach((x) => x.leave());
+      setShown([...stack, ...prev.filter((x) => x.leaving())]);
+      if (gone.length) queueMicrotask(sync);
+    });
+  });
+
+  // A new screen starts off to the right with its scrim clear, then sync() brings it in.
+  const mounted = (x: Shown<S, D>, host: HTMLElement) => {
+    x.host = host;
+    queueMicrotask(() => { place(screenOf(x), document.documentElement.clientWidth); place(scrimOf(x), 0, 0); requestAnimationFrame(sync); });
+  };
+
+  // Swipe back: on the top screen, sideways from anywhere it can't scroll or type.
+  onMount(() => {
+    let swipe: EdgeSwipe | null = null, top: Shown<S, D> | undefined, beneath: HTMLElement | null | undefined, dragging = false, id = -1;
+    const W = () => document.documentElement.clientWidth;
+    const down = (e: PointerEvent) => {
+      const on = live(); top = on.at(-1);
+      if (!top?.host || !e.isPrimary || e.button > 0 || !top.host.contains(e.target as Node) || swipeBlocked(e.target)) return;
+      beneath = on.length > 1 ? screenOf(on[on.length - 2]) : p.base();
+      swipe = beginEdgeSwipe({ x: e.clientX, y: e.clientY, t: e.timeStamp, width: W(), sidebarOpen: false, workspaceOpen: false, from: 0, travel: W() });
+      dragging = false; id = e.pointerId;
+    };
+    const drag = (e: PointerEvent) => {
+      if (!swipe || e.pointerId !== id || !top) return;
+      const pt = { x: e.clientX, y: e.clientY, t: e.timeStamp }, state = swipe.move(pt);
+      if (state === "abandoned") { swipe = null; return; }
+      if (state !== "swiping") return;
+      dragging = true;
+      const b = swipe.progress(pt);
+      place(screenOf(top), b * W()); place(scrimOf(top), 0, 1 - b); place(beneath, under() * W() * (1 - b));
+    };
+    const up = (e: PointerEvent) => {
+      if (!swipe || e.pointerId !== id || !top) return;
+      const landed = e.type === "pointerup" && swipe.end({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+      const was = dragging, host = top.host!;
+      swipe = null; dragging = false;
+      if (!was) return;
+      if (landed) p.onSwipeBack(host);
+      // The finger lifting off a button after a swipe is not a tap on it. The click, if one comes, follows the pointerup
+      // straight away; past a quick beat the guard is gone either way. (Installed after going back, whose own click on
+      // the Back button must land.)
+      const eat = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+      addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", eat, { capture: true }), duration("--duration-quick"));
+      queueMicrotask(sync);
+    };
+    addEventListener("pointerdown", down, { passive: true });
+    addEventListener("pointermove", drag, { passive: true });
+    addEventListener("pointerup", up, { passive: true });
+    addEventListener("pointercancel", up, { passive: true });
+    onCleanup(() => { removeEventListener("pointerdown", down); removeEventListener("pointermove", drag); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); });
+  });
+
+  return <For each={shown()}>{(x) =>
+    <div class="sheet-host" data-leaving={x.leaving() ? "" : undefined} ref={(el) => mounted(x, el)}>
+      <div class="stack-scrim" />
+      {p.children(x.s, x.d)}
+    </div>}</For>;
+}
