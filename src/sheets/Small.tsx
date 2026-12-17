@@ -1,3 +1,4 @@
+import { Note } from "@/components/ui/state";
 import { Row } from "@/components/ui/row";
 import { Commit } from "./Builder";
 import { Button } from "@/components/ui/controls";
@@ -120,7 +121,7 @@ export function Reconcile(p: { cookId: string }) {
       </Show>
       <Show when={choice().kind === "split"}><Row label="I ate" detail="the rest was thrown out" end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} /></Show>
     </Show>
-    <Show when={actual() !== undefined && actual()! > thinks()}><div class="notice"><span class="dot warn" />More than the app thought. Edit the cook's pot weight instead.</div></Show>
+    <Show when={actual() !== undefined && actual()! > thinks()}><Note>More than the app thought. Edit the cook's pot weight instead.</Note></Show>
   </Show></Sheet>;
 }
 

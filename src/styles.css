@@ -7,8 +7,8 @@
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: var(--text-body)/var(--leading-row) var(--sans); overscroll-behavior: none; }
 #root { height: 100%; }
-button, input, select, textarea { font: inherit; color: inherit; }
-button { background: none; border: 0; padding: 0; cursor: pointer; }
+/* In Conduit's reset layer, so its components (sized with :where) win over these. */
+@layer reset { button, input, select, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; } }
 input, select, textarea { font-size: var(--text-body); }
 :focus-visible { outline: var(--stroke) solid var(--fg-strong); outline-offset: var(--space-2xs); border-radius: var(--radius-inset); }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -199,12 +199,9 @@ html, body { font-size: var(--text-body); }
 .dk-plus[data-open] svg { transform: rotate(45deg); transition: transform var(--duration-quick); }
 .dk-plus svg { transition: transform var(--duration-quick); }
 .dk-pill button svg, .dk-plus svg { width: var(--icon-xl); height: var(--icon-xl); }
-.dk-scrim { position: fixed; inset: 0; z-index: calc(var(--layer-dock) - 1); background: var(--dim); }
-.dk-menu { position: fixed; right: max(var(--space-xl), calc(50% - var(--measure-2xs))); bottom: calc(var(--size-4xl) + var(--safe-b)); z-index: calc(var(--layer-drop) + 1); }
 @keyframes dkin { from { opacity: 0; transform: scale(var(--press-deep)) translateY(var(--space-sm)); } }
 .pg-t { font-size: var(--text-heading); font-weight: var(--weight-strong); }
 .screen { padding-bottom: calc(var(--size-5xl) + var(--safe-b)); }
-.dk-scrim { z-index: calc(var(--layer-drop) - 1); } .dk-menu { z-index: calc(var(--layer-drop) + 1); }
 /* Range header (week, month) */
 .rh-row { display: flex; gap: var(--space-lg); align-items: flex-end; margin-top: var(--space-md); }
 .rh-spark { flex: 1; height: var(--control); display: flex; align-items: flex-end; gap: var(--space-2xs); }
@@ -229,7 +226,6 @@ html, body { font-size: var(--text-body); }
 .markup-toggle[data-on] { background: var(--fg); color: var(--well); }
 
 /* No slideovers: every sheet, panel and builder is a full screen over the tabs; nothing dims or floats. */
-.dk-scrim { background: transparent; }
 .sheet, .panel, /* Add food (sheets/AddFood.tsx): the live camera on top */
 html[data-dev-frame] body { background: var(--well); overflow: hidden; }
 html[data-dev-frame] #root { width: var(--measure-lg); height: min(var(--measure-3xl), calc(100vh - var(--measure-xs))); margin: var(--space-2xl) auto 0; border-radius: var(--radius-sheet); overflow: hidden; outline: var(--hairline) solid var(--fill); position: relative; transform: translateZ(0); }

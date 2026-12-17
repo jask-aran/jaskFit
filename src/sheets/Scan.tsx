@@ -1,3 +1,4 @@
+import { Note } from "@/components/ui/state";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Match, Show, Switch, createSignal, createMemo, createEffect, onCleanup } from "solid-js";
@@ -110,7 +111,7 @@ export default function Scan(p: { target?: Target }) {
           <div style={{ "font-size": "var(--text-heading)", "font-weight": 600, "margin-top": "var(--space-md)" }}>New product</div><div class="muted">Shoot the nutrition panel.</div>
           <div class="row-btns" style={{ "margin-top": "var(--space-lg)" }}><Button variant="secondary" onClick={back}>Search instead</Button><Button variant="secondary" onClick={() => replace({ name: "food", barcode: ctx().code, then: target() === "library" ? undefined : target() })}>Type it in</Button></div></div></Match>
         <Match when={st() === "read" && ctx().read?.kind === "unknown"}><div><div style={{ "font-size": "var(--text-title)", "font-weight": 600 }}>Couldn't tell what that is</div><div class="muted">{unknownNote()}</div></div></Match>
-        <Match when={st() === "failed"}><div class="notice"><span class="dot bad" /><span>{ctx().error}</span></div></Match>
+        <Match when={st() === "failed"}><Note tone="error"><span>{ctx().error}</span></Note></Match>
       </Switch>
     </div>
     {/* Conduit Viewfinder layout: a live camera card inset at the bottom, the page visible above. Barcodes are read

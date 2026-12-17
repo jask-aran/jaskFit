@@ -1,7 +1,6 @@
-import { For, Show, createEffect, createSignal } from "solid-js";
+import { For } from "solid-js";
 import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell, Settings as Gear } from "lucide-solid";
-import { Frost } from "@/components/ui/frost";
-import { Menu, Section, Item } from "@/components/ui/popover";
+import { DropMenu } from "./food";
 import { haptic } from "@/components/ui/haptics";
 import { send, open, view, sheets } from "../ctx";
 
@@ -27,24 +26,15 @@ const ADD = [
 export default function Dock() {
   const page = (): Page => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" || v === "foods" ? "fridge" : v; };
   const at = () => PAGES.findIndex((p) => p.v === page());
-  const [menu, setMenu] = createSignal(false);
-  // Plus opens a small menu on every tab: add a meal (today, in the meal it's closest to now), a cook or a recipe.
-  const plus = () => { haptic(menu() ? "dismiss" : "open"); setMenu(!menu()); };
   // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
-  createEffect(() => { if (sheets().length) setMenu(false); });
   return <div class="dk-layer" inert={sheets().length ? true : undefined}>
-    <Show when={menu()}><div class="dk-scrim" onClick={() => setMenu(false)} /></Show>
-    <Show when={menu()}>
-      <Menu class="dk-menu" aria-label="Add" width="xs"><Section>
-        <For each={ADD}>{(m) => <Item icon={<m.icon />} onClick={() => { haptic("press"); setMenu(false); m.run(); }}>{m.label}</Item>}</For>
-      </Section></Menu>
-    </Show>
     <nav class="dk" aria-label="Pages">
       <div class="dk-pill ui-frost" role="tablist" style={{ "--at": at() }}>
         <i class="dk-thumb" />
-        <For each={PAGES}>{(p) => <button role="tab" aria-selected={page() === p.v} aria-label={p.label} onClick={() => { if (page() !== p.v) haptic("select"); setMenu(false); send({ type: "VIEW", view: p.v }); }}><p.icon size={21} /></button>}</For>
+        <For each={PAGES}>{(p) => <button role="tab" aria-selected={page() === p.v} aria-label={p.label} onClick={() => { if (page() !== p.v) haptic("select"); send({ type: "VIEW", view: p.v }); }}><p.icon size={21} /></button>}</For>
       </div>
-      <button class="dk-plus ui-frost" aria-label="Add" aria-expanded={menu()} data-open={menu() ? "" : undefined} onClick={plus}><Plus size={24} stroke-width={2.4} /></button>
+      <DropMenu label="Add" up items={() => ADD.map(m => ({ label: m.label, icon: <m.icon />, run: m.run }))}
+        trigger={(toggle, isOpen) => <button class="dk-plus ui-frost" aria-label="Add" aria-expanded={isOpen} data-open={isOpen ? "" : undefined} onClick={toggle}><Plus size={24} stroke-width={2.4} /></button>} />
     </nav>
   </div>;
 }

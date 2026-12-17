@@ -28,11 +28,7 @@
 .frow-k { width: var(--size-touch); text-align: right; font-size: var(--text-row); flex: none; }
 
 .fbar { display: flex; align-items: center; gap: var(--space-md); padding: calc(var(--space-lg) + var(--safe-t)) var(--space-lg) var(--space-sm); }
-.fbar-b { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; color: var(--fg); border-radius: var(--radius-round); flex: none; }
-.fbar-b[data-pressed] { background: var(--fill-faint); opacity: 1; }
 .fbar-t { font-size: var(--text-title); font-weight: var(--weight-strong); }
-.fchip { height: var(--control); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); padding: 0 var(--space-lg); font-size: var(--text-body); display: inline-flex; align-items: center; gap: var(--space-sm); max-width: var(--measure-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fchip svg { color: var(--muted); flex: none; }
 
 .fhead { padding: var(--space-xs) 0 0; }
 .fhead .lbl { font-size: var(--text-caption); }
@@ -52,16 +48,10 @@
 .fsec .lbl { flex: 1; font-size: var(--text-caption); }
 
 .ffoot { margin-top: auto; padding: var(--space-lg) 0 calc(var(--space-3xl) + var(--safe-b)); display: flex; gap: var(--space-md); }
-.fbtn { flex: 1; height: var(--size-button); border-radius: var(--radius-round); color: var(--fg); font-size: var(--text-body); font-weight: var(--weight-strong); transition: transform var(--duration-follow) var(--ease), opacity var(--duration-follow); white-space: nowrap; }
-.fbtn[data-small] { flex: 0 0 auto; padding: 0 var(--space-2xl); font-weight: var(--weight-lift); }
-.fbtn[data-pressed] { transform: scale(var(--press)); opacity: 1; }
-.fbtn:disabled { opacity: var(--opacity-disabled); }
+.fbtn { flex: 1; }
+.fbtn[data-small] { flex: 0 0 auto; }
 
-.fstep { display: flex; align-items: center; gap: var(--space-sm); }
-.fstep button { width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-title); }
-.fstep button:disabled { opacity: var(--opacity-faint); }
-.fstep > div { min-width: var(--size-button); text-align: center; }
-.fstep b { display: block; font-size: var(--text-title); font-weight: var(--weight-lift); }
+.fstep { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); }
 .fstep small { display: block; font-size: var(--text-caption); color: var(--muted); }
 .fline { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--size-field); padding: 0 0; }
 .fline > span:first-child { flex: 1; font-size: var(--text-body); }
@@ -70,12 +60,9 @@
 .fline input.quiet::placeholder { color: var(--muted); }
 
 .fdrop { position: relative; display: inline-flex; }
-.fdrop-scrim { position: fixed; inset: 0; z-index: var(--layer-drop); background: var(--dim); animation: fade-in var(--duration-quick) ease; }
-.fdrop-menu { width: max-content; --menu-width: calc(100vw - var(--space-xl)); position: absolute; top: calc(100% + var(--space-md)); z-index: calc(var(--layer-drop) + 1); transform-origin: top; animation: drop-in var(--duration-quick) var(--ease); }
-.fdrop-menu[data-align=right] { right: 0; } .fdrop-menu[data-align=left] { left: 0; }
-.fdrop-menu[data-align=center] { left: 50%; translate: -50% 0; }
+/* The menu's anchor: the trigger's box, never a target of its own. */
+.fdrop-anchor { position: absolute; inset: 0; pointer-events: none; }
 .fdrop[data-block] { display: flex; flex-direction: column; }
-.fdrop-menu[data-up] { top: auto; bottom: calc(100% + var(--space-md)); transform-origin: bottom; }
 .fdrop-d { display: inline-flex; gap: var(--space-md); white-space: nowrap; }
 .fdrop-d > span { min-width: var(--size-button); text-align: right; }
 @keyframes drop-in { from { opacity: 0; transform: scale(var(--press)) translateY(calc(-1 * var(--space-xs))); } to { opacity: 1; transform: none; } }
@@ -117,7 +104,6 @@
 .af2-cam .af-cam { height: var(--measure-xs); border-radius: var(--radius-card); overflow: hidden; }
 .af-shutter { position: absolute; left: 50%; bottom: var(--space-md); translate: -50% 0; height: var(--control-lg); display: inline-flex; align-items: center; gap: var(--space-sm); padding: 0 var(--space-xl); border-radius: var(--radius-round); color: var(--fg); font-size: var(--text-row); font-weight: var(--weight-action); }
 .af-busy { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); background: var(--dim); color: var(--fg); font-size: var(--text-row); }
-.af-note { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-sm) var(--space-md); padding-block: var(--space-md); font-size: var(--text-row); color: var(--fg-quiet); }
 .af-form { display: grid; gap: var(--space-lg); }
 .af-per { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .fe-v input { font-variant-numeric: tabular-nums; }
@@ -186,4 +172,5 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 /* An add row reads as one more row of the panel, not a stray button. */
 .fe-add { width: 100%; color: var(--muted); }
 .fe-add svg { color: var(--muted); }
-.fdrop-menu .ui-label { flex: none; }
+/* Conduit's menus, sized to what they hold: a short list of actions needs no minimum width. */
+[data-slot="ui-menu-content"] { min-width: 0; }

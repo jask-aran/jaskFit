@@ -39,7 +39,6 @@ const presetLine = (p: Preset) => {
   return `${n} exercise${n === 1 ? "" : "s"} · ` + p.exercises.slice(0, 3).map(e => e.name).join(", ") + (n > 3 ? ` +${n - 3}` : "");
 };
 // Near the bottom of the screen a held row's menu opens above it.
-const low = (el?: HTMLElement) => !!el && el.getBoundingClientRect().bottom > innerHeight * 0.6;
 const save = (w: Workout) => {
   const same = state.presets.find(p => sameName(p.name, w.name));
   putPreset(presetFrom(w, planOf(w.id), same?.id ?? uid())).then(() => toast(same ? `Updated ${w.name}` : `Saved ${w.name}`)).catch(reportSaveError);
@@ -78,10 +77,9 @@ export default function Workouts() {
     <Show when={state.presets.length}>
       <div class="fpad"><Section>Saved workouts</Section></div>
       <div class="flist"><For each={[...state.presets].sort((a, b) => a.name.localeCompare(b.name))}>{(p) => {
-        let el: HTMLElement | undefined;
-        return <DropMenu label={`${p.name} actions`} align="right" block up={() => low(el)}
+        return <DropMenu label={`${p.name} actions`} align="right" block
           items={() => [{ label: "Start", run: () => { haptic("confirm"); begin(p); } }, { label: "Delete", danger: true, run: () => deletePreset(p.id).catch(reportSaveError) }]}
-          trigger={(open) => <div ref={(x) => (el = x)} class="frow jf-row" role="button" tabindex="0" aria-label={`Start ${p.name}`}
+          trigger={(open) => <div class="frow jf-row" role="button" tabindex="0" aria-label={`Start ${p.name}`}
             {...holdable(open, () => { haptic("confirm"); begin(p); })}>
             <div class="frow-n"><div>{p.name}</div><small>{presetLine(p)}</small></div>
           </div>} />;
@@ -111,12 +109,11 @@ export default function Workouts() {
     <div class="fpad"><Section>{done().length ? `History · ${done().length}` : "History"}</Section></div>
     <div class="flist" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
       <For each={done()} fallback={<div class="af2-empty">Your finished workouts show up here.</div>}>{(w) => {
-        let el: HTMLElement | undefined;
         const saved = () => state.presets.some(p => sameName(p.name, w.name));
-        return <DropMenu label={`${w.name} actions`} align="right" block up={() => low(el)}
+        return <DropMenu label={`${w.name} actions`} align="right" block
           items={() => [{ label: saved() ? "Update saved workout" : "Save as workout", run: () => save(w) }, { label: "Do again", run: () => { haptic("confirm"); begin(w); } }]}
           trigger={(openMenu) =>
-        <div ref={(x) => (el = x)} class="jf-row wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
+        <div class="jf-row wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
           <div class="wo-card-h"><b>{w.name}</b><Show when={prMap().get(w.id)}>{(n) => <span class="wo-best">{n()} PR{n() === 1 ? "" : "s"}</span>}</Show>
             <span class="wo-card-m">{[day(w.at), fmtDur(w.activeMs), volume(w) ? `${fmtNum(Math.round(volume(w)))} kg` : ""].filter(Boolean).join(" · ")}</span></div>
           <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span>{l.best}</span></div>}</For>

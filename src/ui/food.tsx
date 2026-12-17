@@ -1,7 +1,8 @@
 import { For, Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, X } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
-import { Menu, Item } from "@/components/ui/popover";
+import { Button, Stepper as CStepper } from "@/components/ui/controls";
+import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";
 import "./food.css";
 
 // The pieces every food screen is built from, drawn to the design canvas (Add food, How much, Meal, Recipe, Kitchen).
@@ -64,42 +65,40 @@ export const Section = (p: { children: JSX.Element; right?: JSX.Element }) => <d
 // The top bar: back (or close) on the left, a chip and actions on the right.
 // down: the screen goes away but keeps going (a live workout), so its mark points down, not back.
 export function Bar(p: { onBack: () => void; close?: boolean; down?: boolean; right?: JSX.Element; title?: string }) {
-  return <div class="fbar"><button class="fbar-b" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown size={24} /> : p.close ? <X size={22} /> : <ChevronLeft size={24} />}</button>
+  return <div class="fbar"><Button variant="ghost" size="icon" class="fbar-b" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />}</Button>
     <Show when={p.title}><b class="fbar-t">{p.title}</b></Show><div style={{ flex: 1 }} />{p.right}</div>;
 }
 export const Chip = (p: { children: JSX.Element; onClick?: () => void; menu?: boolean; label?: string }) =>
-  <button class="fchip" aria-label={p.label} onClick={p.onClick}>{p.children}<Show when={p.menu}><ChevronDown size={14} /></Show></button>;
+  <Button variant="secondary" size="sm" aria-label={p.label} onClick={p.onClick} haptic={p.onClick ? undefined : false}>{p.children}<Show when={p.menu}><ChevronDown /></Show></Button>;
 
 // Frost buttons at a screen's foot: the big one is what you do most.
 export function Btn(p: { children: JSX.Element; onClick: () => void; small?: boolean; disabled?: boolean; label?: string }) {
-  return <button class="fbtn ui-frost" data-small={p.small ? "" : undefined} data-quiet={p.small ? "" : undefined} disabled={p.disabled} aria-label={p.label} onClick={() => { haptic("confirm"); p.onClick(); }}>{p.children}</button>;
+  return <Button variant={p.small ? "secondary" : "primary"} size="lg" class="fbtn" data-small={p.small ? "" : undefined} disabled={p.disabled} aria-label={p.label} onClick={p.onClick}>{p.children}</Button>;
 }
 export const Foot = (p: { children: JSX.Element }) => <div class="ffoot">{p.children}</div>;
 
+// Conduit's stepper (− number +), with an optional line under it (what one serving comes to).
 export function Stepper(p: { value: number; sub?: string; label: string; min?: number; onChange: (n: number) => void }) {
-  return <div class="fstep">
-    <button aria-label={`Less ${p.label}`} disabled={p.value <= (p.min ?? 1)} onClick={() => { haptic("select"); p.onChange(p.value - 1); }}>−</button>
-    <div><b>{p.value}</b><Show when={p.sub}><small>{p.sub}</small></Show></div>
-    <button aria-label={`More ${p.label}`} onClick={() => { haptic("select"); p.onChange(p.value + 1); }}>+</button>
-  </div>;
+  return <div class="fstep"><CStepper label={p.label} value={p.value} min={p.min ?? 1} max={99} onChange={p.onChange} /><Show when={p.sub}><small>{p.sub}</small></Show></div>;
 }
 
 // A frosted menu under its button, with a dim scrim behind; ticks the chosen row.
-export type MenuItem = { label: string; detail?: JSX.Element; on?: boolean; danger?: boolean; run: () => void };
-export function DropMenu(p: { trigger: (open: () => void, isOpen: boolean) => JSX.Element; items: () => MenuItem[]; label: string; align?: "left" | "right" | "center"; block?: boolean; up?: () => boolean }) {
+export type MenuItem = { label: string; detail?: JSX.Element; icon?: JSX.Element; on?: boolean; danger?: boolean; run: () => void };
+// A menu from any trigger: Conduit's own dropdown (positioning, edges, flip, Frost rows), opened by the trigger's
+// `open` — a tap, or a long press on a row. The menu anchors to the trigger and sizes to its content.
+export function DropMenu(p: { trigger: (open: () => void, isOpen: boolean) => JSX.Element; items: () => MenuItem[]; label: string; align?: "left" | "right" | "center"; block?: boolean; up?: boolean }) {
   const [open, setOpen] = createSignal(false);
-  const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-  document.addEventListener("keydown", key); onCleanup(() => document.removeEventListener("keydown", key));
-  return <span class="fdrop" data-block={p.block ? "" : undefined}>
-    {p.trigger(() => { haptic(open() ? "dismiss" : "open"); setOpen(!open()); }, open())}
-    <Show when={open()}>
-      <div class="fdrop-scrim" onClick={() => setOpen(false)} />
-      <Menu snug class="fdrop-menu" aria-label={p.label} data-align={p.align ?? "right"} data-up={p.up?.() ? "" : undefined}>
-        <For each={p.items()}>{(it) => <Item checked={it.on} destructive={it.danger} meta={it.detail ? <span class="fdrop-d">{it.detail}</span> : undefined}
-          onClick={() => { haptic("select"); setOpen(false); it.run(); }}>{it.label}</Item>}</For>
-      </Menu>
-    </Show>
-  </span>;
+  const place = () => `${p.up ? "top" : "bottom"}${p.align === "left" ? "-start" : p.align === "center" ? "" : "-end"}` as "bottom-end";
+  return <DropdownMenu open={open()} onOpenChange={setOpen} placement={place()}>
+    <span class="fdrop" data-block={p.block ? "" : undefined}>
+      {p.trigger(() => setOpen(!open()), open())}
+      <MenuControl as="span" class="fdrop-anchor" tabIndex={-1} aria-hidden="true" />
+    </span>
+    <MenuContent>
+      <For each={p.items()}>{(it) => <MenuRow icon={it.icon} checked={it.on || undefined} destructive={it.danger} meta={it.detail ? <span class="fdrop-d">{it.detail}</span> : undefined}
+        onSelect={() => it.run()}>{it.label}</MenuRow>}</For>
+    </MenuContent>
+  </DropdownMenu>;
 }
 // Long press (or right-click) on a row, or a tap: the handlers to spread on it. A hold is never also a tap.
 const HOLD_MS = 450, HOLD_SLOP = 10;
@@ -125,7 +124,7 @@ export function holdable(onHold: (el: HTMLElement) => void, onTap: () => void) {
     onClick: () => { if (held) { held = false; return; } onTap(); },
   };
 }
-export const MoreButton = (p: { onClick: () => void; open?: boolean }) => <button class="fbar-b" aria-label="More" aria-expanded={p.open} onClick={p.onClick}><MoreHorizontal size={22} /></button>;
+export const MoreButton = (p: { onClick: () => void; open?: boolean }) => <Button variant="ghost" size="icon" class="fbar-b" aria-label="More" aria-expanded={p.open} onClick={p.onClick}><MoreHorizontal /></Button>;
 
 // Key / grams / kcal: the facts about a food that help you pick an amount.
 export function Facts(p: { rows: { k: string; g: string; kcal: string }[]; unit: string }) {

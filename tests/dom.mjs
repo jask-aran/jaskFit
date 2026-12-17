@@ -25,14 +25,15 @@ async function ready() {
   const visible = el => el && !el.closest("[hidden], [inert]");
   const shown = sel => [...document.querySelectorAll(sel)].find(visible) ?? null;
   const byLabel = name => [...top().querySelectorAll('[aria-label="' + name + '"]')].find(visible) ?? null;
-  const click = el => { assert(el && !el.disabled, "Missing or disabled " + el?.outerHTML?.slice(0, 120) + " in " + (top().innerText ?? document.body.innerText).slice(0, 360)); el.click(); };
+  const click = el => { assert(el && !el.disabled, "Missing or disabled " + el?.outerHTML?.slice(0, 120) + " in " + (top().innerText ?? document.body.innerText).slice(0, 360)); if (el.matches("[role^=menuitem]")) { for (const t of ["pointerdown", "pointerup"]) el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse", button: 0 })); } el.click(); };
   const type = (name, value) => {
     const el = byLabel(name);
     assert(el, "No input " + name);
     el.value = value;
     el.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  const button = text => [...top().querySelectorAll("button, [role^=menuitem]")].find(el => visible(el) && el.textContent.trim().startsWith(text));
+  const menus = () => [...document.querySelectorAll("[data-slot=ui-menu-content] [role^=menuitem]")];
+  const button = text => [...top().querySelectorAll("button, [role^=menuitem]"), ...menus()].find(el => visible(el) && el.textContent.trim().startsWith(text));
   const sheet = name => until(() => byLabel(name), name);
   const home = () => until(() => top() === document && byLabel("Day"), "no open sheets (" + new Error().stack.split("\n")[2]?.trim() + " · " + JSON.stringify(window.__app.getSnapshot().context.sheets?.map(s => s.name)) + ")");
   const log = () => JSON.parse(localStorage.getItem("cal.v1"));
@@ -40,7 +41,7 @@ async function ready() {
   const open = sheet => window.__app.send({ type: "OPEN", sheet });
   const itemRow = name => [...top().querySelectorAll('[role=button][aria-label^="' + name + ',"]')].find(visible) ?? null;
   const lunchToday = () => { const d = new Date(); d.setHours(12, 30, 0, 0); return d.getTime(); };
-  window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday, visible, shown };
+  window.menus = menus; window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday, visible, shown };
   return { title: document.title, top: top().querySelector("[role=dialog]")?.ariaLabel, origin: location.origin };
 }
 
@@ -249,12 +250,12 @@ async function recipes() {
   click(await until(() => top().querySelector('[role=button][aria-label="Oats, raw"]'), "Oats, raw in common foods"));
   await sheet("How much Oats, raw");
   click(top().querySelector('[aria-label^="Unit:"]'));
-  click([...top().querySelectorAll("[role^=menuitem]")].find(m => m.textContent.trim().startsWith("g")));
+  click(menus().find(m => m.textContent.trim().startsWith("g")));
   type("Amount", "100");
   click(button("Add & done"));
   await sheet("New recipe");
   type("Cooked weight", "400");
-  click(byLabel("More servings"));
+  click(top().querySelector("[role=group][aria-label=servings] [aria-label=More]"));
   const create = button("Save");
   click(create);
   create.click();
@@ -269,7 +270,7 @@ async function recipes() {
   click(button("Done cooking"));
   for (const k of ["4", "0", "0"]) click(await until(() => byLabel(k), "key " + k));
   click(button("Next"));
-  click(await until(() => byLabel("More now"), "Eat now stepper"));
+  click(await until(() => top().querySelector("[role=group][aria-label=now] [aria-label=More]"), "Eat now stepper"));
   const finish = await until(() => button("Eat 1"), "Eat 1, fridge 1");
   click(finish);
   finish.click();
@@ -309,7 +310,7 @@ async function unitConversions() {
   type("Amount", "0.75");
   for (const [unit, n] of [["g", "150"], ["%", "37.5"], ["serving", "0.75"]]) {
     click(top().querySelector('[aria-label^="Unit:"]'));
-    click([...top().querySelectorAll("[role^=menuitem]")].find(m => m.querySelector(".ui-label").textContent.trim() === unit));
+    click(menus().find(m => m.querySelector(".ui-label").textContent.trim() === unit));
     assert(byLabel("Amount").value === n, "Unit switch changed the amount, expected " + n + ", got " + byLabel("Amount").value);
   }
   window.__app.send({ type: "CLOSE" });

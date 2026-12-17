@@ -15,8 +15,6 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 .wo-pp[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 
 /* The exercise menu's mark is drawn at --icon-lg, the size the layout contract aligns to the gutter. */
-.wo-more { --ink: var(--icon-lg); }
-.wo-more svg { width: var(--icon-lg); height: var(--icon-lg); }
 .wo-ex .fsec .lbl { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
 .wo-name { font-size: var(--text-body); color: var(--fg); font-weight: var(--weight-strong); text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wo-best { flex: none; font-size: var(--text-caption); color: var(--live); background: var(--live-wash); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); text-transform: none; letter-spacing: normal; }

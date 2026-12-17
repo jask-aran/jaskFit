@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { For, Index, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Check, Pause, Play, Plus, MoreHorizontal, Trash2 } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
@@ -150,7 +151,7 @@ export default function Workout(p: { workoutId: string }) {
       <Bar onBack={close} close down={live()} right={<>
         <Show when={live()}><b class="wo-barclock" data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(activeDuration(x(), now()))}</b></Show>
         <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />
-        <Show when={live()}><button class="fbar-b" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause size={20} /> : <Play size={20} />}</button>
+        <Show when={live()}><Button variant="ghost" size="icon" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause /> : <Play />}</Button>
           <button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show></>} />
       <div class="wo-head">
         <div class="wo-title">
@@ -184,7 +185,7 @@ export default function Workout(p: { workoutId: string }) {
             { label: "Remove exercise", danger: true, run: () => removeExercise(name) },
           ];
           return <div class="wo-ex">
-            <Section right={<DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="fbar-b jf-touch-end wo-more" aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal size={20} /></button>} />}>
+            <Section right={<DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <Button variant="ghost" size="icon-sm" class="wo-more" aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></Button>} />}>
               <button class="wo-name" onClick={() => open({ name: "exercisePage", exercise: blockName(name) })}>{blockName(name)}</button><For each={prs().find(p => sameName(p.exercise, blockName(name)))?.kinds ?? []}>{(k) => <span class="wo-best">{PR_LABEL[k]} PR</span>}</For>
             </Section>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>

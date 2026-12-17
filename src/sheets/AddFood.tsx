@@ -1,3 +1,4 @@
+import { Note } from "@/components/ui/state";
 import { For, Show, createDeferred, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { duration } from "@/components/ui/motion";
 import { progressive } from "../ui/progressive";
@@ -172,7 +173,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     <Show when={!quickD() && !draft()}><div class="af2-tabs"><Seg label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>
 
     <div class="fscroll" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
-      <Show when={note()}><div class="af-note"><span class="dot warn" /><span>{note()}</span></div></Show>
+      <Show when={note()}><Note>{note()}</Note></Show>
       <Show when={quickD()}>
         <NameField placeholder="Quick add" value={quickD()!.name} onInput={(v) => setQ2({ name: v })} />
         <div class="fe-tab"><LabelMacros value={quickD()!} energy={unit()} onInput={setQ2} /></div>
