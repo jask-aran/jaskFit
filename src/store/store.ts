@@ -1,125 +1,16 @@
-import { batch, createSignal } from "solid-js";
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
-import { readBackup, readEntry, readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { readBackup, readEntry, readEvent, readFood, readGoal, readRecipe, readSettings } from "../domain/codec";
 import { cookRemaining, reconciliationEvents, type Disposition } from "../domain/fridge";
 import { bandTime, findMeal, repeatBand, type MealAt } from "../domain/meals";
 import { identifier, sameJson } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { uid } from "../domain/id";
-import { DEFAULT_SETTINGS, type Cook, type Entry, type Event, type Food, type Meal, type GoalPeriod, type Recipe, type Settings, type WeighIn } from "../domain/types";
+import type { Cook, Entry, Event, Food, Meal, GoalPeriod, Recipe, Settings, WeighIn } from "../domain/types";
 import { goalSource, type GoalSource } from "../machines/goal";
 import { beginWorkout, manualWorkout, readWorkoutAction, transitionWorkout, type ManualWorkout, type WorkoutAction } from "../machines/workout";
-import { messageOf } from "../services/host";
-import { claudeBackend, localBackend, type Backend } from "./backend";
-import { decode, plan, type Changes, type Snapshot } from "./documents";
-
-// Publish immutable collections in one batch. Readers retain the actual
-// revision they opened, even when a later snapshot edits the same record.
-const [events, setEvents] = createSignal<Event[]>([]);
-const [foods, setFoods] = createSignal<Food[]>([]);
-const [recipes, setRecipes] = createSignal<Recipe[]>([]);
-const [settings, setSettings] = createSignal<Settings>({ ...DEFAULT_SETTINGS });
-const [loaded, setLoaded] = createSignal(false);
-export const state: Readonly<LogData & { loaded: boolean }> = {
-  get events() { return events(); },
-  get foods() { return foods(); },
-  get recipes() { return recipes(); },
-  get settings() { return settings(); },
-  get loaded() { return loaded(); },
-};
-
-type StoreStatus =
-  | { phase: "loading"; backend: "starting" | Backend["name"]; note?: string }
-  | { phase: "ready" | "saving"; backend: Backend["name"]; note?: string }
-  | { phase: "error"; backend: "starting" | Backend["name"]; note: string };
-export const [storeStatus, setStoreStatus] = createSignal<StoreStatus>({ phase: "loading", backend: "starting" });
-
-type Session = { backend: Backend; stop: () => void; current?: Snapshot; tail: Promise<void> };
-let session: Session | undefined;
-let generation = 0;
-
-function publish(next: Snapshot) {
-  batch(() => {
-    setEvents(next.events);
-    setFoods(next.foods);
-    setRecipes(next.recipes);
-    setSettings(next.settings);
-    setLoaded(true);
-  });
-}
-function ready(backend: Backend) {
-  setStoreStatus({ phase: "ready", backend: backend.name, note: backend.name === "local" ? "Saved on this device only" : undefined });
-}
-
-export async function startStore(provided?: Backend) {
-  const version = ++generation;
-  session?.stop();
-  session = undefined;
-  batch(() => {
-    setLoaded(false);
-    setEvents([]);
-    setFoods([]);
-    setRecipes([]);
-    setSettings({ ...DEFAULT_SETTINGS });
-  });
-  setStoreStatus({ phase: "loading", backend: "starting" });
-  const slow = setTimeout(() => {
-    if (version === generation) setStoreStatus(s => ({ ...s, note: "Still connecting to your saved data…" }));
-  }, 10000);
-  const fail = (note: string) => {
-    clearTimeout(slow);
-    if (version !== generation) return;
-    if (session) session.current = undefined;
-    setStoreStatus({ phase: "error", backend: storeStatus().backend, note });
-  };
-  try {
-    const backend = provided ?? await claudeBackend() ?? localBackend();
-    if (version !== generation) { clearTimeout(slow); return; }
-    const active: Session = { backend, stop: () => {}, tail: Promise.resolve() };
-    session = active;
-    setStoreStatus({ phase: "loading", backend: backend.name });
-    const unsubscribe = backend.start({
-      snapshot(docs) {
-        if (session !== active) return;
-        clearTimeout(slow);
-        try {
-          const current = decode(docs, active.current);
-          active.current = current;
-          publish(current);
-          ready(backend);
-        } catch (error) { fail(messageOf(error)); }
-      },
-      error: fail,
-    });
-    active.stop = () => { clearTimeout(slow); unsubscribe(); };
-  } catch (e) { fail(messageOf(e)); }
-}
-
-// Serialise the entire read/plan/write cycle. Two quick actions (including
-// undo, workout edits or one setting per keystroke) see each other's commits.
-// A rejected write never becomes input to the next operation.
-function transact<T>(prepare: (data: Snapshot) => { changes: Changes; result: T }, restoring = false) {
-  const active = session;
-  if (!active) return Promise.reject<T>(new Error("Storage not connected"));
-  const operation = active.tail.then(async () => {
-    if (session !== active || !active.current) throw new Error("Saved data is unavailable");
-    const { changes, result } = prepare(active.current);
-    const writes = plan(active.current, changes, { restoring, backend: active.backend.name });
-    if (!writes.length) return result;
-    setStoreStatus({ phase: "saving", backend: active.backend.name });
-    try {
-      await active.backend.commit(writes);
-      if (session !== active || !active.current) throw new Error("Could not reload the saved log");
-      ready(active.backend);
-      return result;
-    } catch (error) {
-      if (session === active) setStoreStatus({ phase: "error", backend: active.backend.name, note: messageOf(error) });
-      throw error;
-    }
-  });
-  active.tail = operation.then(() => {}, () => {});
-  return operation;
-}
+import type { Changes } from "./documents";
+import { savedLog, transact } from "./session";
+export { state, storeStatus, startStore, stopStore, savedLog } from "./session";
 
 // Editors keep the actual version they opened. Check it against the latest
 // snapshot inside the queue, after any previous write or subscription update.
@@ -359,11 +250,6 @@ export function cancelWorkout(id: string) {
   });
 }
 
-export function savedLog(): Readonly<LogData> {
-  if (!session?.current) throw new Error("Saved data is unavailable");
-  const { settings, events, foods, recipes } = session.current;
-  return { settings, events, foods, recipes };
-}
 export function exportData() {
   const { settings, events, foods, recipes } = savedLog();
   return JSON.stringify({ version: 1, settings, events, foods, recipes }, null, 1);
