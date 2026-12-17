@@ -36,3 +36,15 @@ test("a recipe's facts give a serving, the whole and per 100 g", () => {
   assert.equal(amountText(e, lib([], [r])), "1 serving");
   assert.deepEqual(facts(e, lib([], [r])).map(r => [r.k, r.g]), [["1 serving", 200], ["Whole recipe", 800], ["Per 100 g", 100]]);
 });
+
+test("search matches word starts and ranks staples, then plain names", async () => {
+  const { matches, queryOf, searchCommon, loadFoodDb } = await import("../src/domain/foodSearch.ts");
+  assert.equal(matches("Potato, boiled", queryOf("oil")), false);
+  assert.equal(matches("Chicken thigh, cooked", queryOf("chick thi")), true);
+  const db = await loadFoodDb();
+  assert.ok(db.length > 10000);
+  const oil = searchCommon(db, "oil").map(f => f.name);
+  assert.ok(!oil.some(n => /boiled/i.test(n)) && oil.includes("Olive oil") && oil.some(n => /canola/i.test(n)), oil.join(" | "));
+  const sushi = searchCommon(db, "sushi");
+  assert.ok(sushi.length >= 5 && sushi[0].units.some(u => u.label === "piece"), sushi.map(f => f.name).join(" | "));
+});

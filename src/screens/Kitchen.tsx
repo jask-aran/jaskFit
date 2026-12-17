@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
+import { matches, queryOf } from "../domain/foodSearch";
 import { Search, X } from "lucide-solid";
 import { state } from "../store/store";
 import { fridge, byRecent, ofGrams, cookPer100, add, zero } from "../domain/calc";
@@ -13,7 +14,7 @@ type KPage = "fridge" | "recipes" | "foods";
 // Kitchen (canvas 7 and 8): what's in the fridge, your recipes and your ingredients, one tab each.
 export default function Kitchen(props: { page: KPage }) {
   const [q, setQ] = createSignal("");
-  const has = (s: string) => s.toLowerCase().includes(q().trim().toLowerCase());
+  const has = (s: string) => matches(s, queryOf(q()));
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
   const pots = createMemo(() => fridge(state.events));
   const inFridge = createMemo(() => pots().reduce((t, it) => add(t, ofGrams(cookPer100(it.cook), it.left)), zero()));

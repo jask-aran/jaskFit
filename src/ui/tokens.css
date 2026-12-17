@@ -38,6 +38,7 @@
   /* Type: Conduit's scale, plus the big figures (a day's kcal, an amount) */
   --sans: var(--font-sans);
   --mono: var(--font-data);
+  --text-control: calc(0.9375 * var(--u-type));
   --text-hero: calc(2.5 * var(--u-type));
   --text-figure: calc(3.5 * var(--u-type));
   --text-giant: calc(4 * var(--u-type));

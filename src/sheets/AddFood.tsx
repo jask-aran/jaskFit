@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { Search, ScanBarcode, X, Camera, Check } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { state, putFood, saveScannedFood } from "../store/store";
@@ -6,7 +6,7 @@ import { fridge, byRecent, uid, KJ, BANDS } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf, perLabel, quickAdd } from "../domain/entry";
 import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
-import { GENERIC } from "../domain/generic";
+import { loadFoodDb, matches, queryOf, searchCommon } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, currentSheet, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
@@ -36,7 +36,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
 
   const ql = () => q().trim().toLowerCase();
-  const has = (s: string) => !ql() || s.toLowerCase().includes(ql());
+  const query = createMemo(() => queryOf(q()));
+  const has = (s: string) => matches(s, query());
   const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "long" });
 
   const pots = createMemo<Pick[]>(() => forMeal ? fridge(state.events).filter(x => has(x.cook.name)).map(({ cook, left }) => {
@@ -52,7 +53,9 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     sub: [f.brand, amountText(fromFood(f), lib())].filter(Boolean).join(" · ") });
   const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).map(foodRow));
   // Common foods once you type, leaving out the ones you already saved.
-  const generic = createMemo(() => ql() ? GENERIC.filter(g => has(g.name) && !state.foods.some(f => f.id === g.id)).slice(0, 12).map(foodRow) : []);
+  const [db, setDb] = createSignal<Food[]>([]);
+  createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
+  const generic = createMemo(() => searchCommon(db(), q()).filter(g => !state.foods.some(f => f.id === g.id)).map(foodRow));
   const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(e => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true })));
 
   // Ticks: what went in on this trip (a meal), or what's already in the recipe.

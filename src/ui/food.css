@@ -150,8 +150,8 @@
 /* Kitchen */
 .ktabs { padding: var(--space-lg) var(--space-xl) 0; }
 .ktabs [role=radiogroup] { width: 100%; }
-.fwide .ui-seg { display: grid; width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); border-radius: var(--radius-field); --seg-pad: var(--space-xs); --seg-inner: calc(var(--radius-field) - var(--space-xs)); }
-.fwide .ui-seg button { min-height: calc(var(--size-touch) - 2 * var(--seg-pad)); font-size: var(--text-body); }
+.fwide .ui-seg { display: grid; width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); border-radius: var(--radius-field); --seg-inner: calc(var(--radius-field) - var(--seg-pad)); }
+.fwide .ui-seg button { min-height: calc(var(--control-lg) - 2 * var(--seg-pad)); padding-inline: var(--space-xs); font-size: var(--text-control); white-space: nowrap; }
 .af2-more button:not([data-quiet]) { font-weight: var(--weight-strong); }
 /* Toasts sit at the foot of the screen, over the buttons, as on the canvas. */
 /* The app's toast (the canvas): one line in the frost, its action at the end; a swipe dismisses it, so no icon or close.

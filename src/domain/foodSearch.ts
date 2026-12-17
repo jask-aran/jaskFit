@@ -1,0 +1,42 @@
+// Search over named things (your foods, recipes, pots, and the common-foods database).
+// Every word typed must start a word of the name: "oil" finds "Olive oil" and "Oil, canola", never "boiled";
+// "chick thigh" finds "Chicken thigh". Common foods come from two bundled lists: the curated staples in generic.ts,
+// then the USDA database in foods-db.json, which loads the first time you search so the app starts as fast as before.
+import type { Food } from "./types";
+import { GENERIC } from "./generic";
+
+const words = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter(Boolean);
+
+// The words of a query, ready to test names against.
+export const queryOf = (q: string) => words(q);
+export function matches(name: string, query: string[]) {
+  if (!query.length) return true;
+  const ws = words(name);
+  return query.every(t => ws.some(w => w.startsWith(t)));
+}
+
+// Lower is better: a name that starts with what you typed, then fewer extra words, then fewer qualifiers.
+function score(name: string, query: string[]) {
+  const ws = words(name);
+  const lead = ws.join(" ") === query.join(" ") ? -1 : ws[0]?.startsWith(query[0]) ? 0 : 1;
+  const commas = (name.match(/,/g) ?? []).length;
+  return lead * 1000 + commas * 40 + ws.length * 8 + name.length * 0.1;
+}
+
+type Row = [id: number, name: string, kcal: number, p: number, c: number, f: number, units?: [string, number][]];
+let db: Promise<Food[]> | undefined;
+export const loadFoodDb = () => db ??= import("./foods-db.json").then(m => (m.default.foods as Row[]).map(([id, name, kcal, p, c, f, units]) => ({
+  id: "gen-fdc-" + id, name, base: "g" as const, per: { kcal, p, c, f },
+  units: (units ?? []).map(([label, amt]) => ({ label, amt })),
+})));
+
+// Common foods for a query: curated staples first, then the database, best matches first, at most `limit`.
+export function searchCommon(all: Food[], q: string, limit = 30): Food[] {
+  const query = queryOf(q);
+  if (!query.length) return [];
+  const rank = (list: Food[], base: number) => list.filter(f => matches(f.name, query)).map(f => ({ f, s: base + score(f.name, query) }));
+  const seen = new Set<string>();
+  return [...rank(GENERIC, -10000), ...rank(all, 0)].sort((a, b) => a.s - b.s)
+    .filter(({ f }) => { const k = f.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, limit).map(({ f }) => f);
+}
