@@ -3,7 +3,7 @@ import { formulaTdee } from "../domain/energy";
 import { goalOn, kcalForDate, paceFor, PRESETS } from "../domain/goals";
 import { uid } from "../domain/id";
 import type { Event, GoalPeriod, Profile, WeighIn } from "../domain/types";
-import { weighIns } from "../domain/weight";
+import { lastWeighIn } from "../domain/weight";
 
 type Split = GoalPeriod["split"];
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
@@ -28,7 +28,7 @@ export function moveMacroBoundary(split: Split, index: 0 | 1, position: number):
 
 export type GoalSource = { goal?: GoalPeriod; weight?: WeighIn };
 export function goalSource(events: Event[], from: string): GoalSource {
-  return { goal: goalOn(events, from), weight: weighIns(events).filter(w => dateKey(w.at) <= from).at(-1) };
+  return { goal: goalOn(events, from), weight: lastWeighIn(events, from) };
 }
 
 type Schedule = { kind: "rate"; percent: number } | { kind: "date"; date: string };

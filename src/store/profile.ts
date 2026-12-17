@@ -1,9 +1,11 @@
 import { atHour, dateKey, isDateKey } from "../domain/calendar";
 import { readEvent, readGoal, readSettings } from "../domain/codec";
 import { uid } from "../domain/id";
-import { sameJson } from "../domain/parse";
+import { sameJson, timestamp } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
-import type { GoalPeriod, Settings, WeighIn } from "../domain/types";
+import { lastWeighIn } from "../domain/weight";
+import type { ProfileChange, SettingsPatch } from "../machines/profile";
+import type { GoalPeriod, WeighIn } from "../domain/types";
 import { goalSource, type GoalSource } from "../machines/goal";
 import { transact } from "./session";
 
@@ -13,12 +15,13 @@ export async function saveWeighIn(value: WeighIn, original?: WeighIn) {
   const next = readEvent(value);
   if (next.kind !== "weigh") throw new Error("Expected a weigh-in");
   const day = dateKey(next.at);
+  const expected = original && readEvent(original);
   await transact(current => {
     const saved = current.events.filter(e => e.kind === "weigh" && dateKey(e.at) === day).at(-1);
-    if (!sameJson(saved, original)) {
+    if (!sameJson(saved, expected)) {
       throw new Error("This weigh-in has changed. Reopen it before saving.");
     }
-    if (saved && next.id !== saved.id) throw new Error("Weigh-in id changed");
+    if (saved ? next.id !== saved.id : current.events.some(e => e.id === next.id)) throw new Error("Weigh-in id changed");
     return { changes: { events: [next] }, result: undefined };
   });
 }
@@ -29,7 +32,7 @@ export async function saveGoal(input: { goal: GoalPeriod; reading?: WeighIn; ori
   if (reading && (reading.kind !== "weigh" || dateKey(reading.at) !== goal.from)) {
     throw new Error("Invalid goal measurement");
   }
-  const { original } = input;
+  const original = structuredClone(input.original);
   await transact(current => {
     const latest = goalSource(current.events, goal.from);
     if (!sameJson(latest.goal, original.goal) && !sameJson(latest.goal, goal)) {
@@ -44,25 +47,46 @@ export async function saveGoal(input: { goal: GoalPeriod; reading?: WeighIn; ori
   });
 }
 
-export function saveSettings(patch: Partial<Omit<Settings, "profileHistory">>, at = Date.now()) {
-  const day = dateKey(at);
+export async function saveSettings(patch: SettingsPatch, at = Date.now()) {
+  const day = dateKey(timestamp(at));
+  const captured = { ...patch };
   return transact(current => {
-    const next = readSettings(patch, current.settings);
+    const next = readSettings(captured, current.settings);
     const hasPast = current.events.some(e => dateKey(e.at) < day);
     const settings = reviseProfile(current.settings, next, day, hasPast);
     return { changes: { settings }, result: undefined };
   });
 }
-// Save the first actual measurement and onboarding state together locally.
-// A retry after a partial hosted write must not create a second observation.
-export function completeOnboarding(kg?: number, at = Date.now()) {
-  return transact(current => {
-    const observed = current.events.some(e => e.kind === "weigh" && dateKey(e.at) <= dateKey(at));
-    const events = kg === undefined || observed ? undefined
-      : [readEvent({ kind: "weigh", id: uid(), at, kg, photos: [] })];
-    return { changes: { settings: { ...current.settings, onboarded: true }, events }, result: undefined };
+
+// One transaction for a confirmed profile. Compare only the fields being
+// changed. A hosted retry can observe its own prior measurement already
+// committed, with the original timestamp and photo references intact.
+export async function saveProfile(input: ProfileChange) {
+  const { at, first, original, patch, measurement } = structuredClone(input);
+  const day = dateKey(timestamp(at));
+  const reading = measurement && readEvent(measurement.reading);
+  if (reading && (reading.kind !== "weigh" || dateKey(reading.at) !== day)) throw new Error("Invalid profile measurement");
+  await transact(current => {
+    for (const k of Object.keys(patch) as (keyof SettingsPatch)[]) {
+      if (current.settings[k] !== original[k] && current.settings[k] !== patch[k]) {
+        throw new Error("This profile has changed. Reopen it before saving.");
+      }
+    }
+    const next = readSettings({ ...patch, onboarded: first || current.settings.onboarded }, current.settings);
+    const settings = reviseProfile(current.settings, next, day, current.events.some(e => dateKey(e.at) < day));
+    if (reading) {
+      const latest = lastWeighIn(current.events, day);
+      if (!sameJson(latest, reading)) {
+        if (!sameJson(latest, measurement?.original)) throw new Error("This weigh-in has changed. Reopen the profile before saving.");
+        const sameDay = latest && dateKey(latest.at) === day ? latest : undefined;
+        if (sameDay ? sameDay.id !== reading.id || sameDay.at !== reading.at || !sameJson(sameDay.photos, reading.photos)
+          : current.events.some(e => e.id === reading.id) || reading.photos.length) throw new Error("Invalid profile measurement");
+      }
+    }
+    return { changes: { settings, events: reading ? [reading] : undefined }, result: undefined };
   });
 }
+
 export function setIntakeStatus(day: string, status: "complete" | "partial" | "auto") {
   return transact(current => {
     if (!isDateKey(day)) throw new Error("Invalid intake date");

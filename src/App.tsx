@@ -59,9 +59,12 @@ function renderSheet(s: Sheet) {
 window.addEventListener("unhandledrejection", (e) => toast(`Couldn't save: ${e.reason?.message ?? e.reason ?? "unknown error"}`));
 
 export default function App() {
-  // First run: profile, then goal.
-  let asked = false, base: HTMLDivElement | undefined;
-  createEffect(() => { if (state.loaded && !state.settings.onboarded && !asked && !sheets().length) { asked = true; open({ name: "settings", first: true }); } });
+  let base: HTMLDivElement | undefined;
+  // The saved flag and the stack are the whole first-run state. A
+  // restored log can require onboarding even after a previous visit.
+  createEffect(() => {
+    if (state.loaded && !state.settings.onboarded && !sheets().length) open({ name: "settings", first: true });
+  });
   return <div class="app">
     <Show when={state.loaded} fallback={<div style={{ flex: 1, display: "grid", "place-items": "center" }}><div style={{ "text-align": "center" }}><Spinner /><div class="muted" style={{ "margin-top": "var(--space-lg)", "font-size": "var(--text-row)" }}>{storeStatus().note ?? "Loading your log…"}</div></div></div>}>
       <div class="stack-base" ref={base}>

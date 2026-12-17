@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { claudeBackend } from "../src/store/backend.ts";
-import { startStore, state, storeStatus, putEvent, deleteEvent, deleteEvents, reconcileCook, saveCook, saveSettings, saveGoal, exportData } from "../src/store/store.ts";
+import { startStore, state, storeStatus, putEvent, deleteEvent, deleteEvents, reconcileCook, saveCook, saveSettings, saveProfile, saveGoal, exportData } from "../src/store/store.ts";
 import { createCookPlan, makeDraft } from "../src/machines/cook.ts";
+import { openProfile } from "../src/machines/profile.ts";
 import { openGoal } from "../src/machines/goal.ts";
 import { fridge } from "../src/domain/fridge.ts";
 import { readEvent, readEntry } from "../src/domain/codec.ts";
@@ -254,6 +255,24 @@ test("a split between two dates is one hosted write including on failure and Und
   await deleteEvents(made);
   assert.equal(fridge(state.events)[0].left, 100);
   assert.equal(root.docs.size, 1);
+});
+
+test("onboarding reuses an acknowledged weigh-in after a hosted settings failure", async () => {
+  const { root, foods, recipes } = await hosted();
+  root.emit(); foods.emit(); recipes.emit();
+  const editor = openProfile(state.events, state.settings, true, at(0));
+  editor.change({ heightCm: 181 });
+  editor.measure(81.3);
+  root.failId = "settings";
+  await assert.rejects(saveProfile(editor.build()), /Only 1 of 2/);
+  assert.equal(state.events.length, 1);
+  assert.equal(state.settings.onboarded, false);
+  const saved = state.events[0];
+  root.failId = undefined;
+  await saveProfile(editor.build());
+  assert.deepEqual(state.events, [saved]);
+  assert.equal(state.settings.heightCm, 181);
+  assert.equal(state.settings.onboarded, true);
 });
 
 test("retrying a hosted cook reuses its template and stores a midnight portion with its pot", async () => {

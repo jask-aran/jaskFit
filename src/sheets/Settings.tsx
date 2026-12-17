@@ -1,11 +1,12 @@
 import { Check, ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { For, Show, createSignal } from "solid-js";
-import { state, saveSettings, completeOnboarding, importData as mergeBackup, exportData, storeStatus } from "../store/store";
+import { For, Show } from "solid-js";
+import { state, saveSettings, saveProfile, importData as mergeBackup, exportData, storeStatus } from "../store/store";
 import { messageOf } from "../services/host";
 import { diary, energyOn } from "../store/derived";
-import { currentKg, goals, goalOn, goalTo, parseKey } from "../domain/calc";
+import { openProfile } from "../machines/profile";
+import { goals, goalOn, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace } from "../ctx";
 import { BUNDLE } from "../services/updates";
 import { Full, NumInput, Seg, toast, Page } from "../ui/kit";
@@ -30,36 +31,35 @@ const copyData = async () => {
 
 export default function Settings(p: { first?: boolean }) {
   const { busy, submit } = createSheetSubmission();
-  const previous = currentKg(state.events);
-  const [kg, setKg] = createSignal<number | undefined>(previous === undefined ? undefined : Math.round(previous * 10) / 10);
-  const done = () => submit(() => completeOnboarding(kg()), () => {
+  const editor = openProfile(state.events, state.settings, !!p.first);
+  const done = () => submit(() => saveProfile(editor.build()), () => {
     if (p.first) replace({ name: "goals" });
     else { back(); toast("Saved"); }
   });
-  const exit = () => p.first ? submit(() => completeOnboarding(), close) : back();
-  const invalid = () => kg() !== undefined && (!Number.isFinite(kg()) || (kg() ?? 0) <= 0);
+  const exit = () => p.first ? submit(() => saveProfile(editor.build("skip")), close) : back();
   return <Full title={p.first ? "About you" : "Settings"} onBack={exit} close={p.first}
-    foot={<Button variant="primary" size="lg" class="block" disabled={busy() || invalid()} onClick={done}>{p.first ? "Next: set a goal" : "Done"}</Button>}>
-    <Fields first={p.first} kg={kg()} setKg={setKg} copy={copyData} importData={importData} />
+    foot={<Button variant="primary" size="lg" class="block" disabled={busy() || editor.invalid()} onClick={done}>{p.first ? "Next: set a goal" : "Done"}</Button>}>
+    <Fields first={p.first} editor={editor} copy={copyData} importData={importData} />
   </Full>;
 }
 
-function Fields(p: { first?: boolean; kg?: number; setKg?: (v: number | undefined) => void; copy: () => void; importData: (f: File) => void }) {
-  const s = () => state.settings;
-  const kg = () => p.kg; const setKg = (v: number | undefined) => p.setKg?.(v); const copy = p.copy; const importData = p.importData;
+function Fields(p: { first?: boolean; editor?: ReturnType<typeof openProfile>; copy: () => void; importData: (f: File) => void }) {
+  const s = () => p.editor ? p.editor.settings() : state.settings;
+  const change = p.editor?.change ?? saveSettings;
+  const copy = p.copy, importData = p.importData;
   return <>
     <Show when={p.first}><div class="muted" style={{ "font-size": "var(--text-row)", margin: "var(--space-xs) 0 var(--space-xl)" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div></Show>
     <div class="grid2">
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => saveSettings({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Age</div><NumInput label="Age" value={s().age} onInput={(v) => v && saveSettings({ age: v })} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Height</div><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => v && saveSettings({ heightCm: v })} /></div>
-      <Show when={p.setKg}><div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Weight</div><NumInput label="Weight" value={kg()} unit="kg" step={0.1} onInput={setKg} /></div></Show>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Body fat · optional</div><NumInput label="Body fat" value={s().bodyFat} unit="%" onInput={(v) => saveSettings({ bodyFat: v })} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => saveSettings({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Similar foods</div><Seg label="Similar foods" value={s().groupFoods === false ? "all" : "grouped"} onChange={(v) => saveSettings({ groupFoods: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => change({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Age</div><NumInput label="Age" value={s().age} onInput={(v) => (p.editor || v) && change({ age: v })} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Height</div><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => (p.editor || v) && change({ heightCm: v })} /></div>
+      <Show when={p.editor}><div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Weight</div><NumInput label="Weight" value={p.editor?.kg()} unit="kg" step={0.1} onInput={v => p.editor?.measure(v)} /></div></Show>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Body fat · optional</div><NumInput label="Body fat" value={s().bodyFat} unit="%" onInput={(v) => change({ bodyFat: v })} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => change({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Similar foods</div><Seg label="Similar foods" value={s().groupFoods === false ? "all" : "grouped"} onChange={(v) => change({ groupFoods: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></div>
     </div>
     <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Activity</div>
-    <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })} label={a.t} meta={a.s} end={<span class="set-tick">{s().activity === a.v ? <Check size={16} /> : null}</span>} />)}</div>
+    <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => change({ activity: a.v })} label={a.t} meta={a.s} end={<span class="set-tick">{s().activity === a.v ? <Check size={16} /> : null}</span>} />)}</div>
     <div class="list"><Row label="Maintenance" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
     <Show when={!p.first}>
       <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Data</div>

@@ -82,9 +82,45 @@ async function recipes() {
   return "Two consecutive recipe saves worked. A later stale edit preserved the other tab's version and the draft.";
 }
 
+async function restoredProfile() {
+  const { assert, until, field, type, click, read, sync } = fixture;
+  const today = new Date();
+  today.setHours(7, 5, 0, 0);
+  const prior = new Date(today);
+  prior.setDate(prior.getDate() - 1);
+  const row = { id: "today", kind: "weigh", at: today.getTime(), kg: 81.25, photos: ["local-photo:existing"] };
+  sync(log => {
+    log.root.settings.onboarded = false;
+    log.root["day-restored"] = { events: [{ ...row, id: "old", at: prior.getTime(), kg: 78 }, row] };
+  });
+  await until(() => field("Weight"), "welcome after restore");
+  assert(field("Weight").value === "81.25", "Profile displayed a trend instead of the latest reading");
+  type("Age", "3");
+  type("Age", "32");
+  type("Weight", "80.75");
+  assert(read().root.settings.age === undefined, "Profile draft wrote intermediate edits");
+  click("Next");
+  await until(() => field("New goal"), "goal after profile");
+  const saved = read();
+  assert(saved.root.settings.onboarded && saved.root.settings.age === 32, "Profile did not commit");
+  const readings = Object.values(saved.root).flatMap(doc => doc.events ?? []).filter(e => e.kind === "weigh");
+  const corrected = readings.find(e => e.id === row.id);
+  assert(readings.length === 2 && corrected.kg === 80.75, "Lost or duplicated a restored measurement");
+  assert(corrected.at === row.at && corrected.photos[0] === row.photos[0], "Correction dropped the original time or photo");
+  window.__app.send({ type: "CLOSE" });
+  sync(log => { log.root.settings.onboarded = false; });
+  await until(() => field("Weight"), "second welcome in the same app");
+  field("Close").click();
+  await until(() => read().root.settings.onboarded && !fixture.top(), "closing the profile");
+  return "Restoring twice reopened onboarding. A corrected reading retained its timestamp and photo reference.";
+}
+
 await runChrome(async ({ navigate, evaluate }) => {
   await evaluate(seed);
   await navigate();
   await evaluate(helpers);
   console.log(await evaluate(recipes));
+  await navigate();
+  await evaluate(helpers);
+  console.log(await evaluate(restoredProfile));
 });

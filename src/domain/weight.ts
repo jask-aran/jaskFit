@@ -5,6 +5,16 @@ export const weighIns = (events: Event[]) => events
   .filter((e): e is WeighIn => e.kind === "weigh" && Number.isFinite(e.kg) && e.kg > 0 && Number.isFinite(e.at))
   .sort((a, b) => a.at - b.at);
 
+// Latest actual measurement on or before the chosen civil date. Editors
+// must never substitute the smoothed trend for a reading.
+export function lastWeighIn(events: Event[], through: string) {
+  let last: WeighIn | undefined;
+  for (const e of events) {
+    if (e.kind === "weigh" && (!last || e.at >= last.at) && dateKey(e.at) <= through) last = e;
+  }
+  return last;
+}
+
 // Match the weigh-in that Day and the editor show. Multiple measurements or
 // corrections on a single date must never count as independent days.
 export function dailyWeights(ws: WeighIn[]) {
