@@ -41,6 +41,32 @@ async function ready() {
   return { title: document.title, top: top().querySelector("[role=dialog]")?.ariaLabel, origin: location.origin };
 }
 
+async function nestedEditors() {
+  const { assert, open, sheet, type, byLabel, home, lunchToday, log } = fixture;
+  const before = JSON.stringify(log());
+  const back = () => window.__app.send({ type: "BACK" });
+  const lunch = lunchToday();
+  open({ name: "meal", at: lunch });
+  await sheet("Lunch");
+  open({ name: "meal", at: lunch + 7 * 3600000 });
+  await sheet("Dinner");
+  back();
+  assert(byLabel("Lunch"), "Back lost the original Lunch selection");
+  back();
+  open({ name: "recipe" });
+  await sheet("Recipe name");
+  type("Recipe name", "Original recipe");
+  open({ name: "cook" });
+  await sheet("Cook name");
+  type("Cook name", "Separate pot");
+  back();
+  assert(byLabel("Recipe name")?.value === "Original recipe", "A nested cook replaced the recipe draft");
+  back();
+  await home();
+  assert(JSON.stringify(log()) === before, "Cancelled editors wrote a diary entry");
+  return "Nested meals, recipes and cooks restored their own state on Back and left the log untouched";
+}
+
 async function onboard() {
   const { assert, type, click, button, sheet, home, log, events } = fixture;
   await sheet("About you");
@@ -470,7 +496,7 @@ async function verifyGutters() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, meals, staleEdit, competingSave, repeatBand, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

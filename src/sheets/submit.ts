@@ -1,5 +1,5 @@
-import { currentSheet } from "../ctx";
+import { useEditors } from "./editors";
 import { createSubmission } from "../machines/submission";
 import { reportSaveError } from "../ui/kit";
 
-export const createSheetSubmission = () => createSubmission(currentSheet(), reportSaveError);
+export const createSheetSubmission = () => createSubmission(useEditors().active, reportSaveError);

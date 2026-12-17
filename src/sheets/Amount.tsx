@@ -1,7 +1,7 @@
 import { Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { ChevronDown } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
-import { state, changeMealItems, removeFromMeal } from "../store/store";
+import { state, addToMeal, changeMealItems, removeFromMeal } from "../store/store";
 import { macrosOf, cloneEntry } from "../domain/entry";
 import { ALL, currentUnit, facts, fmt, otherReading, round2, setUnit, stepOf, unitChoices, unitLabel } from "../domain/amount";
 import { cookRemaining } from "../domain/fridge";
@@ -11,8 +11,8 @@ import { createSheetSubmission } from "./submit";
 import { reportSaveError } from "../ui/kit";
 import { toast } from "../ui/kit";
 import { Bar, Btn, Chip, DropMenu, Facts, Foot, Macros, Ring } from "../ui/food";
-import { addItems, currentMeal, mealAt, mealAtTime, takeBack } from "./mealDraft";
-import { draft, setDraft } from "./draft";
+import { mealAtTime, takeBack } from "./mealDraft";
+import { useEditors } from "./editors";
 
 export type AmountTarget = "meal" | "cook" | "log";
 
@@ -20,6 +20,7 @@ export type AmountTarget = "meal" | "cook" | "log";
 // it, then the energy, the macros and a few facts about the food. Add more goes back to Add food for the next thing;
 // Add & done goes back to what you are building. Opened on an item already in the list, it saves or removes it.
 export default function Amount(p: { entry: Entry; target: AmountTarget; editing?: boolean }) {
+  const { kitchen: { draft, setDraft }, meal: { addItems, currentMeal, mealAt } } = useEditors();
   const { busy, submit } = createSheetSubmission();
   const [e, setE] = createSignal<Entry>(cloneEntry(p.entry));
   // Grams of a pot this entry already holds in a saved meal still count as there to take.
@@ -62,7 +63,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
       setDraft("ingredients", l => [...l, entry]);
       return async () => setDraft("ingredients", l => l.filter(x => x.id !== entry.id));
     }
-    const meal = await addItems([entry], p.target === "meal" ? mealAt() : mealAtTime(logTime()));
+    const meal = await (p.target === "meal" ? addItems([entry]) : addToMeal(mealAtTime(logTime()), [entry]));
     return () => takeBack(meal.id, [entry]);
   }
   const add = (more: boolean) => {

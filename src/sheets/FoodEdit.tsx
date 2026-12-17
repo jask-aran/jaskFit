@@ -7,13 +7,14 @@ import { uid, KJ } from "../domain/calc";
 import { back, unit } from "../ctx";
 import type { Target } from "../machines/app";
 import { createSheetSubmission } from "./submit";
-import { pickFood } from "./pick";
+import { usePicker } from "./pick";
 import { Full, NumInput, toast, Seg } from "../ui/kit";
 import type { Base, Food, Unit } from "../domain/types";
 import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
 export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string }) {
+  const { pickFood } = usePicker();
   const { busy, submit } = createSheetSubmission();
   const orig = p.foodId ? state.foods.find((f) => f.id === p.foodId) : undefined;
   const [name, setName] = createSignal(orig?.name ?? p.name0 ?? ""); const [brand, setBrand] = createSignal(orig?.brand ?? "");

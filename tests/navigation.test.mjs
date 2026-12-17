@@ -5,7 +5,8 @@ import { createSubmission } from "../src/machines/submission.ts";
 import { appMachine, VIEWS } from "../src/machines/app.ts";
 import { addDays } from "../src/domain/calendar.ts";
 import { fromFood } from "../src/domain/entry.ts";
-import { draft, resetDraft, setDraft } from "../src/sheets/draft.ts";
+import { createCookDraft } from "../src/sheets/draft.ts";
+import { createEditors } from "../src/sheets/editors.ts";
 import { food, recipe, at } from "./fixtures.mjs";
 
 test("all views work independently of the stack, and return to the nearest editor in one transition", t => {
@@ -15,10 +16,12 @@ test("all views work independently of the stack, and return to the nearest edito
   const open = sheet => app.send({ type: "OPEN", sheet });
   const meal = { name: "meal", at: at(0) }, cook = { name: "cook", forMeal: true };
   open(meal);
+  const first = stack()[0];
+  assert.deepEqual(first, meal);
   for (const view of VIEWS) {
     app.send({ type: "VIEW", view });
     assert.equal(app.getSnapshot().value.view, view);
-    assert.equal(stack()[0], meal);
+    assert.equal(stack()[0], first);
   }
   open(cook);
   open({ name: "add", target: "cook" });
@@ -33,12 +36,40 @@ test("all views work independently of the stack, and return to the nearest edito
   assert.equal(count, 1);
   assert.deepEqual(stack(), [meal, cook]);
   app.send({ type: "BACK" });
-  assert.equal(stack().at(-1), meal);
+  assert.equal(stack().at(-1), first);
   app.send({ type: "CLOSE" });
   app.send({ type: "BACK" });
   assert.deepEqual(stack(), []);
-  open({ name: "scan", target: "cook" });
-  assert.notEqual(stack().at(-1), scan);
+  open(meal);
+  assert.notEqual(stack().at(-1), first);
+  const reopened = stack().at(-1);
+  app.send({ type: "REPLACE", sheet: meal });
+  assert.notEqual(stack().at(-1), reopened);
+});
+
+test("nested editors own independent drafts and a picker inherits only its stack ancestors", () => {
+  const scope = (name, parent) => createEditors({ name }, () => true, parent);
+  const lunch = scope("meal");
+  lunch.meal.setMealAt({ day: "2026-07-07", band: "Lunch" });
+  const target = lunch.meal.captureMeal();
+  const pot = scope("cook", lunch);
+  pot.kitchen.setDraft("name", "Soup");
+  const picker = scope("amount", scope("add", pot));
+  assert.equal(picker.kitchen, pot.kitchen);
+  assert.equal(picker.meal, lunch.meal);
+  const second = scope("recipe", picker);
+  const nested = scope("meal", second);
+  nested.meal.setMealAt({ day: "2026-07-08", band: "Dinner" });
+  second.kitchen.setDraft("name", "Toast");
+  picker.kitchen.setDraft("ingredients", [fromFood(food())]);
+  assert.equal(second.kitchen.draft.ingredients.length, 0);
+  assert.equal(pot.kitchen.draft.name, "Soup");
+  assert.equal(lunch.meal.mealAt().band, "Lunch");
+  assert.equal(nested.meal.mealAt().band, "Dinner");
+  lunch.meal.setMealAt({ day: "2026-07-07", band: "Breakfast" });
+  assert.equal(target.at.band, "Lunch");
+  target.committed({ id: "late", kind: "meal", at: at(7), items: [] });
+  assert.deepEqual(lunch.meal.mealAt(), { day: "2026-07-07", band: "Breakfast" });
 });
 
 test("midnight and returning from sleep respect a deliberate historical selection", t => {
@@ -58,6 +89,7 @@ test("midnight and returning from sleep respect a deliberate historical selectio
 });
 
 test("editor drafts never inherit an old id, recipe, clock, or quantity", () => {
+  const { draft, setDraft, resetDraft } = createCookDraft();
   const r = recipe("oats", fromFood(food()));
   resetDraft({ kind: "cook", cook: { ...r, id: "pot", kind: "cook", at: at(0), cookedG: 80, recipeId: r.id } });
   assert.equal(draft.id, "pot");

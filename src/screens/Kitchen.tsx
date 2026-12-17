@@ -1,14 +1,14 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { matches, queryOf } from "../domain/foodSearch";
 import { Search, X } from "lucide-solid";
-import { state } from "../store/store";
+import { state, addToMeal } from "../store/store";
 import { fridge, byRecent, ofGrams, cookPer100, add, zero } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf, recipeYield, sumOf } from "../domain/entry";
 import { portionG, potEntry, potServes, amountText } from "../domain/amount";
 import { open, send, E, unit, logTime } from "../ctx";
 import { Page, Seg, toast, reportSaveError } from "../ui/kit";
 import { Big, FoodRow, Macros, RingPlus, Section } from "../ui/food";
-import { addItems, mealAtTime, takeBack } from "../sheets/mealDraft";
+import { mealAtTime, takeBack } from "../sheets/mealDraft";
 
 type KPage = "fridge" | "recipes" | "foods";
 // Kitchen (canvas 7 and 8): what's in the fridge, your recipes and your ingredients, one tab each.
@@ -25,7 +25,7 @@ export default function Kitchen(props: { page: KPage }) {
     const c = pots().find(x => x.cook.id === cookId)?.cook;
     if (!c) return;
     try {
-      const e = potEntry(c, lib()), at = mealAtTime(logTime()), m = await addItems([e], at);
+      const e = potEntry(c, lib()), at = mealAtTime(logTime()), m = await addToMeal(at, [e]);
       toast(`${amountText(e, lib())} ${c.name} added to ${at.band}`, () => takeBack(m.id, [e]));
     } catch (error) { reportSaveError(error); }
   };

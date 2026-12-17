@@ -7,7 +7,7 @@ import { sameJson } from "../domain/parse";
 import { close, open, replace, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Seg, toast } from "../ui/kit";
-import { draft, setDraft, resetDraft } from "./draft";
+import { useEditors } from "./editors";
 import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, Stepper } from "../ui/food";
 import { mealAtTime } from "./mealDraft";
 import type { Recipe as R } from "../domain/types";
@@ -15,6 +15,7 @@ import type { Recipe as R } from "../domain/types";
 // A recipe (canvas B2, B6, B7): a name, its ingredients raw, and what it makes (servings, and optionally the cooked
 // weight). The big number is a serving, or 100 g. You don't have to cook to make one; Cook it starts a pot from it.
 export default function Recipe(p: { recipeId?: string }) {
+  const { draft, setDraft, resetDraft } = useEditors().kitchen;
   const { busy, submit } = createSheetSubmission();
   const existing = () => p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
   const opened = existing();

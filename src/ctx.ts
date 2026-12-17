@@ -23,13 +23,6 @@ export const close = () => send({ type: "CLOSE" });
 export const backToEditor = () => send({ type: "BACK_TO_EDITOR" });
 export const today = () => snap().context.today;
 
-// Async callbacks may outlive a leaving sheet. Compare the actual sheet
-// object so a result cannot land in a subsequently opened editor.
-export function currentSheet() {
-  const owner = sheets().at(-1);
-  return () => !!owner && sheets().at(-1) === owner;
-}
-
 let midnight: ReturnType<typeof setTimeout>;
 function syncDay() {
   const now = new Date();

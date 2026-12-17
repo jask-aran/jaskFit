@@ -1,6 +1,6 @@
-import { Match, Show, Switch, createEffect, createSignal, For, untrack } from "solid-js";
+import { Match, Show, Switch, createEffect, createSignal, For, onCleanup, untrack } from "solid-js";
 import { duration, reducedMotion } from "@/components/ui/motion";
-import { Dynamic } from "solid-js/web";
+import { createEditors, EditorContext } from "./sheets/editors";
 import { state, storeStatus } from "./store/store";
 import { view, sheets, open, back, send } from "./ctx";
 import { Capacitor } from "@capacitor/core";
@@ -26,15 +26,34 @@ import type { Sheet } from "./machines/app";
 // Screens on the stack, plus any just closed: a closed screen stays for its leave move (Conduit's quick out), then goes.
 // One entry per screen for its whole life: closing flips its own leaving flag, so the screen is never remounted (a
 // remount would rerun its camera, draft resets and other setup while it animates out).
-type Shown = { s: Sheet; leaving: () => boolean; leave: () => void };
-const entry = (s: Sheet): Shown => { const [l, setL] = createSignal(false); return { s, leaving: l, leave: () => setL(true) }; };
-const [shown, setShown] = createSignal<Shown[]>([]);
-createEffect(() => {
-  const now = sheets(), prev = untrack(shown);
-  const gone = prev.filter((x) => !x.leaving() && !now.includes(x.s)); gone.forEach((x) => x.leave());
-  setShown([...now.map((s) => prev.find((x) => x.s === s && !x.leaving()) ?? entry(s)), ...prev.filter((x) => x.leaving())]);
-  if (gone.length) setTimeout(() => setShown((l) => l.filter((x) => !gone.includes(x))), reducedMotion() ? 0 : duration("--duration-quick"));
-});
+type Shown = { s: Sheet; editors: ReturnType<typeof createEditors>; leaving: () => boolean; leave: () => void };
+function entry(s: Sheet, parent?: Shown): Shown {
+  const [leaving, setLeaving] = createSignal(false);
+  const editors = createEditors(s, () => sheets().at(-1) === s, parent?.editors);
+  return { s, editors, leaving, leave: () => setLeaving(true) };
+}
+function createShown() {
+  const [shown, setShown] = createSignal<Shown[]>([]);
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  onCleanup(() => timers.forEach(t => clearTimeout(t)));
+  createEffect(() => {
+    const now = sheets();
+    untrack(() => {
+      const prev = shown(), stack: Shown[] = [];
+      for (const s of now) stack.push(prev.find(x => x.s === s && !x.leaving()) ?? entry(s, stack.at(-1)));
+      const gone = prev.filter(x => !x.leaving() && !now.includes(x.s));
+      gone.forEach(x => x.leave());
+      setShown([...stack, ...prev.filter(x => x.leaving())]);
+      if (!gone.length) return;
+      const timer = setTimeout(() => {
+        timers.delete(timer);
+        setShown(list => list.filter(x => !gone.includes(x)));
+      }, reducedMotion() ? 0 : duration("--duration-quick"));
+      timers.add(timer);
+    });
+  });
+  return shown;
+}
 
 // Android Back does what the top screen's own back button does (so a screen with a step inside it, like Quick add,
 // steps back first); with no screen open it closes the plus menu, then returns to Home, then leaves the app.
@@ -47,12 +66,29 @@ if (Capacitor.isNativePlatform()) CapApp.addListener("backButton", () => {
   if (view() !== "day") return send({ type: "VIEW", view: "day" });
   CapApp.minimizeApp();
 });
-const SHEETS: Record<Sheet["name"], (p: any) => any> = { recipe: Recipe, scan: Scan, meal: Meal, cook: Cook, eatCook: EatCook, reconcile: Reconcile, weigh: Weigh, goals: Goals, settings: Settings, food: FoodEdit, add: AddFood, amount: Amount };
+function renderSheet(s: Sheet) {
+  switch (s.name) {
+    case "recipe": return <Recipe {...s} />;
+    case "scan": return <Scan {...s} />;
+    case "meal": return <Meal {...s} />;
+    case "cook": return <Cook {...s} />;
+    case "eatCook": return <EatCook {...s} />;
+    case "reconcile": return <Reconcile {...s} />;
+    case "weigh": return <Weigh />;
+    case "goals": return <Goals />;
+    case "settings": return <Settings {...s} />;
+    case "food": return <FoodEdit {...s} />;
+    case "add": return <AddFood {...s} />;
+    case "amount": return <Amount {...s} />;
+    default: return s satisfies never;
+  }
+}
 
 // A save that fails (storage full, offline database) surfaces here instead of vanishing.
 window.addEventListener("unhandledrejection", (e) => toast(`Couldn't save: ${e.reason?.message ?? e.reason ?? "unknown error"}`));
 
 export default function App() {
+  const shown = createShown();
   // First run: profile, then goal.
   let asked = false;
   createEffect(() => { if (state.loaded && !state.settings.onboarded && !asked && !sheets().length) { asked = true; open({ name: "settings", first: true }); } });
@@ -70,7 +106,7 @@ export default function App() {
       </Switch>
       <Dock />
       {/* Sheets stack; each keeps its own state while others sit on top. */}
-      <For each={shown()}>{(x) => <div class="sheet-host" data-leaving={x.leaving() ? "" : undefined}><Dynamic component={SHEETS[x.s.name]} {...x.s} /></div>}</For>
+      <For each={shown()}>{(x) => <div class="sheet-host" data-leaving={x.leaving() ? "" : undefined}><EditorContext.Provider value={x.editors}>{renderSheet(x.s)}</EditorContext.Provider></div>}</For>
       <Toast />
     </Show>
   </div>;

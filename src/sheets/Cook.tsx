@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { ChevronRight } from "lucide-solid";
-import { state, putEvent, deleteEvent, saveCook } from "../store/store";
+import { state, putEvent, deleteEvent, addToMeal, saveCook } from "../store/store";
 import { cookRemaining, grams } from "../domain/calc";
 import { sumOf, rawG, macrosOf, cloneEntry } from "../domain/entry";
 import { amountText, fmt } from "../domain/amount";
@@ -9,8 +9,8 @@ import { back, close, open, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { toast, Switch } from "../ui/kit";
 import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, Stepper } from "../ui/food";
-import { draft, setDraft, resetDraft } from "./draft";
-import { addItems, mealAt, mealAtTime, takeBack } from "./mealDraft";
+import { useEditors } from "./editors";
+import { mealAtTime, takeBack } from "./mealDraft";
 import { canFinishCook, createCookPlan } from "../machines/cook";
 import type { Cook as CookT } from "../domain/types";
 
@@ -21,6 +21,7 @@ const fmtDay = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekda
 // cooking asks for the pot's weight (food only), then how many portions you eat now; the rest goes to the fridge.
 // A first cook keeps itself as a recipe; a cook from a recipe can update it.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
+  const { kitchen: { draft, setDraft, resetDraft }, meal: { captureMeal, mealAt, addItems } } = useEditors();
   const { busy, submit } = createSheetSubmission();
   const existing = state.events.find((e): e is CookT => e.kind === "cook" && e.id === p.cookId);
   const recipe = () => state.recipes.find(r => r.id === (existing?.recipeId ?? p.recipeId));
@@ -57,10 +58,11 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     setDraft("eatNowG", eatN() ? grams(Math.min(draft.cookedG ?? 0, eatN() * portion())) : undefined);
     if (busy() || !canFinishCook(draft)) return;
     const { cook, template, item } = plan(draft, recipe(), true);
-    const at = eatMeal();
+    const target = p.forMeal ? captureMeal() : undefined;
+    const at = target?.at ?? eatMeal();
     return submit(async () => {
       await saveCook([cook], template, { recipe: recipe() });
-      return item ? addItems([item], at) : undefined;
+      if (item) return target ? addItems([item], target) : addToMeal(at, [item]);
     }, (meal) => {
       if (p.forMeal) back(); else close();
       const rest = grams(cook.cookedG - (item?.amt ?? 0));

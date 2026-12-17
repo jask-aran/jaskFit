@@ -10,11 +10,12 @@ import { amountText, fmt, potEntry, potServes } from "../domain/amount";
 import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, type MenuItem } from "../ui/food";
 import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, bandOf, type Disposition } from "../domain/calc";
 import type { Target } from "../machines/app";
-import { back, close, open, E, unit, logTime, currentSheet, today } from "../ctx";
+import { back, close, open, E, unit, logTime, today } from "../ctx";
 import { Full, NumInput, Sheet, toast, Spinner } from "../ui/kit";
 import { PhotoInput } from "./PhotoButton";
 import { savePhoto, createPhotoUrl } from "../services/photos";
 import { diary, weightTrend } from "../store/derived";
+import { useEditors } from "./editors";
 import { createSheetSubmission } from "./submit";
 import { createWeighIn } from "../machines/weigh";
 import type { Cook } from "../domain/types";
@@ -124,7 +125,7 @@ export function Reconcile(p: { cookId: string }) {
 }
 
 export function Weigh() {
-  const active = currentSheet();
+  const { active } = useEditors();
   const at = logTime();
   const editor = createWeighIn({ at, existing: diary().day(dateKey(at)).weigh, today, savePhoto, save: saveWeighIn });
   const { kg, measure: setKg, photos, attach: add } = editor;

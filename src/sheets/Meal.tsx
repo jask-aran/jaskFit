@@ -8,13 +8,15 @@ import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { toast, reportSaveError } from "../ui/kit";
 import { Bar, Big, DropMenu, FoodRow, Macros, MoreButton, RingPlus, Section, type MenuItem } from "../ui/food";
-import { addItems, mealAt, mealAtTime, setMealAt, takeBack } from "./mealDraft";
+import { useEditors } from "./editors";
+import { mealAtTime, takeBack } from "./mealDraft";
 import type { Entry, Meal as MealT } from "../domain/types";
 
 // A meal (canvas 3 · Meal): Breakfast, Lunch, Snack or Dinner of a day. What's in it, each food with its amount and
 // energy; tap one to change how much. It saves as you go: Add food writes straight in, so there is nothing to commit.
 // Under it, what you often have at this meal, one tap each.
 export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number }) {
+  const { addItems, mealAt, setMealAt, currentMeal } = useEditors().meal;
   const { busy, submit } = createSheetSubmission();
   onMount(() => {
     const saved = p.mealId ? state.events.find((e): e is MealT => e.kind === "meal" && e.id === p.mealId) : undefined;
@@ -22,7 +24,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     setMealAt({ ...at, id: findMeal(state.events, at)?.id });
     if (p.items?.length) addItems(p.items).catch(reportSaveError);
   });
-  const meal = createMemo(() => findMeal(state.events, mealAt()));
+  const meal = createMemo(currentMeal);
   const items = () => meal()?.items ?? [];
   const tot = createMemo(() => meal() ? mealTotal(meal()!) : zero());
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });

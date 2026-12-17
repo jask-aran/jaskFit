@@ -9,9 +9,10 @@ import { decodeBarcode, shrink } from "../services/barcode";
 import { lookupBarcode, readPhoto, aiAvailable, type FoodGuess } from "../services/ai";
 import { offLookup } from "../services/off";
 import { quick } from "../domain/entry";
-import { back, currentSheet, replace, E, unit } from "../ctx";
+import { back, replace, E, unit } from "../ctx";
 import { ofGrams, uid } from "../domain/calc";
-import { pickFood, pickEntries } from "./pick";
+import { createSheetSubmission } from "./submit";
+import { usePicker } from "./pick";
 import { PhotoInput } from "./PhotoButton";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { Spinner, NumInput } from "../ui/kit";
@@ -31,7 +32,8 @@ async function webLookup(code: string, signal: AbortSignal): Promise<Food | null
 }
 
 export default function Scan(p: { target?: Target }) {
-  const active = currentSheet();
+  const { active, pickFood, pickEntries } = usePicker();
+  const { submit } = createSheetSubmission();
   const target = () => p.target ?? "log";
   const actor = createActor(scanMachine({
     decode: decodeBarcode,
@@ -83,7 +85,7 @@ export default function Scan(p: { target?: Target }) {
   const unknownNote = () => { const r = ctx().read; return r?.kind === "unknown" ? r.note : ""; };
   const logPlate = () => {
     const entries = items().filter(i => i.g > 0 && Number.isFinite(i.g)).map(i => quick(i.name, i.per100, i.g));
-    if (active() && entries.length) pickEntries(entries, target());
+    if (entries.length) return submit(() => pickEntries(entries, target()), () => {});
   };
   const status = () => {
     switch (st()) {

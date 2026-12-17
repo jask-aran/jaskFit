@@ -56,8 +56,8 @@ export const appMachine = setup({
     },
     sheet: {
       on: {
-        OPEN: { actions: assign({ sheets: ({ context, event }) => [...context.sheets, event.sheet] }) },
-        REPLACE: { actions: assign({ sheets: ({ context, event }) => [...context.sheets.slice(0, -1), event.sheet] }) },
+        OPEN: { actions: assign({ sheets: ({ context, event }) => [...context.sheets, { ...event.sheet }] }) },
+        REPLACE: { actions: assign({ sheets: ({ context, event }) => [...context.sheets.slice(0, -1), { ...event.sheet }] }) },
         BACK: { actions: assign({ sheets: ({ context }) => context.sheets.slice(0, -1) }) },
         BACK_TO_EDITOR: { actions: assign({ sheets: ({ context }) => backToEditor(context.sheets) }) },
         CLOSE: { actions: assign({ sheets: [] }) },

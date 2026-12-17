@@ -9,7 +9,7 @@ import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
 import { groupCommon, sameMacros, loadFoodDb, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
-import { back, currentSheet, open, E, unit } from "../ctx";
+import { back, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
@@ -17,8 +17,8 @@ import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { NumInput, Seg, Spinner, toast, reportSaveError } from "../ui/kit";
 import { Bar, Chip, DropMenu, FoodRow, Ring, RingPlus, Section } from "../ui/food";
 import { createIngredientFlow } from "../machines/ingredient";
-import { addItems, mealAt, setMealAt, takeBack } from "./mealDraft";
-import { draft as cookDraft, setDraft } from "./draft";
+import { takeBack } from "./mealDraft";
+import { useEditors } from "./editors";
 
 type Tab = "all" | "fridge" | "recipes" | "foods";
 type Pick = { key: string; name: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
@@ -32,7 +32,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const [q, setQ] = createSignal("");
   const [tab, setTab] = createSignal<Tab>("all");
   const [scanning, setScanning] = createSignal(false);
-  const active = currentSheet();
+  const { active, meal: { mealAt, setMealAt, captureMeal, addItems }, kitchen: { draft: cookDraft, setDraft } } = useEditors();
   let cam: CamHandle | undefined, fileIn!: HTMLInputElement;
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
 
@@ -84,9 +84,10 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       return saveGeneric(food);
     }
     try {
+      const target = captureMeal();
       await saveGeneric(food);
-      const meal = await addItems([e]);
-      toast(`${e.name} added to ${where()}`, async () => { await takeBack(meal.id, [e]); unAdd(key); });
+      const meal = await addItems([e], target);
+      toast(`${e.name} added to ${target.at.band}`, async () => { await takeBack(meal.id, [e]); unAdd(key); });
     } catch (error) { unAdd(key); reportSaveError(error); }
   }
   const quickPut = (x: Pick) => { if (x.inList) return editInList(x); put(x.entry(), x.food).catch(reportSaveError); };
