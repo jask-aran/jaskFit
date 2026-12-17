@@ -21,6 +21,10 @@ type Model =
 function writable(model: Model) {
   return model.phase === "error" && model.problem === "source" ? undefined : model.snapshot;
 }
+function logView(snapshot: Snapshot): Readonly<LogData> {
+  const { settings, events, foods, recipes } = snapshot;
+  return Object.freeze({ settings, events, foods, recipes });
+}
 function ready(backend: Name, snapshot: Snapshot): Model {
   return { phase: "ready", backend, snapshot, note: backend === "local" ? "Saved on this device only" : undefined };
 }
@@ -100,13 +104,13 @@ export function createLogSession() {
 
   // Read, plan and write under one per-connection queue. Failed operations
   // never poison the queue or become input to a later operation.
-  function transact<T>(prepare: (data: Snapshot) => { changes: Changes; result: T }, restoring = false) {
+  function transact<T>(prepare: (data: Readonly<LogData>) => { changes: Changes; result: T }, restoring = false) {
     const owner = connection, backend = owner?.backend;
     if (!owner || !backend) return Promise.reject<T>(new Error("Storage not connected"));
     const operation = owner.tail.then(async () => {
       const before = writable(model());
       if (connection !== owner || !before) throw new Error("Saved data is unavailable");
-      const { changes, result } = prepare(before);
+      const { changes, result } = prepare(logView(before));
       const writes = plan(before, changes, { restoring, backend: backend.name });
       if (!writes.length) return result;
       setModel({ phase: "saving", backend: backend.name, snapshot: before });
@@ -135,8 +139,7 @@ export function createLogSession() {
   function savedLog(): Readonly<LogData> {
     const current = writable(model());
     if (!current) throw new Error("Saved data is unavailable");
-    const { settings, events, foods, recipes } = current;
-    return { settings, events, foods, recipes };
+    return logView(current);
   }
   return { state, storeStatus, startStore, stopStore, transact, savedLog };
 }

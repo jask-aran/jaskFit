@@ -105,3 +105,16 @@ test("a backend that acknowledges without publishing cannot claim a successful s
   assert.equal(session.storeStatus().phase, "ready");
   session.stopStore();
 });
+
+test("command handlers only receive immutable log data, never writable document maps", async () => {
+  const session = createLogSession();
+  await session.startStore(source(72));
+  await session.transact(log => {
+    assert.deepEqual(Object.keys(log).sort(), ["events", "foods", "recipes", "settings"]);
+    assert.ok(Object.isFrozen(log));
+    assert.throws(() => { log.events[0].kg = 0; }, TypeError);
+    return { changes: {}, result: undefined };
+  });
+  assert.equal(session.savedLog().events[0].kg, 72);
+  session.stopStore();
+});

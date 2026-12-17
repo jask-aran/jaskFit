@@ -57,3 +57,11 @@ test("the source has no circular static runtime dependencies", t => {
   const count = name => [...graph.values()].filter(imports => imports.has(name)).length;
   t.diagnostic(`${graph.size} modules, ${[...graph.values()].reduce((n, deps) => n + deps.size, 0)} static runtime edges. Direct importers of store/store: ${count("store/store")}, ctx: ${count("ctx")}, draft: ${count("sheets/draft")}, mealDraft: ${count("sheets/mealDraft")}.`);
 });
+
+test("the session owns the document planner and storage adapters", () => {
+  const privateModules = new Set(["store/documents", "store/backend"]);
+  const consumers = [...graph].filter(([, dependencies]) =>
+    [...dependencies].some(d => privateModules.has(d))).map(([name]) => name);
+  assert.deepEqual(consumers, ["store/session"]);
+  assert.ok(!graph.get("store/session").has("store/store"));
+});

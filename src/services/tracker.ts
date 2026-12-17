@@ -4,7 +4,9 @@ import { timestamp } from "../domain/parse";
 import type { ExerciseSet } from "../domain/types";
 import { activeDuration, activeWorkout, exerciseHistory, personalRecords, trainingSummary, workoutsBetween } from "../domain/workout";
 import { energyOn } from "../store/derived";
-import { cancelWorkout, recordWorkout, savedLog, setIntakeStatus, startWorkout, updateWorkout } from "../store/store";
+import { setIntakeStatus } from "../store/profile";
+import { savedLog } from "../store/session";
+import { cancelWorkout, recordWorkout, startWorkout, updateWorkout } from "../store/workouts";
 
 // In-page commands for features without a screen. No remote messages,
 // native bridge or general-purpose database access. Read methods expose
