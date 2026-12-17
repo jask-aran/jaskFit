@@ -136,7 +136,7 @@ export default function Workout(p: { workoutId: string }) {
             { label: "Remove exercise", danger: true, run: () => removeExercise(name) },
           ];
           return <div class="wo-ex">
-            <Section right={<DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="fbar-b jf-touch-end" style={{ "--ink": "var(--icon-lg)" }} aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal size={20} /></button>} />}>
+            <Section right={<DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="fbar-b jf-touch-end wo-more" aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal size={20} /></button>} />}>
               <span class="wo-name">{name}</span><Show when={bestYet(state.events, x(), name)}><span class="wo-best">Best yet</span></Show>
             </Section>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
