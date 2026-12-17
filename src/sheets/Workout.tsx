@@ -1,5 +1,5 @@
 import { For, Index, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { Check, Pause, Play, Plus, MoreHorizontal } from "lucide-solid";
+import { Check, Pause, Play, Plus, MoreHorizontal, Trash2 } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { state, updateWorkout, cancelWorkout, deleteEvent, putEvent } from "../store/store";
 import { activeDuration, workouts } from "../domain/workout";
@@ -19,11 +19,12 @@ import "../workout/workout.css";
 
 const RESTS = [0, 60, 90, 120, 180];
 
-// Swipe a set left to remove it: the row follows the finger once the drag is clearly sideways, and goes past a third
-// of its width; anything less springs back. Vertical drags stay scrolls.
+// Swipe a set left to remove it, as Strong does: the row's contents slide over a red band with a bin; past a third
+// of the width it goes, anything less springs back. Vertical drags stay scrolls.
 function swipeAway(remove: () => void) {
   let x0 = 0, y0 = 0, dx = 0, el: HTMLElement | undefined, sideways: boolean | undefined;
-  const reset = () => { if (el) { el.style.transition = ""; el.style.transform = ""; } el = undefined; sideways = undefined; dx = 0; };
+  const put = (v: number, animate: boolean) => { if (!el) return; el.toggleAttribute("data-swiping", v < 0); el.toggleAttribute("data-settling", animate); el.style.setProperty("--dx", `${v}px`); };
+  const reset = () => { if (el) { put(0, true); const t = el; setTimeout(() => t.removeAttribute("data-settling"), 200); } el = undefined; sideways = undefined; dx = 0; };
   return {
     onPointerDown: (e: PointerEvent) => { if (e.pointerType === "mouse") return; el = e.currentTarget as HTMLElement; x0 = e.clientX; y0 = e.clientY; },
     onPointerMove: (e: PointerEvent) => {
@@ -31,11 +32,11 @@ function swipeAway(remove: () => void) {
       const mx = e.clientX - x0, my = e.clientY - y0;
       if (sideways === undefined && Math.hypot(mx, my) > 8) sideways = Math.abs(mx) > Math.abs(my) && mx < 0;
       if (!sideways) { if (sideways === false) reset(); return; }
-      dx = Math.min(0, mx); el.style.transition = "none"; el.style.transform = `translateX(${dx}px)`;
+      dx = Math.min(0, mx); put(dx, false);
     },
     onPointerUp: () => {
       const target = el; if (!target) return;
-      if (sideways && -dx > target.offsetWidth / 3) { haptic("dismiss"); target.style.transition = ""; target.style.transform = "translateX(-100%)"; target.style.opacity = "0"; setTimeout(remove, 180); el = undefined; sideways = undefined; return; }
+      if (sideways && -dx > target.offsetWidth / 3) { haptic("dismiss"); el = target; put(-target.offsetWidth, true); setTimeout(remove, 180); el = undefined; sideways = undefined; return; }
       reset();
     },
     onPointerCancel: () => reset(),
@@ -145,16 +146,24 @@ export default function Workout(p: { workoutId: string }) {
         <Show when={live()}><button class="fbar-b" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause size={20} /> : <Play size={20} />}</button>
           <button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show>
         <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>} />
-      <div class="wo-head"><h1>{x().name}</h1><b class="mono" data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)}</b></div>
-      <div class="fmac wo-stats"><span>{when()}{live() ? "" : " · Finished"}</span><span><b>{working(x()).length}</b> set{working(x()).length === 1 ? "" : "s"}</span><Show when={volume(x())}><span><b>{fmtNum(Math.round(volume(x())))}</b> kg</span></Show><span><b>{order().length}</b> exercise{order().length === 1 ? "" : "s"}</span></div>
-
+      <div class="wo-head">
+        <div class="wo-when">{when()}{live() ? "" : " · Finished"}</div>
+        <h1>{x().name}</h1>
+        <div class="wo-clock2"><b data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)}</b>
+          <Show when={x().status === "paused"}><span class="wo-tag">Paused</span></Show></div>
+        <div class="wo-stats">
+          <div><b>{working(x()).length}</b><span>{working(x()).length === 1 ? "Set" : "Sets"}</span></div>
+          <div><b>{fmtNum(Math.round(volume(x())))}</b><span>kg</span></div>
+          <div><b>{order().length}</b><span>{order().length === 1 ? "Exercise" : "Exercises"}</span></div>
+        </div>
+      </div>
       <Show when={restLeft() > 0}>
         <div><div class="wo-rest" role="timer" aria-label="Rest">
+          <div class="wo-rest-t"><span>Rest</span><b>{fmtClock(restLeft())}</b></div>
+          <button class="wo-rest-b" onClick={() => nudgeRest(-15)} aria-label="15 seconds less">−15</button>
+          <button class="wo-rest-b" onClick={() => nudgeRest(15)} aria-label="15 seconds more">+15</button>
+          <button class="wo-rest-skip" onClick={() => { haptic("dismiss"); setRest(undefined); }}>Skip</button>
           <div class="wo-rest-bar" style={{ "--p": restLeft() / ((rest()?.total ?? 1) * 1000) }} />
-          <button onClick={() => nudgeRest(-15)} aria-label="15 seconds less">−15</button>
-          <b class="mono">{fmtClock(restLeft())}</b>
-          <button onClick={() => nudgeRest(15)} aria-label="15 seconds more">+15</button>
-          <button onClick={() => { haptic("dismiss"); setRest(undefined); }}>Skip</button>
         </div></div>
       </Show>
       <div class="fscroll" style={{ "padding-top": "var(--space-lg)" }}><div class="flist" style={{ "padding-bottom": "var(--space-3xl)" }}>
@@ -185,6 +194,7 @@ export default function Workout(p: { workoutId: string }) {
                     onInput={(e) => { const v = e.currentTarget.value; change(name, row(), { [field]: v === "" ? undefined : Number(v) }); }}
                     onBlur={() => commit(name, row().id)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
                 return <div class="wo-row" role="row" data-done={done() ? "" : undefined} {...swipeAway(() => removeRow(name, row()))}>
+                  <span class="wo-del" aria-hidden="true"><Trash2 size={20} /></span>
                   <DropMenu label={`Set ${label()}`} align="left" items={() => [
                     ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm }); commit(name, row().id); } }]),
                     { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
