@@ -100,6 +100,9 @@ export async function runChrome(run) {
     await page("Fetch.enable", { patterns: [{ urlPattern: "http*://*" }] });
     await page("Page.enable");
     await page("Runtime.enable");
+    // Headless incognito pages can have an active element without window focus.
+    // Enable focus events so real focus()/blur() edits exercise their handlers.
+    await page("Emulation.setFocusEmulationEnabled", { enabled: true });
     await page("Page.addScriptToEvaluateOnNewDocument", {
       source: "Object.defineProperty(navigator, 'mediaDevices', { value: undefined });",
     });

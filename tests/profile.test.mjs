@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSettings } from "../src/domain/codec.ts";
 import { createDiary, energyHistory, PRESETS } from "../src/domain/calc.ts";
-import { openProfile } from "../src/machines/profile.ts";
+import { createSettingField, openProfile } from "../src/machines/profile.ts";
 import { profileOn } from "../src/domain/profile.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 import { at, day, meal, weigh, range, localStore } from "./fixtures.mjs";
@@ -10,6 +10,51 @@ import { at, day, meal, weigh, range, localStore } from "./fixtures.mjs";
 const goal = { kind: "goal", id: "goal", from: day(0), at: at(0), targetKg: 75, targetDate: day(70),
   kcal: 2150, split: PRESETS.Balanced, baseline: { kg: 80, maintenance: 2430 } };
 const events = [goal, ...range(57, i => weigh(i)), ...range(56, i => meal(i, 2650))];
+
+test("a numeric setting commits its last keystroke once and a late save leaves the next edit alone", async () => {
+  const store = await localStore();
+  await store.putEvent(weigh(0));
+  const changes = [];
+  const field = createSettingField("heightCm", () => store.state.settings, command => {
+    changes.push(command);
+    return store.saveProfile(command);
+  });
+  for (const height of [undefined, 1, 18, 182]) field.input(height, at(1));
+  assert.equal(changes.length, 0);
+  assert.equal(field.value(), 182);
+  assert.equal(store.state.settings.heightCm, 178);
+  const first = field.commit();
+  assert.equal(field.commit(), first);
+  field.input(183, at(1));
+  await first;
+  assert.equal(field.value(), 183);
+  assert.equal(store.state.settings.heightCm, 182);
+  await field.commit();
+  await field.commit();
+  assert.equal(changes.length, 2);
+  assert.equal(store.state.settings.heightCm, 183);
+  assert.equal(store.state.settings.profileHistory.length, 1);
+  assert.equal(profileOn(store.state.settings, day(0)).heightCm, 178);
+  field.input(undefined, at(1));
+  await assert.rejects(field.commit(), /Invalid height/);
+  assert.equal(field.value(), 183);
+  field.input(176, at(1));
+  await store.saveSettings({ heightCm: 180 }, at(1));
+  await assert.rejects(field.commit(), /profile has changed/);
+  assert.equal(field.value(), 180);
+});
+
+test("an optional numeric field can clear its value without erasing yesterday's profile", async () => {
+  const store = await localStore();
+  await store.saveSettings({ bodyFat: 17 }, at(0));
+  await store.putEvent(weigh(0));
+  const field = createSettingField("bodyFat", () => store.state.settings, store.saveProfile);
+  field.input(undefined, at(1));
+  assert.equal(field.value(), undefined);
+  await field.commit();
+  assert.equal(field.value(), undefined);
+  assert.equal(profileOn(store.state.settings, day(0)).bodyFat, 17);
+});
 
 test("profile restore shows the latest actual weight, preserves its photos and never infers an observation", async () => {
   const store = await localStore();

@@ -19,6 +19,7 @@ function helpers() {
     const observer = new MutationObserver(check);
     const timer = setTimeout(() => {
       observer.disconnect();
+      if (test()) { resolve(); return; }
       reject(new Error("Missing " + description + " in " + document.body.innerText.slice(-280)));
     }, 3000);
     function check() {
@@ -82,6 +83,39 @@ async function recipes() {
   return "Two consecutive recipe saves worked. A later stale edit preserved the other tab's version and the draft.";
 }
 
+async function tabFields() {
+  const { assert, until, read } = fixture;
+  const view = view => window.__app.send({ type: "VIEW", view });
+  view("settings");
+  const field = name => document.querySelector('.set-body [aria-label="' + name + '"]');
+  await until(() => field("Height"), "settings fields");
+  const type = (el, text) => {
+    el.value = text;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const height = field("Height");
+  let blurred = false;
+  height.addEventListener("blur", () => { blurred = true; });
+  assert(document.hasFocus(), "The Settings tab needs browser focus for a real blur");
+  height.focus();
+  assert(document.activeElement === height, "Height input did not acquire focus");
+  for (const n of ["1", "18", "182"]) type(height, n);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert(read().root.settings.heightCm !== 182, "Settings wrote unconfirmed digits");
+  height.blur();
+  assert(blurred, "Height did not receive blur");
+  await until(() => read().root.settings.heightCm === 182, "height on blur");
+  const age = field("Age");
+  age.focus();
+  type(age, "48");
+  age.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await until(() => read().root.settings.age === 48, "age on Enter");
+  type(field("Body fat"), "17.5");
+  view("day");
+  await until(() => read().root.settings.bodyFat === 17.5, "body fat on navigation");
+  return "Profile fields committed once on blur, Enter or leaving the Settings tab.";
+}
+
 async function restoredProfile() {
   const { assert, until, field, type, click, read, sync } = fixture;
   const today = new Date();
@@ -123,4 +157,5 @@ await runChrome(async ({ navigate, evaluate }) => {
   await navigate();
   await evaluate(helpers);
   console.log(await evaluate(restoredProfile));
+  console.log(await evaluate(tabFields));
 });

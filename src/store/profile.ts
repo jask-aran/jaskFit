@@ -4,7 +4,7 @@ import { uid } from "../domain/id";
 import { sameJson, timestamp } from "../domain/parse";
 import { reviseProfile } from "../domain/profile";
 import { lastWeighIn } from "../domain/weight";
-import type { ProfileChange, SettingsPatch } from "../machines/profile";
+import { editableSettings, type ProfileChange, type SettingsPatch } from "../machines/profile";
 import type { GoalPeriod, WeighIn } from "../domain/types";
 import { goalSource, type GoalSource } from "../machines/goal";
 import { transact } from "./session";
@@ -67,8 +67,8 @@ export async function saveProfile(input: ProfileChange) {
   const reading = measurement && readEvent(measurement.reading);
   if (reading && (reading.kind !== "weigh" || dateKey(reading.at) !== day)) throw new Error("Invalid profile measurement");
   await transact(current => {
-    for (const k of Object.keys(patch) as (keyof SettingsPatch)[]) {
-      if (current.settings[k] !== original[k] && current.settings[k] !== patch[k]) {
+    for (const k of editableSettings) {
+      if (Object.hasOwn(patch, k) && current.settings[k] !== original[k] && current.settings[k] !== patch[k]) {
         throw new Error("This profile has changed. Reopen it before saving.");
       }
     }

@@ -1,15 +1,15 @@
 import { Check, ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { For, Show } from "solid-js";
+import { For, Show, createEffect, onCleanup, untrack } from "solid-js";
 import { state, saveSettings, saveProfile, importData as mergeBackup, exportData, storeStatus } from "../store/store";
 import { messageOf } from "../services/host";
 import { diary, energyOn } from "../store/derived";
-import { openProfile } from "../machines/profile";
+import { createSettingField, openProfile, type NumericSetting } from "../machines/profile";
 import { goals, goalOn, goalTo, parseKey } from "../domain/calc";
-import { back, close, open, E, unit, today, replace } from "../ctx";
+import { back, close, open, E, unit, today, replace, view } from "../ctx";
 import { BUNDLE } from "../services/updates";
-import { Full, NumInput, Seg, toast, Page } from "../ui/kit";
+import { Full, NumInput, Seg, toast, Page, reportSaveError } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
 import type { Activity, GoalPeriod } from "../domain/types";
 
@@ -46,15 +46,32 @@ export default function Settings(p: { first?: boolean }) {
 function Fields(p: { first?: boolean; editor?: ReturnType<typeof openProfile>; copy: () => void; importData: (f: File) => void }) {
   const s = () => p.editor ? p.editor.settings() : state.settings;
   const change = p.editor?.change ?? saveSettings;
-  const copy = p.copy, importData = p.importData;
+  const fields: ReturnType<typeof createSettingField>[] = [];
+  function numberField(key: NumericSetting) {
+    if (p.editor) return { value: () => s()[key], input: (v: number | undefined) => change({ [key]: v }), commit: undefined };
+    const field = createSettingField(key, s, saveProfile);
+    fields.push(field);
+    return { ...field, commit: () => field.commit().catch(reportSaveError) };
+  }
+  const age = numberField("age"), height = numberField("heightCm"), bodyFat = numberField("bodyFat");
+  const finish = () => Promise.all(fields.map(f => f.commit()));
+  const flush = () => { void finish().catch(reportSaveError); };
+  if (!p.editor) {
+    const suspend = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", suspend);
+    onCleanup(() => { document.removeEventListener("visibilitychange", suspend); flush(); });
+    createEffect(() => { if (view() !== "settings") untrack(flush); });
+  }
+  const copy = () => finish().then(p.copy).catch(reportSaveError);
+  const importData = (file: File) => finish().then(() => p.importData(file)).catch(reportSaveError);
   return <>
     <Show when={p.first}><div class="muted" style={{ "font-size": "var(--text-row)", margin: "var(--space-xs) 0 var(--space-xl)" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div></Show>
     <div class="grid2">
       <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => change({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Age</div><NumInput label="Age" value={s().age} onInput={(v) => (p.editor || v) && change({ age: v })} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Height</div><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => (p.editor || v) && change({ heightCm: v })} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Age</div><NumInput label="Age" value={age.value()} onInput={age.input} onCommit={age.commit} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Height</div><NumInput label="Height" value={height.value()} unit="cm" onInput={height.input} onCommit={height.commit} /></div>
       <Show when={p.editor}><div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Weight</div><NumInput label="Weight" value={p.editor?.kg()} unit="kg" step={0.1} onInput={v => p.editor?.measure(v)} /></div></Show>
-      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Body fat · optional</div><NumInput label="Body fat" value={s().bodyFat} unit="%" onInput={(v) => change({ bodyFat: v })} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Body fat · optional</div><NumInput label="Body fat" value={bodyFat.value()} unit="%" onInput={bodyFat.input} onCommit={bodyFat.commit} /></div>
       <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => change({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
       <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Similar foods</div><Seg label="Similar foods" value={s().groupFoods === false ? "all" : "grouped"} onChange={(v) => change({ groupFoods: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></div>
     </div>

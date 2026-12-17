@@ -6,7 +6,8 @@ import { positive } from "../domain/parse";
 import type { Event, Settings, WeighIn } from "../domain/types";
 import { lastWeighIn } from "../domain/weight";
 
-export type SettingsPatch = Partial<Omit<Settings, "profileHistory" | "onboarded">>;
+export const editableSettings = ["unit", "age", "sex", "heightCm", "activity", "bodyFat", "groupFoods"] as const;
+export type SettingsPatch = Partial<Pick<Settings, typeof editableSettings[number]>>;
 export type ProfileChange = {
   at: number;
   original: Settings;
@@ -29,7 +30,7 @@ export function openProfile(events: Event[], original: Settings, first: boolean,
   const settings = () => ({ ...original, ...patch() });
   function change(fields: SettingsPatch) {
     const next = { ...patch(), ...fields };
-    for (const k of Object.keys(fields) as (keyof SettingsPatch)[]) {
+    for (const k of editableSettings) {
       if (next[k] === original[k]) delete next[k];
     }
     setPatch(next);
@@ -52,4 +53,44 @@ export function openProfile(events: Event[], original: Settings, first: boolean,
     return { ...command, measurement: { original: previous, reading } };
   }
   return { kg, measure, settings, change, invalid, build };
+}
+
+export type NumericSetting = "age" | "heightCm" | "bodyFat";
+type Edit = { original: Settings; at: number; value?: number };
+type FieldState =
+  | { phase: "idle" }
+  | { phase: "editing"; edit: Edit }
+  | { phase: "saving"; edit: Edit; done: Promise<void> };
+
+// The Settings tab has no Done button. Finish an edit on blur, Enter or
+// suspension. A repeated finish shares the in-flight save. Its completion
+// may only clear that edit, never later typing in the same field.
+export function createSettingField(key: NumericSetting, source: () => Settings, save: (change: ProfileChange) => Promise<void>) {
+  const [state, setState] = createSignal<FieldState>({ phase: "idle" });
+  function value() {
+    const s = state();
+    return s.phase === "idle" ? source()[key] : s.edit.value;
+  }
+  function input(value: number | undefined, at = Date.now()) {
+    const s = state();
+    const original = s.phase === "idle" ? source() : s.phase === "editing" ? s.edit.original
+      : { ...source(), [key]: s.edit.value };
+    setState({ phase: "editing", edit: { original, at: s.phase === "editing" ? s.edit.at : at, value } });
+  }
+  function commit() {
+    const s = state();
+    if (s.phase === "saving") return s.done;
+    if (s.phase === "idle") return Promise.resolve();
+    const { original, at, value } = s.edit;
+    if (original[key] === value) {
+      setState({ phase: "idle" });
+      return Promise.resolve();
+    }
+    const done = save({ at, original, first: false, patch: { [key]: value } }).finally(() => {
+      setState(current => current.phase === "saving" && current.edit === s.edit ? { phase: "idle" } : current);
+    });
+    setState({ phase: "saving", edit: s.edit, done });
+    return done;
+  }
+  return { input, value, commit };
 }

@@ -12,8 +12,9 @@ export function Seg<T extends string>(p: { value: T; options: { v: T; label: str
 export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <CSwitch label={p.label} checked={p.checked} onChange={p.onChange} />;
 }
-export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; unit?: string; step?: number; placeholder?: string; label?: string; autofocus?: boolean }) {
+export function NumInput(p: { value: number | undefined; onInput: (v: number | undefined) => void; onCommit?: () => void; unit?: string; step?: number; placeholder?: string; label?: string; autofocus?: boolean }) {
   return <div class="input-unit"><Input class="mono" inputmode="decimal" type="number" step={p.step ?? "any"} aria-label={p.label} placeholder={p.placeholder} autofocus={p.autofocus}
+    onBlur={() => p.onCommit?.()} onKeyDown={e => { if (e.key === "Enter") p.onCommit?.(); }}
     value={p.value ?? ""} onInput={(e) => { const v = e.currentTarget.value; p.onInput(v === "" ? undefined : Number(v)); }} /><Show when={p.unit}><span>{p.unit}</span></Show></div>;
 }
 // Full-screen pushed sheet: chevron left, centred title, one quiet action right.
