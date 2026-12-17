@@ -1,7 +1,8 @@
 import { uid } from "../domain/id";
-import { grams } from "../domain/fridge";
-import { cloneEntry, fromCook } from "../domain/entry";
-import type { Cook, Meal, Recipe } from "../domain/types";
+import { grams, type CookPlan } from "../domain/fridge";
+import type { MealAt } from "../domain/meals";
+import { cloneEntry } from "../domain/entry";
+import type { Cook, Recipe } from "../domain/types";
 
 // A picker edits the draft belonging to the editor below it. All entry
 // points initialise it here, including a direct open from the sheet stack.
@@ -39,11 +40,10 @@ export function canFinishCook(draft: Draft, taken = 0) {
 }
 
 // An editor owns its ids. Retrying a partial hosted save never allocates
-// another recipe or pot. A portion for an open meal stays a draft until
-// that editor commits, otherwise it is logged with the pot.
+// another recipe, pot, meal or portion.
 export function createCookPlan() {
   const potId = uid(), templateId = uid(), mealId = uid(), portionId = uid();
-  return (draft: Draft, source: Recipe | undefined, forMeal: boolean, now = Date.now()) => {
+  return (draft: Draft, source?: Recipe, at?: MealAt): CookPlan => {
     if (!canFinishCook(draft) || !draft.cookedG) throw new Error("Incomplete cook");
     const recipeId = draft.recipeId ?? (draft.saveRecipe ? templateId : undefined);
     const cook: Cook = {
@@ -55,9 +55,8 @@ export function createCookPlan() {
       ...source, id: recipeId, name: cook.name, ingredients: cook.ingredients.map(cloneEntry), yieldG: cook.cookedG,
       ...(draft.serves ? { serves: draft.serves } : {}),
     } : undefined;
-    const item = draft.eatNowG && !draft.id ? fromCook(cook, draft.eatNowG, portionId) : undefined;
-    const events: (Cook | Meal)[] = [cook];
-    if (item && !forMeal) events.push({ id: mealId, kind: "meal", at: now, items: [item] });
-    return { cook, template, item, events };
+    if (!draft.eatNowG) return { cook, template };
+    if (draft.id || !at) throw new Error("Choose a meal for this portion");
+    return { cook, template, portion: { at: { ...at }, grams: draft.eatNowG, mealId, itemId: portionId } };
   };
 }

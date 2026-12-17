@@ -7,6 +7,10 @@ import { at, day, food, localStore, macros, meal, memoryStorage, recipe, weigh }
 
 const pot = { kind: "cook", id: "c", at: at(0), name: "Porridge", cookedG: 100, ingredients: [fromFood(food())] };
 const portion = n => oneItemMeal(at(0, 10), fromCook(pot, n));
+const cookPlan = (grams, template) => ({
+  cook: { ...pot, recipeId: template.id }, template,
+  portion: { at: { band: "Breakfast", day: day(0) }, grams, mealId: "meal", itemId: "item" },
+});
 const goal = { id: "goal", kind: "goal", at: at(0), from: day(0), kcal: 2050, split: PRESETS.Protein };
 
 function instrumented() {
@@ -31,7 +35,7 @@ test("an unsuccessful save cannot leak into another write, reload or undo", asyn
   await assert.rejects(store.putEvent(meal(0, 400)), /QuotaExceededError/);
   await assert.rejects(store.deleteEvent(weigh(0)), /QuotaExceededError/);
   await assert.rejects(store.saveSettings({ unit: "kJ" }), /QuotaExceededError/);
-  await assert.rejects(store.saveCook([pot, portion(50)], recipe("r", ...pot.ingredients)), /QuotaExceededError/);
+  await assert.rejects(store.saveCook(cookPlan(50, recipe("r", ...pot.ingredients))), /QuotaExceededError/);
   assert.equal(store.exportData(), before);
   assert.equal(store.state.settings.unit, "kcal");
   assert.equal(store.state.events.length, 1);
@@ -76,7 +80,7 @@ test("saving an actual cook and its recipe and meal is a single transaction", as
   const disk = instrumented();
   const store = await localStore(disk);
   const template = recipe("r", ...pot.ingredients);
-  await store.saveCook([pot, portion(60.2)], template);
+  await store.saveCook(cookPlan(60.2, template));
   assert.equal(disk.count, 1);
   assert.equal(fridge(store.state.events)[0].left, 39.8);
   const part = portion(39.8);
@@ -90,7 +94,7 @@ test("saving an actual cook and its recipe and meal is a single transaction", as
   await store.deleteEvent(part);
   await store.startStore();
   assert.equal(fridge(store.state.events)[0].left, 39.8);
-  await store.deleteEvent(pot);
+  await store.deleteEvent({ ...pot, recipeId: template.id });
   await assert.rejects(store.putEvent(portion(1)), /no longer/);
   assert.ok(Math.abs(dayView(store.state.events, day(0)).total.kcal - 120.4) < 1e-9);
   await store.putEvent(pot);
@@ -148,14 +152,14 @@ test("a conflicting library revision cancels the whole cook save before writing"
   await assert.rejects(store.deleteFood("food", openedFood), /food has changed/);
   await assert.rejects(store.putRecipe(r, openedRecipe), /recipe has changed/);
   await assert.rejects(store.deleteRecipe(r.id, openedRecipe), /recipe has changed/);
-  await assert.rejects(store.saveCook([pot, portion(50)], r, { recipe: openedRecipe }), /recipe has changed/);
+  await assert.rejects(store.saveCook(cookPlan(50, r), { recipe: openedRecipe }), /recipe has changed/);
   assert.equal(disk.count, 3);
   assert.equal(store.state.events.length, 0);
   const refreshed = store.state.recipes[0];
-  await store.saveCook([pot, portion(50)], refreshed, { recipe: refreshed });
+  await store.saveCook(cookPlan(50, refreshed), { recipe: refreshed });
   const saved = store.state.events.find(e => e.kind === "cook");
-  await store.saveCook([{ ...saved, cookedG: 200 }], undefined, { cook: saved });
-  await assert.rejects(store.saveCook([saved], undefined, { cook: saved }), /cook has changed/);
+  await store.saveCook({ cook: { ...saved, cookedG: 200 } }, { cook: saved });
+  await assert.rejects(store.saveCook({ cook: saved }, { cook: saved }), /cook has changed/);
   await store.startStore();
   assert.equal(fridge(store.state.events)[0].left, 150);
   assert.equal(sumOf(store.state.recipes[0].ingredients).kcal, 250);

@@ -110,6 +110,14 @@ function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) 
   const events = new Map(current.events.map(e => [e.id, e]));
   const origins = new Map(current.origins);
   const dirty = new Set<string>();
+  // A linked save can append a portion to a meal which has moved since
+  // it was created. Its original host document anchors the whole batch.
+  let batchKey: string | undefined;
+  if (options.backend === "claude-db" && changes.batchDay) {
+    const existing = new Set(changes.events?.map(e => current.origins.get(e.id)).filter(Boolean));
+    if (existing.size > 1 || existing.has("goals")) throw new Error("Cannot save linked events across documents");
+    batchKey = existing.values().next().value ?? "day-" + changes.batchDay;
+  }
   for (const e of events.values()) {
     const slot = daySlot(e);
     if (slot) slots.set(slot, e.id);
@@ -143,8 +151,7 @@ function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) 
     // its original storage key on edit. Every diary date comes from e.at.
     // New records and atomic local moves still use a local-day bucket.
     const original = options.backend === "claude-db" ? current.origins.get(e.id) : undefined;
-    const batchDay = options.backend === "claude-db" ? changes.batchDay : undefined;
-    const key = original ?? (e.kind === "goal" ? "goals" : "day-" + (batchDay ?? dateKey(e.at)));
+    const key = original ?? (e.kind === "goal" ? "goals" : batchKey ?? "day-" + dateKey(e.at));
     dirty.add(key);
     origins.set(e.id, key);
     events.set(e.id, e);

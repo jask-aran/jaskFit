@@ -1,7 +1,16 @@
 import { atHour, dateKey, daysBetween, isDateKey } from "./calendar";
 import { fromCook, oneItemMeal } from "./entry";
 import { uid } from "./id";
-import type { Cook, Discard, Event, Meal } from "./types";
+import type { MealAt } from "./meals";
+import type { Cook, Discard, Event, Meal, Recipe } from "./types";
+
+// A portion is an instruction to append at commit time. It never contains
+// a stale copy of the rest of the meal or a second set of nutrition data.
+export type CookPlan = {
+  cook: Cook;
+  template?: Recipe;
+  portion?: { at: MealAt; grams: number; mealId: string; itemId: string };
+};
 
 // Accumulate fractional grams without rounding away a small remaining portion
 // or permitting overdrafts of up to half a gram.

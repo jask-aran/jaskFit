@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { ChevronRight } from "lucide-solid";
-import { state, putEvent, deleteEvent, addToMeal, saveCook } from "../store/store";
+import { state, putEvent, deleteEvent, saveCook } from "../store/store";
 import { cookRemaining, grams } from "../domain/calc";
 import { sumOf, rawG, macrosOf, cloneEntry } from "../domain/entry";
 import { amountText, fmt } from "../domain/amount";
@@ -21,11 +21,10 @@ const fmtDay = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekda
 // cooking asks for the pot's weight (food only), then how many portions you eat now; the rest goes to the fridge.
 // A first cook keeps itself as a recipe; a cook from a recipe can update it.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
-  const { kitchen: { draft, setDraft, resetDraft }, meal: { captureMeal, mealAt, addItems } } = useEditors();
+  const { kitchen: { draft, setDraft, resetDraft }, meal: { captureMeal, mealAt } } = useEditors();
   const { busy, submit } = createSheetSubmission();
   const existing = state.events.find((e): e is CookT => e.kind === "cook" && e.id === p.cookId);
-  const recipe = () => state.recipes.find(r => r.id === (existing?.recipeId ?? p.recipeId));
-  const opened = recipe();
+  const opened = state.recipes.find(r => r.id === (existing?.recipeId ?? p.recipeId));
   onMount(() => {
     if (existing) resetDraft({ kind: "cook", cook: existing });
     else if (opened) resetDraft({ kind: "recipe", recipe: opened });
@@ -37,7 +36,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const tot = createMemo(() => sumOf(draft.ingredients));
   const raw = () => Math.round(rawG(draft.ingredients));
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-    const serves = () => draft.serves || 1;
+  const serves = () => draft.serves || 1;
   const portion = () => (draft.cookedG ?? 0) / serves();
   const eaten = () => existing ? existing.cookedG - cookRemaining(existing, state.events) : 0;
   // A cook from a recipe that came out different can update the recipe.
@@ -57,24 +56,23 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   function finish() {
     setDraft("eatNowG", eatN() ? grams(Math.min(draft.cookedG ?? 0, eatN() * portion())) : undefined);
     if (busy() || !canFinishCook(draft)) return;
-    const { cook, template, item } = plan(draft, recipe(), true);
     const target = p.forMeal ? captureMeal() : undefined;
-    const at = target?.at ?? eatMeal();
-    return submit(async () => {
-      await saveCook([cook], template, { recipe: recipe() });
-      if (item) return target ? addItems([item], target) : addToMeal(at, [item]);
-    }, (meal) => {
+    const command = plan(draft, opened, target?.at ?? eatMeal());
+    const { cook } = command, portions = eatN();
+    return submit(() => saveCook(command, { recipe: opened }), result => {
+      if (result) target?.committed(result.meal);
       if (p.forMeal) back(); else close();
-      const rest = grams(cook.cookedG - (item?.amt ?? 0));
-      toast(item && meal ? `${cook.name}: ${eatN()} eaten, ${fmt(rest)} g to the fridge` : `${cook.name} → fridge`, item && meal ? () => takeBack(meal.id, [item]) : undefined);
+      const rest = grams(cook.cookedG - (result?.item.amt ?? 0));
+      toast(result ? `${cook.name}: ${portions} eaten, ${fmt(rest)} g to the fridge` : `${cook.name} → fridge`,
+        result ? () => takeBack(result.meal.id, [result.item]) : undefined);
       resetDraft();
     });
   }
   function saveExisting() {
     const c = existing;
     if (!c || busy() || !canFinishCook({ ...draft, eatNowG: 0 }, eaten())) return;
-    const { cook } = plan({ ...draft, eatNowG: undefined, saveRecipe: false }, recipe(), true);
-    return submit(() => saveCook([cook], undefined, { cook: c }), () => { close(); toast("Cook updated"); });
+    const command = plan({ ...draft, eatNowG: undefined, saveRecipe: false }, opened);
+    return submit(() => saveCook(command, { cook: c }), () => { close(); toast("Cook updated"); });
   }
   const del = () => {
     const c = existing;

@@ -5,6 +5,7 @@ import { startStore, state, storeStatus, putEvent, deleteEvent, deleteEvents, re
 import { createCookPlan, makeDraft } from "../src/machines/cook.ts";
 import { openGoal } from "../src/machines/goal.ts";
 import { fridge } from "../src/domain/fridge.ts";
+import { readEvent, readEntry } from "../src/domain/codec.ts";
 import { dayView } from "../src/domain/diary.ts";
 import { fromFood } from "../src/domain/entry.ts";
 import { at, day, food, meal, recipe, weigh } from "./fixtures.mjs";
@@ -85,12 +86,12 @@ test("a host failure exposes partial success accurately and leaves the queue usa
   root.fail = true;
   const r = recipe("r", fromFood(food()));
   const pot = { ...r, kind: "cook", at: at(0), cookedG: 100, recipeId: r.id, id: "pot" };
-  await assert.rejects(saveCook([pot], r), /Only 1 of 2 documents saved. offline/);
+  await assert.rejects(saveCook({ cook: pot, template: r }), /Only 1 of 2 documents saved. offline/);
   assert.equal(storeStatus().phase, "error");
   assert.equal(state.recipes.length, 1);
   assert.equal(state.events.length, 0);
   root.fail = false;
-  await saveCook([pot], r);
+  await saveCook({ cook: pot, template: r });
   await saveSettings({ unit: "kJ" });
   assert.equal(state.events.length, 1);
   assert.equal(state.settings.unit, "kJ");
@@ -180,9 +181,9 @@ test("a later hosted write conflicts if that document changed during the batch",
     root.docs.set("day-" + day(0), { events: [weigh(0)] });
     root.emit();
   };
-  await assert.rejects(saveCook([pot], r), /Only 1 of 2 documents saved.*changed/);
+  await assert.rejects(saveCook({ cook: pot, template: r }), /Only 1 of 2 documents saved.*changed/);
   assert.deepEqual(state.events.map(e => e.id), ["w0"]);
-  await saveCook([pot], r);
+  await saveCook({ cook: pot, template: r });
   assert.equal(state.events.length, 2);
 });
 
@@ -193,7 +194,7 @@ test("a disconnected hosted batch cannot start its next document write", async (
   const pot = { ...r, kind: "cook", at: at(0), cookedG: 100, recipeId: r.id, id: "pot" };
   let replacement;
   recipes.onWrite = async () => { replacement = await hosted(); };
-  await assert.rejects(saveCook([pot], r), /Only 1 of 2 documents saved.*not connected/);
+  await assert.rejects(saveCook({ cook: pot, template: r }), /Only 1 of 2 documents saved.*not connected/);
   assert.equal(root.docs.size, 0);
   assert.equal(state.loaded, false);
   replacement.root.emit(); replacement.foods.emit(); replacement.recipes.emit();
@@ -261,17 +262,18 @@ test("retrying a hosted cook reuses its template and stores a midnight portion w
   const draft = { ...makeDraft({ kind: "blank" }), name: "Oats", at: at(0, 23),
     ingredients: [fromFood(food())], cookedG: 400, eatNowG: 125.5 };
   const plan = createCookPlan();
-  const first = plan(draft, undefined, false, at(1, 0));
+  const target = { day: day(1), band: "Dinner" };
+  const first = plan(draft, undefined, target);
   root.failId = "day-" + day(0);
-  await assert.rejects(saveCook(first.events, first.template, {}), /Only 1 of 2/);
+  await assert.rejects(saveCook(first), /Only 1 of 2/);
   assert.equal(recipes.docs.size, 1);
   assert.equal(state.events.length, 0);
-  const second = plan(draft, undefined, false, at(1, 1));
+  const second = plan(draft, undefined, target);
   assert.deepEqual(second.template, first.template);
   assert.deepEqual(second.cook, first.cook);
-  assert.equal(second.events[1].id, first.events[1].id);
+  assert.deepEqual(second.portion, first.portion);
   root.failId = "day-" + day(1);
-  await saveCook(second.events, second.template, {});
+  await saveCook(second);
   assert.equal(recipes.docs.size, 1);
   assert.equal(root.docs.size, 1);
   assert.equal(root.docs.get("day-" + day(0)).events.length, 2);
@@ -280,4 +282,33 @@ test("retrying a hosted cook reuses its template and stores a midnight portion w
   assert.equal(fridge(state.events)[0].left, 274.5);
   assert.equal(dayView(state.events, day(0)).meals.length, 0);
   assert.equal(dayView(state.events, day(1)).meals[0].items[0].src.id, first.cook.id);
+});
+
+test("a pot and a portion in a moved meal share the existing host document and retry together", async () => {
+  const { root, foods, recipes } = await hosted();
+  const lunch = meal(1, 100);
+  const key = "day-" + day(0);
+  root.docs.set(key, { events: [lunch] });
+  root.emit(); foods.emit(); recipes.emit();
+  const plan = createCookPlan();
+  const draft = { ...makeDraft({ kind: "blank" }), name: "Soup", at: at(2), cookedG: 300,
+    ingredients: [fromFood(food())], eatNowG: 90 };
+  const target = { day: day(1), band: "Lunch", id: lunch.id };
+  root.failId = key;
+  await assert.rejects(saveCook(plan(draft, undefined, target)), /Only 1 of 2 documents saved. offline/);
+  assert.equal(recipes.docs.size, 1);
+  assert.deepEqual(state.events, [readEvent(lunch)]);
+  assert.equal(root.docs.size, 1);
+  root.failId = undefined;
+  const written = [];
+  root.onWrite = id => written.push(id);
+  const { meal: updated, item } = await saveCook(plan(draft, undefined, target));
+  assert.deepEqual(written, [key]);
+  assert.equal(updated.id, lunch.id);
+  assert.deepEqual(updated.items, [...lunch.items, item].map(e => readEntry(e)));
+  assert.equal(fridge(state.events)[0].left, 210);
+  assert.equal(recipes.docs.size, 1);
+  assert.equal(root.docs.size, 1);
+  await assert.rejects(saveCook(plan(draft, undefined, target)), /cook has changed/);
+  assert.deepEqual(written, [key]);
 });

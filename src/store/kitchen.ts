@@ -1,9 +1,11 @@
 import { dateKey } from "../domain/calendar";
 import { readEvent, readFood, readRecipe } from "../domain/codec";
-import { cookRemaining, reconciliationEvents, type Disposition } from "../domain/fridge";
+import { fromCook } from "../domain/entry";
+import { cookRemaining, reconciliationEvents, type CookPlan, type Disposition } from "../domain/fridge";
 import { identifier, sameJson } from "../domain/parse";
-import type { Cook, Event, Food, Recipe } from "../domain/types";
+import type { Cook, Food, Recipe } from "../domain/types";
 import { checkRevision, type Expected } from "./events";
+import { prepareMealAddition } from "./meals";
 import { transact } from "./session";
 
 export async function putFood(food: Food, original?: Expected<Food>) {
@@ -49,22 +51,30 @@ export async function deleteRecipe(id: string, original?: Recipe) {
     return { changes: { deleteRecipes: [key] }, result: undefined };
   });
 }
-export async function saveCook(events: Event[], recipe?: Recipe, original?: { cook?: Cook; recipe?: Recipe }) {
-  const next = events.map(readEvent), template = recipe && readRecipe(recipe);
-  const pot = next[0];
-  if (pot?.kind !== "cook" || next.slice(1).some(e => e.kind !== "meal")) throw new Error("Expected a cook and its meals");
+export async function saveCook(input: CookPlan, original?: { cook?: Cook; recipe?: Recipe }) {
+  const pot = readEvent(input.cook);
+  if (pot.kind !== "cook") throw new Error("Expected a cook");
+  const template = input.template && readRecipe(input.template);
+  if (template && template.id !== pot.recipeId) throw new Error("The recipe does not match this cook");
   const cook = original?.cook && readEvent(original.cook);
   const previous = original?.recipe && readRecipe(original.recipe);
-  await transact(current => {
-    if (original) {
-      for (const e of next) checkRevision(current.events, e.id, e.kind === "cook" ? cook ?? "absent" : "absent", e.kind);
-      // The host may have acknowledged this exact template on a prior
-      // attempt before the pot write failed. Reuse it on retry.
-      if (template && !sameJson(current.recipes.find(r => r.id === template.id), template)) {
-        checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
-      }
+  const portion = input.portion;
+  if (cook && portion) throw new Error("Log a portion separately when editing a saved cook");
+  const item = portion && fromCook(pot, portion.grams, identifier(portion.itemId));
+  const append = portion && item && prepareMealAddition(portion.at, [item], portion.mealId);
+  return transact(current => {
+    checkRevision(current.events, pot.id, cook ?? "absent", "cook");
+    // The host may have acknowledged this exact template on a prior
+    // attempt before the pot write failed. Reuse it on retry.
+    if (template && !sameJson(current.recipes.find(r => r.id === template.id), template)) {
+      checkRevision(current.recipes, template.id, previous ?? "absent", "recipe");
     }
-    return { changes: { events: next, recipes: template ? [template] : undefined, batchDay: dateKey(pot.at) }, result: undefined };
+    const meal = append?.(current.events);
+    const events = meal ? [pot, meal] : [pot];
+    return {
+      changes: { events, recipes: template ? [template] : undefined, batchDay: dateKey(pot.at) },
+      result: meal && item ? { meal, item } : undefined,
+    };
   });
 }
 
