@@ -59,6 +59,6 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
       <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "slice, pack…"} value={s().label} onInput={(e) => setServs((l) => l.map((x, j) => j === i ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
       <div style={{ width: "var(--size-5xl)" }}><NumInput label="Unit amount" value={s().amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i ? { ...x, amt: v ?? 0 } : x))} /></div>
       <button class="icon-btn" style={{ width: "var(--control-lg)" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>}</Index>
-    <Button variant="secondary" size="sm" style={{ "margin-top": "var(--space-md)" }} onClick={() => setServs((x) => [...x, { label: "pack", amt: 0 }])}><Plus size={15} /> Unit</Button>
+    <button class="fe-row fe-add" onClick={() => setServs((x) => [...x, { label: "pack", amt: 0 }])}><span>Add a unit</span><Plus size={18} /></button>
   </Full>;
 }

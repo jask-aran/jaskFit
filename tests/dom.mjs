@@ -32,7 +32,7 @@ async function ready() {
     el.value = value;
     el.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  const button = text => [...top().querySelectorAll("button")].find(el => visible(el) && el.textContent.trim().startsWith(text));
+  const button = text => [...top().querySelectorAll("button, [role^=menuitem]")].find(el => visible(el) && el.textContent.trim().startsWith(text));
   const sheet = name => until(() => byLabel(name), name);
   const home = () => until(() => top() === document && byLabel("Day"), "no open sheets (" + new Error().stack.split("\n")[2]?.trim() + " · " + JSON.stringify(window.__app.getSnapshot().context.sheets?.map(s => s.name)) + ")");
   const log = () => JSON.parse(localStorage.getItem("cal.v1"));
@@ -249,7 +249,7 @@ async function recipes() {
   click(await until(() => top().querySelector('[role=button][aria-label="Oats, raw"]'), "Oats, raw in common foods"));
   await sheet("How much Oats, raw");
   click(top().querySelector('[aria-label^="Unit:"]'));
-  click([...top().querySelectorAll("[role=menuitem]")].find(m => m.textContent.trim().startsWith("g")));
+  click([...top().querySelectorAll("[role^=menuitem]")].find(m => m.textContent.trim().startsWith("g")));
   type("Amount", "100");
   click(button("Add & done"));
   await sheet("New recipe");
@@ -309,7 +309,7 @@ async function unitConversions() {
   type("Amount", "0.75");
   for (const [unit, n] of [["g", "150"], ["%", "37.5"], ["serving", "0.75"]]) {
     click(top().querySelector('[aria-label^="Unit:"]'));
-    click([...top().querySelectorAll("[role=menuitem]")].find(m => m.querySelector(".fdrop-l").textContent.trim() === unit));
+    click([...top().querySelectorAll("[role^=menuitem]")].find(m => m.querySelector(".ui-label").textContent.trim() === unit));
     assert(byLabel("Amount").value === n, "Unit switch changed the amount, expected " + n + ", got " + byLabel("Amount").value);
   }
   window.__app.send({ type: "CLOSE" });
@@ -501,14 +501,14 @@ async function workoutTab() {
   assert(await until(() => fixture.shown(`[aria-label="${w().name}"]`), "the workout in History"), "Finished workout missing from History");
   // Long-press the History card: save it as a workout (the untouched second block is left out), then start it.
   fixture.shown(`[aria-label="${w().name}"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-  click(await until(() => [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === "Save as workout"), "Save as workout in the held card's menu"));
+  click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Save as workout"), "Save as workout in the held card's menu"));
   await until(() => fixture.log().root.presets?.list.length === 1, "the saved workout");
   click(await until(() => byLabel(`Start ${w().name}`), "the saved workout on the tab"));
   const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
   await until(() => top() !== document && [...top().querySelectorAll(".wo-name")].filter(n => n.textContent === "Bench press, barbell").length === 1, "the bench block from the saved workout");
   assert(byLabel("Set 1 weight in kg")?.value === "60" || byLabel("Set 1 weight in kg")?.placeholder === "60", "The saved numbers should fill the first set");
   click(byLabel("More"));
-  click(await until(() => [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === "Discard workout"), "Discard workout"));
+  click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Discard workout"), "Discard workout"));
   await until(() => !events("workout").some(x => x.id === again), "the started workout discarded");
   await home();
   click(await until(() => byLabel("Exercises"), "the Exercises tile"));
@@ -678,7 +678,7 @@ async function verifyFeel() {
   const dead = [];
   const sweep = where => {
     const root = top() === document ? document : top();
-    for (const el of root.querySelectorAll("button, [role=button], [role=tab], [role=radio], [role=menuitem], a[href]")) {
+    for (const el of root.querySelectorAll("button, [role=button], [role=tab], [role=radio], [role^=menuitem], a[href]")) {
       const r = el.getBoundingClientRect();
       if (!visible(el) || el.matches(":disabled") || r.width < 1 || r.bottom < 0 || r.top > innerHeight) continue;
       const before = look(el); el.dataset.pressed = ""; const after = look(el); delete el.dataset.pressed;

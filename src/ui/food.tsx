@@ -1,6 +1,7 @@
 import { For, Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, X } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
+import { Menu, Item } from "@/components/ui/popover";
 import "./food.css";
 
 // The pieces every food screen is built from, drawn to the design canvas (Add food, How much, Meal, Recipe, Kitchen).
@@ -93,10 +94,10 @@ export function DropMenu(p: { trigger: (open: () => void, isOpen: boolean) => JS
     {p.trigger(() => { haptic(open() ? "dismiss" : "open"); setOpen(!open()); }, open())}
     <Show when={open()}>
       <div class="fdrop-scrim" onClick={() => setOpen(false)} />
-      <div class="fdrop-menu ui-frost ui-frost-raised" role="menu" aria-label={p.label} data-align={p.align ?? "right"} data-up={p.up?.() ? "" : undefined}>
-        <For each={p.items()}>{(it) => <button role="menuitem" data-danger={it.danger ? "" : undefined} onClick={() => { haptic("select"); setOpen(false); it.run(); }}>
-          <span class="fdrop-l">{it.label}</span><Show when={it.detail}><span class="fdrop-d">{it.detail}</span></Show><span class="fdrop-t">{it.on ? <Check size={16} /> : null}</span></button>}</For>
-      </div>
+      <Menu snug class="fdrop-menu" aria-label={p.label} data-align={p.align ?? "right"} data-up={p.up?.() ? "" : undefined}>
+        <For each={p.items()}>{(it) => <Item checked={it.on} destructive={it.danger} meta={it.detail ? <span class="fdrop-d">{it.detail}</span> : undefined}
+          onClick={() => { haptic("select"); setOpen(false); it.run(); }}>{it.label}</Item>}</For>
+      </Menu>
     </Show>
   </span>;
 }
