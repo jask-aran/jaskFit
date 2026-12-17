@@ -1,7 +1,7 @@
 // Search over named things (your foods, recipes, pots, and the common-foods database).
 // Every word typed must start a word of the name: "oil" finds "Olive oil" and "Oil, canola", never "boiled";
 // "chick thigh" finds "Chicken thigh". Common foods come from two bundled lists: the curated staples in generic.ts,
-// then the USDA database in foods-db.json, which loads the first time you search so the app starts as fast as before.
+// then the USDA database in public/foods-db.json, which loads the first time you search so the app starts as fast as before.
 import type { Food } from "./types";
 import { GENERIC } from "./generic";
 
@@ -24,11 +24,13 @@ function score(name: string, query: string[]) {
 }
 
 type Row = [id: number, name: string, kcal: number, p: number, c: number, f: number, units?: [string, number][]];
+// The database ships as public/foods-db.json beside the app, not inside app.js, so launching never parses it.
+const fetchDb = (): Promise<{ foods: Row[] }> => fetch("./foods-db.json").then(r => { if (!r.ok) throw new Error("Food database unavailable"); return r.json(); });
 let db: Promise<Food[]> | undefined;
-export const loadFoodDb = () => db ??= import("./foods-db.json").then(m => (m.default.foods as Row[]).map(([id, name, kcal, p, c, f, units]) => ({
+export const loadFoodDb = (load = fetchDb) => db ??= load().then(({ foods }) => foods.map(([id, name, kcal, p, c, f, units]) => ({
   id: "gen-fdc-" + id, name, base: "g" as const, per: { kcal, p, c, f },
   units: (units ?? []).map(([label, amt]) => ({ label, amt })),
-})));
+}))).catch(e => { db = undefined; throw e; });
 
 // Common foods for a query: curated staples first, then the database, best matches first, at most `limit`.
 export function searchCommon(all: Food[], q: string, limit = 30): Food[] {

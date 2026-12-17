@@ -41,7 +41,8 @@ test("search matches word starts and ranks staples, then plain names", async () 
   const { matches, queryOf, searchCommon, loadFoodDb } = await import("../src/domain/foodSearch.ts");
   assert.equal(matches("Potato, boiled", queryOf("oil")), false);
   assert.equal(matches("Chicken thigh, cooked", queryOf("chick thi")), true);
-  const db = await loadFoodDb();
+  const { readFile } = await import("node:fs/promises");
+  const db = await loadFoodDb(async () => JSON.parse(await readFile(new URL("../public/foods-db.json", import.meta.url), "utf8")));
   assert.ok(db.length > 10000);
   const oil = searchCommon(db, "oil").map(f => f.name);
   assert.ok(!oil.some(n => /boiled/i.test(n)) && oil.includes("Olive oil") && oil.some(n => /canola/i.test(n)), oil.join(" | "));

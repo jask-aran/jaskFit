@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Builds src/domain/foods-db.json, the bundled common-foods database, from two public-domain USDA FoodData Central
+# Builds public/foods-db.json, the bundled common-foods database, from two public-domain USDA FoodData Central
 # CSV releases. Download and unzip them into one folder, then run from that folder:
 #   https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_csv_2024-10-31.zip  -> raw/
 #   https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip   -> sr/
-#   python3 -I path/to/scripts/build-foods-db.py path/to/src/domain/foods-db.json
+#   python3 -I path/to/scripts/build-foods-db.py path/to/public/foods-db.json
 import csv,json,re,glob,collections,sys,math
 def rows(p): return csv.DictReader(open(glob.glob(p)[0],newline='',encoding='utf-8'))
 NUT={'208':'kcal','203':'p','205':'c','204':'f','1008':'kcal','2047':'kcal2','2048':'kcal3','1003':'p','1005':'c','1004':'f'}

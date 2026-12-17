@@ -12,6 +12,7 @@ async function assets() {
   const files = new Map(output.map(file => ["/" + file.fileName, file.type === "chunk" ? file.code : file.source]));
   const font = "/fonts/PaperMono-Variable.woff2";
   files.set(font, await readFile("public" + font));
+  files.set("/foods-db.json", await readFile("public/foods-db.json"));
   // The page's two optional Google Fonts links must never preconnect or load.
   files.set("/index.html", files.get("/index.html").replace(/<link[^>]*https:\/\/fonts\.googleapis\.com[^>]*>/g, ""));
   return files;
