@@ -51,11 +51,17 @@ const lab = (f: Food) => Number(f.id.replace("gen-fdc-", "")) < SURVEY_FROM ? 15
 // the nearest foods come instead, by how many of your words they have: an analogue to weigh your portion against.
 // One letter matches thousands of foods and says nothing yet, so common foods start at two.
 export const COMMON_FROM = 2;
+// Typing narrows: a food that has every word of "oil o" has every word of "oil", so each keystroke filters the last
+// one's matches instead of the whole database (when every earlier word is the start of a word now).
+const lastMatch = new WeakMap<Food[], { query: string[]; exact: Food[] }>();
+const narrows = (from: string[], to: string[]) => from.every(t => to.some(u => u.startsWith(t)));
 export function searchCommon(all: Food[], q: string, limit = 30): { foods: Food[]; exact: boolean } {
   const query = queryOf(q);
   if (query.join("").length < COMMON_FROM) return { foods: [], exact: true };
   const pick = (scored: { f: Food; s: number }[]) => scored.sort((a, b) => a.s - b.s).slice(0, limit).map(({ f }) => f);
-  const exact = all.filter(f => matches(f.name, query));
+  const last = lastMatch.get(all);
+  const exact = (last && narrows(last.query, query) ? last.exact : all).filter(f => matches(f.name, query));
+  lastMatch.set(all, { query, exact });
   if (exact.length) return { foods: pick(exact.map(f => ({ f, s: score(f.name, query) + lab(f) }))), exact: true };
   const near = all.map(f => {
     const hit = query.filter(t => matches(f.name, [t]));

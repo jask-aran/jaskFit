@@ -125,3 +125,13 @@ test("similar common foods fold into one row; different foods stay apart", async
   assert.ok(banana.some(r => "members" in r && r.members.some(m => m.name === "Banana, raw")), show(banana));
   assert.ok(!banana.some(r => "members" in r && r.members.some(m => /split/i.test(m.name)) && r.members.some(m => /raw/i.test(m.name))), show(banana));
 });
+
+test("typing letter by letter finds what a fresh search finds, forwards and back", async () => {
+  const { searchCommon } = await import("../src/domain/foodSearch.ts");
+  const db = await loadFoodDb();
+  const typed = ["ch", "chi", "chic", "chick", "chicken", "chicken b", "chicken br", "chicken b", "chicken", "chick", "cheese", "oil ol", "oil o", "zzq", "zzqx"];
+  for (const q of typed) {
+    const fresh = searchCommon([...db], q);
+    assert.deepEqual(searchCommon(db, q), { foods: fresh.foods, exact: fresh.exact }, q);
+  }
+});
