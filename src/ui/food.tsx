@@ -61,8 +61,9 @@ export function Macros(p: { m: PCF; center?: boolean; lead?: JSX.Element }) {
 export const Section = (p: { children: JSX.Element; right?: JSX.Element }) => <div class="fsec"><span class="lbl">{p.children}</span>{p.right}</div>;
 
 // The top bar: back (or close) on the left, a chip and actions on the right.
-export function Bar(p: { onBack: () => void; close?: boolean; right?: JSX.Element; title?: string }) {
-  return <div class="fbar"><button class="fbar-b" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.close ? <X size={22} /> : <ChevronLeft size={24} />}</button>
+// down: the screen goes away but keeps going (a live workout), so its mark points down, not back.
+export function Bar(p: { onBack: () => void; close?: boolean; down?: boolean; right?: JSX.Element; title?: string }) {
+  return <div class="fbar"><button class="fbar-b" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown size={24} /> : p.close ? <X size={22} /> : <ChevronLeft size={24} />}</button>
     <Show when={p.title}><b class="fbar-t">{p.title}</b></Show><div style={{ flex: 1 }} />{p.right}</div>;
 }
 export const Chip = (p: { children: JSX.Element; onClick?: () => void; menu?: boolean; label?: string }) =>

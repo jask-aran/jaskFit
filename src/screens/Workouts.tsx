@@ -4,7 +4,7 @@ import { haptic } from "@/components/ui/haptics";
 import { state } from "../store/store";
 import { activeDuration, workouts } from "../domain/workout";
 import { addDays, dateKey } from "../domain/calendar";
-import { exerciseOrder, fmtClock, fmtDur, fmtNum, volume, working } from "../domain/training";
+import { best, exerciseOrder, fmtClock, fmtDur, fmtNum, fmtSet, volume, working } from "../domain/training";
 import { sameName } from "../domain/exercises";
 import { open, today } from "../ctx";
 import { Page } from "../ui/kit";
@@ -24,6 +24,12 @@ export const summary = (w: Workout) => {
   const v = volume(w);
   return [`${working(w).length} set${working(w).length === 1 ? "" : "s"}`, v ? `${fmtNum(Math.round(v))} kg` : "", ex.length ? ex.slice(0, 3).join(", ") + (ex.length > 3 ? ` +${ex.length - 3}` : "") : ""].filter(Boolean).join(" · ");
 };
+
+// History, as Strong lays it out: each exercise as "sets × name" with its best set, then time and volume.
+const lines = (w: Workout) => exerciseOrder(w, planOf(w.id)).map(name => {
+  const sets = working(w).filter(s => sameName(s.exercise, name)), top = best(sets), last = sets.at(-1);
+  return { name, n: sets.length, best: top ? fmtSet(top) : last ? fmtSet(last) : "" };
+}).filter(l => l.n);
 
 // Workouts tab: the workout you're in (or a way to start one), past workouts to do again, and the history.
 export default function Workouts() {
@@ -53,9 +59,10 @@ export default function Workouts() {
     <div class="fpad"><Section>{done().length ? `History · ${done().length}` : "History"}</Section></div>
     <div class="flist" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
       <For each={done()} fallback={<div class="af2-empty">Your finished workouts show up here.</div>}>{(w) =>
-        <button class="frow jf-row" role="button" onClick={() => open({ name: "workout", workoutId: w.id })} aria-label={w.name}>
-          <div class="frow-n"><div>{w.name}</div><small>{summary(w) || "No sets"}</small></div>
-          <span class="frow-a">{day(w.at)} · {fmtDur(w.activeMs)}</span>
+        <button class="jf-row wo-card" onClick={() => open({ name: "workout", workoutId: w.id })} aria-label={w.name}>
+          <div class="wo-card-h"><b>{w.name}</b><span>{day(w.at)}</span></div>
+          <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span class="mono">{l.best}</span></div>}</For>
+          <div class="wo-card-f mono"><span>{fmtDur(w.activeMs)}</span><Show when={volume(w)}><span>{fmtNum(Math.round(volume(w)))} kg</span></Show></div>
         </button>}</For>
     </div>
   </Page>;

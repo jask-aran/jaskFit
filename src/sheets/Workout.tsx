@@ -11,13 +11,36 @@ import {
 } from "../domain/training";
 import { close, open } from "../ctx";
 import { toast, reportSaveError } from "../ui/kit";
-import { Bar, Big, Btn, DropMenu, Foot, MoreButton, Section, type MenuItem } from "../ui/food";
+import { Bar, Big, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
 import { changePlan, nudgeRest, planOf, prunePlans, rest, setRest } from "../workout/plan";
 import { begin } from "../workout/start";
 import type { Workout as WorkoutT } from "../domain/types";
 import "../workout/workout.css";
 
 const RESTS = [0, 60, 90, 120, 180];
+
+// Swipe a set left to remove it: the row follows the finger once the drag is clearly sideways, and goes past a third
+// of its width; anything less springs back. Vertical drags stay scrolls.
+function swipeAway(remove: () => void) {
+  let x0 = 0, y0 = 0, dx = 0, el: HTMLElement | undefined, sideways: boolean | undefined;
+  const reset = () => { if (el) { el.style.transition = ""; el.style.transform = ""; } el = undefined; sideways = undefined; dx = 0; };
+  return {
+    onPointerDown: (e: PointerEvent) => { if (e.pointerType === "mouse") return; el = e.currentTarget as HTMLElement; x0 = e.clientX; y0 = e.clientY; },
+    onPointerMove: (e: PointerEvent) => {
+      if (!el) return;
+      const mx = e.clientX - x0, my = e.clientY - y0;
+      if (sideways === undefined && Math.hypot(mx, my) > 8) sideways = Math.abs(mx) > Math.abs(my) && mx < 0;
+      if (!sideways) { if (sideways === false) reset(); return; }
+      dx = Math.min(0, mx); el.style.transition = "none"; el.style.transform = `translateX(${dx}px)`;
+    },
+    onPointerUp: () => {
+      const target = el; if (!target) return;
+      if (sideways && -dx > target.offsetWidth / 3) { haptic("dismiss"); target.style.transition = ""; target.style.transform = "translateX(-100%)"; target.style.opacity = "0"; setTimeout(remove, 180); el = undefined; sideways = undefined; return; }
+      reset();
+    },
+    onPointerCancel: () => reset(),
+  };
+}
 const restLabel = (s: number) => s ? fmtClock(s * 1000) : "Off";
 
 // A workout, laid out like a meal: when and what on top, the clock as the big number, then each exercise with its
@@ -117,13 +140,24 @@ export default function Workout(p: { workoutId: string }) {
   const restLeft = () => { const r = rest(); return r && r.workoutId === p.workoutId ? Math.max(0, r.until - now()) : 0; };
 
   return <Show when={w()} fallback={<div class="full wo" role="dialog" aria-label="Workout"><Bar onBack={close} close /><div class="af2-empty">This workout isn't in your log any more.</div></div>}>{(x) =>
-    <div class="full fmeal wo" role="dialog" aria-label={x().name}>
-      <Bar onBack={close} close right={<DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />} />
+    <div class="full fmeal wo" role="dialog" aria-label={x().name} data-mobile-swipe-ignore={live() ? "" : undefined}>
+      <Bar onBack={close} close down={live()} right={<>
+        <Show when={live()}><button class="fbar-b" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause size={20} /> : <Play size={20} />}</button>
+          <button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show>
+        <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>} />
       <div class="fhead"><div class="lbl">{when()}{live() ? "" : " · Finished"}</div><h1>{x().name}</h1></div>
-      <Big n={fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)} unit={x().status === "paused" ? "paused" : live() ? "" : "active"}
-        right={<Show when={live()}><button class="wo-pp" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause size={20} /> : <Play size={20} />}</button></Show>} />
-      <div class="fmac"><span><b>{working(x()).length}</b> sets</span><Show when={volume(x())}><span><b>{fmtNum(Math.round(volume(x())))}</b> kg</span></Show><span><b>{order().length}</b> exercise{order().length === 1 ? "" : "s"}</span></div>
+      <Big n={fmtClock(live() ? activeDuration(x(), now()) : x().activeMs)} unit={x().status === "paused" ? "paused" : live() ? "" : "active"} />
+      <div class="fmac"><span><b>{working(x()).length}</b> set{working(x()).length === 1 ? "" : "s"}</span><Show when={volume(x())}><span><b>{fmtNum(Math.round(volume(x())))}</b> kg</span></Show><span><b>{order().length}</b> exercise{order().length === 1 ? "" : "s"}</span></div>
 
+      <Show when={restLeft() > 0}>
+        <div><div class="wo-rest" role="timer" aria-label="Rest">
+          <div class="wo-rest-bar" style={{ "--p": restLeft() / ((rest()?.total ?? 1) * 1000) }} />
+          <button onClick={() => nudgeRest(-15)} aria-label="15 seconds less">−15</button>
+          <b class="mono">{fmtClock(restLeft())}</b>
+          <button onClick={() => nudgeRest(15)} aria-label="15 seconds more">+15</button>
+          <button onClick={() => { haptic("dismiss"); setRest(undefined); }}>Skip</button>
+        </div></div>
+      </Show>
       <div class="fscroll" style={{ "padding-top": "var(--space-lg)" }}><div class="flist" style={{ "padding-bottom": "var(--space-3xl)" }}>
         <For each={order()}>{(name) => {
           const cardio = () => isCardio(name, x().sets);
@@ -151,7 +185,7 @@ export default function Workout(p: { workoutId: string }) {
                     placeholder={hint()?.[field] !== undefined ? fmtNum(hint()![field]!) : ""} value={row()[field] ?? ""}
                     onInput={(e) => { const v = e.currentTarget.value; change(name, row(), { [field]: v === "" ? undefined : Number(v) }); }}
                     onBlur={() => commit(name, row().id)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
-                return <div class="wo-row" role="row" data-done={done() ? "" : undefined}>
+                return <div class="wo-row" role="row" data-done={done() ? "" : undefined} {...swipeAway(() => removeRow(name, row()))}>
                   <DropMenu label={`Set ${label()}`} align="left" items={() => [
                     ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm }); commit(name, row().id); } }]),
                     { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
@@ -169,16 +203,6 @@ export default function Workout(p: { workoutId: string }) {
         <button class="fadd" onClick={() => open({ name: "exercise", workoutId: x().id })}><span><Plus size={16} /></span>Add exercise</button>
       </div></div>
 
-      <Show when={restLeft() > 0}>
-        <div><div class="wo-rest" role="timer" aria-label="Rest">
-          <div class="wo-rest-bar" style={{ "--p": restLeft() / ((rest()?.total ?? 1) * 1000) }} />
-          <button onClick={() => nudgeRest(-15)} aria-label="15 seconds less">−15</button>
-          <b class="mono">{fmtClock(restLeft())}</b>
-          <button onClick={() => nudgeRest(15)} aria-label="15 seconds more">+15</button>
-          <button onClick={() => { haptic("dismiss"); setRest(undefined); }}>Skip</button>
-        </div></div>
-      </Show>
-      <Show when={live()}><Foot><Btn onClick={finish}>Finish</Btn></Foot></Show>
     </div>}
   </Show>;
 }
