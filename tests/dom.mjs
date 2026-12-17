@@ -216,9 +216,9 @@ async function recipes() {
   type("Recipe name", "Porridge");
   click(button("Add ingredient"));
   await sheet("Add ingredient");
-  type("Search", "Rolled oats");
-  click(await until(() => top().querySelector('[role=button][aria-label="Rolled oats, dry"]'), "Rolled oats in common foods"));
-  await sheet("How much Rolled oats, dry");
+  type("Search", "oats raw");
+  click(await until(() => top().querySelector('[role=button][aria-label="Oats, raw"]'), "Oats, raw in common foods"));
+  await sheet("How much Oats, raw");
   click(top().querySelector('[aria-label^="Unit:"]'));
   click([...top().querySelectorAll("[role=menuitem]")].find(m => m.textContent.trim().startsWith("g")));
   type("Amount", "100");
@@ -299,8 +299,8 @@ async function cookForMeal() {
   type("Cook name", "Meal prep");
   click(button("Add ingredient"));
   await sheet("Add ingredient");
-  type("Search", "Rolled oats");
-  click(await until(() => byLabel("Add Rolled oats, dry"), "ring on oats"));
+  type("Search", "oats raw");
+  click(await until(() => byLabel("Add Oats, raw"), "ring on oats"));
   click(byLabel("Back"));
   await sheet("Cooking");
   click(button("Done cooking"));

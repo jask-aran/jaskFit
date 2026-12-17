@@ -47,7 +47,7 @@ test("units, deleted sources and base changes leave recipe quantities meaningful
 test("logged servings retain their original conversion while templates follow corrected units", async () => {
   const store = await localStore();
   const slices = { ...food(), units: [{ label: "slice", amt: 30 }] };
-  const pair = fromFood(slices, 2);
+  const pair = fromFood(slices, 2, slices.units[0]);
   await store.putFood(slices);
   await store.putRecipe(recipe("pair", pair));
   const pot = { kind: "cook", id: "toast", at: at(0), name: "Toast", cookedG: 50, ingredients: [pair] };
@@ -100,7 +100,7 @@ test("a nested serving follows yield corrections while logged portions stay fixe
 
 test("old entries still resolve labels and new malformed unit amounts fail before writing", () => {
   const oats = { ...food(), units: [{ label: "cup", amt: 30 }] };
-  const old = readEntry({ ...fromFood(oats, 2), unitAmt: undefined });
+  const old = readEntry({ ...fromFood(oats, 2, oats.units[0]), unitAmt: undefined });
   assert.equal(qtyOf(old, entryUnits(old, [oats])).n, 2);
   assert.equal(fmtQty(old, entryUnits(old, [])), "60 g");
   assert.equal(entryUnits(old, [{ ...oats, base: "serving" }]).length, 1);

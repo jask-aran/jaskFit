@@ -1,6 +1,6 @@
 // How much: the units an entry can be given in, what each weighs and gives, and the facts shown under it.
 // Pure; the How much screen and the add buttons read it.
-import { DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, perAmt, recipeYield, withUnit } from "./entry";
+import { DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, normalAmount, perAmt, recipeYield, withUnit } from "./entry";
 import { cookRemaining } from "./fridge";
 import type { Cook, Entry, Event, Food, Recipe, Unit } from "./types";
 
@@ -28,7 +28,8 @@ export const setUnit = (e: Entry, u: Unit): Entry => u.label === "g" && e.base =
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // What a step of −/+ is in a unit: 10 g or ml, one serving, half of any other unit.
-export const stepOf = (e: Entry, u: Unit) => u.label === ALL ? 1 : u.amt === 1 && e.base !== "serving" ? 10 : u.label === baseLabel(e.base) ? 1 : 0.5;
+// The −/+ step: a tenth of the food's normal amount in grams (1 g for oil, 10 g for rice), one serving, or half a unit.
+export const stepOf = (e: Entry, u: Unit, units: Unit[] = []) => u.label === ALL ? 1 : u.amt === 1 && e.base !== "serving" ? normalAmount(e.per.kcal / perAmt(e.base), units.filter(x => x.amt !== 1)) / 10 : u.label === baseLabel(e.base) ? 1 : 0.5;
 
 // "220 g" under a count, or the count under grams ("1.5 pots"): the other way of reading the same amount.
 export function otherReading(e: Entry, units: Unit[]): string {
@@ -41,7 +42,8 @@ export function otherReading(e: Entry, units: Unit[]): string {
   return `${n} ${plural(alt.label, n)}`;
 }
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-AU");
-const plural = (w: string, n: number) => n === 1 || /s$|^%$|^g$|^ml$|,/.test(w) ? w : `${w}s`;
+// Abbreviations (tbsp, tsp, oz, fl oz) and labels with a qualifier never take an s.
+const plural = (w: string, n: number) => n === 1 || /s$|^%$|^g$|^ml$|,|\(|^(tbsp|tsp|oz|fl oz|lb)\b/.test(w) ? w : `${w}s`;
 // An amount as a row shows it: "250 g", "2 medium", "1 serving", "1.5 portion".
 export function amountText(e: Entry, lib: Lib) {
   const units = unitChoices(e, lib, e.amt), u = currentUnit(e, units), n = round2(e.amt / u.amt);
@@ -71,7 +73,10 @@ export function facts(e: Entry, lib: Lib, own = 0): { k: string; g: number | und
       rows.push({ k: `1 ${u.label}`, g: e.base === "serving" ? undefined : u.amt, kcal: per1(u.amt) });
     if (e.base === "serving") rows.push({ k: "1 serving", g: undefined, kcal: e.per.kcal });
   }
-  if (e.base !== "serving") rows.push({ k: `Per 100 ${e.base}`, g: 100, kcal: e.per.kcal * 100 / perAmt(e.base) });
+  if (e.base !== "serving") {
+    const g = c || e.src.kind === "recipe" ? 100 : normalAmount(e.per.kcal / perAmt(e.base), entryUnits(e, lib.foods, lib.recipes).filter(u => u.label !== baseLabel(e.base)));
+    rows.push({ k: `Per ${g} ${e.base}`, g, kcal: e.per.kcal * g / perAmt(e.base) });
+  }
   return rows;
 }
 

@@ -3,7 +3,7 @@ import { matches, queryOf } from "../domain/foodSearch";
 import { Search, X } from "lucide-solid";
 import { state } from "../store/store";
 import { fridge, byRecent, ofGrams, cookPer100, add, zero } from "../domain/calc";
-import { fromFood, fromRecipe, macrosOf, perLabel, recipeYield, sumOf } from "../domain/entry";
+import { fromFood, fromRecipe, macrosOf, recipeYield, sumOf } from "../domain/entry";
 import { portionG, potEntry, potServes, amountText } from "../domain/amount";
 import { open, send, E, unit, logTime } from "../ctx";
 import { Page, Seg, toast, reportSaveError } from "../ui/kit";
@@ -76,9 +76,9 @@ export default function Kitchen(props: { page: KPage }) {
       <div class="flist">
         <For each={foods()} fallback={<div class="af2-empty">{q() ? "Nothing by that name." : "Scan a label or add one by hand."}</div>}>{(f) => {
           const e = () => fromFood(f);
-          const per = () => f.base === "serving" ? (f.units[0] ? `per ${f.units[0].label}` : "per serving") : `per ${perLabel(f.base)}`;
+          const per = () => f.base === "serving" ? (f.units[0] ? `per ${f.units[0].label}` : "per serving") : `per ${e().amt} ${f.base}`;
           return <FoodRow name={f.name} sub={[f.brand ?? (f.id.startsWith("gen-") ? "Common food" : f.barcode ? "Scanned" : "Typed"), per()].join(" · ")}
-            kcal={E(f.per.kcal)} m={macrosOf(e())} label={f.name} onClick={() => open({ name: "food", foodId: f.id })} />;
+            kcal={E(macrosOf(e()).kcal)} m={macrosOf(e())} label={f.name} onClick={() => open({ name: "food", foodId: f.id })} />;
         }}</For>
       </div>
     </Show>

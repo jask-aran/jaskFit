@@ -55,7 +55,9 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   // Common foods once you type, leaving out the ones you already saved.
   const [db, setDb] = createSignal<Food[]>([]);
   createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
-  const generic = createMemo(() => searchCommon(db(), q()).filter(g => !state.foods.some(f => f.id === g.id)).map(foodRow));
+  const common = createMemo(() => searchCommon(db(), q()));
+  const generic = createMemo(() => common().foods.filter(g => !state.foods.some(f => f.id === g.id)).map(foodRow));
+  const commonLabel = () => common().exact ? "Common foods" : "Nearest";
   const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(e => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true })));
 
   // Ticks: what went in on this trip (a meal), or what's already in the recipe.
@@ -177,11 +179,11 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
           {sec("In the fridge", pots(), ql() ? undefined : 3)}
           {sec(ql() ? "Yours" : forMeal ? "Recent" : "Recent ingredients", foods(), ql() ? 20 : 8)}
           {sec("Recipes", recipes(), ql() ? 10 : 4)}
-          {sec("Common foods", generic())}
+          {sec(commonLabel(), generic())}
         </Show>
         <Show when={tab() === "fridge"}>{sec(`${pots().length} pot${pots().length === 1 ? "" : "s"}`, pots())}</Show>
         <Show when={tab() === "recipes"}>{sec(`Yours · ${recipes().length}`, recipes())}</Show>
-        <Show when={tab() === "foods"}>{sec(`Yours · ${foods().length}`, foods())}{sec("Common foods", generic())}</Show>
+        <Show when={tab() === "foods"}>{sec(`Yours · ${foods().length}`, foods())}{sec(commonLabel(), generic())}</Show>
         <Show when={nothing()}><div class="af2-empty">{ql() ? `Nothing called “${q().trim()}”. Scan it, or add it below.` : "Nothing saved yet. Scan a barcode or a label."}</div></Show>
         <div class="af2-more">
           <button class="ui-frost" data-quiet onClick={() => flow.openQuick(q().trim())}>Quick add</button>

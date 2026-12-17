@@ -92,12 +92,13 @@
 .ffacts small { color: var(--muted); font-size: var(--text-body); font-family: var(--sans); }
 
 /* How much */
-.amt-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4xl) var(--space-3xl) 0; }
+.amt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding: var(--space-4xl) var(--space-3xl) 0; }
 .amt-pm { width: var(--size-field); height: var(--size-field); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-heading); flex: none; display: grid; place-items: center; transition: transform var(--duration-follow) var(--ease); }
 .amt-pm:active { transform: scale(var(--press-deep)); }
-.amt-mid { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); min-width: 0; }
-.amt-num { display: flex; align-items: center; gap: var(--space-md); }
-.amt-num input { width: 3.2ch; max-width: 4.6ch; font-size: var(--text-colossal); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; background: transparent; border: 0; outline: 0; text-align: center; color: var(--fg); padding: 0; font-variant-numeric: tabular-nums; caret-color: var(--fg); }
+.amt-mid { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); min-width: 0; width: 100%; }
+.amt-num { display: flex; align-items: center; justify-content: center; gap: var(--space-md); max-width: 100%; }
+.amt-unit { flex: none; }
+.amt-num input { font-size: calc(var(--text-colossal) * var(--fit, 1)); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; background: transparent; border: 0; outline: 0; text-align: center; color: var(--fg); padding: 0; font-variant-numeric: tabular-nums; caret-color: var(--fg); }
 .amt-unit { height: var(--control-lg); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-title); padding: 0 var(--space-md) 0 var(--space-lg); display: inline-flex; align-items: center; gap: var(--space-sm); white-space: nowrap; }
 .amt-unit svg { color: var(--muted); }
 .amt-g { font-size: var(--text-body); color: var(--muted); min-height: var(--space-2xl); }

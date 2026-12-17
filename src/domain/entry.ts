@@ -2,6 +2,7 @@
 import type { Base, Cook, Entry, Food, Macros, Meal, Recipe, Unit } from "./types";
 
 import { uid } from "./id";
+import { PORTION_KCAL } from "./portion";
 
 export const zero = (): Macros => ({ kcal: 0, p: 0, c: 0, f: 0 });
 export const scale = (m: Macros, k: number): Macros => ({ kcal: m.kcal * k, p: m.p * k, c: m.c * k, f: m.f * k });
@@ -62,11 +63,21 @@ export function withUnit(e: Entry, u: Unit): Entry {
 }
 
 // Constructors: the only ways an entry is made.
+// The amount a food is shown and added in, in grams (or ml): the round number of grams (1, 10 or 100) nearest a typical
+// portion's energy (PORTION_KCAL, measured from the USDA data). Oil comes out at 10 g, a sushi roll or a banana at 100 g.
+// A food with no energy (salt, water) goes by its own named portions instead, a pack aside.
+export function normalAmount(kcalPerUnit: number, units: Unit[] = []): number {
+  const logs = units.filter(u => u.amt > 0 && !/^pack\b/i.test(u.label)).map(u => Math.log10(u.amt));
+  const log = kcalPerUnit > 0 ? Math.log10(PORTION_KCAL / kcalPerUnit) : logs.length ? logs.reduce((a, b) => a + b, 0) / logs.length : 2;
+  return 10 ** Math.min(2, Math.max(0, Math.round(log)));
+}
+// A food goes in by weight wherever it has one: its normal amount in grams (or ml). A food counted in servings goes in
+// as one serving.
 export const fromFood = (f: Food, n?: number, unit?: Unit): Entry => {
-  const [base, ...other] = unitsOf(f.base, f.units);
-  const u = unit ?? (f.base === "serving" ? undefined : other.find(x => !/^pack\b/i.test(x.label))) ?? base;
+  const [base] = unitsOf(f.base, f.units);
+  const u = unit ?? base;
   const isBase = u.label === baseLabel(f.base);
-  const count = n ?? (isBase ? (f.base === "serving" ? 1 : 100) : 1);
+  const count = n ?? (isBase ? (f.base === "serving" ? 1 : normalAmount(f.per.kcal / perAmt(f.base), f.units)) : 1);
   return withUnit({ id: uid(), name: f.name, src: { kind: "food", id: f.id }, base: f.base, per: { ...f.per }, amt: count * u.amt }, u);
 };
 // A dish: a portion of a recipe (or of a cook, from the fridge) eaten as one group in a meal. A recipe's dish is

@@ -1,4 +1,4 @@
-import { Show, createMemo, createSignal } from "solid-js";
+import { Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { ChevronDown } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { state, changeMealItems, removeFromMeal } from "../store/store";
@@ -30,7 +30,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
   const n = () => round2(e().amt / u().amt);
   const [txt, setTxt] = createSignal(String(n()));
   const setN = (v: number) => { const x = Math.max(0, v); setE({ ...e(), amt: x * u().amt }); setTxt(String(round2(x))); };
-  const step = (dir: 1 | -1) => { haptic("select"); const s = stepOf(e(), u()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
+  const step = (dir: 1 | -1) => { haptic("select"); const s = stepOf(e(), u(), units()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
   const pick = (x: Unit) => {
     if (x.label === ALL) { setE({ ...e(), amt: x.amt, unit: undefined, unitAmt: undefined }); setTxt(String(round2(x.amt))); return; }
     // Changing the unit never changes the amount, only how it reads (220 g is 2 medium).
@@ -89,6 +89,16 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     return submit(() => removeFromMeal(id, [entry.id], [entry]), () => { back(); toast(`Removed ${entry.name}`); });
   };
 
+  // The number shrinks to fit between − and + beside its unit, however many digits and however long the unit's name.
+  let numEl: HTMLInputElement | undefined;
+  const [room, setRoom] = createSignal(0);
+  const ems = () => Math.max(1.4, txt().length * 0.62);
+  const fit = () => { const el = numEl, w = room(); u(); if (!el || !w) return 1;
+    const unitW = (el.nextElementSibling as HTMLElement | null)?.offsetWidth ?? 0, gap = parseFloat(getComputedStyle(el.parentElement!).columnGap) || 0;
+    const fullPx = parseFloat(getComputedStyle(el).fontSize) / (Number(el.style.getPropertyValue("--fit")) || 1) * ems();
+    return Math.min(1, (w - unitW - gap) / fullPx); };
+  onMount(() => { const mid = numEl?.closest(".amt-mid"); if (!mid) return; const ro = new ResizeObserver(() => setRoom(mid.clientWidth)); ro.observe(mid); onCleanup(() => ro.disconnect()); });
+
   return <div class="full famt" role="dialog" aria-label={`How much ${e().name}`}>
     <Bar onBack={back} right={<Chip>{where()}</Chip>} />
     <div class="fhead"><h1>{e().name}</h1><Show when={sub()}><small>{sub()}</small></Show></div>
@@ -96,7 +106,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
       <button class="amt-pm" aria-label="Less" onClick={() => step(-1)}>−</button>
       <div class="amt-mid">
         <div class="amt-num">
-          <input inputmode="decimal" aria-label="Amount" value={txt()} style={{ width: `${Math.max(1.4, txt().length * 0.62)}em`, "font-size": txt().length > 4 ? "var(--text-giant)" : undefined }}
+          <input ref={numEl} inputmode="decimal" aria-label="Amount" value={txt()} style={{ width: `${ems()}em`, "--fit": fit() }}
             onFocus={(ev) => ev.currentTarget.select()}
             onInput={(ev) => { const v = ev.currentTarget.value.replace(",", "."); setTxt(v); const x = Number(v); if (v !== "" && Number.isFinite(x)) setE({ ...e(), amt: Math.max(0, x) * u().amt }); }}
             onBlur={() => setTxt(String(n()))} />

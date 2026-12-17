@@ -1,9 +1,8 @@
 // Search over named things (your foods, recipes, pots, and the common-foods database).
 // Every word typed must start a word of the name: "oil" finds "Olive oil" and "Oil, canola", never "boiled";
-// "chick thigh" finds "Chicken thigh". Common foods come from two bundled lists: the curated staples in generic.ts,
-// then the USDA database in public/foods-db.json, which loads the first time you search so the app starts as fast as before.
+// "chick thigh" finds "Chicken thigh". Common foods come only from public-domain data: the USDA database in
+// public/foods-db.json, which loads the first time you search so the app starts as fast as before.
 import type { Food } from "./types";
-import { GENERIC } from "./generic";
 
 const words = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter(Boolean);
 
@@ -32,13 +31,17 @@ export const loadFoodDb = (load = fetchDb) => db ??= load().then(({ foods }) => 
   units: (units ?? []).map(([label, amt]) => ({ label, amt })),
 }))).catch(e => { db = undefined; throw e; });
 
-// Common foods for a query: curated staples first, then the database, best matches first, at most `limit`.
-export function searchCommon(all: Food[], q: string, limit = 30): Food[] {
+// Common foods for a query, best first, at most `limit`. When nothing has every word you typed ("takeaway sushi"),
+// the nearest foods come instead, by how many of your words they have: an analogue to weigh your portion against.
+export function searchCommon(all: Food[], q: string, limit = 30): { foods: Food[]; exact: boolean } {
   const query = queryOf(q);
-  if (!query.length) return [];
-  const rank = (list: Food[], base: number) => list.filter(f => matches(f.name, query)).map(f => ({ f, s: base + score(f.name, query) }));
-  const seen = new Set<string>();
-  return [...rank(GENERIC, -10000), ...rank(all, 0)].sort((a, b) => a.s - b.s)
-    .filter(({ f }) => { const k = f.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
-    .slice(0, limit).map(({ f }) => f);
+  if (!query.length) return { foods: [], exact: true };
+  const pick = (scored: { f: Food; s: number }[]) => scored.sort((a, b) => a.s - b.s).slice(0, limit).map(({ f }) => f);
+  const exact = all.filter(f => matches(f.name, query));
+  if (exact.length) return { foods: pick(exact.map(f => ({ f, s: score(f.name, query) }))), exact: true };
+  const near = all.map(f => {
+    const hit = query.filter(t => matches(f.name, [t]));
+    return { f, hit, s: (query.length - hit.length) * 10000 + score(f.name, hit.length ? hit : query) };
+  }).filter(x => x.hit.length);
+  return { foods: pick(near), exact: false };
 }

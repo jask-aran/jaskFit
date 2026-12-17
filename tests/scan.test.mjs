@@ -25,7 +25,8 @@ test("Open Food Facts distinguishes kJ, kcal, ml and servings, and never default
   assert.equal(milk.brand, "Farm");
   assert.equal(milk.per.p, 4.2);
   assert.deepEqual(milk.units.map(u => u.amt), [250, 1000]);
-  assert.equal(Math.round(macrosOf(fromFood(milk)).kcal), 250);
+  assert.equal(fromFood(milk).amt, 100);
+  assert.equal(Math.round(macrosOf(fromFood(milk, 1, milk.units[0])).kcal), 250);
   const servings = read({ "energy-kcal_serving": 135 });
   assert.equal(servings.base, "serving");
   assert.equal(macrosOf(fromFood(servings)).kcal, 135);

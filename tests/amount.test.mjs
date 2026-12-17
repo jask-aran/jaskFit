@@ -1,21 +1,37 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromFood, fromRecipe } from "../src/domain/entry.ts";
+import { fromFood, fromRecipe, normalAmount } from "../src/domain/entry.ts";
 import { amountText, facts, otherReading, potEntry, unitChoices, currentUnit, stepOf } from "../src/domain/amount.ts";
 import { at } from "./fixtures.mjs";
 
 const yog = { id: "y", name: "Yoghurt", base: "g", per: { kcal: 58, p: 10, c: 4, f: 0.5 }, units: [{ label: "pot", amt: 170 }, { label: "tbsp", amt: 20 }] };
 const lib = (events = [], recipes = []) => ({ foods: [yog], recipes, events });
 
-test("a food reads in its own unit with grams under it, and grams read back as its unit", () => {
+test("a food goes in by weight at its normal amount, reads in its units too, and steps by a tenth of that", () => {
   const e = fromFood(yog);
-  assert.equal(amountText(e, lib()), "1 pot");
-  assert.equal(otherReading(e, unitChoices(e, lib())), "170 g");
-  const g = { ...e, amt: 255, unit: undefined, unitAmt: undefined };
-  assert.equal(currentUnit(g, unitChoices(g, lib())).label, "g");
-  assert.equal(otherReading(g, unitChoices(g, lib())), "1.5 pots");
-  assert.equal(stepOf(g, currentUnit(g, unitChoices(g, lib()))), 10);
+  assert.equal(e.amt, 100);
+  assert.equal(amountText(e, lib()), "100 g");
+  assert.equal(currentUnit(e, unitChoices(e, lib())).label, "g");
+  assert.equal(otherReading(e, unitChoices(e, lib())), "0.59 pots");
+  assert.equal(stepOf(e, currentUnit(e, unitChoices(e, lib())), unitChoices(e, lib())), 10);
+  const pot = { ...e, amt: 170, unit: "pot", unitAmt: 170 };
+  assert.equal(amountText(pot, lib()), "1 pot");
+  assert.equal(otherReading(pot, unitChoices(pot, lib())), "170 g");
   assert.deepEqual(facts(e, lib()).map(r => [r.k, r.g, Math.round(r.kcal)]), [["1 pot", 170, 99], ["1 tbsp", 20, 12], ["Per 100 g", 100, 58]]);
+});
+
+test("the normal amount is the round number of grams nearest a typical portion's energy", () => {
+  assert.equal(normalAmount(8.84), 10);
+  assert.equal(normalAmount(0.94), 100);
+  assert.equal(normalAmount(0, [{ label: "pinch", amt: 0.4 }, { label: "tsp", amt: 6 }]), 1);
+  assert.equal(normalAmount(0), 100);
+  const oil = { id: "o", name: "Oil", base: "g", per: { kcal: 884, p: 0, c: 0, f: 100 }, units: [{ label: "tbsp", amt: 14 }, { label: "cup", amt: 224 }] };
+  const lib1 = { foods: [oil], recipes: [], events: [] };
+  const e = fromFood(oil);
+  assert.equal(e.amt, 10);
+  assert.equal(facts(e, lib1).at(-1).k, "Per 10 g");
+  assert.equal(stepOf(e, { label: "g", amt: 1 }, unitChoices(e, lib1)), 1);
+  assert.equal(otherReading(e, unitChoices(e, lib1)), "0.71 tbsp");
 });
 
 test("a pot goes in a portion at a time, never more than is left, and its menu offers what's left", () => {
@@ -37,15 +53,17 @@ test("a recipe's facts give a serving, the whole and per 100 g", () => {
   assert.deepEqual(facts(e, lib([], [r])).map(r => [r.k, r.g]), [["1 serving", 200], ["Whole recipe", 800], ["Per 100 g", 100]]);
 });
 
-test("search matches word starts and ranks staples, then plain names", async () => {
+test("search matches word starts, ranks plain names first, and offers the nearest foods for anything else", async () => {
   const { matches, queryOf, searchCommon, loadFoodDb } = await import("../src/domain/foodSearch.ts");
   assert.equal(matches("Potato, boiled", queryOf("oil")), false);
   assert.equal(matches("Chicken thigh, cooked", queryOf("chick thi")), true);
   const { readFile } = await import("node:fs/promises");
   const db = await loadFoodDb(async () => JSON.parse(await readFile(new URL("../public/foods-db.json", import.meta.url), "utf8")));
   assert.ok(db.length > 10000);
-  const oil = searchCommon(db, "oil").map(f => f.name);
-  assert.ok(!oil.some(n => /boiled/i.test(n)) && oil.includes("Olive oil") && oil.some(n => /canola/i.test(n)), oil.join(" | "));
+  const oil = searchCommon(db, "oil").foods.map(f => f.name);
+  assert.ok(!oil.some(n => /boiled/i.test(n)) && oil.some(n => /olive/i.test(n)) && oil.some(n => /canola/i.test(n)), oil.join(" | "));
   const sushi = searchCommon(db, "sushi");
-  assert.ok(sushi.length >= 5 && sushi[0].units.some(u => u.label === "piece"), sushi.map(f => f.name).join(" | "));
+  assert.ok(sushi.exact && sushi.foods.length >= 5 && sushi.foods[0].units.some(u => u.label === "piece"), sushi.foods.map(f => f.name).join(" | "));
+  const takeaway = searchCommon(db, "takeaway sushi");
+  assert.ok(!takeaway.exact && /sushi/i.test(takeaway.foods[0].name), takeaway.foods.slice(0, 3).map(f => f.name).join(" | "));
 });
