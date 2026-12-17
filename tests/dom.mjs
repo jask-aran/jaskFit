@@ -318,6 +318,41 @@ async function unitConversions() {
   return "Converted 0.75 serving to 150 g to 37.5% and back without loss";
 }
 
+// One meal from three sources: a portion from the fridge, an ingredient and a recipe serving, then the meal kept as a recipe.
+async function mixedMeal() {
+  const { assert, until, byLabel, type, click, button, sheet, top, home, log, events, open, itemRow, lunchToday } = fixture;
+  const pot = events("cook").find(c => c.name === "Porridge");
+  const leftBefore = pot.cookedG - events("meal").flatMap(m => m.items).filter(i => i.src.id === pot.id).reduce((s, i) => s + i.amt, 0);
+  const before = new Set(events("meal").flatMap(m => m.items).map(i => i.id));
+  open({ name: "meal", at: lunchToday() + 7 * 3600000 });
+  await sheet("Dinner");
+  click(button("Add food"));
+  await sheet("Add food");
+  click(await until(() => top().querySelector('[aria-label^="Add Porridge · "]'), "Porridge pot under In the fridge"));
+  type("Search", "oats raw");
+  click(await until(() => byLabel("Add Oats, raw"), "ring on oats"));
+  type("Search", "porridge");
+  click(await until(() => byLabel("Add Porridge"), "Porridge recipe"));
+  const dinner = () => events("meal").find(m => m.id === dinnerId);
+  const dinnerId = await until(() => events("meal").find(m => m.items.some(i => i.name === "Oats, raw" && i.src.kind === "food") && m.items.some(i => i.src.kind === "recipe"))?.id, "the recipe serving in Dinner");
+  const added = dinner().items.filter(i => !before.has(i.id));
+  const kinds = added.map(i => i.src.kind).sort().join();
+  assert(kinds === "cook,food,recipe", "Dinner gained: " + JSON.stringify(added.map(i => [i.name, i.src.kind, i.amt])));
+  const eaten = added.find(i => i.src.kind === "cook").amt;
+  assert(eaten > 0 && eaten <= leftBefore + 1e-9, `Took ${eaten} g from a pot with ${leftBefore} g left`);
+  click(byLabel("Back"));
+  await sheet("Dinner");
+  for (const name of ["Porridge", "Oats, raw"]) assert(await until(() => itemRow(name), name + " in Dinner"), name + " missing");
+  const recipesBefore = Object.keys(log().recipes).length, n = dinner().items.length;
+  click(byLabel("More"));
+  click(await until(() => button("Save as recipe"), "Save as recipe"));
+  await until(() => Object.keys(log().recipes).length === recipesBefore + 1, "the meal kept as a recipe");
+  const kept = Object.values(log().recipes).find(r => r.name !== "Porridge");
+  assert(kept && kept.ingredients.length === n && dinner().items.length === n, "The recipe and the meal disagree after Save as recipe");
+  window.__app.send({ type: "CLOSE" });
+  await home();
+  return `Ate ${eaten} g from the fridge, an ingredient and a recipe serving in one Dinner, then kept it as a recipe`;
+}
 async function cookForMeal() {
   const { assert, byLabel, type, click, button, sheet, top, home, events, until, open , itemRow, lunchToday } = fixture;
   open({ name: "meal", at: lunchToday() });
@@ -433,7 +468,7 @@ async function verifyReload() {
   await photo.decode();
   assert(photo.naturalWidth === 1, "Photo did not survive reload");
   assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
-  assert(Object.keys(log().recipes).length === 2, "Missing recipe: Porridge and the Meal prep cook kept as one");
+  assert(Object.keys(log().recipes).length === 3, "Missing recipe: Porridge, the kept Dinner and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
     ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Settings", "settings"], ["Day", "day"]]) {
     const tab = byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
@@ -582,7 +617,7 @@ async function verifyFeel() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, recipes, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, recipes, mixedMeal, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));
