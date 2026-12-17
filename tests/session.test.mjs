@@ -110,7 +110,7 @@ test("command handlers only receive immutable log data, never writable document 
   const session = createLogSession();
   await session.startStore(source(72));
   await session.transact(log => {
-    assert.deepEqual(Object.keys(log).sort(), ["events", "foods", "recipes", "settings"]);
+    assert.deepEqual(Object.keys(log).sort(), ["events", "foods", "presets", "recipes", "settings"]);
     assert.ok(Object.isFrozen(log));
     assert.throws(() => { log.events[0].kg = 0; }, TypeError);
     return { changes: {}, result: undefined };

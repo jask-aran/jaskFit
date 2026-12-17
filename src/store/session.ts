@@ -22,8 +22,8 @@ function writable(model: Model) {
   return model.phase === "error" && model.problem === "source" ? undefined : model.snapshot;
 }
 function logView(snapshot: Snapshot): Readonly<LogData> {
-  const { settings, events, foods, recipes } = snapshot;
-  return Object.freeze({ settings, events, foods, recipes });
+  const { settings, events, foods, recipes, presets } = snapshot;
+  return Object.freeze({ settings, events, foods, recipes, presets });
 }
 function ready(backend: Name, snapshot: Snapshot): Model {
   return { phase: "ready", backend, snapshot, note: backend === "local" ? "Saved on this device only" : undefined };
@@ -44,7 +44,7 @@ export function createLogSession() {
     const note = status.phase === "ready" && warning ? warning : status.note;
     return Object.freeze({ ...status, access, blockedRecipes, note });
   });
-  const empty: LogData = { events: [], recipes: [], foods: [], settings: { ...DEFAULT_SETTINGS } };
+  const empty: LogData = { events: [], recipes: [], foods: [], presets: [], settings: { ...DEFAULT_SETTINGS } };
   for (const value of Object.values(empty)) Object.freeze(value);
   // Preserve the identity of unchanged collections so one status change
   // never triggers another diary, search or trend calculation.
@@ -52,12 +52,14 @@ export function createLogSession() {
   const events = createMemo(() => data().events);
   const foods = createMemo(() => data().foods);
   const recipes = createMemo(() => data().recipes);
+  const presets = createMemo(() => data().presets);
   const settings = createMemo(() => data().settings);
   const loaded = createMemo(() => !!model().snapshot);
   const state = Object.freeze({
     get events() { return events(); },
     get foods() { return foods(); },
     get recipes() { return recipes(); },
+    get presets() { return presets(); },
     get settings() { return settings(); },
     get loaded() { return loaded(); },
   });

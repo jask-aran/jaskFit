@@ -60,6 +60,11 @@ export type Workout = {
   | { status: "completed"; endedAt: number; reportedKcal?: number }
 );
 export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod | IntakeStatus | Workout;
+// A saved workout (a preset): its exercises in order, each with the numbers to fill its sets with. Starting one makes
+// a new workout whose plan is these rows; nothing is logged until a set is ticked.
+export type PresetSet = { kg?: number; reps?: number; warm?: boolean; min?: number; km?: number };
+export type PresetExercise = { name: string; sets: PresetSet[]; rest?: number };
+export type Preset = { id: string; name: string; exercises: PresetExercise[] };
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Profile = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number };

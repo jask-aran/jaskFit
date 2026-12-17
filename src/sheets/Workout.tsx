@@ -12,7 +12,7 @@ import {
 import { close, open } from "../ctx";
 import { toast, reportSaveError } from "../ui/kit";
 import { Bar, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
-import { changePlan, nudgeRest, planOf, prunePlans, rest, setRest } from "../workout/plan";
+import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, setRest } from "../workout/plan";
 import { begin } from "../workout/start";
 import type { Workout as WorkoutT } from "../domain/types";
 import "../workout/workout.css";
@@ -119,7 +119,8 @@ export default function Workout(p: { workoutId: string }) {
     if (!x.sets.length) return toast("Tick off a set first, or discard the workout from the menu");
     if (rest()?.workoutId === x.id) setRest(undefined);
     updateWorkout(x.id, { type: "finish", at: Date.now() }).then(done => {
-      prunePlans(id => id !== x.id && workouts(state.events).some(o => o.id === id && o.status !== "completed"));
+      keepLayout(x.id, new Set(done.sets.map(s => s.id)));
+      prunePlans(id => workouts(state.events).some(o => o.id === id));
       close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}`);
     }).catch(reportSaveError);
   };

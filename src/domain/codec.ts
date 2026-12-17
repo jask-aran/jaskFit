@@ -2,7 +2,7 @@ import { checkBarcodes, checkEventBatch } from "./identity";
 import { isDateKey } from "./calendar";
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
-  type Macros, type Recipe, type Settings, type Source, type Unit } from "./types";
+  type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
 import { readProfile, readProfileHistory } from "./profile";
 import { readWorkout } from "./workout";
 
@@ -126,18 +126,37 @@ export function readSettings(value: unknown, initial = DEFAULT_SETTINGS): Settin
   return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }) };
 }
 
-export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[] };
+const optionalNum = (v: unknown, field: string) => v === undefined ? undefined : numberIn(v, field);
+function readPresetSet(value: unknown): PresetSet {
+  const v = record(value, "preset set"), out: PresetSet = {};
+  for (const k of ["kg", "reps", "min", "km"] as const) { const n = optionalNum(v[k], "preset " + k); if (n !== undefined) out[k] = n; }
+  if (v.warm === true) out.warm = true;
+  return out;
+}
+export function readPreset(value: unknown): Preset {
+  const v = record(value, "preset");
+  return {
+    id: identifier(v.id), name: text(v.name, "preset name"),
+    exercises: list(v.exercises, "preset exercises").map((e) => {
+      const x = record(e, "preset exercise"), rest = optionalNum(x.rest, "preset rest");
+      return { name: text(x.name, "exercise name"), sets: list(x.sets, "preset sets").map(readPresetSet), ...(rest === undefined ? {} : { rest }) };
+    }),
+  };
+}
+
+export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[]; presets: Preset[] };
 
 // Parse every record before the caller can write anything. Older backups
 // omitted the version and occasionally a store, so partial merges are valid.
 export function readBackup(value: unknown, initial = DEFAULT_SETTINGS): Partial<LogData> {
   const v = record(value, "backup");
   if (v.version !== undefined && v.version !== 1) throw new Error("Unsupported backup version");
-  if (!("events" in v || "foods" in v || "recipes" in v || "settings" in v)) throw new Error("Not a jaskFit backup");
+  if (!("events" in v || "foods" in v || "recipes" in v || "presets" in v || "settings" in v)) throw new Error("Not a jaskFit backup");
   return {
     settings: v.settings === undefined ? undefined : readSettings(v.settings, v.version === 1 ? DEFAULT_SETTINGS : initial),
     events: v.events === undefined ? undefined : checkEventBatch(uniqueIds(list(v.events, "events").map(readEvent), "event")),
     foods: v.foods === undefined ? undefined : checkBarcodes(uniqueIds(list(v.foods, "foods").map(readFood), "food")),
     recipes: v.recipes === undefined ? undefined : uniqueIds(list(v.recipes, "recipes").map(readRecipe), "recipe"),
+    presets: v.presets === undefined ? undefined : uniqueIds(list(v.presets, "presets").map(readPreset), "preset"),
   };
 }

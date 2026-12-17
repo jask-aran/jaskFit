@@ -64,6 +64,8 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 .wo-name { font-family: var(--font-sans); }
 
 .wo-card { display: grid; gap: var(--space-2xs); width: 100%; text-align: left; padding-block: var(--space-lg); border-bottom: var(--hairline) solid var(--line); }
+@media (hover: hover) { .wo-card:hover { background: var(--fill-faint); } }
+.wo-card { cursor: pointer; -webkit-touch-callout: none; }
 .wo-card[data-pressed] { background: var(--fill-faint); opacity: 1; }
 .wo-card-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-md); margin-bottom: var(--space-xs); }
 .wo-card-h b { font-size: var(--text-body); font-weight: var(--weight-strong); color: var(--fg); }

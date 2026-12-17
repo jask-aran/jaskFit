@@ -85,20 +85,44 @@ export function Stepper(p: { value: number; sub?: string; label: string; min?: n
 
 // A frosted menu under its button, with a dim scrim behind; ticks the chosen row.
 export type MenuItem = { label: string; detail?: JSX.Element; on?: boolean; danger?: boolean; run: () => void };
-export function DropMenu(p: { trigger: (open: () => void, isOpen: boolean) => JSX.Element; items: () => MenuItem[]; label: string; align?: "left" | "right" | "center" }) {
+export function DropMenu(p: { trigger: (open: () => void, isOpen: boolean) => JSX.Element; items: () => MenuItem[]; label: string; align?: "left" | "right" | "center"; block?: boolean; up?: () => boolean }) {
   const [open, setOpen] = createSignal(false);
   const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
   document.addEventListener("keydown", key); onCleanup(() => document.removeEventListener("keydown", key));
-  return <span class="fdrop">
+  return <span class="fdrop" data-block={p.block ? "" : undefined}>
     {p.trigger(() => { haptic(open() ? "dismiss" : "open"); setOpen(!open()); }, open())}
     <Show when={open()}>
       <div class="fdrop-scrim" onClick={() => setOpen(false)} />
-      <div class="fdrop-menu ui-frost ui-frost-raised" role="menu" aria-label={p.label} data-align={p.align ?? "right"}>
+      <div class="fdrop-menu ui-frost ui-frost-raised" role="menu" aria-label={p.label} data-align={p.align ?? "right"} data-up={p.up?.() ? "" : undefined}>
         <For each={p.items()}>{(it) => <button role="menuitem" data-danger={it.danger ? "" : undefined} onClick={() => { haptic("select"); setOpen(false); it.run(); }}>
           <span class="fdrop-l">{it.label}</span><Show when={it.detail}><span class="fdrop-d">{it.detail}</span></Show><span class="fdrop-t">{it.on ? <Check size={16} /> : null}</span></button>}</For>
       </div>
     </Show>
   </span>;
+}
+// Long press (or right-click) on a row, or a tap: the handlers to spread on it. A hold is never also a tap.
+const HOLD_MS = 450, HOLD_SLOP = 10;
+export function holdable(onHold: (el: HTMLElement) => void, onTap: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined, x0 = 0, y0 = 0, held = false;
+  const stop = () => { clearTimeout(timer); timer = undefined; };
+  // The finger lifting after a hold lands on whatever the hold opened (a menu's scrim): that is not a tap.
+  const swallow = () => {
+    const eat = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("click", eat, { capture: true, once: true });
+    addEventListener("pointerdown", () => removeEventListener("click", eat, { capture: true }), { capture: true, once: true });
+  };
+  const fire = (el: HTMLElement, touch = true) => { stop(); if (held) return; held = true; haptic("hold"); if (touch) swallow(); onHold(el); };
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      held = false; if (!e.isPrimary || e.button > 0) return;
+      x0 = e.clientX; y0 = e.clientY; const el = e.currentTarget as HTMLElement;
+      timer = setTimeout(() => fire(el), HOLD_MS);
+    },
+    onPointerMove: (e: PointerEvent) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD_SLOP) stop(); },
+    onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
+    onContextMenu: (e: MouseEvent) => { e.preventDefault(); const t = !!timer || held; fire(e.currentTarget as HTMLElement, t); if (!t) held = false; },
+    onClick: () => { if (held) { held = false; return; } onTap(); },
+  };
 }
 export const MoreButton = (p: { onClick: () => void; open?: boolean }) => <button class="fbar-b" aria-label="More" aria-expanded={p.open} onClick={p.onClick}><MoreHorizontal size={22} /></button>;
 

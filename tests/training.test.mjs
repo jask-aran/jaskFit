@@ -90,3 +90,26 @@ test("an exercise can come twice: each block keeps its own sets", async () => {
   assert.deepEqual(rowsFor(w, plan, plan.ex[0]).map(r => r.id), ["a", "c"]);
   assert.deepEqual(rowsFor(w, plan, plan.ex[1]).map(r => r.id), ["b"]);
 });
+
+test("a finished workout saves as a preset and starts again with the same blocks, numbers and rest", async () => {
+  const { presetFrom, planFromPreset, nextBlock } = await import("../src/domain/training.ts");
+  const { readPreset } = await import("../src/domain/codec.ts");
+  const set = (id, kg) => ({ id, exercise: "Bench press, barbell", kind: "strength", reps: 8, loadKg: kg });
+  const w = { id: "w", kind: "workout", name: "Push", at: 0, status: "running", since: 0, activeMs: 0, sets: [set("a", 60), set("b", 50)] };
+  const plan = emptyPlan();
+  plan.ex = ["Bench press, barbell", nextBlock(["Bench press, barbell"], "Bench press, barbell"), "Dip"];
+  plan.rows[plan.ex[0]] = [{ id: "a" }, { id: "x", kg: 70 }]; // x was never ticked: not in the preset
+  plan.rows[plan.ex[1]] = [{ id: "b" }];
+  plan.rows.Dip = [{ id: "d", reps: 10 }]; // nothing done: left out
+  plan.rest[plan.ex[1]] = 120;
+  const p = readPreset(presetFrom(w, plan, "p1"));
+  assert.deepEqual(p, { id: "p1", name: "Push", exercises: [
+    { name: "Bench press, barbell", sets: [{ kg: 60, reps: 8 }] },
+    { name: "Bench press, barbell", sets: [{ kg: 50, reps: 8 }], rest: 120 },
+  ] });
+  const again = planFromPreset(p);
+  assert.deepEqual(again.ex, ["Bench press, barbell", "Bench press, barbell #2"]);
+  assert.deepEqual(again.rows["Bench press, barbell #2"].map(({ id, ...r }) => r), [{ kg: 50, reps: 8 }]);
+  assert.equal(again.rest["Bench press, barbell #2"], 120);
+  assert.throws(() => readPreset({ id: "p", name: "", exercises: [] }));
+});

@@ -2,6 +2,9 @@ import { identifier } from "../domain/parse";
 import { beginWorkout, manualWorkout, readWorkoutAction, transitionWorkout, type ManualWorkout, type WorkoutAction } from "../machines/workout";
 import { putEvent } from "./events";
 import { transact } from "./session";
+import { readPreset } from "../domain/codec";
+import { sameName } from "../domain/exercises";
+import type { Preset } from "../domain/types";
 
 export function startWorkout(name: string, at = Date.now()) {
   return transact(() => {
@@ -31,4 +34,17 @@ export function cancelWorkout(id: string) {
     if (session.status === "completed") throw new Error("Workout is already completed");
     return { changes: { deleteEvents: [session.id] }, result: undefined };
   });
+}
+
+// Saved workouts: put one (new or renamed), or delete it. A second save with the same name replaces the first.
+export function putPreset(preset: Preset) {
+  const next = readPreset(preset);
+  return transact(current => {
+    const same = current.presets.find(p => p.id !== next.id && sameName(p.name, next.name));
+    return { changes: { presets: [next], ...(same ? { deletePresets: [same.id] } : {}) }, result: next };
+  });
+}
+export function deletePreset(id: string) {
+  const key = identifier(id);
+  return transact(() => ({ changes: { deletePresets: [key] }, result: undefined }));
 }

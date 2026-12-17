@@ -1,5 +1,5 @@
 import { dateKey } from "../domain/calendar";
-import { readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { readEvent, readFood, readGoal, readPreset, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { checkBarcodes, checkEventBatch, daySlot } from "../domain/identity";
 import { checkInventory } from "../domain/fridge";
 import { list, sameJson, uniqueIds } from "../domain/parse";
@@ -20,6 +20,7 @@ export type Changes = Partial<LogData> & {
   deleteEvents?: string[];
   deleteFoods?: string[];
   deleteRecipes?: string[];
+  deletePresets?: string[];
 };
 
 function library<T extends { id: string }>(docs: DocMap, read: (row: unknown) => T) {
@@ -81,7 +82,11 @@ export function decode(docs: Documents, previous?: Snapshot): Snapshot {
     ? previous.foods : immutable(library(docs.foods, readFood));
   const { recipes, blockedRecipes } = previous && previous.docs.recipes === docs.recipes && foods === previous.foods
     ? previous : immutable(resolveRecipes(library(docs.recipes, readRecipe), foods));
-  return { docs, ...log, settings, foods, recipes, blockedRecipes };
+  // Saved workouts are one small document beside settings: a list nobody edits from two devices at once.
+  const rawPresets = docs.root.get("presets");
+  const presets = previous && previous.docs.root.get("presets") === rawPresets
+    ? previous.presets : immutable(uniqueIds(list(rawPresets?.list ?? [], "presets").map(readPreset), "preset"));
+  return { docs, ...log, settings, foods, recipes, blockedRecipes, presets };
 }
 
 function merge<T extends { id: string }>(base: T[], added: T[] = [], removed: string[] = []) {
@@ -192,6 +197,10 @@ export function plan(current: Snapshot, changes: Changes, options: PlanOptions =
     writes.push(...libraryWrites("foods", current.foods, foods), ...libraryWrites("recipes", current.recipes, graph.recipes));
   }
   if (changes.events || changes.deleteEvents) writes.push(...eventWrites(current, changes, options));
+  if (changes.presets || changes.deletePresets) {
+    const next = merge(current.presets, changes.presets, changes.deletePresets);
+    if (!sameJson(next, current.presets)) writes.push({ collection: "root", id: "presets", data: next.length ? { list: next } : null });
+  }
   if (changes.settings && !sameJson(current.settings, changes.settings)) {
     writes.push({ collection: "root", id: "settings", data: changes.settings });
   }

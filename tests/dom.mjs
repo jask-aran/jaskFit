@@ -494,9 +494,21 @@ async function workoutTab() {
   await until(() => w().status === "completed", "the workout finished");
   await home();
   assert(await until(() => fixture.shown(`[aria-label="${w().name}"]`), "the workout in History"), "Finished workout missing from History");
+  // Long-press the History card: save it as a workout (the untouched second block is left out), then start it.
+  fixture.shown(`[aria-label="${w().name}"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  click(await until(() => [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === "Save as workout"), "Save as workout in the held card's menu"));
+  await until(() => fixture.log().root.presets?.list.length === 1, "the saved workout");
+  click(await until(() => byLabel(`Start ${w().name}`), "the saved workout on the tab"));
+  const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
+  await until(() => top() !== document && [...top().querySelectorAll(".wo-name")].filter(n => n.textContent === "Bench press, barbell").length === 1, "the bench block from the saved workout");
+  assert(byLabel("Set 1 weight in kg")?.value === "60" || byLabel("Set 1 weight in kg")?.placeholder === "60", "The saved numbers should fill the first set");
+  click(byLabel("More"));
+  click(await until(() => [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === "Discard workout"), "Discard workout"));
+  await until(() => !events("workout").some(x => x.id === again), "the started workout discarded");
+  await home();
   click(byLabel("Day"));
   await until(() => fixture.shown(".dayscreen"), "Day");
-  return "Started a workout from its tab, added bench press, ticked 60 kg × 8 into the log, skipped the rest, added bench press a second time and finished it";
+  return "Started a workout from its tab, added bench press, ticked 60 kg × 8 into the log, skipped the rest, added bench press a second time, finished it, saved it as a workout and started that";
 }
 
 async function verifyReload() {

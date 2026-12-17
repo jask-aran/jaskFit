@@ -1,17 +1,18 @@
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Play, Pause } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
-import { state } from "../store/store";
+import { deletePreset, putPreset, state } from "../store/store";
 import { activeDuration, workouts } from "../domain/workout";
 import { addDays, dateKey } from "../domain/calendar";
-import { best, blockName, exerciseOrder, rowsFor, fmtClock, fmtDur, fmtNum, fmtSet, volume, working } from "../domain/training";
+import { best, blockName, exerciseOrder, presetFrom, rowsFor, fmtClock, fmtDur, fmtNum, fmtSet, volume, working } from "../domain/training";
+import { uid } from "../domain/id";
 import { sameName } from "../domain/exercises";
 import { open, today } from "../ctx";
-import { Page } from "../ui/kit";
-import { Section } from "../ui/food";
+import { Page, reportSaveError, toast } from "../ui/kit";
+import { DropMenu, Section, holdable } from "../ui/food";
 import { planOf } from "../workout/plan";
 import { begin, current } from "../workout/start";
-import type { Workout } from "../domain/types";
+import type { Preset, Workout } from "../domain/types";
 import "../workout/workout.css";
 
 const day = (at: number) => {
@@ -32,6 +33,17 @@ const lines = (w: Workout) => exerciseOrder(w, planOf(w.id)).map(key => {
   return { name, n: sets.length, best: top ? fmtSet(top) : last ? fmtSet(last) : "" };
 }).filter(l => l.n);
 
+const presetLine = (p: Preset) => {
+  const n = p.exercises.length;
+  return `${n} exercise${n === 1 ? "" : "s"} · ` + p.exercises.slice(0, 3).map(e => e.name).join(", ") + (n > 3 ? ` +${n - 3}` : "");
+};
+// Near the bottom of the screen a held row's menu opens above it.
+const low = (el?: HTMLElement) => !!el && el.getBoundingClientRect().bottom > innerHeight * 0.6;
+const save = (w: Workout) => {
+  const same = state.presets.find(p => sameName(p.name, w.name));
+  putPreset(presetFrom(w, planOf(w.id), same?.id ?? uid())).then(() => toast(same ? `Updated ${w.name}` : `Saved ${w.name}`)).catch(reportSaveError);
+};
+
 // Workouts tab: the workout you're in (or a way to start one), past workouts to do again, and the history.
 export default function Workouts() {
   const [now, setNow] = createSignal(Date.now());
@@ -41,7 +53,7 @@ export default function Workouts() {
   // Do it again: your most recent workout of each name that has sets, up to four.
   const repeats = createMemo(() => {
     const seen: string[] = [];
-    return done().filter(w => w.sets.length && !seen.some(n => sameName(n, w.name)) && seen.push(w.name)).slice(0, 4);
+    return done().filter(w => w.sets.length && !state.presets.some(p => sameName(p.name, w.name)) && !seen.some(n => sameName(n, w.name)) && seen.push(w.name)).slice(0, 4);
   });
   return <Page title="Workouts" sub={week() ? `${week()} in the last 7 days` : undefined}>
     <Show when={current()} fallback={<div class="wo-start"><button class="ui-frost" onClick={() => { haptic("confirm"); begin(); }}><Play size={18} />Start a workout</button></div>}>
@@ -51,6 +63,18 @@ export default function Workouts() {
         <b class="wo-clock">{fmtClock(activeDuration(w(), now()))}</b>
       </button></div>}
     </Show>
+    <Show when={state.presets.length}>
+      <div class="fpad"><Section>Saved workouts</Section></div>
+      <div class="flist"><For each={[...state.presets].sort((a, b) => a.name.localeCompare(b.name))}>{(p) => {
+        let el: HTMLElement | undefined;
+        return <DropMenu label={`${p.name} actions`} align="right" block up={() => low(el)}
+          items={() => [{ label: "Start", run: () => { haptic("confirm"); begin(p); } }, { label: "Delete", danger: true, run: () => deletePreset(p.id).catch(reportSaveError) }]}
+          trigger={(open) => <div ref={(x) => (el = x)} class="frow jf-row" role="button" tabindex="0" aria-label={`Start ${p.name}`}
+            {...holdable(open, () => { haptic("confirm"); begin(p); })}>
+            <div class="frow-n"><div>{p.name}</div><small>{presetLine(p)}</small></div>
+          </div>} />;
+      }}</For></div>
+    </Show>
     <Show when={repeats().length}>
       <div class="fpad"><Section>Do again</Section></div>
       <div class="flist"><For each={repeats()}>{(w) => <button class="frow jf-row" role="button" onClick={() => { haptic("confirm"); begin(w); }} aria-label={`Start ${w.name} again`}>
@@ -59,12 +83,18 @@ export default function Workouts() {
     </Show>
     <div class="fpad"><Section>{done().length ? `History · ${done().length}` : "History"}</Section></div>
     <div class="flist" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
-      <For each={done()} fallback={<div class="af2-empty">Your finished workouts show up here.</div>}>{(w) =>
-        <button class="jf-row wo-card" onClick={() => open({ name: "workout", workoutId: w.id })} aria-label={w.name}>
+      <For each={done()} fallback={<div class="af2-empty">Your finished workouts show up here.</div>}>{(w) => {
+        let el: HTMLElement | undefined;
+        const saved = () => state.presets.some(p => sameName(p.name, w.name));
+        return <DropMenu label={`${w.name} actions`} align="right" block up={() => low(el)}
+          items={() => [{ label: saved() ? "Update saved workout" : "Save as workout", run: () => save(w) }, { label: "Do again", run: () => { haptic("confirm"); begin(w); } }]}
+          trigger={(openMenu) =>
+        <div ref={(x) => (el = x)} class="jf-row wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
           <div class="wo-card-h"><b>{w.name}</b><span>{day(w.at)}</span></div>
           <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span class="mono">{l.best}</span></div>}</For>
           <div class="wo-card-f mono"><span>{fmtDur(w.activeMs)}</span><Show when={volume(w)}><span>{fmtNum(Math.round(volume(w)))} kg</span></Show></div>
-        </button>}</For>
+        </div>} />;
+      }}</For>
     </div>
   </Page>;
 }

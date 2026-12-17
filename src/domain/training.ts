@@ -1,4 +1,4 @@
-import type { Event, Workout, WorkoutSet } from "./types";
+import type { Event, Preset, PresetExercise, Workout, WorkoutSet } from "./types";
 import { uid } from "./id";
 import { exerciseHistory } from "./workout";
 import { findExercise, sameName } from "./exercises";
@@ -70,6 +70,28 @@ export function fill(row: PlanRow, prev?: WorkoutSet): PlanRow {
 // A new exercise starts with as many rows as last time (3 if never done), each blank so the hints show.
 export const newRows = (prev?: readonly WorkoutSet[]): PlanRow[] => Array.from({ length: prev?.length || 3 }, (_, i) =>
   ({ id: uid(), ...(prev?.[i]?.kind === "strength" && prev[i].warmup ? { warm: true } : {}) }));
+// Save a workout as a preset: each block in order with the sets you did (the numbers, not the ticks), and its rest.
+// Exercises with nothing done are left out.
+export function presetFrom(w: Workout, plan: Plan, id: string, name = w.name): Preset {
+  const done = new Map(w.sets.map(s => [s.id, s]));
+  const exercises = exerciseOrder(w, plan).map((key): PresetExercise => {
+    const sets = rowsFor(w, plan, key).flatMap(r => { const s = done.get(r.id); if (!s) return []; const { id: _, ...v } = rowFromSet(s); return [v]; });
+    const rest = plan.rest[key];
+    return { name: blockName(key), sets, ...(rest !== undefined ? { rest } : {}) };
+  }).filter(e => e.sets.length);
+  return { id, name, exercises };
+}
+// Start from a preset: a fresh plan with its blocks, rows filled from it, nothing ticked.
+export function planFromPreset(p: Preset): Plan {
+  const plan = emptyPlan();
+  for (const e of p.exercises) {
+    const key = nextBlock(plan.ex, e.name);
+    plan.ex.push(key);
+    plan.rows[key] = e.sets.map(s => ({ ...s, id: uid() }));
+    if (e.rest !== undefined) plan.rest[key] = e.rest;
+  }
+  return plan;
+}
 // Repeat a past workout: same exercises and numbers, nothing ticked.
 export function planFrom(w: Workout): Plan {
   const plan = emptyPlan();

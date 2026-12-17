@@ -466,3 +466,19 @@ test("a meal is its band: adds land in one meal, undo takes exactly those items 
   await store.moveMeal(meals()[0].id, at(3, 13));
   assert.equal(meals()[0].at, at(3, 13));
 });
+
+test("saved workouts persist, reload, export, and a same-named save replaces the old one", async () => {
+  const disk = memoryStorage();
+  const store = await localStore(disk);
+  const p = { id: "p1", name: "Push", exercises: [{ name: "Dip", sets: [{ reps: 10 }] }] };
+  await store.putPreset(p);
+  await store.putPreset({ ...p, id: "p2", name: "push", exercises: [{ name: "Dip", sets: [{ reps: 12 }] }] });
+  assert.deepEqual(store.state.presets.map(x => [x.id, x.exercises[0].sets[0].reps]), [["p2", 12]]);
+  assert.deepEqual(JSON.parse(disk.getItem("cal.v1")).root.presets.list.map(x => x.id), ["p2"]);
+  assert.deepEqual(JSON.parse(store.exportData()).presets.map(x => x.id), ["p2"]);
+  const again = await localStore(disk);
+  assert.equal(again.state.presets[0].name, "push");
+  await again.deletePreset("p2");
+  assert.equal(again.state.presets.length, 0);
+  assert.equal(JSON.parse(disk.getItem("cal.v1")).root.presets, undefined);
+});

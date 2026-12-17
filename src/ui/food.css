@@ -74,6 +74,8 @@
 .fdrop-menu { position: absolute; top: calc(100% + var(--space-md)); z-index: calc(var(--layer-drop) + 1); min-width: var(--measure-sm); max-width: calc(100vw - var(--control-sm)); border-radius: var(--radius-card); padding: var(--space-sm) 0; transform-origin: top; animation: drop-in var(--duration-quick) var(--ease); }
 .fdrop-menu[data-align=right] { right: 0; } .fdrop-menu[data-align=left] { left: 0; }
 .fdrop-menu[data-align=center] { left: 50%; translate: -50% 0; }
+.fdrop[data-block] { display: flex; flex-direction: column; }
+.fdrop-menu[data-up] { top: auto; bottom: calc(100% + var(--space-md)); transform-origin: bottom; }
 .fdrop-menu button { width: 100%; height: var(--size-touch); display: flex; align-items: center; gap: var(--space-md); padding: 0 var(--space-xl); font-size: var(--text-body); text-align: left; color: var(--fg); }
 .fdrop-menu button[data-pressed] { background: var(--fill-faint); opacity: 1; }
 .fdrop-menu button[data-danger] { color: var(--destructive); }

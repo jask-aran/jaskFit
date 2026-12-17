@@ -2,8 +2,8 @@ import { readBackup } from "../domain/codec";
 import { savedLog, transact } from "./session";
 
 export function exportData() {
-  const { settings, events, foods, recipes } = savedLog();
-  return JSON.stringify({ version: 1, settings, events, foods, recipes }, null, 1);
+  const { settings, events, foods, recipes, presets } = savedLog();
+  return JSON.stringify({ version: 1, settings, events, foods, recipes, presets }, null, 1);
 }
 export async function importData(value: unknown) {
   const backup = structuredClone(value);

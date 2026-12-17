@@ -19,7 +19,15 @@ export function changePlan(id: string, f: (p: Plan) => Plan) {
   setPlans(next); write(PLANS, next);
 }
 export const seedPlan = (id: string, p: Plan) => changePlan(id, () => p);
-// Keep only the plans of workouts that still exist and aren't finished, so the store doesn't grow.
+// A finished workout keeps only its layout: the blocks in order, which set is in which, and their rest. That is what
+// History and saving it as a workout need to tell a repeated exercise's blocks apart; the unticked rows go.
+export function keepLayout(id: string, logged: ReadonlySet<string>) {
+  changePlan(id, p => {
+    const rows = Object.fromEntries(Object.entries(p.rows).map(([k, r]) => [k, r.filter(x => logged.has(x.id)).map(x => ({ id: x.id }))]).filter(([, r]) => r.length));
+    return { ex: p.ex.filter(k => rows[k]), rows, rest: Object.fromEntries(Object.entries(p.rest).filter(([k]) => rows[k])) };
+  });
+}
+// Keep only the plans of workouts that still exist, so the store doesn't grow past the log.
 export function prunePlans(keep: (id: string) => boolean) {
   const cur = plans(), next = Object.fromEntries(Object.entries(cur).filter(([id]) => keep(id)));
   if (Object.keys(next).length !== Object.keys(cur).length) { setPlans(next); write(PLANS, next); }
