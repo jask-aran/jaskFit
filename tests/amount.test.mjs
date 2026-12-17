@@ -67,3 +67,19 @@ test("search matches word starts, ranks plain names first, and offers the neares
   const takeaway = searchCommon(db, "takeaway sushi");
   assert.ok(!takeaway.exact && /sushi/i.test(takeaway.foods[0].name), takeaway.foods.slice(0, 3).map(f => f.name).join(" | "));
 });
+
+test("similar common foods fold into one row; different foods stay apart", async () => {
+  const { searchCommon, groupCommon, loadFoodDb } = await import("../src/domain/foodSearch.ts");
+  const { readFile } = await import("node:fs/promises");
+  const db = await loadFoodDb(async () => JSON.parse(await readFile(new URL("../public/foods-db.json", import.meta.url), "utf8")));
+  const show = (rows) => rows.map(r => "members" in r ? `[${r.name} · ${r.members.length}]` : r.food.name).join(" | ");
+  const oil = groupCommon(searchCommon(db, "oil", 400).foods, "oil");
+  const oils = oil.find(r => "members" in r && r.name === "Oil");
+  assert.ok(oils && oils.members.length > 20 && oils.members.some(m => /canola/i.test(m.name)) && oils.members.some(m => /olive/i.test(m.name)), show(oil));
+  assert.ok(!oils.members.some(m => /margarine|spread|dressing|plantain/i.test(m.name)), oils.members.map(m => m.name).join(" | "));
+  const rice = groupCommon(searchCommon(db, "rice", 400).foods, "rice");
+  for (const r of rice) if ("members" in r) assert.ok(!(r.members.some(m => /^rice cake/i.test(m.name)) && r.members.some(m => /flour/i.test(m.name))), show(rice));
+  const banana = groupCommon(searchCommon(db, "banana", 400).foods, "banana");
+  assert.ok(banana.some(r => "members" in r && r.members.some(m => m.name === "Banana, raw")), show(banana));
+  assert.ok(!banana.some(r => "members" in r && r.members.some(m => /split/i.test(m.name)) && r.members.some(m => /raw/i.test(m.name))), show(banana));
+});

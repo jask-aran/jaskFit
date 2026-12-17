@@ -121,7 +121,8 @@ export function readSettings(value: unknown, initial = DEFAULT_SETTINGS): Settin
   if (v.unit !== "kcal" && v.unit !== "kJ") throw new Error("Invalid energy unit");
   if (typeof v.onboarded !== "boolean") throw new Error("Invalid onboarding state");
   const profileHistory = readProfileHistory(v.profileHistory);
-  return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }) };
+  if (v.groupFoods !== undefined && typeof v.groupFoods !== "boolean") throw new Error("Invalid food grouping setting");
+  return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }) };
 }
 
 export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[] };

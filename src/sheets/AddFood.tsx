@@ -1,12 +1,13 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
-import { Search, ScanBarcode, X, Camera, Check } from "lucide-solid";
+import { Search, ScanBarcode, X, Camera, Check, ChevronDown } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
+import { haptic } from "@/components/ui/haptics";
 import { state, putFood, saveScannedFood } from "../store/store";
 import { fridge, byRecent, uid, KJ, BANDS } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf, perLabel, quickAdd } from "../domain/entry";
 import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
-import { loadFoodDb, matches, queryOf, searchCommon } from "../domain/foodSearch";
+import { groupCommon, loadFoodDb, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, currentSheet, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
@@ -55,8 +56,13 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   // Common foods once you type, leaving out the ones you already saved.
   const [db, setDb] = createSignal<Food[]>([]);
   createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
-  const common = createMemo(() => searchCommon(db(), q()));
-  const generic = createMemo(() => common().foods.filter(g => !state.foods.some(f => f.id === g.id)).map(foodRow));
+  const grouping = () => state.settings.groupFoods !== false;
+  const common = createMemo(() => searchCommon(db(), q(), grouping() ? 400 : 30));
+  const commonRows = createMemo<CommonRow[]>(() => { const fs = common().foods.filter(g => !state.foods.some(f => f.id === g.id));
+    return grouping() ? groupCommon(fs, q()) : fs.map(food => ({ food })); });
+  const generic = createMemo(() => commonRows().flatMap(r => "food" in r ? [foodRow(r.food)] : r.members.map(foodRow)));
+  const [openGroups, setOpenGroups] = createSignal<string[]>([]);
+  const toggleGroup = (key: string) => { haptic("select"); setOpenGroups(l => l.includes(key) ? l.filter(k => k !== key) : [...l, key]); };
   const commonLabel = () => common().exact ? "Common foods" : "Nearest";
   const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(e => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true })));
 
@@ -120,6 +126,12 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
 
   const row = (x: Pick) => { const m = () => macrosOf(x.entry()); return <FoodRow name={x.name} sub={x.sub} kcal={E(m().kcal)} m={m()} onClick={() => openAmount(x)} label={x.name}
     end={<RingPlus m={m()} label={`Add ${x.name}`} done={done(x)} onClick={() => quickPut(x)} />} />; };
+  // A group of near-identical common foods: one row named by what they share; tap it to show them all.
+  const groupRow = (g: Extract<CommonRow, { members: Food[] }>) => { const lead = foodRow(g.members[0]), m = () => macrosOf(lead.entry()), on = () => openGroups().includes(g.key);
+    return <><FoodRow name={g.name} sub={`${g.members.length} kinds · ${amountText(lead.entry(), lib())}`} kcal={E(m().kcal)} m={m()} label={`${g.name}, ${g.members.length} kinds`} onClick={() => toggleGroup(g.key)}
+      end={<span class="fgroup-x" data-open={on() ? "" : undefined} aria-hidden="true"><ChevronDown /></span>} />
+      <Show when={on()}><div class="fgroup"><For each={g.members.map(foodRow)}>{row}</For></div></Show></>; };
+  const commonSec = (title: string) => <Show when={commonRows().length}><Section>{title}</Section><For each={commonRows()}>{(r) => "food" in r ? row(foodRow(r.food)) : groupRow(r)}</For></Show>;
   const sec = (title: string, list: Pick[], max?: number): JSX.Element => <Show when={list.length}><Section>{title}</Section><For each={max ? list.slice(0, max) : list}>{row}</For></Show>;
   const tabs = () => forMeal
     ? [{ v: "all" as Tab, label: "All" }, { v: "fridge" as Tab, label: "Fridge" }, { v: "recipes" as Tab, label: "Recipes" }, { v: "foods" as Tab, label: "Ingredients" }]
@@ -179,11 +191,11 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
           {sec("In the fridge", pots(), ql() ? undefined : 3)}
           {sec(ql() ? "Yours" : forMeal ? "Recent" : "Recent ingredients", foods(), ql() ? 20 : 8)}
           {sec("Recipes", recipes(), ql() ? 10 : 4)}
-          {sec(commonLabel(), generic())}
+          {commonSec(commonLabel())}
         </Show>
         <Show when={tab() === "fridge"}>{sec(`${pots().length} pot${pots().length === 1 ? "" : "s"}`, pots())}</Show>
         <Show when={tab() === "recipes"}>{sec(`Yours · ${recipes().length}`, recipes())}</Show>
-        <Show when={tab() === "foods"}>{sec(`Yours · ${foods().length}`, foods())}{sec(commonLabel(), generic())}</Show>
+        <Show when={tab() === "foods"}>{sec(`Yours · ${foods().length}`, foods())}{commonSec(commonLabel())}</Show>
         <Show when={nothing()}><div class="af2-empty">{ql() ? `Nothing called “${q().trim()}”. Scan it, or add it below.` : "Nothing saved yet. Scan a barcode or a label."}</div></Show>
         <div class="af2-more">
           <button class="ui-frost" data-quiet onClick={() => flow.openQuick(q().trim())}>Quick add</button>

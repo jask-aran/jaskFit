@@ -164,3 +164,9 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 .ui-notifications .ui-toast > * { grid-area: auto !important; }
 .ui-notifications :is(.ui-toast-icon, .ui-toast-close) { display: none; }
 .ui-notifications .ui-toast > .ui-button[data-outline] { border-color: transparent; background: none; font-weight: var(--weight-strong); color: var(--fg); }
+
+/* A group of near-identical common foods: a chevron where the ring would be, and its members indented beneath it. */
+.fgroup-x { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; color: var(--muted); flex: none; transition: transform var(--duration-quick) var(--ease); }
+.fgroup-x svg { width: var(--icon-lg); height: var(--icon-lg); }
+.fgroup-x[data-open] { transform: rotate(180deg); }
+.fgroup { margin-left: var(--space-xl); border-left: var(--hairline) solid var(--line); animation: fade-in var(--duration-quick) var(--ease); }

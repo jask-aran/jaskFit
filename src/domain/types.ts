@@ -65,6 +65,8 @@ export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Profile = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number };
 export type Settings = Profile & {
   unit: "kcal" | "kJ"; onboarded: boolean;
+  // Search folds near-identical common foods into one row you can open (absent: on).
+  groupFoods?: boolean;
   // One previous profile per effective date, end-exclusive. No rows on a fresh install.
   profileHistory?: { before: string; profile: Profile }[];
 };
