@@ -46,6 +46,20 @@ export function readManifest(raw: unknown, current: string): Manifest | undefine
   return { version: m.version, checksum: m.checksum.toLowerCase(), url, notes };
 }
 
+// App (APK) releases: jaskfit/apk.json, written by scripts/release.sh --apk after the APK it names. code is the
+// Android versionCode (the release's minute), so a newer app has a larger one. Like the bundle manifest, nothing
+// outside the app's own channel or without a SHA-256 reaches native code.
+export type ApkManifest = { version: string; code: number; url: string; sha256: string; notes: string };
+export function readApkManifest(raw: unknown, installedCode: number): ApkManifest | undefined {
+  const m = record(raw, "app release manifest");
+  if (!version(m.version) || !Number.isSafeInteger(m.code) || (m.code as number) <= 0) throw new Error("Invalid app release");
+  if (!Number.isSafeInteger(installedCode) || (m.code as number) <= installedCode) return;
+  const path = "apks/" + m.version + ".apk";
+  if (m.url !== path) throw new Error("Unexpected app update path");
+  if (typeof m.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(m.sha256)) throw new Error("Invalid app update checksum");
+  return { version: m.version, code: m.code as number, url: UPDATE_URL + "/" + path, sha256: m.sha256, notes: typeof m.notes === "string" ? m.notes.trim() : "" };
+}
+
 // Malformed flags and a failed update that rolled back are not successes.
 // Older versions saved only "from" and notes.
 export function updateReceipt(raw: string | null, current: string): { notes: string } | undefined {

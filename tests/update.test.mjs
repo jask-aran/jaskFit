@@ -116,3 +116,16 @@ test("only a successful switch produces an update receipt, including legacy rece
   for (const raw of [null, "bad", "[]", "{}", receipt]) assert.equal(updateReceipt(raw, current), undefined);
   assert.equal(updateReceipt(receipt, "2027.01.01-000000"), undefined);
 });
+
+test("an app release is offered only when newer, from the app's own channel, with a checksum", async () => {
+  const { readApkManifest, UPDATE_URL } = await import("../src/machines/update.ts");
+  const sha = "a".repeat(64);
+  const m = { version: "2026.12.17-031500", code: 29957955, url: "apks/2026.12.17-031500.apk", sha256: sha, notes: " Haptics " };
+  assert.deepEqual(readApkManifest(m, 1), { version: m.version, code: m.code, url: UPDATE_URL + "/apks/2026.12.17-031500.apk", sha256: sha, notes: "Haptics" });
+  assert.equal(readApkManifest(m, m.code), undefined);
+  assert.equal(readApkManifest(m, m.code + 1), undefined);
+  assert.throws(() => readApkManifest({ ...m, url: "https://elsewhere.example/x.apk" }, 1), /path/);
+  assert.throws(() => readApkManifest({ ...m, url: "apks/other.apk" }, 1), /path/);
+  assert.throws(() => readApkManifest({ ...m, sha256: "nope" }, 1), /checksum/);
+  assert.throws(() => readApkManifest({ ...m, code: "29957955" }, 1), /Invalid/);
+});

@@ -4,6 +4,7 @@ import { App } from "@capacitor/app";
 import { createUpdater, OFFER_MS, UPDATE_URL, updateReceipt } from "../machines/update";
 import { messageOf } from "./host";
 import { toast } from "../ui/kit";
+import { checkApk } from "./apkUpdates";
 
 declare const __BUNDLE__: string;
 export const BUNDLE = __BUNDLE__;
@@ -50,8 +51,10 @@ async function start() {
   await CapacitorUpdater.notifyAppReady();
   showReceipt();
   if (BUNDLE === "dev") return;
-  void updater.check();
-  const listener = await App.addListener("resume", updater.check);
+  // A newer app, once downloaded, comes first: it carries its own interface. Otherwise interface updates as before.
+  const check = async () => { if (!(await checkApk())) updater.check(); };
+  void check();
+  const listener = await App.addListener("resume", check);
   if (import.meta.hot) import.meta.hot.dispose(() => { updater.stop(); void listener.remove(); });
 }
 export function startUpdates() {
