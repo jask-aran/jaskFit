@@ -13,8 +13,10 @@ type PCF = { p: number; c: number; f: number };
 export function Ring(p: { m: PCF; plus?: boolean; done?: boolean }) {
   const r = () => p.plus ? 10 : 8, L = () => 2 * Math.PI * r(), sw = () => p.plus ? 2.2 : 3.2, o = () => r() + sw() / 2;
   const segs = () => {
-    const e = [p.m.p * 4, p.m.c * 4, p.m.f * 9], t = e[0] + e[1] + e[2];
-    if (!(t > 0)) return [];
+    // A macro under 5% of the energy is left out and the rest close up, so the ring reads at a glance.
+    const raw = [p.m.p * 4, p.m.c * 4, p.m.f * 9], all = raw[0] + raw[1] + raw[2];
+    if (!(all > 0)) return [];
+    const e = raw.map(v => v / all < 0.05 ? 0 : v), t = e[0] + e[1] + e[2];
     let at = 0;
     return e.flatMap((v, k) => {
       if (v <= 0) return [];
