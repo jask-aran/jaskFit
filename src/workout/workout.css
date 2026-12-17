@@ -63,17 +63,17 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 /* The exercise's name is a heading in the body face, not the section label's. */
 .wo-name { font-family: var(--font-sans); }
 
-.wo-card { display: grid; gap: var(--space-2xs); width: 100%; text-align: left; padding-block: var(--space-md); }
-@media (hover: hover) { .wo-card:hover { background: var(--fill-faint); } }
+.wo-card { display: grid; gap: var(--space-2xs); width: 100%; text-align: left; padding: var(--space-lg); margin-bottom: var(--space-sm); border-radius: var(--radius-card); background: var(--fill-faint); }
+@media (hover: hover) { .wo-card:hover { background: var(--fill); } }
 .wo-card { cursor: pointer; -webkit-touch-callout: none; }
-.wo-card[data-pressed] { background: var(--fill-faint); opacity: 1; }
-.wo-card-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-md); margin-bottom: var(--space-xs); }
+.wo-card[data-pressed] { background: var(--fill); opacity: 1; }
+.wo-card-h { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-xs); }
+.wo-card-m { margin-left: auto; flex: none; font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
 .wo-card-h b { font-size: var(--text-body); font-weight: var(--weight-strong); color: var(--fg); }
-.wo-card-h span, .wo-card-f { font-size: var(--text-caption); color: var(--muted); }
+
 .wo-card-l { display: flex; justify-content: space-between; gap: var(--space-md); font-size: var(--text-row); color: var(--fg-quiet); }
 .wo-card-l span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-card-l span:last-child { flex: none; color: var(--fg); }
-.wo-card-f { display: flex; gap: var(--space-lg); margin-top: var(--space-xs); }
+.wo-card-l span:last-child { flex: none; color: var(--fg); font-variant-numeric: tabular-nums; }
 
 .wo-ex + .wo-ex { margin-top: var(--space-2xl); }
 

@@ -117,9 +117,9 @@ export default function Workouts() {
           items={() => [{ label: saved() ? "Update saved workout" : "Save as workout", run: () => save(w) }, { label: "Do again", run: () => { haptic("confirm"); begin(w); } }]}
           trigger={(openMenu) =>
         <div ref={(x) => (el = x)} class="jf-row wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
-          <div class="wo-card-h"><b>{w.name}</b><span>{day(w.at)}</span></div>
-          <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span class="mono">{l.best}</span></div>}</For>
-          <div class="wo-card-f mono"><span>{fmtDur(w.activeMs)}</span><Show when={volume(w)}><span>{fmtNum(Math.round(volume(w)))} kg</span></Show><Show when={prMap().get(w.id)}>{(n) => <span class="wo-best">{n()} PR{n() === 1 ? "" : "s"}</span>}</Show></div>
+          <div class="wo-card-h"><b>{w.name}</b><Show when={prMap().get(w.id)}>{(n) => <span class="wo-best">{n()} PR{n() === 1 ? "" : "s"}</span>}</Show>
+            <span class="wo-card-m">{[day(w.at), fmtDur(w.activeMs), volume(w) ? `${fmtNum(Math.round(volume(w)))} kg` : ""].filter(Boolean).join(" · ")}</span></div>
+          <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span>{l.best}</span></div>}</For>
         </div>} />;
       }}</For>
     </div>
