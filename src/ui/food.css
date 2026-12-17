@@ -150,7 +150,16 @@
 /* Kitchen */
 .ktabs { padding: var(--space-lg) var(--space-xl) 0; }
 .ktabs [role=radiogroup] { width: 100%; }
-.fwide .ui-seg { display: grid; width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); }
+.fwide .ui-seg { display: grid; width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); border-radius: var(--radius-field); --seg-pad: var(--space-xs); --seg-inner: calc(var(--radius-field) - var(--space-xs)); }
+.fwide .ui-seg button { min-height: calc(var(--size-touch) - 2 * var(--seg-pad)); font-size: var(--text-body); }
 .af2-more button:not([data-quiet]) { font-weight: var(--weight-strong); }
 /* Toasts sit at the foot of the screen, over the buttons, as on the canvas. */
-.ui-notifications[data-sonner-toaster][data-y-position] { top: auto !important; bottom: calc(var(--space-2xl) + var(--safe-b)) !important; left: var(--space-xl) !important; right: var(--space-xl) !important; width: auto !important; height: var(--front-toast-height) !important; transform: none !important; }
+/* The app's toast (the canvas): one line in the frost, its action at the end; a swipe dismisses it, so no icon or close.
+   It sits above whatever is at the bottom: the dock on a page, a sheet's foot buttons, or the screen's edge. */
+.ui-notifications[data-sonner-toaster][data-y-position] { top: auto !important; bottom: calc(var(--size-button) + var(--space-xl) + var(--space-md) + var(--safe-b)) !important; left: var(--space-xl) !important; right: var(--space-xl) !important; width: auto !important; height: var(--front-toast-height) !important; transform: none !important; }
+body:has(.sheet-host:not([data-leaving])) .ui-notifications[data-sonner-toaster][data-y-position] { bottom: calc(var(--space-xl) + var(--safe-b)) !important; }
+body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-toaster][data-y-position] { bottom: calc(var(--size-button) + var(--space-lg) + var(--space-3xl) + var(--space-md) + var(--safe-b)) !important; }
+.ui-notifications .ui-toast { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding: var(--space-md) var(--space-sm) var(--space-md) var(--space-xl); }
+.ui-notifications .ui-toast > * { grid-area: auto !important; }
+.ui-notifications :is(.ui-toast-icon, .ui-toast-close) { display: none; }
+.ui-notifications .ui-toast > .ui-button[data-outline] { border-color: transparent; background: none; font-weight: var(--weight-strong); color: var(--fg); }

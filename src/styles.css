@@ -187,29 +187,21 @@ html, body { font-size: var(--text-body); }
 /* Dock: frosted pills */
 .dk { position: fixed; left: 0; right: 0; bottom: calc(var(--space-xl) + var(--safe-b)); display: flex; justify-content: center; align-items: center; gap: var(--space-md); z-index: var(--layer-dock); pointer-events: none; }
 .dk > * { pointer-events: auto; }
-.dk-pill { position: relative; display: flex; gap: var(--space-2xs); padding: var(--space-2xs); border-radius: var(--radius-round); }
-.dk-pill button { position: relative; z-index: 1; width: var(--size-button); height: var(--size-field); border-radius: var(--radius-round); display: grid; place-items: center; color: var(--fg-quiet); transition: color var(--duration-quick); }
+.dk-pill { position: relative; display: flex; gap: var(--space-2xs); padding: var(--space-xs); border-radius: var(--radius-round); }
+.dk-pill button { position: relative; z-index: 1; width: var(--size-3xl); height: var(--size-field); border-radius: var(--radius-round); display: grid; place-items: center; color: var(--fg-quiet); transition: color var(--duration-quick); }
 .dk-pill button[aria-selected="true"] { color: var(--fg); }
 .dk-pill button[aria-selected="true"] svg { stroke-width: 2.5; }
-.dk-thumb { position: absolute; top: var(--space-2xs); bottom: var(--space-2xs); left: calc(var(--space-2xs) + var(--at) * (var(--size-button) + var(--space-2xs))); width: var(--size-button); border-radius: var(--radius-round); background: var(--fill); box-shadow: inset 0 var(--hairline) 0 var(--fill); transition: left var(--duration-gentle) var(--ease-arrive); }
+.dk-thumb { position: absolute; top: var(--space-xs); bottom: var(--space-xs); left: calc(var(--space-xs) + var(--at) * (var(--size-3xl) + var(--space-2xs))); width: var(--size-3xl); border-radius: var(--radius-round); background: var(--fill); box-shadow: inset 0 var(--hairline) 0 var(--fill); transition: left var(--duration-gentle) var(--ease-arrive); }
 .dk-plus { width: var(--size-button); height: var(--size-button); border-radius: var(--radius-round); display: grid; place-items: center; color: var(--fg); transition: transform var(--duration-quick); }
 .dk-plus[data-open] svg { transform: rotate(45deg); transition: transform var(--duration-quick); }
 .dk-plus svg { transition: transform var(--duration-quick); }
+.dk-pill button svg, .dk-plus svg { width: var(--icon-xl); height: var(--icon-xl); }
 .dk-scrim { position: fixed; inset: 0; z-index: calc(var(--layer-dock) - 1); background: var(--dim); }
 .dk-menu { position: fixed; right: max(var(--space-xl), calc(50% - var(--measure-2xs))); bottom: calc(var(--size-4xl) + var(--safe-b)); z-index: calc(var(--layer-drop) + 1); }
 @keyframes dkin { from { opacity: 0; transform: scale(var(--press-deep)) translateY(var(--space-sm)); } }
 .pg-t { font-size: var(--text-heading); font-weight: var(--weight-strong); }
 .screen { padding-bottom: calc(var(--size-5xl) + var(--safe-b)); }
 .dk-scrim { z-index: calc(var(--layer-drop) - 1); } .dk-menu { z-index: calc(var(--layer-drop) + 1); }
-/* Add meal (N1) */
-/* Frosted action bar (meal */
-.dk { bottom: calc(var(--space-lg) + var(--safe-b)); gap: var(--space-md); }
-.dk-pill { padding: var(--space-2xs); }
-.dk-pill button { width: var(--size-touch); height: var(--control-lg); }
-.dk-pill button svg { width: var(--icon-lg); height: var(--icon-lg); }
-.dk-thumb { top: var(--space-2xs); bottom: var(--space-2xs); width: var(--size-touch); left: calc(var(--space-2xs) + var(--at) * (var(--size-touch) + var(--space-2xs))); }
-.dk-plus { width: var(--size-touch); height: var(--size-touch); }
-.dk-plus svg { width: var(--space-2xl); height: var(--space-2xl); }
 /* Range header (week, month) */
 .rh-row { display: flex; gap: var(--space-lg); align-items: flex-end; margin-top: var(--space-md); }
 .rh-spark { flex: 1; height: var(--control); display: flex; align-items: flex-end; gap: var(--space-2xs); }
