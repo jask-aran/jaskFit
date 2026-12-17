@@ -17,8 +17,16 @@ import type { Recipe as R } from "../domain/types";
 export default function Recipe(p: { recipeId?: string }) {
   const { draft, setDraft, resetDraft } = useEditors().kitchen;
   const { busy, submit } = createSheetSubmission();
-  const existing = () => p.recipeId ? state.recipes.find((r) => r.id === p.recipeId) : undefined;
-  const opened = existing();
+  // A live lookup is not the version used to build this draft. Advance
+  // the expected revision only after this editor has saved successfully.
+  const opened = state.recipes.find(r => r.id === p.recipeId);
+  const [existing, setExisting] = createSignal(opened);
+  const [yieldText, setYieldText] = createSignal(opened?.yieldG?.toString() ?? "");
+  const invalidYield = () => yieldText() !== "" && !(Number.isFinite(Number(yieldText())) && Number(yieldText()) > 0);
+  function changeYield(value: string) {
+    setYieldText(value);
+    setDraft("cookedG", value === "" || invalidYield() ? undefined : Number(value));
+  }
   onMount(() => resetDraft(opened ? { kind: "recipe", recipe: opened } : { kind: "blank", serves: 1 }));
   const recipeId = opened?.id ?? uid();
   const [per, setPer] = createSignal<"serving" | "100g">("serving");
@@ -27,17 +35,29 @@ export default function Recipe(p: { recipeId?: string }) {
   const shown = () => per() === "serving" ? scale(tot(), 1 / (draft.serves || 1)) : yieldG() ? cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG }) : tot();
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
   const next = (): R => ({ id: recipeId, name: draft.name.trim(), ingredients: draft.ingredients.map(cloneEntry), yieldG: draft.cookedG, serves: draft.serves });
-  const dirty = () => { const o = existing(); return !o || !sameJson(o, { ...o, ...next() }); };
+  const dirty = () => { const o = existing(); return !o || invalidYield() || !sameJson(o, next()); };
   const ok = () => !busy() && !!draft.name.trim() && draft.ingredients.length > 0 &&
     draft.ingredients.every(i => i.amt > 0 && Number.isFinite(i.amt)) &&
-    (draft.cookedG === undefined || (Number.isFinite(draft.cookedG) && draft.cookedG > 0));
+    !invalidYield();
   const save = () => {
     if (!ok()) return;
     const old = existing(), r = next();
-    return submit(() => putRecipe(r, old ?? "absent"), () => { toast(`${r.name} saved`); if (!old) replace({ name: "recipe", recipeId: r.id }); });
+    return submit(() => putRecipe(r, old ?? "absent"), () => {
+      setExisting(r);
+      toast(`${r.name} saved`);
+      if (!old) replace({ name: "recipe", recipeId: r.id });
+    });
   };
-  const cookIt = () => { const r = existing(); if (r) replace({ name: "cook", recipeId: r.id }); };
-  const addTo = () => { const r = existing(); if (r) open({ name: "amount", entry: fromRecipe(r), target: "log" }); };
+  function savedRecipe() {
+    const r = existing();
+    if (r && !sameJson(state.recipes.find(candidate => candidate.id === r.id), r)) {
+      toast("This recipe has changed. Reopen it before continuing.");
+      return;
+    }
+    return r;
+  }
+  const cookIt = () => { const r = savedRecipe(); if (r) replace({ name: "cook", recipeId: r.id }); };
+  const addTo = () => { const r = savedRecipe(); if (r) open({ name: "amount", entry: fromRecipe(r), target: "log" }); };
   const del = () => {
     const r = existing();
     if (r) return submit(() => deleteRecipe(r.id, r), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r, "absent")); });
@@ -61,7 +81,7 @@ export default function Recipe(p: { recipeId?: string }) {
       <div class="fpad"><Section>Makes</Section></div>
       <div class="fline"><span>Serves</span><Stepper label="servings" value={draft.serves ?? 1} sub={`${E(tot().kcal / (draft.serves || 1))} ${unit()}`} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
       <label class="fline"><span>Cooked weight</span>
-        <input class="quiet" inputmode="decimal" aria-label="Cooked weight" placeholder="optional" value={draft.cookedG ?? ""} onInput={(e) => setDraft("cookedG", e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value) || undefined)} />
+        <input class="quiet" inputmode="decimal" aria-label="Cooked weight" placeholder="optional" value={yieldText()} onInput={(e) => changeYield(e.currentTarget.value)} />
         <Show when={draft.cookedG}><span class="muted">g</span></Show></label>
     </div>
     <Foot>
