@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { matches, queryOf } from "../domain/foodSearch";
 import { Search, X } from "lucide-solid";
@@ -57,7 +58,7 @@ export default function Kitchen(props: { page: KPage }) {
 
     <Show when={props.page === "recipes"}>
       {search("Search recipes")}
-      <div class="af2-more" style={{ "padding-top": "var(--space-2xs)" }}><button class="ui-frost" onClick={() => open({ name: "recipe" })}>New recipe</button><button class="ui-frost" data-quiet onClick={() => open({ name: "cook" })}>Cook something</button></div>
+      <div class="af2-more" style={{ "padding-top": "var(--space-2xs)" }}><Button variant="secondary" size="lg" onClick={() => open({ name: "recipe" })}>New recipe</Button><Button variant="secondary" size="lg" onClick={() => open({ name: "cook" })}>Cook something</Button></div>
       <div class="fpad"><Section>Yours · {recipes().length}</Section></div>
       <div class="flist">
         <For each={recipes()} fallback={<div class="af2-empty">{q() ? "No recipe by that name." : "No recipes yet."}</div>}>{(r) => {
@@ -71,7 +72,7 @@ export default function Kitchen(props: { page: KPage }) {
 
     <Show when={props.page === "foods"}>
       {search("Search ingredients")}
-      <div class="af2-more" style={{ "padding-top": "var(--space-2xs)" }}><button class="ui-frost" data-quiet onClick={() => open({ name: "scan", target: "library" })}>Scan a label</button><button class="ui-frost" data-quiet onClick={() => open({ name: "food", name0: q().trim() || undefined })}>New ingredient</button></div>
+      <div class="af2-more" style={{ "padding-top": "var(--space-2xs)" }}><Button variant="secondary" size="lg" onClick={() => open({ name: "scan", target: "library" })}>Scan a label</Button><Button variant="secondary" size="lg" onClick={() => open({ name: "food", name0: q().trim() || undefined })}>New ingredient</Button></div>
       <div class="fpad"><Section>Yours · {foods().length}</Section></div>
       <div class="flist">
         <For each={foods()} fallback={<div class="af2-empty">{q() ? "Nothing by that name." : "Scan a label or add one by hand."}</div>}>{(f) => {

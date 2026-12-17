@@ -98,7 +98,7 @@
 .af2-more > * { flex: 1; }
 .af2-cam { padding: 0 0 var(--space-md); }
 .af2-cam .af-cam { height: var(--measure-xs); border-radius: var(--radius-card); overflow: hidden; }
-.af-shutter { position: absolute; left: 50%; bottom: var(--space-md); translate: -50% 0; height: var(--control-lg); display: inline-flex; align-items: center; gap: var(--space-sm); padding: 0 var(--space-xl); border-radius: var(--radius-round); color: var(--fg); font-size: var(--text-row); font-weight: var(--weight-action); }
+.af-shutter { position: absolute; left: 50%; bottom: var(--space-md); translate: -50% 0; }
 .af-busy { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); background: var(--dim); color: var(--fg); font-size: var(--text-row); }
 .af-form { display: grid; gap: var(--space-lg); }
 .af-per { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }

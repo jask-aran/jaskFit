@@ -1,0 +1,18 @@
+/* PillBar: Conduit's pill family as a floating bar. Only the bar's sizes are its own: its slots are a touch larger and
+   its frost a touch deeper than the composer's, so the page switcher reads as the dock. Every look (frost, thumb,
+   icons, press) is Conduit's. */
+.jf-pillbar {
+  --pill-slot: var(--size-field); --pill-slot-height: var(--size-field); --pill-gap: var(--space-2xs);
+  --pill-pad: var(--space-xs); --pill-size: calc(var(--pill-slot) + 2 * var(--pill-pad)); --pill-icon: var(--icon-xl);
+  position: fixed; left: 0; right: 0; bottom: calc(var(--space-xl) + var(--safe-b)); z-index: var(--layer-dock);
+  display: flex; justify-content: center; align-items: center; gap: var(--space-md); pointer-events: none;
+}
+.jf-pillbar > * { pointer-events: auto; }
+/* The switcher's padding is the bar's, not the composer's hairline: the thumb sits inside it. */
+.jf-pillbar .ui-seg[data-pill] { padding: var(--pill-pad); }
+.jf-pillbar .ui-seg[data-pill] .ui-seg-thumb { top: var(--pill-pad); bottom: var(--pill-pad); left: calc(var(--pill-pad) + (var(--pill-slot) + var(--pill-gap)) * var(--segment)); }
+.jf-pillbar .ui-seg[data-pill] button[aria-checked="true"] svg { stroke-width: 2.5; }
+/* The plus turns to a cross while its menu is open. */
+.jf-pillbar .ui-pill[data-open] svg { transform: rotate(45deg); }
+.jf-pillbar .ui-pill svg { transition: transform var(--duration-quick); }
+.jf-pilltabs { display: contents; }

@@ -1,3 +1,4 @@
+import { PillButton } from "@/components/ui/pill";
 import { Note } from "@/components/ui/state";
 import { For, Show, createDeferred, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { duration } from "@/components/ui/motion";
@@ -166,7 +167,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     <Show when={(scanning() || draft()) && !quickD()}><div class="af2-cam">
       <LiveCam class="af-cam" ref={(h) => (cam = h)} onCode={onCode} fallback={<div class="af-cam-off"><Camera size={22} /><span>Camera unavailable. The shutter takes a photo instead.</span></div>}>
         <Show when={busy()}><div class="af-busy"><Spinner /><span>{busy()}</span></div></Show>
-        <button class="af-shutter ui-frost" aria-label="Photo of the nutrition label" onClick={shoot}><Camera size={18} /><span>Photo of label</span></button>
+        <div class="af-shutter"><PillButton label="Photo of the nutrition label" icon={<Camera />} button={{ onClick: shoot }} /></div>
         <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onLabel(f); e.currentTarget.value = ""; }} />
       </LiveCam>
     </div></Show>

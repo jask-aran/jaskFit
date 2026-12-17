@@ -1,3 +1,4 @@
+import { PillButton } from "@/components/ui/pill";
 import { Note } from "@/components/ui/state";
 import { Row } from "@/components/ui/row";
 import { Commit } from "./Builder";
@@ -163,15 +164,15 @@ export function Weigh() {
     <Show when={camOn()}>
       <LiveCam class="wg-cam" front={true} ref={(h) => (cam = h)}>
         <div class="scan-ctl">
-          <PhotoInput label="Choose from gallery" capture={false} class="ui-frost scan-side" onPhoto={(f) => { add(f); setCamOn(false); }}><ImagePlus size={18} /></PhotoInput>
+          <PhotoInput label="Choose from gallery" capture={false} onPhoto={(f) => { add(f); setCamOn(false); }}><ImagePlus /></PhotoInput>
           <button class="scan-shutter" aria-label="Take progress photo" onClick={async () => { const b = await cam?.shot(); if (b && active() && camOn()) { add(b); setCamOn(false); } }}><span><Camera size={22} /></span></button>
-          <button class="ui-frost scan-side" aria-label="Close camera" onClick={() => setCamOn(false)}><X size={18} /></button>
+          <PillButton label="Close camera" icon={<X />} button={{ onClick: () => setCamOn(false) }} />
         </div>
       </LiveCam>
     </Show>
     <div style={{ display: "flex", gap: "var(--space-md)", "overflow-x": "auto" }}>
       <For each={photos()}>{(id) => { const url = createPhotoUrl(() => id); return <div style={{ position: "relative", width: "var(--size-4xl)", height: "var(--measure-2xs)", flex: "none", "border-radius": "var(--radius-field)", overflow: "hidden", background: "var(--raise)" }}><img src={url()} alt="Progress photo" style={{ width: "100%", height: "100%", "object-fit": "cover" }} />
-        <button aria-label="Remove photo" onClick={() => editor.remove(id)} class="ui-frost" style={{ position: "absolute", top: "var(--space-xs)", right: "var(--space-xs)", width: "var(--icon-xl)", height: "var(--icon-xl)", "border-radius": "var(--radius-round)", display: "grid", "place-items": "center" }}><X size={13} /></button></div>; }}</For>
+        <Button variant="secondary" size="icon-xs" aria-label="Remove photo" onClick={() => editor.remove(id)} style={{ position: "absolute", top: "var(--space-xs)", right: "var(--space-xs)" }}><X /></Button></div>; }}</For>
       <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
     </div>
   </Sheet>;

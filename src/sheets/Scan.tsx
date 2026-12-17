@@ -119,10 +119,10 @@ export default function Scan(p: { target?: Target }) {
     <LiveCam class="scan-cam" ref={(h) => (cam = h)} onCode={onCode}>
       <Show when={url() && st() !== "waiting"}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: busy() ? 0.55 : 1 }} /></Show>
       <div class="scan-ctl">
-        <PhotoInput label="Choose from library" capture={false} class="ui-frost scan-side" onPhoto={photo}><ImagePlus size={18} /></PhotoInput>
+        <PhotoInput label="Choose from library" capture={false} onPhoto={photo}><ImagePlus /></PhotoInput>
         <button class="scan-shutter" aria-label="Take a photo" onClick={shoot}><span><Camera size={22} /></span></button>
         <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) photo(f); e.currentTarget.value = ""; }} />
-        <span style={{ width: "var(--size-touch)" }} />
+        <span style={{ width: "var(--pill-size)" }} />
       </div>
     </LiveCam>
   </div>;

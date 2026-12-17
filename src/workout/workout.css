@@ -4,8 +4,6 @@ button.frow { width: 100%; text-align: left; }
 button.frow:disabled { opacity: var(--opacity-disabled); }
 
 .wo-start { padding-block: var(--space-lg) var(--space-xs); }
-.wo-start button { display: flex; align-items: center; justify-content: center; gap: var(--space-md); width: 100%; height: var(--size-field); border-radius: var(--radius-round); font-size: var(--text-body); font-weight: var(--weight-strong); color: var(--fg); }
-.wo-start button[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .wo-live { margin-top: var(--space-lg); }
 .wo-dot { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-round); background: var(--live-wash); color: var(--live); display: grid; place-items: center; flex: none; position: relative; }
 .wo-dot:not([data-paused])::after { content: ""; width: var(--icon-dot); height: var(--icon-dot); border-radius: var(--radius-round); background: var(--live); }

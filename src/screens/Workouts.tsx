@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { Row } from "@/components/ui/row";
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Play, Pause } from "lucide-solid";
@@ -60,7 +61,7 @@ export default function Workouts() {
   const lifts = createMemo(() => doneExercises(state.events));
   const monthPRs = createMemo(() => { const from = Date.now() - 30 * 86400e3; return done().filter(w => w.at >= from).reduce((n, w) => n + (prMap().get(w.id) ?? 0), 0); });
   return <Page title="Workouts" sub={week() ? `${week()} in the last 7 days` : undefined}>
-    <Show when={current()} fallback={<div class="wo-start"><button class="ui-frost" onClick={() => { haptic("confirm"); begin(); }}><Play size={18} />Start a workout</button></div>}>
+    <Show when={current()} fallback={<div class="wo-start"><Button variant="secondary" size="lg" class="block" onClick={() => begin()}><Play />Start a workout</Button></div>}>
       {(w) => <div class="flist"><Row element="button" class="frow jf-row wo-live" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Open ${w().name}`}
         lead={<span class="wo-dot" data-paused={w().status === "paused" ? "" : undefined}>{w().status === "paused" ? <Pause size={14} /> : null}</span>}
         label={w().name} detail={`${w().status === "paused" ? "Paused" : "In progress"} · ${summary(w()) || "No sets yet"}`}

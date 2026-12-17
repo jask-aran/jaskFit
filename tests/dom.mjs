@@ -411,7 +411,7 @@ async function weigh() {
   assert(byLabel("Weight in kg").value === "81.2", "Previously observed weight lost");
   type("Weight in kg", "81.3");
   click(byLabel("Add progress photo"));
-  const input = byLabel("Choose from gallery").querySelector("input");
+  const input = byLabel("Choose from gallery").closest(".ui-pill").nextElementSibling;
   const files = new DataTransfer();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
