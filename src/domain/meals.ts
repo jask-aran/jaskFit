@@ -27,9 +27,13 @@ export function bandTime(day: string, name: string) {
 // first is the one you add to.
 export type MealAt = { day: string; band: string; id?: string };
 export function findMeal(events: Event[], at: MealAt): Meal | undefined {
-  if (at.id) { const m = events.find((e): e is Meal => e.kind === "meal" && e.id === at.id); if (m) return m; }
-  return events.filter((e): e is Meal => e.kind === "meal" && dateKey(e.at) === at.day && bandOf(e.at).name === at.band)
-    .sort((a, b) => a.at - b.at)[0];
+  if (at.id !== undefined) return events.find((e): e is Meal => e.kind === "meal" && e.id === at.id);
+  let first: Meal | undefined;
+  for (const e of events) {
+    if (e.kind !== "meal" || (first && first.at <= e.at)) continue;
+    if (dateKey(e.at) === at.day && bandOf(e.at).name === at.band) first = e;
+  }
+  return first;
 }
 export const mealAtOf = (m: Meal): MealAt => ({ day: dateKey(m.at), band: bandOf(m.at).name, id: m.id });
 

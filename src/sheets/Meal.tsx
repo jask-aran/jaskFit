@@ -58,7 +58,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     const m = meal();
     if (!m || band === mealAt().band) return setMealAt({ day: mealAt().day, band });
     const at = bandTime(mealAt().day, band);
-    return submit(() => moveMeal(m.id, at), () => { setMealAt({ day: mealAt().day, band, id: m.id }); toast(`Moved to ${band}`, () => moveMeal(m.id, m.at)); });
+    return submit(() => moveMeal(m.id, at, m.at), () => { setMealAt({ day: mealAt().day, band, id: m.id }); toast(`Moved to ${band}`, () => moveMeal(m.id, m.at, at)); });
   };
   const again = () => {
     const m = meal();
