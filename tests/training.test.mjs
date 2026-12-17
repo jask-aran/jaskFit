@@ -137,3 +137,13 @@ test("progress: records, rep maxes and the PRs each session set", async () => {
   assert.deepEqual(prsIn(events, w3), [], "matching a record is not a PR");
   assert.deepEqual(doneExercises(events).map(x => x.name), ["Bench press, barbell"]);
 });
+
+test("exercise history groups by day: two workouts and two blocks on one day are one entry, sets in order", async () => {
+  const { sessions, byDay } = await import("../src/domain/progress.ts");
+  const a = done("a", T, [bench("1", 60, 8), bench("2", 60, 8)]);
+  const b = done("b", T + 3600e3 * 2, [bench("3", 70, 5)]);
+  const c = done("c", T + 86400e3, [bench("4", 65, 6)]);
+  const d = byDay(sessions([a, b, c], "Bench press, barbell"));
+  assert.deepEqual(d.map(x => x.sets.map(s => s.id)), [["1", "2", "3"], ["4"]]);
+  assert.equal(d[0].heaviest, 70);
+});

@@ -2,8 +2,9 @@ import { For, Show, createMemo, createUniqueId } from "solid-js";
 import { state } from "../store/store";
 import { equipLabel, findExercise, partLabel } from "../domain/exercises";
 import { fmtNum, fmtSet } from "../domain/training";
-import { prsIn, records, sessions, type PRKind, type Session } from "../domain/progress";
+import { byDay, prsIn, records, sessions, type PRKind, type Session } from "../domain/progress";
 import { workouts } from "../domain/workout";
+import { dateKey } from "../domain/calendar";
 import { back, open } from "../ctx";
 import { Bar, Section } from "../ui/food";
 import "../workout/workout.css";
@@ -22,6 +23,8 @@ export default function ExercisePage(p: { exercise: string }) {
     const byId = new Map(workouts(state.events).map(w => [w.id, w]));
     return new Map(list().map(s => { const w = byId.get(s.workoutId); return [s.workoutId, w ? prsIn(state.events, w).find(x => x.exercise.toLowerCase() === p.exercise.toLowerCase())?.kinds ?? [] : []]; }));
   });
+  const days = createMemo(() => byDay(list()));
+  const dayPR = (s: Session) => list().some(x => dateKey(x.at) === dateKey(s.at) && (prs().get(x.workoutId) ?? []).length);
   const point = (s: Session) => cardio() ? (s.km ?? s.min) : s.e1rm;
   const heroValue = () => cardio() ? (rec().km ?? rec().min)?.value : rec().e1rm?.value;
   // How far the best has come: the record against the first session's best.
@@ -48,19 +51,19 @@ export default function ExercisePage(p: { exercise: string }) {
             <div><b>{rec().volume ? fmtNum(Math.round(rec().volume!.value)) : "–"}</b><span>Best volume</span></div>
           </div></Show>
         </div>
-        <Show when={list().filter(point).length > 1}><Chart values={list().filter(point).map(s => ({ at: s.at, v: point(s)! }))} /></Show>
+        <Show when={days().filter(point).length > 1}><Chart values={days().filter(point).map(s => ({ at: s.at, v: point(s)! }))} /></Show>
         <Show when={rec().repMaxes.length}>
           <Section>Rep records</Section>
           <div class="xp-reps" data-mobile-swipe-ignore data-bleed><For each={rec().repMaxes}>{(r) => <div class="xp-tile">
             <span>{r.reps} {r.reps === 1 ? "rep" : "reps"}</span><b>{fmtNum(r.value)}<small>kg</small></b>
           </div>}</For></div>
         </Show>
-        <Section>History · {list().length}</Section>
-        <For each={[...list()].reverse()}>{(s) =>
+        <Section>History · {days().length}</Section>
+        <For each={[...days()].reverse()}>{(s) =>
           <div class="frow jf-row xp-sess" role="button" tabindex="0" aria-label={`Session ${date(s.at)}`} onClick={() => open({ name: "workout", workoutId: s.workoutId })}>
             <span class="xp-date">{date(s.at)}</span>
-            <span class="xp-sets mono">{s.sets.map(x => fmtSet(x).replace(" kg", "").replace(" × ", "×")).join("   ")}</span>
-            <Show when={(prs().get(s.workoutId) ?? []).length} fallback={<b class="xp-best mono">{point(s) ? fmtNum(Math.round(point(s)!)) : ""}</b>}>
+            <span class="xp-sets mono"><For each={s.sets}>{(x) => <span data-warm={x.kind === "strength" && x.warmup ? "" : undefined}>{fmtSet(x).replace(" kg", "").replace(" × ", "×")}</span>}</For></span>
+            <Show when={dayPR(s)} fallback={<b class="xp-best mono">{point(s) ? fmtNum(Math.round(point(s)!)) : ""}</b>}>
               <span class="wo-best">PR</span></Show>
           </div>}</For>
       </Show>

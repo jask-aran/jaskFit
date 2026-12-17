@@ -2,6 +2,7 @@ import type { Event, Workout, WorkoutSet } from "./types";
 import { exerciseHistory, workouts } from "./workout";
 import { sameName } from "./exercises";
 import { e1rm } from "./training";
+import { dateKey } from "./calendar";
 
 // Progress per exercise, worked out from the log each time (nothing stored): one point per finished workout, and the
 // records (PRs) those sessions hold. A PR is a session beating every earlier session on that measure.
@@ -72,4 +73,10 @@ export function doneExercises(events: readonly Event[]) {
   for (const w of workouts(events as Event[]).filter(x => x.status === "completed").sort((a, b) => b.at - a.at))
     for (const s of w.sets) if (!out.some(o => sameName(o.name, s.exercise))) out.push({ name: s.exercise, at: w.at });
   return out;
+}
+// One entry per day: every session that day merged, sets in the order you did them. History and the chart read this.
+export function byDay(list: readonly Session[]): Session[] {
+  const days = new Map<string, Session[]>();
+  for (const s of list) { const k = dateKey(s.at); days.set(k, [...(days.get(k) ?? []), s]); }
+  return [...days.values()].map(d => session(d[0].workoutId, d[0].at, d.flatMap(s => s.sets)));
 }
