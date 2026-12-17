@@ -17,6 +17,7 @@ import { offLookup } from "../services/off";
 import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
+import { LabelForm, NameField, Macros as LabelMacros } from "../ui/LabelForm";
 import { Seg, Spinner, toast, reportSaveError } from "../ui/kit";
 import { Bar, Chip, DropMenu, FoodRow, Ring, RingPlus, Section } from "../ui/food";
 import { createIngredientFlow } from "../machines/ingredient";
@@ -173,27 +174,13 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     <div class="fscroll" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
       <Show when={note()}><div class="af-note"><span class="dot warn" /><span>{note()}</span></div></Show>
       <Show when={quickD()}>
-        <div class="fe-tab">
-          <label class="fe-row"><span>Name</span><input value={quickD()!.name} placeholder="Quick add" onInput={(e) => setQ2({ name: e.currentTarget.value })} aria-label="Quick add name" /></label>
-          <QuickFig label="Energy" unit={unit()} value={quickD()!.kcal} onInput={(v) => setQ2({ kcal: v })} />
-          <QuickFig label="Protein" unit="g" value={quickD()!.p} onInput={(v) => setQ2({ p: v })} color="var(--p)" />
-          <QuickFig label="Carbs" unit="g" value={quickD()!.c} onInput={(v) => setQ2({ c: v })} color="var(--c)" />
-          <QuickFig label="Fat" unit="g" value={quickD()!.f} onInput={(v) => setQ2({ f: v })} color="var(--f)" />
-        </div>
+        <NameField placeholder="Quick add" value={quickD()!.name} onInput={(v) => setQ2({ name: v })} />
+        <div class="fe-tab"><LabelMacros value={quickD()!} energy={unit()} onInput={setQ2} /></div>
       </Show>
       <Show when={draft() && !quickD()}>
-        <div class="af-form">
-          <div class="fhead"><input class="fname" placeholder="Name it" value={draft()!.name} onInput={(e) => set({ name: e.currentTarget.value })} aria-label="Name" />
-            <Show when={draft()!.barcode}><small class="af-code">Barcode {draft()!.barcode}</small></Show></div>
-          <div class="af-per"><span class="lbl">Per</span><Seg label="Per" value={draft()!.base} onChange={(v) => set({ base: v })} options={[{ v: "g", label: "100 g" }, { v: "ml", label: "100 ml" }, { v: "serving", label: "Serving" }]} /></div>
-          <div class="fe-tab">
-            <QuickFig label="Energy" unit={unit()} value={draft()!.kcal} onInput={(v) => set({ kcal: v })} aria={`Energy ${unit()}`} />
-            <QuickFig label="Protein" unit="g" value={draft()!.p} onInput={(v) => set({ p: v })} color="var(--p)" aria="Protein" />
-            <QuickFig label="Carbs" unit="g" value={draft()!.c} onInput={(v) => set({ c: v })} color="var(--c)" aria="Carbs" />
-            <QuickFig label="Fat" unit="g" value={draft()!.f} onInput={(v) => set({ f: v })} color="var(--f)" aria="Fat" />
-            <Show when={draft()!.base !== "serving"}><QuickFig label="Serving" unit={draft()!.base} value={draft()!.serving} onInput={(v) => set({ serving: v })} aria="Serving size" optional /></Show>
-          </div>
-        </div>
+        <NameField placeholder="Name it" value={draft()!.name} onInput={(v) => set({ name: v })}>
+          <Show when={draft()!.barcode}><small class="af-code">Barcode {draft()!.barcode}</small></Show></NameField>
+        <LabelForm value={draft()!} energy={unit()} onInput={set} />
       </Show>
       <Show when={!quickD() && !draft()}><div class="flist">
         <Show when={tab() === "all"}>
@@ -216,10 +203,4 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     <Show when={quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!flow.canAddQuick()} onClick={addQuick}>Add {quickD()!.kcal ? `${Math.round(quickD()!.kcal!)} ${unit()}` : ""}</Button></div></Show>
     <Show when={draft() && !quickD()}><div class="foot"><Button variant="primary" size="lg" class="block" disabled={!ok()} onClick={save}><Check size={18} /> Save and add</Button></div></Show>
   </div>;
-}
-
-// A labelled number row (Quick add and a new ingredient): the label on the left in its colour, the number on the right.
-function QuickFig(p: { label: string; unit: string; value?: number; onInput: (v: number | undefined) => void; color?: string; aria?: string; optional?: boolean }) {
-  return <label class="fe-row"><span style={{ color: p.color }}>{p.label}</span>
-    <span class="fe-v"><input inputmode="decimal" value={p.value ?? ""} placeholder={p.optional ? "–" : "0"} aria-label={p.aria ?? `Quick add ${p.label}`} onInput={(e) => p.onInput(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><small>{p.unit}</small></span></label>;
 }

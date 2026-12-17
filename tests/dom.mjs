@@ -100,8 +100,8 @@ async function meals() {
   click(button("Add food"));
   await sheet("Add food");
   click(button("Quick add"));
-  type("Quick add name", "Lunch fixture");
-  type("Quick add Energy", "520");
+  type("Name", "Lunch fixture");
+  type("Energy kcal", "520");
   click(button("Add 520"));
   await until(() => events("meal").length === 1, "Quick add saved straight into Lunch");
   click(byLabel("Back"));

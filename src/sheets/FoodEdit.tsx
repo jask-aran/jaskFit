@@ -8,8 +8,11 @@ import { back, unit } from "../ctx";
 import type { Target } from "../machines/app";
 import { createSheetSubmission } from "./submit";
 import { usePicker } from "./pick";
-import { Full, NumInput, toast, Seg } from "../ui/kit";
-import type { Base, Food, Unit } from "../domain/types";
+import { createStore } from "solid-js/store";
+import { Full, NumInput, toast } from "../ui/kit";
+import type { Food, Unit } from "../domain/types";
+import { LabelForm, NameField } from "../ui/LabelForm";
+import { SERVING, fromFood as labelOf, labelValid, scaleMacros, toFood, type Label } from "../domain/label";
 import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
@@ -20,15 +23,17 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
   const [name, setName] = createSignal(orig?.name ?? p.name0 ?? ""); const [brand, setBrand] = createSignal(orig?.brand ?? "");
   const [barcode, setBarcode] = createSignal(orig?.barcode ?? p.barcode ?? "");
   const k = unit() === "kJ" ? KJ : 1;
-  const [base, setBase] = createSignal<Base>(orig?.base ?? "g");
-  const [kcal, setKcal] = createSignal<number | undefined>(orig ? Math.round(orig.per.kcal * k) : undefined);
-  const [pr, setP] = createSignal<number | undefined>(orig?.per.p); const [c, setC] = createSignal<number | undefined>(orig?.per.c); const [f, setF] = createSignal<number | undefined>(orig?.per.f);
-  const [servs, setServs] = createSignal<Unit[]>(orig?.units ?? []);
-  const ok = () => !busy() && !!name().trim() && kcal() !== undefined &&
-    [kcal(), pr(), c(), f()].every(v => v === undefined || (Number.isFinite(v) && v >= 0));
+  // The figures as the label prints them; saved per 100 g / 100 ml (or per serving) with the serving as a unit.
+  const [l, setL] = createStore<Label>(orig ? { ...labelOf(orig), kcal: Math.round(orig.per.kcal * k), p: orig.per.p, c: orig.per.c, f: orig.per.f } : { perUnit: "g", perAmt: 100, servingUnit: "g" });
+  const [servs, setServs] = createSignal<Unit[]>((orig?.units ?? []).filter(u => !SERVING.test(u.label)));
+  const saved = () => toFood(l);
+  const base = () => saved().base;
+  const ok = () => !busy() && !!name().trim() && labelValid(l);
+  const per100 = () => scaleMacros(l, saved().scale);
   const save = () => {
     if (!ok()) return;
-    const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { kcal: (kcal() ?? 0) / k, p: pr() ?? 0, c: c() ?? 0, f: f() ?? 0 }, units: servs().filter((s) => s.label && s.amt > 0) };
+    const m = per100();
+    const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { ...m, kcal: m.kcal / k }, units: [...saved().units, ...servs().filter((s) => s.label && s.amt > 0)] };
     return submit(() => putFood(food, orig ?? "absent"), () => {
       if (p.then) return pickFood(food, p.then);
       back();
@@ -39,37 +44,21 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
   return <Full title={orig ? "Food" : "New food"} onBack={back} action={orig ? <button class="icon-btn" aria-label="Delete food" onClick={del}><Trash2 size={18} /></button> : undefined}
-    foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(kcal() ?? 0)} ${unit()} per ${perLabel(base())}` : undefined} />}>
-    {/* The nutrition panel, as the board's Label screen: the name, what the figures are per, then one row per figure. */}
-    <div class="lbl">Name</div>
-    <Input placeholder="e.g. Greek yoghurt" value={name()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Name" style={{ "margin-top": "var(--space-sm)" }} />
-    <div class="fe-per">
-      <Seg class="fe-base" label="Macros per" value={base()} onChange={setBase} options={[{ v: "g" as Base, label: "per 100 g" }, { v: "ml" as Base, label: "per 100 ml" }, { v: "serving" as Base, label: "per serving" }]} />
-    </div>
-    <div class="fe-tab">
-      <Fig label="Energy" unit={unit()} value={kcal()} onInput={setKcal} />
-      <Fig label="Protein" unit="g" value={pr()} onInput={setP} color="var(--p)" />
-      <Fig label="Carbs" unit="g" value={c()} onInput={setC} color="var(--c)" />
-      <Fig label="Fat" unit="g" value={f()} onInput={setF} color="var(--f)" />
-    </div>
-    <Show when={ok() && pr() !== undefined && c() !== undefined && f() !== undefined && Math.abs((pr()! * 4 + c()! * 4 + f()! * 9) - (kcal()! / k)) > Math.max(25, (kcal()! / k) * 0.15)}>
-      <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(pr()! * 4 + c()! * 4 + f()! * 9)} kcal, the label says {Math.round(kcal()! / k)}. Worth a second look.</div>
+    foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
+    <NameField placeholder="Name it" value={name()} onInput={setName} />
+    <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />
+    <Show when={ok() && l.p !== undefined && l.c !== undefined && l.f !== undefined && Math.abs((l.p * 4 + l.c * 4 + l.f * 9) - (l.kcal! / k)) > Math.max(25, (l.kcal! / k) * 0.15)}>
+      <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(l.p! * 4 + l.c! * 4 + l.f! * 9)} kcal, the label says {Math.round(l.kcal! / k)}. Worth a second look.</div>
     </Show>
     <div class="fe-tab" style={{ "margin-top": "var(--space-xl)" }}>
       <label class="fe-row"><span>Brand</span><input value={brand()} placeholder="optional" onInput={(e) => setBrand(e.currentTarget.value)} aria-label="Brand" /></label>
-      <label class="fe-row"><span>Barcode</span><input class="mono" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></label>
+      <label class="fe-row"><span>Barcode</span><input inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></label>
     </div>
-    <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Units</div><div class="faint" style={{ "font-size": "var(--text-caption)", "margin-top": "var(--space-2xs)" }}>{base() === "serving" ? "A pack or box: how many servings it holds" : `A serving, a slice, a pack: how many ${base()} each is`}</div>
+    <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Other units</div>
     <Index each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "var(--space-md)", "margin-top": "var(--space-md)" }}>
-      <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "serving"} value={s().label} onInput={(e) => setServs((l) => l.map((x, j) => j === i ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
+      <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "slice, pack…"} value={s().label} onInput={(e) => setServs((l) => l.map((x, j) => j === i ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
       <div style={{ width: "var(--size-5xl)" }}><NumInput label="Unit amount" value={s().amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i ? { ...x, amt: v ?? 0 } : x))} /></div>
       <button class="icon-btn" style={{ width: "var(--control-lg)" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>}</Index>
-    <Button variant="secondary" size="sm" style={{ "margin-top": "var(--space-md)" }} onClick={() => setServs((l) => [...l, { label: l.length ? "pack" : "serving", amt: 0 }])}><Plus size={15} /> Unit</Button>
+    <Button variant="secondary" size="sm" style={{ "margin-top": "var(--space-md)" }} onClick={() => setServs((x) => [...x, { label: "pack", amt: 0 }])}><Plus size={15} /> Unit</Button>
   </Full>;
-}
-
-// One figure of the panel: its name on the left (in its macro colour), the number and unit on the right.
-function Fig(p: { label: string; unit: string; value?: number; onInput: (v: number | undefined) => void; color?: string }) {
-  return <label class="fe-row"><span style={{ color: p.color }}>{p.label}</span>
-    <span class="fe-v"><input class="mono" inputmode="decimal" value={p.value ?? ""} placeholder="0" aria-label={p.label} onInput={(e) => p.onInput(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><small class="mono">{p.unit}</small></span></label>;
 }

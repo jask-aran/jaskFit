@@ -182,3 +182,9 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 .fgroup-x:has(.mring) { color: var(--fg); }
 .fgroup-x[data-open] .fgroup-chev { transform: rotate(180deg); }
 .fgroup { margin-left: var(--space-xl); border-left: var(--hairline) solid var(--line); animation: fade-in var(--duration-quick) var(--ease); }
+/* LabelForm: the unit beside a number is a quiet menu, sized like the unit text it replaces. */
+.lf-name { margin-bottom: var(--space-sm); }
+.lf-unit { display: inline-flex; align-items: center; gap: var(--space-2xs); color: var(--fg); font-size: var(--text-caption); background: var(--raise); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-sm); }
+.lf-unit svg { color: var(--muted); }
+.fe-v input:disabled { color: var(--muted); opacity: 1; }
+.fe-tab .fe-v small { min-width: 9ch; }

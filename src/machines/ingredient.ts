@@ -1,11 +1,13 @@
 import { createSignal } from "solid-js";
-import type { Base, Food, Macros } from "../domain/types";
+import type { Food, Macros } from "../domain/types";
+import { labelValid, scaleMacros, toFood, type Label } from "../domain/label";
 import { uid } from "../domain/id";
 import type { ScanRead } from "../services/ai";
 import { messageOf } from "../services/host";
 
 type Quick = { name: string } & Partial<Macros>;
-type Draft = Quick & { base: Base; barcode?: string; serving?: number };
+type Draft = { name: string; barcode?: string } & Label;
+const blank = (name: string, barcode?: string): Draft => ({ name, barcode, perUnit: "g", perAmt: 100, servingUnit: "g" });
 type Mode =
   | { kind: "search"; note?: string }
   | { kind: "lookup"; code: string }
@@ -73,7 +75,7 @@ export function createIngredientFlow(services: Services) {
     if (!job.active()) return;
     food = services.byCode(code) ?? food;
     if (!food) {
-      set({ kind: "manual", data: { name: "", barcode: code, base: "g" },
+      set({ kind: "manual", data: blank("", code),
         note: "Not found. Take a photo of its nutrition label, or type the numbers." });
       return;
     }
@@ -89,7 +91,7 @@ export function createIngredientFlow(services: Services) {
   async function label(photo: Blob, name: string) {
     const m = mode();
     if (!services.active() || (m.kind !== "search" && m.kind !== "manual")) return;
-    const data: Draft = m.kind === "manual" ? m.data : { name, base: "g" };
+    const data: Draft = m.kind === "manual" ? m.data : blank(name);
     const job = start({ kind: "reading", data });
     try {
       const result = await services.read(photo);
@@ -100,7 +102,7 @@ export function createIngredientFlow(services: Services) {
       }
       const { per100, servings } = result.food;
       set({ kind: "manual", data: { ...data, ...per100, kcal: Math.round(per100.kcal * services.unitScale()),
-        base: "g", serving: servings[0]?.g }, note: data.name ? undefined : "Read from the label. Give it a name." });
+        perUnit: "g", perAmt: 100, servingUnit: "g", serving: servings[0]?.g }, note: data.name ? undefined : "Read from the label. Give it a name." });
     } catch (error) {
       if (job.active()) set({ kind: "manual", data, note: messageOf(error) });
     }
@@ -109,17 +111,15 @@ export function createIngredientFlow(services: Services) {
     const m = mode();
     if (m.kind !== "manual") return false;
     const d = m.data;
-    return !!d.name.trim() && valid(d) && (d.base === "serving" || d.serving === undefined || (Number.isFinite(d.serving) && d.serving > 0));
+    return !!d.name.trim() && labelValid(d);
   }
   async function save() {
     const d = draft();
     if (!d || !canSave() || !services.active()) return;
     const job = start({ kind: "saving", data: d });
-    const food: Food = {
-      id: uid(), name: d.name.trim(), barcode: d.barcode, base: d.base,
-      per: { kcal: (d.kcal ?? 0) / services.unitScale(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 },
-      units: d.base !== "serving" && d.serving ? [{ label: `serving (${d.serving} ${d.base})`, amt: d.serving }] : [],
-    };
+    const { base, scale, units } = toFood(d);
+    const per = scaleMacros(d, scale);
+    const food: Food = { id: uid(), name: d.name.trim(), barcode: d.barcode, base, per: { ...per, kcal: per.kcal / services.unitScale() }, units };
     try {
       const saved = await services.save(food);
       if (!job.active()) return;
