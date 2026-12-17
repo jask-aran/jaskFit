@@ -7,7 +7,7 @@ import { fridge, byRecent, uid, KJ, BANDS } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf, perLabel, quickAdd } from "../domain/entry";
 import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
-import { groupCommon, loadFoodDb, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
+import { groupCommon, sameMacros, loadFoodDb, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, currentSheet, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
@@ -15,7 +15,7 @@ import { readPhoto, aiAvailable } from "../services/ai";
 import { shrink } from "../services/barcode";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { NumInput, Seg, Spinner, toast, reportSaveError } from "../ui/kit";
-import { Bar, Chip, DropMenu, FoodRow, RingPlus, Section } from "../ui/food";
+import { Bar, Chip, DropMenu, FoodRow, Ring, RingPlus, Section } from "../ui/food";
 import { createIngredientFlow } from "../machines/ingredient";
 import { addItems, mealAt, setMealAt, takeBack } from "./mealDraft";
 import { draft as cookDraft, setDraft } from "./draft";
@@ -129,7 +129,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   // A group of near-identical common foods: one row named by what they share; tap it to show them all.
   const groupRow = (g: Extract<CommonRow, { members: Food[] }>) => { const lead = foodRow(g.members[0]), m = () => macrosOf(lead.entry()), on = () => openGroups().includes(g.key);
     return <><FoodRow name={g.name} sub={`${g.members.length} kinds · ${amountText(lead.entry(), lib())}`} kcal={E(m().kcal)} m={m()} label={`${g.name}, ${g.members.length} kinds`} onClick={() => toggleGroup(g.key)}
-      end={<span class="fgroup-x" data-open={on() ? "" : undefined} aria-hidden="true"><ChevronDown /></span>} />
+      end={<span class="fgroup-x" data-open={on() ? "" : undefined} aria-hidden="true"><Show when={sameMacros(g.members)}><Ring m={m()} size={44} plus /></Show><ChevronDown class="fgroup-chev" /></span>} />
       <Show when={on()}><div class="fgroup"><For each={g.members.map(foodRow)}>{row}</For></div></Show></>; };
   const commonSec = (title: string) => <Show when={commonRows().length}><Section>{title}</Section><For each={commonRows()}>{(r) => "food" in r ? row(foodRow(r.food)) : groupRow(r)}</For></Show>;
   const sec = (title: string, list: Pick[], max?: number): JSX.Element => <Show when={list.length}><Section>{title}</Section><For each={max ? list.slice(0, max) : list}>{row}</For></Show>;

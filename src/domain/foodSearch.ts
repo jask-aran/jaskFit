@@ -91,6 +91,9 @@ const subjectBag = (name: string) => new Set(subjectOf(name).filter(w => !STOP.h
 const near = (a: Food, b: Food) =>
   (within(a, b, TIGHT) && overlap(subjectBag(a.name), subjectBag(b.name)) >= TIGHT.words) ||
   (within(a, b, LOOSE) && overlap(bag(a.name), bag(b.name)) >= LOOSE.words);
+// Whether a group's members split their energy the same way (each macro's share within a point), so one macro ring
+// stands for all of them.
+export const sameMacros = (members: Food[]) => { const s0 = shares(members[0]); return members.every(m => shares(m).every((x, i) => Math.abs(x - s0[i]) <= 0.01)); };
 // Named by the words every member shares, in the best match's order and commas: "Oil", "Chicken thigh, skin eaten".
 function groupName(members: Food[]) {
   const bags = members.map(m => bag(m.name));
