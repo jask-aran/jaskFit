@@ -41,7 +41,7 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(kcal() ?? 0)} ${unit()} per ${perLabel(base())}` : undefined} />}>
     {/* The nutrition panel, as the board's Label screen: the name, what the figures are per, then one row per figure. */}
     <div class="lbl">Name</div>
-    <Input placeholder="e.g. Greek yoghurt" value={name()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Name" style={{ "margin-top": "6px" }} />
+    <Input placeholder="e.g. Greek yoghurt" value={name()} onInput={(e) => setName(e.currentTarget.value)} aria-label="Name" style={{ "margin-top": "var(--space-sm)" }} />
     <div class="fe-per">
       <Seg class="fe-base" label="Macros per" value={base()} onChange={setBase} options={[{ v: "g" as Base, label: "per 100 g" }, { v: "ml" as Base, label: "per 100 ml" }, { v: "serving" as Base, label: "per serving" }]} />
     </div>
@@ -54,16 +54,16 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     <Show when={ok() && pr() !== undefined && c() !== undefined && f() !== undefined && Math.abs((pr()! * 4 + c()! * 4 + f()! * 9) - (kcal()! / k)) > Math.max(25, (kcal()! / k) * 0.15)}>
       <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(pr()! * 4 + c()! * 4 + f()! * 9)} kcal, the label says {Math.round(kcal()! / k)}. Worth a second look.</div>
     </Show>
-    <div class="fe-tab" style={{ "margin-top": "18px" }}>
+    <div class="fe-tab" style={{ "margin-top": "var(--space-xl)" }}>
       <label class="fe-row"><span>Brand</span><input value={brand()} placeholder="optional" onInput={(e) => setBrand(e.currentTarget.value)} aria-label="Brand" /></label>
       <label class="fe-row"><span>Barcode</span><input class="mono" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></label>
     </div>
-    <div class="lbl" style={{ "margin-top": "24px" }}>Units</div><div class="faint" style={{ "font-size": "12.5px", "margin-top": "2px" }}>{base() === "serving" ? "A pack or box: how many servings it holds" : `A serving, a slice, a pack: how many ${base()} each is`}</div>
-    <Index each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "8px", "margin-top": "8px" }}>
+    <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Units</div><div class="faint" style={{ "font-size": "var(--text-caption)", "margin-top": "var(--space-2xs)" }}>{base() === "serving" ? "A pack or box: how many servings it holds" : `A serving, a slice, a pack: how many ${base()} each is`}</div>
+    <Index each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "var(--space-md)", "margin-top": "var(--space-md)" }}>
       <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "serving"} value={s().label} onInput={(e) => setServs((l) => l.map((x, j) => j === i ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
-      <div style={{ width: "110px" }}><NumInput label="Unit amount" value={s().amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i ? { ...x, amt: v ?? 0 } : x))} /></div>
-      <button class="icon-btn" style={{ width: "40px" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>}</Index>
-    <Button variant="secondary" size="sm" style={{ "margin-top": "10px" }} onClick={() => setServs((l) => [...l, { label: l.length ? "pack" : "serving", amt: 0 }])}><Plus size={15} /> Unit</Button>
+      <div style={{ width: "var(--size-5xl)" }}><NumInput label="Unit amount" value={s().amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i ? { ...x, amt: v ?? 0 } : x))} /></div>
+      <button class="icon-btn" style={{ width: "var(--control-lg)" }} aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i))}><Trash2 size={16} /></button></div>}</Index>
+    <Button variant="secondary" size="sm" style={{ "margin-top": "var(--space-md)" }} onClick={() => setServs((l) => [...l, { label: l.length ? "pack" : "serving", amt: 0 }])}><Plus size={15} /> Unit</Button>
   </Full>;
 }
 

@@ -1,0 +1,74 @@
+/* jaskFit's primitives. Conduit's tokens (foundations.css, theme.css, palettes.css) are the system; this file only
+   names what this app needs on top of them, always derived from Conduit's units, tones and colours. Component CSS
+   uses these names and Conduit's, never a literal colour, size, duration or easing. Change the look here. */
+:root {
+  color-scheme: dark;
+
+  /* Text and ground */
+  --bg: var(--background);
+  --fg: var(--foreground);
+  --muted: var(--muted-foreground);
+  --fg-strong: color-mix(in oklch, var(--foreground), transparent var(--tone-strong));
+  --fg-rest: color-mix(in oklch, var(--foreground), transparent var(--tone-rest));
+  --fg-quiet: color-mix(in oklch, var(--foreground), transparent var(--tone-quiet));
+  --fg-faint: color-mix(in oklch, var(--foreground), transparent var(--tone-faint));
+  --faint: var(--fg-faint);
+  --on-fg: var(--background);
+
+  /* Surfaces: the ground, a card on it, and a raise above a card (a chip, a stepper, a search field). */
+  --raise: oklch(from var(--card) calc(l * var(--brighten)) c h);
+  --raise-strong: oklch(from var(--card) calc(l * var(--brighten) * var(--brighten)) c h);
+
+  /* Washes over any surface, faintest first */
+  --fill-faint: var(--border);
+  --fill: var(--frost-sheen);
+  --fill-strong: var(--frost-glow);
+  --line: var(--border);
+  --line-strong: color-mix(in oklch, var(--foreground), transparent var(--tone-line));
+
+  /* States */
+  --warn: var(--status-warn);
+  --live-wash: color-mix(in oklch, var(--live), transparent var(--tone-quiet));
+
+  /* Macros: Conduit's category colours */
+  --p: var(--conduit-categories-violet);
+  --c: var(--conduit-categories-jade);
+  --f: var(--conduit-categories-amber);
+
+  /* Type: Conduit's scale, plus the big figures (a day's kcal, an amount) */
+  --sans: var(--font-sans);
+  --mono: var(--font-data);
+  --text-hero: calc(2.5 * var(--u-type));
+  --text-figure: calc(3.5 * var(--u-type));
+  --text-giant: calc(4 * var(--u-type));
+  --text-colossal: calc(5 * var(--u-type));
+
+  /* Element sizes past Conduit's controls: a touch target, a field, a primary button, then larger marks */
+  --size-touch: calc(2.75 * var(--u-touch));
+  --size-field: calc(3 * var(--u-touch));
+  --size-button: calc(3.5 * var(--u-touch));
+  --size-3xl: calc(4 * var(--u-space));
+  --size-4xl: calc(5 * var(--u-space));
+  --size-5xl: calc(6 * var(--u-space));
+
+  /* Corners past Conduit's control and inset radii */
+  --radius-track: calc(var(--track-size) / 2);
+  --radius-field: calc(0.75 * var(--u-space));
+  --radius-card: var(--u-space);
+  --radius-sheet: calc(1.75 * var(--u-space));
+
+  /* Clearance under content for the floating dock */
+  --dock-clear: calc(var(--size-button) + var(--space-4xl) + var(--space-2xl) + var(--safe-b));
+
+  /* Motion */
+  --ease: var(--ease-arrive);
+  /* Press feedback: a light press for wide controls, a deeper one for round buttons, and the pop of a ring tick */
+  --press: calc(1 - (1 - var(--darken)) / 4);
+  --press-deep: calc(1 / var(--brighten));
+  --press-pop: calc(var(--darken) * var(--darken) * var(--darken));
+  --shadow-knob: 0 var(--hairline) var(--track-size) var(--dim);
+
+  /* Device */
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}

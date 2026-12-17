@@ -106,7 +106,7 @@ export default function Goals() {
       <span class="mono gl2-v">{g()[x.k]} g</span>
       <span class="gl2-pct"><button aria-label={`Less ${x.n}`} onClick={() => bump(x.k, -5)}><Minus size={12} /></button><button aria-label={`More ${x.n}`} onClick={() => bump(x.k, 5)}><Plus size={12} /></button></span></div>}</For></div>
     <Show when={history().length}>
-      <div class="gl2-h" style={{ "padding-top": "20px" }}><span class="lbl">Goal history</span><span class="mono" style={{ "font-size": "10px", color: "var(--faint)" }}>actual vs target kg/wk</span></div>
+      <div class="gl2-h" style={{ "padding-top": "var(--space-2xl)" }}><span class="lbl">Goal history</span><span class="mono" style={{ "font-size": "var(--text-label)", color: "var(--faint)" }}>actual vs target kg/wk</span></div>
       <For each={history()}>{(h, i) => <div class="gl2-hi">
         <Show when={i() < history().length - 1}><span class="gl2-line" /></Show><span class="gl2-dot" data-on={i() === 0 && !h.to ? "" : undefined} />
         <div><div class="gl2-hn" data-on={i() === 0 && !h.to ? "" : undefined}>{h.gp.targetKg ? `${h.gp.targetKg} kg${h.gp.targetDate ? " by " + parseKey(h.gp.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `Eat ${E(h.gp.kcal)}`}</div><div class="mono gl2-hd">{fmtD(h.gp.from)} → {h.to ? fmtD(h.to) : ""} · {E(h.gp.kcal).replace(/ .*/, "")}</div></div>

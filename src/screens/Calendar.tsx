@@ -53,32 +53,31 @@ export function Month() {
     return out;
   });
   const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const RH = 76;
   return <Page class="" title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} right={<PeriodNav v="month" prev="Previous month" next="Next month" onPrev={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)) }); }} onNext={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)) }); }} current={first().slice(0, 7) === today().slice(0, 7)} />}>
     <RangeHeader days={cells().filter((d) => parseKey(d.date).getMonth() === month())} />
-    <div style={{ padding: "12px 12px 0" }}>
-      <div style={{ display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))" }}><For each={["M", "T", "W", "T", "F", "S", "S"]}>{(x) => <div class="lbl" style={{ "text-align": "center", "font-size": "9.5px", "padding-bottom": "6px" }}>{x}</div>}</For></div>
-      <div style={{ position: "relative", display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))", "grid-auto-rows": `${RH}px`, "border-top": "1px solid var(--border)" }}>
+    <div style={{ padding: "var(--space-lg) var(--space-lg) 0" }}>
+      <div style={{ display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))" }}><For each={["M", "T", "W", "T", "F", "S", "S"]}>{(x) => <div class="lbl" style={{ "text-align": "center", "font-size": "var(--text-label)", "padding-bottom": "var(--space-sm)" }}>{x}</div>}</For></div>
+      <div style={{ position: "relative", display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))", "grid-auto-rows": "var(--size-4xl)", "border-top": "var(--hairline) solid var(--border)" }}>
         <For each={cells()}>{(d) => { const dd = parseKey(d.date); const inM = dd.getMonth() === month(); const isT = d.date === today(); const isSel = d.date === date(); const over = d.target && d.total.kcal > d.target.kcal; const w = d.target ? Math.min(1, d.total.kcal / d.target.kcal) * 34 : Math.min(1, d.total.kcal / 2500) * 34; const tot = d.total.p * 4 + d.total.c * 4 + d.total.f * 9 || 1;
-          return <button class="mo-cell" onClick={() => send({ type: "DATE", date: d.date })} style={{ position: "relative", "border-bottom": "1px solid var(--border)", "padding-top": "4px", background: isSel && !isT ? "var(--tint)" : "none", "border-radius": isSel ? "8px" : "0" }} aria-label={dd.toDateString()}>
-            <div style={{ display: "flex", "justify-content": "center" }}><span style={{ width: "22px", height: "22px", "border-radius": "999px", display: "grid", "place-items": "center", "font-size": "12.5px", background: isT ? "var(--fg)" : "none", color: isT ? "#16171a" : !inM || d.date > today() ? "var(--faint)" : "var(--fg)", "font-weight": isT ? 600 : 400 }}>{dd.getDate()}</span></div>
+          return <button class="mo-cell" onClick={() => send({ type: "DATE", date: d.date })} style={{ position: "relative", "border-bottom": "var(--hairline) solid var(--border)", "padding-top": "var(--space-xs)", background: isSel && !isT ? "var(--tint)" : "none", "border-radius": isSel ? "var(--radius-control)" : "0" }} aria-label={dd.toDateString()}>
+            <div style={{ display: "flex", "justify-content": "center" }}><span style={{ width: "var(--space-2xl)", height: "var(--space-2xl)", "border-radius": "var(--radius-round)", display: "grid", "place-items": "center", "font-size": "var(--text-caption)", background: isT ? "var(--fg)" : "none", color: isT ? "var(--on-fg)" : !inM || d.date > today() ? "var(--faint)" : "var(--fg)", "font-weight": isT ? 600 : 400 }}>{dd.getDate()}</span></div>
             <Show when={d.meals.length}><div class="mono mo-k" data-over={over ? "" : undefined}>{(toU(d.total.kcal) / 1000).toFixed(1)}k</div>
               <div class="mo-bar"><i style={{ width: `${w * d.total.p * 4 / tot}px`, background: "var(--p)" }} /><i style={{ width: `${w * d.total.c * 4 / tot}px`, background: "var(--c)" }} /><i style={{ width: `${w * d.total.f * 9 / tot}px`, background: "var(--f)" }} /></div></Show>
-            <Show when={photoDays().has(d.date)}><span style={{ position: "absolute", top: "6px", right: "6px", width: "4px", height: "4px", "border-radius": "999px", background: "var(--muted)" }} /></Show>
+            <Show when={photoDays().has(d.date)}><span style={{ position: "absolute", top: "var(--space-sm)", right: "var(--space-sm)", width: "var(--track-size)", height: "var(--track-size)", "border-radius": "var(--radius-round)", background: "var(--muted)" }} /></Show>
           </button>; }}</For>
-        <For each={spans()}>{(s) => <button class="mo-goal" data-cur={s.cur ? "" : undefined} onClick={() => open({ name: "goals" })} style={{ left: `calc(${s.c0} * 100% / 7 + 4px)`, width: `calc(${s.c1 - s.c0 + 1} * 100% / 7 - 8px)`, top: `${s.r * RH + RH - 25}px` }}>{s.label}</button>}</For>
+        <For each={spans()}>{(s) => <button class="mo-goal" data-cur={s.cur ? "" : undefined} onClick={() => open({ name: "goals" })} style={{ left: `calc(${s.c0} * 100% / 7 + var(--space-xs))`, width: `calc(${s.c1 - s.c0 + 1} * 100% / 7 - var(--icon-dot))`, top: `calc(${s.r + 1} * var(--size-4xl) - var(--icon-xl))` }}>{s.label}</button>}</For>
       </div>
     </div>
     <div class="section">
-      <div style={{ display: "flex", "justify-content": "space-between", "align-items": "baseline", "margin-bottom": "6px" }}>
-        <button onClick={() => goDay(date())} style={{ "text-align": "left" }}><b style={{ "font-size": "16px" }}>{parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric" })}</b> <span class="muted" style={{ "font-size": "13.5px" }}>{date() === today() ? "Today" : "Open day ›"}</span></button>
-        <span class="mono" style={{ "font-size": "13.5px" }}>{E(sel().total.kcal)}<Show when={sel().target}><span class="muted"> / {E(sel().target!.kcal)}</span></Show></span>
+      <div style={{ display: "flex", "justify-content": "space-between", "align-items": "baseline", "margin-bottom": "var(--space-sm)" }}>
+        <button onClick={() => goDay(date())} style={{ "text-align": "left" }}><b style={{ "font-size": "var(--text-body)" }}>{parseKey(date()).toLocaleDateString("en-AU", { weekday: "short", day: "numeric" })}</b> <span class="muted" style={{ "font-size": "var(--text-row)" }}>{date() === today() ? "Today" : "Open day ›"}</span></button>
+        <span class="mono" style={{ "font-size": "var(--text-row)" }}>{E(sel().total.kcal)}<Show when={sel().target}><span class="muted"> / {E(sel().target!.kcal)}</span></Show></span>
       </div>
       <div class="list">
         <Show when={sel().weigh}><Row lead={<span class="mono">{t(sel().weigh!.at)}</span>} label="Weigh-in" meta={`${sel().weigh!.kg.toFixed(1)} kg`} /></Show>
         <For each={sel().meals}>{(m) => <Row element="button" onClick={() => open({ name: "meal", mealId: m.id })} lead={<span class="mono">{t(m.at)}</span>} label={mealTitle(m)} context={m.items.length > 1 ? `${m.items.length} items` : undefined} meta={E(mealKcal(m))} />}</For>
         <For each={sel().cooks}>{(c) => <Row element="button" quiet onClick={() => open({ name: "cook", cookId: c.id })} lead={<span class="mono">{t(c.at)}</span>} label={c.name} detail={`Cooked ${c.cookedG} g · to the fridge`} />}</For>
-        <Show when={!sel().meals.length && !sel().weigh && !sel().cooks.length}><div class="empty" style={{ padding: "14px 0" }}>Nothing logged.</div></Show>
+        <Show when={!sel().meals.length && !sel().weigh && !sel().cooks.length}><div class="empty" style={{ padding: "var(--space-lg) 0" }}>Nothing logged.</div></Show>
       </div>
     </div>
   </Page>;

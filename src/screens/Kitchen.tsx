@@ -30,7 +30,7 @@ export default function Kitchen(props: { page: KPage }) {
   };
   const recipes = createMemo(() => state.recipes.filter(r => has(r.name)).sort(byRecent(state.events)));
   const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort((a, b) => a.name.localeCompare(b.name)));
-  const search = (label: string) => <div class="af2-search" style={{ "padding-top": "16px" }}><label><Search size={18} />
+  const search = (label: string) => <div class="af2-search" style={{ "padding-top": "var(--space-xl)" }}><label><Search size={18} />
     <input placeholder="Search" aria-label={label} value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
     <Show when={q()}><button aria-label="Clear search" onClick={() => setQ("")}><X size={18} /></button></Show></label></div>;
 
@@ -56,7 +56,7 @@ export default function Kitchen(props: { page: KPage }) {
 
     <Show when={props.page === "recipes"}>
       {search("Search recipes")}
-      <div class="af2-more" style={{ "padding-top": "2px" }}><button class="ui-frost" onClick={() => open({ name: "recipe" })}>New recipe</button><button class="ui-frost" data-quiet onClick={() => open({ name: "cook" })}>Cook something</button></div>
+      <div class="af2-more" style={{ "padding-top": "var(--space-2xs)" }}><button class="ui-frost" onClick={() => open({ name: "recipe" })}>New recipe</button><button class="ui-frost" data-quiet onClick={() => open({ name: "cook" })}>Cook something</button></div>
       <div class="fpad"><Section>Yours · {recipes().length}</Section></div>
       <div class="flist">
         <For each={recipes()} fallback={<div class="af2-empty">{q() ? "No recipe by that name." : "No recipes yet."}</div>}>{(r) => {
@@ -70,7 +70,7 @@ export default function Kitchen(props: { page: KPage }) {
 
     <Show when={props.page === "foods"}>
       {search("Search ingredients")}
-      <div class="af2-more" style={{ "padding-top": "2px" }}><button class="ui-frost" data-quiet onClick={() => open({ name: "scan", target: "library" })}>Scan a label</button><button class="ui-frost" data-quiet onClick={() => open({ name: "food", name0: q().trim() || undefined })}>New ingredient</button></div>
+      <div class="af2-more" style={{ "padding-top": "var(--space-2xs)" }}><button class="ui-frost" data-quiet onClick={() => open({ name: "scan", target: "library" })}>Scan a label</button><button class="ui-frost" data-quiet onClick={() => open({ name: "food", name0: q().trim() || undefined })}>New ingredient</button></div>
       <div class="fpad"><Section>Yours · {foods().length}</Section></div>
       <div class="flist">
         <For each={foods()} fallback={<div class="af2-empty">{q() ? "Nothing by that name." : "Scan a label or add one by hand."}</div>}>{(f) => {

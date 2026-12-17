@@ -88,7 +88,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     <div class="fhead"><div class="lbl">{dayLabel()}</div><h1>{mealAt().band}</h1></div>
     <Big n={E(tot().kcal)} unit={unit()} />
     <Macros m={tot()} />
-    <div class="fscroll" style={{ "padding-top": "22px" }}><div class="flist" style={{ "padding-bottom": "calc(24px + var(--safe-b))" }}>
+    <div class="fscroll" style={{ "padding-top": "var(--space-2xl)" }}><div class="flist" style={{ "padding-bottom": "calc(var(--space-3xl) + var(--safe-b))" }}>
       <For each={items()}>{(e) => <FoodRow name={e.name} sub={e.src.kind === "recipe" ? "Recipe" : e.src.kind === "cook" ? "From the fridge" : e.src.kind === "quick" ? "Quick add" : undefined}
         amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For>

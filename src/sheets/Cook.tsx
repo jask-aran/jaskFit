@@ -99,7 +99,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
           <span class="quiet">{draft.cookedG ? `${fmt(draft.cookedG)} g` : "weigh when done"}<ChevronRight size={16} /></span></button>
         <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} sub={draft.ingredients.length ? `${E(tot().kcal / serves())} ${unit()}` : undefined} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
         <Show when={opened && changed() && !existing}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></Show>
-        <Show when={existing && eaten() > 0}><div class="fline"><span class="muted" style={{ "font-size": "14px" }}>{fmt(eaten())} g already eaten or thrown out</span></div></Show>
+        <Show when={existing && eaten() > 0}><div class="fline"><span class="muted" style={{ "font-size": "var(--text-row)" }}>{fmt(eaten())} g already eaten or thrown out</span></div></Show>
       </div>
       <Foot>
         <Show when={existing} fallback={<><Btn small onClick={goWeigh} disabled={!draft.name.trim() || !draft.ingredients.length}>Done cooking</Btn><Btn onClick={addIng}>Add ingredient</Btn></>}>
@@ -126,10 +126,10 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
       <Macros m={tot()} lead={<span style={{ color: "var(--fg)" }}>{E(tot().kcal)} {unit()}</span>} />
       <div class="fbars" aria-hidden="true"><For each={Array.from({ length: Math.min(serves(), 12) })}>{(_, i) => <i data-on={i() < eatN() ? "" : undefined} />}</For></div>
       <div class="fsplit">
-        <div><div class="lbl">Eat now · {eatMeal().band}</div><div style={{ "margin-top": "10px" }}><Stepper label="now" min={0} value={eatN()} sub={`${fmt(eatN() * portion())} g`} onChange={(n) => setEatN(Math.min(serves(), Math.max(0, n)))} /></div></div>
+        <div><div class="lbl">Eat now · {eatMeal().band}</div><div style={{ "margin-top": "var(--space-md)" }}><Stepper label="now" min={0} value={eatN()} sub={`${fmt(eatN() * portion())} g`} onChange={(n) => setEatN(Math.min(serves(), Math.max(0, n)))} /></div></div>
         <div><div class="lbl">To the fridge</div><div class="fbig-s"><b>{serves() - eatN()}</b><small>{fmt((serves() - eatN()) * portion())} g</small></div></div>
       </div>
-      <div style={{ "padding-top": "22px" }}>
+      <div style={{ "padding-top": "var(--space-2xl)" }}>
         <div class="fline"><span>Portions</span><span class="quiet">{serves()} × {fmt(portion())} g</span></div>
         <Show when={!opened}><label class="fline"><span>Keep as a recipe</span><Switch label="Keep as a recipe" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></Show>
       </div>

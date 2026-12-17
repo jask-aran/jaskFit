@@ -143,10 +143,10 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     </div></Show>
     <Show when={!quickD() && !draft()}><div class="af2-tabs fwide"><Seg label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>
 
-    <div class="fscroll" style={{ "padding-bottom": "calc(90px + var(--safe-b))" }}>
-      <Show when={note()}><div class="notice" style={{ margin: "8px 20px" }}><span class="dot warn" />{note()}</div></Show>
+    <div class="fscroll" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
+      <Show when={note()}><div class="notice" style={{ margin: "var(--space-md) var(--space-2xl)" }}><span class="dot warn" />{note()}</div></Show>
       <Show when={quickD()}>
-        <div class="fe-tab" style={{ padding: "0 20px" }}>
+        <div class="fe-tab" style={{ padding: "0 var(--space-2xl)" }}>
           <label class="fe-row"><span>Name</span><input value={quickD()!.name} placeholder="Quick add" onInput={(e) => setQ2({ name: e.currentTarget.value })} aria-label="Quick add name" /></label>
           <QuickFig label="Energy" unit={unit()} value={quickD()!.kcal} onInput={(v) => setQ2({ kcal: v })} />
           <QuickFig label="Protein" unit="g" value={quickD()!.p} onInput={(v) => setQ2({ p: v })} color="var(--p)" />
@@ -155,7 +155,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
         </div>
       </Show>
       <Show when={draft() && !quickD()}>
-        <div class="af-form" style={{ padding: "0 20px" }}>
+        <div class="af-form" style={{ padding: "0 var(--space-2xl)" }}>
           <input class="input" placeholder="Name" value={draft()!.name} onInput={(e) => set({ name: e.currentTarget.value })} aria-label="Name" />
           <Show when={draft()!.barcode}><div class="faint mono af-code">Barcode {draft()!.barcode}</div></Show>
           <div class="af-per"><span class="lbl">Per {perLabel(draft()!.base)}</span><Seg label="Per" value={draft()!.base} onChange={(v) => set({ base: v })} options={[{ v: "g", label: "100 g" }, { v: "ml", label: "100 ml" }, { v: "serving", label: "Serving" }]} /></div>

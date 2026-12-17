@@ -104,7 +104,7 @@ export function Reconcile(p: { cookId: string }) {
     return actual() === undefined ? undefined : `${actual()} g stays${eaten && discarded ? ` · ${discarded} g thrown out` : ""}`;
   };
   return <Sheet label="Weigh what's left" onClose={close} foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
-    <div class="lbl" style={{ "margin-bottom": "12px" }}>{cook()!.name} · app thinks {thinks()} g</div>
+    <div class="lbl" style={{ "margin-bottom": "var(--space-lg)" }}>{cook()!.name} · app thinks {thinks()} g</div>
     <Row label="Actually left" detail="put it on the scale" end={<label class="mono pot-g"><input inputmode="decimal" aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} />
     <Show when={actual() !== undefined && gone() > 0}>
       <div class="rc-q">{gone()} g is gone. Where did it go?</div>
@@ -114,7 +114,7 @@ export function Reconcile(p: { cookId: string }) {
         <button aria-pressed={choice().kind === "split"} onClick={() => setAte(ate())}>Some of each<small class="mono">split</small></button>
       </div>
       <Show when={choice().kind !== "threw"}>
-        <div class="lbl" style={{ margin: "16px 0 8px" }}>Eaten on</div>
+        <div class="lbl" style={{ margin: "var(--space-xl) 0 var(--space-md)" }}>Eaten on</div>
         <div class="chips"><For each={days()}>{(k) => <button class="chip" aria-pressed={day() === k} onClick={() => setDay(k)}>{dayName(k)}</button>}</For></div>
       </Show>
       <Show when={choice().kind === "split"}><Row label="I ate" detail="the rest was thrown out" end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} /></Show>
@@ -157,7 +157,7 @@ export function Weigh() {
       <Show when={tr().length > 1}><span> · trend {tr()[tr().length - 1].trend.toFixed(1)} kg · </span><span class="mono" data-good={good(dl(7))}>{fmtD(dl(7))}/wk</span></Show>
     </div>
     <div class="wg-step"><button aria-label="Minus 0.1" onClick={() => step(-0.1)}><Minus size={20} /></button><button aria-label="Plus 0.1" onClick={() => step(0.1)}><Plus size={20} /></button></div>
-    <div class="lbl" style={{ margin: "26px 0 8px" }}>Progress photo · attached to this day</div>
+    <div class="lbl" style={{ margin: "var(--space-3xl) 0 var(--space-md)" }}>Progress photo · attached to this day</div>
     <Show when={camOn()}>
       <LiveCam class="wg-cam" front={true} ref={(h) => (cam = h)}>
         <div class="scan-ctl">
@@ -167,9 +167,9 @@ export function Weigh() {
         </div>
       </LiveCam>
     </Show>
-    <div style={{ display: "flex", gap: "8px", "overflow-x": "auto" }}>
-      <For each={photos()}>{(id) => { const url = createPhotoUrl(() => id); return <div style={{ position: "relative", width: "88px", height: "116px", flex: "none", "border-radius": "12px", overflow: "hidden", background: "#2a2b2f" }}><img src={url()} alt="Progress photo" style={{ width: "100%", height: "100%", "object-fit": "cover" }} />
-        <button aria-label="Remove photo" onClick={() => editor.remove(id)} class="ui-frost" style={{ position: "absolute", top: "4px", right: "4px", width: "24px", height: "24px", "border-radius": "999px", display: "grid", "place-items": "center" }}><X size={13} /></button></div>; }}</For>
+    <div style={{ display: "flex", gap: "var(--space-md)", "overflow-x": "auto" }}>
+      <For each={photos()}>{(id) => { const url = createPhotoUrl(() => id); return <div style={{ position: "relative", width: "var(--size-4xl)", height: "var(--measure-2xs)", flex: "none", "border-radius": "var(--radius-field)", overflow: "hidden", background: "var(--raise)" }}><img src={url()} alt="Progress photo" style={{ width: "100%", height: "100%", "object-fit": "cover" }} />
+        <button aria-label="Remove photo" onClick={() => editor.remove(id)} class="ui-frost" style={{ position: "absolute", top: "var(--space-xs)", right: "var(--space-xs)", width: "var(--icon-xl)", height: "var(--icon-xl)", "border-radius": "var(--radius-round)", display: "grid", "place-items": "center" }}><X size={13} /></button></div>; }}</For>
       <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
     </div>
   </Sheet>;

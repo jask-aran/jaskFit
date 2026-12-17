@@ -48,26 +48,26 @@ function Fields(p: { first?: boolean; kg?: number; setKg?: (v: number | undefine
   const s = () => state.settings;
   const kg = () => p.kg; const setKg = (v: number | undefined) => p.setKg?.(v); const copy = p.copy; const importData = p.importData;
   return <>
-    <Show when={p.first}><div class="muted" style={{ "font-size": "14.5px", margin: "4px 0 16px" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div></Show>
+    <Show when={p.first}><div class="muted" style={{ "font-size": "var(--text-row)", margin: "var(--space-xs) 0 var(--space-xl)" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div></Show>
     <div class="grid2">
-      <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => saveSettings({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Age</div><NumInput label="Age" value={s().age} onInput={(v) => v && saveSettings({ age: v })} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Height</div><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => v && saveSettings({ heightCm: v })} /></div>
-      <Show when={p.setKg}><div><div class="lbl" style={{ "margin-bottom": "6px" }}>Weight</div><NumInput label="Weight" value={kg()} unit="kg" step={0.1} onInput={setKg} /></div></Show>
-      <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Body fat · optional</div><NumInput label="Body fat" value={s().bodyFat} unit="%" onInput={(v) => saveSettings({ bodyFat: v })} /></div>
-      <div><div class="lbl" style={{ "margin-bottom": "6px" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => saveSettings({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Sex</div><Seg label="Sex" value={s().sex} onChange={(v) => saveSettings({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Age</div><NumInput label="Age" value={s().age} onInput={(v) => v && saveSettings({ age: v })} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Height</div><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => v && saveSettings({ heightCm: v })} /></div>
+      <Show when={p.setKg}><div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Weight</div><NumInput label="Weight" value={kg()} unit="kg" step={0.1} onInput={setKg} /></div></Show>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Body fat · optional</div><NumInput label="Body fat" value={s().bodyFat} unit="%" onInput={(v) => saveSettings({ bodyFat: v })} /></div>
+      <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>Energy</div><Seg label="Energy unit" value={s().unit} onChange={(v) => saveSettings({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></div>
     </div>
-    <div class="lbl" style={{ "margin-top": "22px" }}>Activity</div>
+    <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Activity</div>
     <div class="list">{ACT.map((a) => <Row element="button" current={s().activity === a.v} onClick={() => saveSettings({ activity: a.v })} label={a.t} meta={a.s} end={<span class="set-tick">{s().activity === a.v ? <Check size={16} /> : null}</span>} />)}</div>
     <div class="list"><Row label="Maintenance" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
     <Show when={!p.first}>
-      <div class="lbl" style={{ "margin-top": "26px" }}>Data</div>
+      <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Data</div>
       <div class="notice"><span class={`dot ${storeStatus().backend === "claude-db" ? "live" : "warn"}`} /><span>{storeStatus().phase === "error" ? storeStatus().note : storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : storeStatus().note ?? "Saved on this device only."}</span></div>
-      <div class="row-btns" style={{ "margin-top": "6px" }}>
+      <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
         <Button variant="secondary" onClick={copy}>Copy all data</Button>
         <label class="btn secondary" style={{ cursor: "pointer" }}>Import<input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) importData(f); e.currentTarget.value = ""; }} /></label>
       </div>
-      <div class="muted" style={{ "font-size": "12.5px", "margin-top": "14px" }}>Version {BUNDLE}</div>
+      <div class="muted" style={{ "font-size": "var(--text-caption)", "margin-top": "var(--space-lg)" }}>Version {BUNDLE}</div>
     </Show>
   </>;
 }
@@ -85,8 +85,8 @@ export function SettingsPage() {
         <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "—"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={<ChevronRight size={16} class="faint" />} />
         <For each={all().filter((g) => g !== cur())}>{(g) => <Row quiet label={name(g)} meta={span(g)} />}</For>
       </div>
-      <div class="lbl" style={{ "margin-top": "26px" }}>You</div>
-      <div style={{ "margin-top": "8px" }}><Fields copy={copyData} importData={importData} /></div>
+      <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>You</div>
+      <div style={{ "margin-top": "var(--space-md)" }}><Fields copy={copyData} importData={importData} /></div>
     </div>
   </Page>;
 }

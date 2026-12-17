@@ -57,7 +57,7 @@ export default function App() {
   let asked = false;
   createEffect(() => { if (state.loaded && !state.settings.onboarded && !asked && !sheets().length) { asked = true; open({ name: "settings", first: true }); } });
   return <div class="app">
-    <Show when={state.loaded} fallback={<div style={{ flex: 1, display: "grid", "place-items": "center" }}><div style={{ "text-align": "center" }}><Spinner /><div class="muted" style={{ "margin-top": "12px", "font-size": "14px" }}>{storeStatus().note ?? "Loading your log…"}</div></div></div>}>
+    <Show when={state.loaded} fallback={<div style={{ flex: 1, display: "grid", "place-items": "center" }}><div style={{ "text-align": "center" }}><Spinner /><div class="muted" style={{ "margin-top": "var(--space-lg)", "font-size": "var(--text-row)" }}>{storeStatus().note ?? "Loading your log…"}</div></div></div>}>
       <Switch>
         <Match when={view() === "day"}><Day /></Match>
         <Match when={view() === "week"}><Week /></Match>
