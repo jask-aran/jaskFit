@@ -24,7 +24,9 @@
 
 /* No browser overscroll anywhere (no glow, bounce or pull to refresh, no scroll chaining); stretch.ts draws the
    stretch instead. */
-:where(*) { overscroll-behavior: none; }
+/* Only the page itself: on every element it also caught clipped text (overflow: hidden is a scroll container), so a
+   drag that started on a row's text latched there and scrolled nothing. Lists chain up to the page and stop. */
+:where(html, body) { overscroll-behavior: none; }
 
 /* Press. Any tappable thing dims while pressed, unless it has a look of its own below: a fill for rows and menu
    items, a press-in for buttons and rings. A look of its own resets the dim. */
