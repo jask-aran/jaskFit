@@ -132,13 +132,8 @@ html, body { font-size: var(--text-body); }
 /* Weigh */
 /* Trends */
 /* Day v3 */
-.mini-mac { display: flex; width: var(--control); height: var(--stroke); border-radius: var(--radius-track); overflow: hidden; gap: var(--hairline); }
-.mini-mac i { display: block; min-width: 0; }
 /* Day compact summary */
-.dsum { padding: var(--space-2xl) 0 var(--space-lg); }
-.dsum-top { display: flex; align-items: baseline; gap: var(--space-sm); }
-.dsum-big { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1; }
-.dsum-big[data-over] { color: var(--warn); }
+.dsum { padding: 0 0 var(--space-lg); }
 .dsum-mac { display: flex; justify-content: space-between; margin-top: var(--space-md); font-size: var(--text-caption); color: var(--fg-quiet); }
 .dsum-mac span { display: inline-flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
 .dsum-mac i { width: var(--space-sm); height: var(--space-sm); border-radius: 50%; }
@@ -208,9 +203,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Home, to the design board's Day screen (project/Main.dc.html): its exact sizes, spacing and colours. */
 .bd { padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
 .bd .lbl { font-size: var(--text-label); letter-spacing: var(--label-tracking); }
-.bd-chev { width: var(--size-touch); height: var(--size-touch); display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.bd-today { height: var(--control-sm); padding: 0 var(--space-lg); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); font-size: var(--text-caption); font-weight: var(--weight-strong); }
 .bd-hero { padding: var(--space-2xl) 0 0; display: flex; align-items: center; justify-content: space-between; }
+.bd-hero > :first-child { align-self: flex-start; }
 .bd-big { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1; }
 .bd-w { display: flex; align-items: center; gap: var(--space-md); color: var(--fg); padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-sm); border-radius: var(--radius-round); background: var(--fill-faint); text-align: left; }
 .bd-pic { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-round); background: var(--raise); color: var(--muted); display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -289,8 +283,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .rc-pick button[aria-pressed="true"] { background: var(--fill-strong); }
 .rc-pick small { font-size: var(--text-label); color: var(--muted); }
 .bd .dl-empty { text-align: left; width: 100%; }
-.dl-again { display: flex; justify-content: space-between; padding-block: var(--space-sm); border-radius: var(--radius-control); font-size: var(--text-row); color: var(--muted); }
-.dl-again .mono { font-size: var(--text-caption); } .dl-again[data-pressed] { background: var(--fill-faint); opacity: 1; }
 /* Weigh-in (sheets/Small.tsx), as the board: the number, one line of goal · trend · weekly change, then − / +. */
 .wg-num { display: flex; align-items: baseline; justify-content: center; margin-top: var(--space-xl); }
 .wg-num input { width: 4.2ch; background: none; border: 0; outline: none; text-align: center; font-size: var(--text-giant); font-weight: var(--weight-lift); color: var(--fg); -moz-appearance: textfield; }
@@ -353,12 +345,10 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
    subtitle keeps its room), and the controls on the right centre on the title line, so nothing a tab puts in its
    header can move its title or where its content starts. tests/dom.mjs verifyHeads checks it. */
 .pg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding-top: calc(var(--space-xl) + var(--safe-t)); }
-.pg-t { display: flex; flex-direction: column; min-width: 0; }
+.pg-t { display: flex; flex-direction: column; min-width: 0; min-height: var(--size-touch); }
 .pg-t b { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-t .lbl { margin-top: var(--space-2xs); }
 .pg-r { display: flex; align-items: center; gap: var(--space-2xs); flex: none; height: calc(var(--text-heading) * 1.2); }
-.pg-r .bd-chev { width: var(--control); height: var(--control); }
-.pg-r .bd-today { margin-right: var(--space-xs); }
 .pg-r > div:last-child { margin-left: var(--space-sm); }
 .set-body { padding: var(--space-xl) 0 var(--measure-2xs); }
 .tr-bar { flex-basis: 100%; display: block; height: var(--stroke); border-radius: var(--radius-track); background: var(--fill-faint); margin-top: var(--space-md); overflow: hidden; }
@@ -366,7 +356,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .tr-days { flex-basis: 100%; display: flex; gap: var(--space-xs); margin-top: var(--space-md); }
 .tr-days i { flex: 1; height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); } .tr-days i[data-on] { background: var(--fg); }
 .it-unit { color: var(--fg); text-decoration: underline dotted; text-underline-offset: var(--space-2xs); font: inherit; }
-.ts { padding: var(--space-lg) 0 var(--measure-2xs); }
+.ts { padding: 0 0 var(--measure-2xs); }
 .ts-v { font-size: var(--text-heading); }
 .ts-s { font-size: var(--text-caption); color: var(--muted); } .ts-s[data-good] { color: var(--live); }
 .ts-chart { width: 100%; height: auto; display: block; margin-top: var(--space-lg); touch-action: pan-y; user-select: none; cursor: crosshair; overflow: visible; }
@@ -378,8 +368,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ts-stats .lbl { flex-basis: 100%; margin-bottom: var(--space-2xs); } .ts-stats small { font-size: var(--text-caption); color: var(--muted); }
 
 /* Trends (screens/Trends.tsx): one quantity over time; the switch, its number, the chart, then three small stats. */
-.ts-m { margin-top: var(--space-2xs); }
-.ts-num { margin-top: var(--space-xl); } .ts-num .ts-s { margin-left: var(--space-md); font-size: var(--text-row); }
+.ts .bd-kc .ts-s { margin-left: var(--space-md); font-size: var(--text-row); }
 .ts-dot { fill: var(--line-strong); }
 .ts-line { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ts-ref { fill: none; stroke: var(--fg-quiet); stroke-width: 1.2; stroke-dasharray: 3 3; }
@@ -406,7 +395,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-nums input[type=date] { background: none; border: 0; padding: 0; color: var(--fg); font: var(--text-title) var(--font-data); color-scheme: dark; width: 100%; min-width: 0; }
 .gl2-nums input[type=date]::-webkit-calendar-picker-indicator { display: none; }
 .gl2-proj { margin-top: var(--space-xl); }
-.gl2-pre .ui-seg { width: 100%; }
 .gl2-by { position: relative; } .gl2-by input[type=date] { position: absolute; inset: 0; opacity: 0; font-size: var(--text-body); }
 .gl2-big input, .gl2-now input { color: var(--fg) !important; }
 .gl2-big input { font-size: var(--text-figure) !important; height: auto !important; line-height: 1.1; }
@@ -433,3 +421,24 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 
 /* A run of Conduit rows with nothing to show takes no room. */
 .rows:empty { display: none; }
+/* A period page's header (ui/kit.tsx Page nav): the date centred between back and forward, each a full touch target
+   whose icon sits on the gutter. Under it, the D / W / M zoom across the width, with Today beside it when away. */
+:where(.page[data-period], .page[data-period] *) { touch-action: pan-y; }
+.page[data-period] > .pg-head { align-items: center; }
+.page[data-period] .pg-t { flex: 1; align-items: center; text-align: center; }
+.pg-chev { --ink: var(--icon-lg); width: var(--size-touch); height: var(--size-touch); flex: none; color: var(--muted-foreground); }
+.pg-chev svg { width: var(--icon-lg); height: var(--icon-lg); }
+.pd-bar { display: flex; gap: var(--space-md); }
+.pd-zoom { flex: 1; }
+/* A segmented control across its row, every option the same width. */
+:is(.jf-fill, .pd-zoom) .ui-seg { width: 100%; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); }
+:is(.jf-fill, .pd-zoom) .ui-seg button { padding-inline: var(--space-xs); white-space: nowrap; }
+.ts-r { margin-top: var(--space-lg); }
+/* One segmented size everywhere: a comfortable touch height, not Conduit's compact desktop one. */
+.ui-seg:not([data-pill], [data-icons]) button { min-height: calc(var(--control-lg) - 2 * var(--seg-pad)); padding-inline: var(--space-md); font-size: var(--text-control); white-space: nowrap; }
+.pd-today { height: var(--control-lg); }
+/* No ground-black wells: a secondary button and a text field are a raised fill with no edge (the Weigh-in pill's),
+   not Conduit's dark well with a hairline. A field shows focus by its edge. */
+.ui-button[data-variant="secondary"], .ui-input:not([data-bare], [data-look]) { background: var(--fill-faint); border-color: transparent; }
+.ui-button[data-variant="secondary"][data-pressed] { background: var(--fill); }
+.ui-input:not([data-bare], [data-look]):focus-within { border-color: var(--fill-strong); }

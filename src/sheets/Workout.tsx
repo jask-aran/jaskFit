@@ -148,7 +148,7 @@ export default function Workout(p: { workoutId: string }) {
 
   return <Show when={w()} fallback={<div class="full wo" role="dialog" aria-label="Workout"><Bar onBack={close} close /><div class="af2-empty">This workout isn't in your log any more.</div></div>}>{(x) =>
     <div class="full fmeal wo" role="dialog" aria-label={x().name} data-mobile-swipe-ignore={live() ? "" : undefined}>
-      <Bar onBack={close} close down={live()} right={<>
+      <Bar onBack={close} close plain down={live()} right={<>
         <Show when={live()}><b class="wo-barclock" data-paused={x().status === "paused" ? "" : undefined}>{fmtClock(activeDuration(x(), now()))}</b></Show>
         <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />
         <Show when={live()}><Button variant="ghost" size="icon" aria-label={x().status === "running" ? "Pause" : "Resume"} onClick={pauseResume}>{x().status === "running" ? <Pause /> : <Play />}</Button>

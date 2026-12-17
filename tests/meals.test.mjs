@@ -20,36 +20,6 @@ test("band defaults and boundaries keep the correct local civil date", () => {
   assert.throws(() => bandTime("2026-02-30", "Lunch"), /Invalid meal/);
 });
 
-test("Again copies a whole meal band exactly once even on concurrent taps", async () => {
-  const store = await localStore();
-  const first = meal(0, 300, 11), second = meal(0, 200, 13);
-  await store.putEvents([first, second, meal(0, 400, 18)]);
-  const repeat = () => store.repeatMealBand(day(1), "Lunch");
-  const [saved, duplicate] = await Promise.all([repeat(), repeat()]);
-  assert.equal(duplicate, undefined);
-  assert.equal(saved.items.length, 2);
-  assert.notEqual(saved.items[0].id, first.items[0].id);
-  assert.notEqual(saved.items[1].id, second.items[0].id);
-  await store.startStore();
-  assert.equal(dayView(store.state.events, day(1)).total.kcal, 500);
-  assert.equal(await repeat(), undefined);
-  await store.deleteEvent(saved);
-  assert.equal(dayView(store.state.events, day(1)).total.kcal, 0);
-  assert.equal(await store.repeatMealBand(day(1), "Breakfast"), undefined);
-  assert.ok(await repeat());
-});
-
-test("Again cannot overdraft a cook or replace a band occupied by another action", async () => {
-  const store = await localStore();
-  const pot = { kind: "cook", id: "soup", name: "Soup", at: at(0), cookedG: 100, ingredients: [fromFood(food())] };
-  await store.putEvents([pot, oneItemMeal(at(0, 12), fromCook(pot, 60))]);
-  await assert.rejects(store.repeatMealBand(day(1), "Lunch"), /than is left/);
-  assert.equal(fridge(store.state.events)[0].left, 40);
-  await store.putEvent({ ...pot, id: "other", at: at(1, 12) });
-  assert.equal(await store.repeatMealBand(day(1), "Lunch"), undefined);
-  assert.equal(dayView(store.state.events, day(1)).total.kcal, 0);
-});
-
 test("a stale meal id never redirects an add to a different lunch or resurrects an old meal", async () => {
   const store = await localStore();
   const first = meal(0, 100, 11), second = meal(0, 300, 13);

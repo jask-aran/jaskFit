@@ -177,3 +177,4 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 /* A unit you can change sits where the unit does, and takes taps (the plain unit lets them through to the input). */
 .input-unit > .lf-pick { pointer-events: auto; right: var(--space-sm); }
 .lf-num[data-pick] > .ui-input { padding-right: var(--size-5xl); }
+.fbar-plain { margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); }

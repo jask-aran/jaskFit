@@ -4,7 +4,7 @@ import { diary, energyOn } from "../store/derived";
 import { state } from "../store/store";
 import { type DayView, gramsFromSplit, PRESETS, mealTitle, weekStart, addDays, parseKey, dateKey, daysBetween, goals, goalTo, weighIns } from "../domain/calc";
 import { date, send, E, unit, mealKcal, today, open, toU } from "../ctx";
-import { PeriodNav } from "./Day";
+import { PeriodBar } from "./Day";
 import { Page } from "../ui/kit";
 
 const goDay = (k: string) => { send({ type: "DATE", date: k }); send({ type: "VIEW", view: "day" }); };
@@ -15,7 +15,8 @@ export function Week() {
   const from = () => weekStart(date());
   const days = createMemo(() => diary().range(from(), 7));
   const fmt = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-  return <Page class="bd" title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} right={<PeriodNav v="week" prev="Previous week" next="Next week" onPrev={() => send({ type: "SHIFT", n: -7 })} onNext={() => send({ type: "SHIFT", n: 7 })} current={from() === weekStart(today())} />}>
+  return <Page class="bd" title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} nav={{ prev: "Previous week", next: "Next week", go: (d) => send({ type: "SHIFT", n: 7 * d }) }}>
+    <PeriodBar v="week" current={from() === weekStart(today())} />
     <RangeHeader days={days()} />
     <div class="wk-list">
       <For each={days()}>{(d) => { const dd = parseKey(d.date); const isT = d.date === today(); const fut = d.date > today(); const over = d.target && d.total.kcal > d.target.kcal;
@@ -53,7 +54,8 @@ export function Month() {
     return out;
   });
   const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return <Page class="" title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} right={<PeriodNav v="month" prev="Previous month" next="Next month" onPrev={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() - 1, 1)) }); }} onNext={() => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)) }); }} current={first().slice(0, 7) === today().slice(0, 7)} />}>
+  return <Page class="" title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} nav={{ prev: "Previous month", next: "Next month", go: (n) => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + n, 1)) }); } }}>
+    <PeriodBar v="month" current={first().slice(0, 7) === today().slice(0, 7)} />
     <RangeHeader days={cells().filter((d) => parseKey(d.date).getMonth() === month())} />
     <div style={{ padding: "var(--space-lg) var(--space-lg) 0" }}>
       <div style={{ display: "grid", "grid-template-columns": "repeat(7, minmax(0,1fr))" }}><For each={["M", "T", "W", "T", "F", "S", "S"]}>{(x) => <div class="lbl" style={{ "text-align": "center", "font-size": "var(--text-label)", "padding-bottom": "var(--space-sm)" }}>{x}</div>}</For></div>
@@ -103,9 +105,10 @@ export function RangeHeader(p: { days: DayView[] }) {
   const max = () => Math.max(1, ...p.days.map((d) => Math.max(d.total.kcal, d.target?.kcal ?? 0)));
   const over = () => tgt() !== undefined && avg() > tgt()!;
   return <div class="dsum rh">
-    <div class="dsum-top">
-      <span class="mono dsum-big" data-over={over() ? "" : undefined}>{logged().length ? E(avg()).replace(/ .*/, "") : "—"}</span><Show when={tgt()}><span class="mono bd-den"> / {E(tgt()!)} {unit()}</span></Show>
-    </div>
+    {/* The same hero line as Day's, in the same place: the average logged day against the average target. */}
+    <div class="bd-hero"><div class="bd-kc">
+      <span class="mono bd-big" data-over={over() ? "" : undefined}>{logged().length ? E(avg()).replace(/ .*/, "") : "0"}</span><Show when={tgt()}><span class="mono bd-den"> / {E(tgt()!)} {unit()}</span></Show>
+    </div></div>
     <div class="rh-row">
       <div class="rh-spark">{p.days.map((d) => <i data-future={d.date > today() ? "" : undefined} data-over={d.target && d.total.kcal > d.target.kcal ? "" : undefined} style={{ height: `${Math.max(2, d.total.kcal / max() * 100)}%` }}>{d.target ? <b style={{ bottom: `${d.target.kcal / max() * 100}%` }} /> : null}</i>)}</div>
       <div class="rh-tot"><span class="lbl">Total</span><span class="mono">{E(total()).replace(/ .*/, "")}<Show when={totT()}><i> / {E(totT()).replace(/ .*/, "")}</i></Show></span>

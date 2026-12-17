@@ -29,17 +29,21 @@ export function dailyWeights(ws: WeighIn[]) {
 
 // Holt smoothing for display and the formula. Reset the extrapolated rate
 // after a long break rather than projecting an old trajectory indefinitely.
+// Until there are enough readings for the smoothing to mean anything, the level is their plain average (gain 1/n), so
+// the first reading doesn't anchor it: 85 then 84 is 84.5, not 84.9. After ten readings the daily gain of 0.1 rules.
 export function trend(ws: WeighIn[]) {
-  let level = 0, rate = 0, last: string | undefined;
+  let level = 0, rate = 0, n = 0, last: string | undefined;
   return dailyWeights(ws).map(({ at, kg }) => {
     const date = dateKey(at);
     const dt = last ? daysBetween(last, date) : 0;
     if (dt === 0 || dt > 28) {
       level = kg;
       rate = 0;
+      n = 1;
     } else {
+      n++;
       const predicted = level + rate * dt;
-      const next = predicted + (1 - 0.9 ** dt) * (kg - predicted);
+      const next = predicted + Math.max(1 - 0.9 ** dt, 1 / n) * (kg - predicted);
       rate += (1 - 0.97 ** dt) * ((next - level) / dt - rate);
       level = next;
     }

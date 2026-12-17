@@ -8,8 +8,8 @@
    2. A child that is meant to run edge to edge (a camera, a chart, a photo) says so with data-bleed.
    3. A row that highlights edge to edge (.jf-row) reaches past the gutter by --row-pad and pads back by the same, so
       its content stays on the gutter.
-   4. A control whose mark is smaller than its touch box (.jf-touch-end, with --ink set to the mark's size) lets the
-      box overhang so the mark, not the box, meets the edge.
+   4. A control whose mark is smaller than its touch box (.jf-touch-end or .jf-touch-start, with --ink set to the
+      mark's size) lets the box overhang so the mark, not the box, meets the edge. Such a box draws no edge.
 
    tests/dom.mjs (verifyGutters) measures every view and sheet on a phone-sized page and fails on anything visible
    outside the gutter. */
@@ -22,4 +22,6 @@
   :is(.screen, .full) > [data-bleed] { padding-inline: 0 !important; }
   .jf-row { margin-inline: calc(-1 * var(--row-pad)) !important; padding-inline: var(--row-pad) !important; }
   .jf-touch-end { margin-inline-end: calc((var(--ink) - var(--size-touch)) / 2) !important; }
+  .jf-touch-start { margin-inline-start: calc((var(--ink) - var(--size-touch)) / 2) !important; }
+  :is(.jf-touch-start, .jf-touch-end) { border-color: transparent !important; border-width: 0 !important; }
 }

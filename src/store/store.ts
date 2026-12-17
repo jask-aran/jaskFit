@@ -4,6 +4,6 @@ export { state, storeStatus, startStore, stopStore, savedLog } from "./session";
 export { exportData, importData } from "./backup";
 export { putEvent, putEvents, deleteEvent, deleteEvents } from "./events";
 export { putFood, saveScannedFood, deleteFood, putRecipe, deleteRecipe, saveCook, reconcileCook } from "./kitchen";
-export { addToMeal, changeMealItems, removeFromMeal, moveMeal, repeatMealBand } from "./meals";
+export { addToMeal, changeMealItems, removeFromMeal, moveMeal } from "./meals";
 export { saveWeighIn, saveGoal, saveSettings, saveProfile, setIntakeStatus } from "./profile";
 export { startWorkout, recordWorkout, updateWorkout, cancelWorkout, putPreset, deletePreset } from "./workouts";

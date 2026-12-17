@@ -96,7 +96,7 @@ export default function Goals() {
     </div>
     <GoalChart kg0={preview().kg} end={preview().byDate ? preview().target : preview().kg + preview().pace * 12} weeks={preview().weeks} safeWeeks={preview().byDate ? Math.abs(preview().target - preview().kg) / (preview().kg * 0.005) : 12} byDate={preview().byDate} from={from} />
     <div class="gl2-h"><span class="lbl">Split the budget</span><span class="mono">P {(g().p / preview().kg).toFixed(1)} g/kg</span></div>
-    <Seg class="gl2-pre" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setForm("split", { ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n === "Protein" ? "High protein" : n }))} />
+    <Seg class="gl2-pre jf-fill" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setForm("split", { ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n }))} />
     <div class="gl2-mac gl2-mac-h"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div class="lbl" style={{ color: x.col }}>{x.n} <span class="mono">{form.split[x.k]}%</span></div>}</For></div>
     <div class="gl2-bar" ref={bar}>
       <i style={{ width: `${form.split.p}%`, background: "var(--p)" }} /><i style={{ width: `${form.split.c}%`, background: "var(--c)" }} /><i style={{ width: `${form.split.f}%`, background: "var(--f)" }} />

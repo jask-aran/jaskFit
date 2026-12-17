@@ -1,6 +1,5 @@
-import { addDays, atHour, dateKey, isDateKey } from "./calendar";
-import { copy, sumOf } from "./entry";
-import { uid } from "./id";
+import { atHour, dateKey, isDateKey } from "./calendar";
+import { sumOf } from "./entry";
 import type { Event, Meal } from "./types";
 
 // The first four hours of the civil day belong to the Dinner band.
@@ -40,20 +39,3 @@ export const mealAtOf = (m: Meal): MealAt => ({ day: dateKey(m.at), band: bandOf
 export const mealTotal = (m: Pick<Meal, "items">) => sumOf(m.items);
 export const mealTitle = (m: Meal) => m.items.length === 1 ? m.items[0].name : bandOf(m.at).name;
 
-// "Again" is only offered on an empty band. Recheck that condition on
-// the latest log so two taps or a remote save cannot double the meal.
-export function repeatBand(events: Event[], day: string, name: string): Meal | undefined {
-  const at = bandTime(day, name);
-  const yesterday = addDays(day, -1);
-  const previous: Meal[] = [];
-  for (const e of events) {
-    if (e.kind !== "meal" && e.kind !== "cook") continue;
-    const date = dateKey(e.at);
-    if ((date !== day && date !== yesterday) || bandOf(e.at).name !== name) continue;
-    if (date === day) return;
-    if (e.kind === "meal") previous.push(e);
-  }
-  const items = previous.flatMap(m => m.items.map(copy));
-  if (!items.length) return;
-  return { id: uid(), kind: "meal", at, items };
-}

@@ -69,10 +69,12 @@ export default function Trends() {
     const all = allWeights(); const st = all.filter((w) => dateKey(w.at) <= g.from).pop()?.trend ?? all[0]?.trend ?? k; const tot = st - g.targetKg;
     return { pct: tot ? Math.max(0, Math.min(1, (st - k) / tot)) : 1, left: Math.abs(k - g.targetKg) }; };
 
-  return <Page title="Trends" right={<Seg label="Range" value={r()} onChange={(v) => { setR(v); setCur(null); }} options={(["1M", "3M", "6M", "1Y"] as R[]).map((v) => ({ v, label: v }))} />}>
+  // Laid out as the period pages are: what to show across the width under the title, the number where Day's is, the
+  // chart, then the range across the width under it.
+  return <Page title="Trends">
     <div class="ts">
-      <Seg class="ts-m" label="Show" value={m()} onChange={(v) => { setM(v); setCur(null); }} options={[{ v: "weight", label: "Weight" }, { v: "burn", label: "Expenditure" }, { v: "intake", label: "Intake" }]} />
-      <div class="bd-kc ts-num"><span class="mono bd-big">{read().v}</span><span class="mono bd-den"> {read().u}</span><Show when={read().s}><span class="mono ts-s" data-good={read().good ? "" : undefined}>{read().s}</span></Show></div>
+      <Seg class="jf-fill pd-bar" label="Show" value={m()} onChange={(v) => { setM(v); setCur(null); }} options={[{ v: "weight", label: "Weight" }, { v: "burn", label: "Expenditure" }, { v: "intake", label: "Intake" }]} />
+      <div class="bd-hero"><div class="bd-kc"><span class="mono bd-big">{read().v}</span><span class="mono bd-den"> {read().u}</span><Show when={read().s}><span class="mono ts-s" data-good={read().good ? "" : undefined}>{read().s}</span></Show></div></div>
 
       <svg ref={svg} class="ts-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${m()} over time`}
         onPointerDown={(e) => { svg.setPointerCapture(e.pointerId); pick(e); }} onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") pick(e); }}
@@ -89,6 +91,7 @@ export default function Trends() {
         <Show when={m() !== "weight"}><polyline class={m() === "burn" ? "ts-line" : "ts-ref"} points={pts(burn())} /></Show>
         <Show when={cur() !== null}><line x1={x(cur()!)} x2={x(cur()!)} y1={T} y2={H - B} class="ts-cursor" /></Show>
       </svg>
+      <Seg class="jf-fill ts-r" label="Range" value={r()} onChange={(v) => { setR(v); setCur(null); }} options={(["1M", "3M", "6M", "1Y"] as R[]).map((v) => ({ v, label: v }))} />
 
       <div class="ts-stats">
         <button onClick={() => open({ name: "goals" })}><span class="lbl">Goal</span><span class="mono ts-v">{prog() ? prog()!.left.toFixed(1) : goal() ? E(goal()!.kcal) : "—"}</span><small class="mono">{prog() ? "kg to go" : goal() ? unit() : ""}</small>

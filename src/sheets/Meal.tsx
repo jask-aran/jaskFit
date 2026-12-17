@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
 import { Plus } from "lucide-solid";
 import { state, putEvent, deleteEvent, putRecipe, moveMeal } from "../store/store";
@@ -31,6 +32,19 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
   const d = () => parseKey(mealAt().day);
   const dayLabel = () => d().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
 
+  // What you had at this meal the day before, not already in: one tap each, or all of it.
+  const keyOf = (e: Entry) => e.src.kind === "quick" ? `q:${e.name}` : e.src.id;
+  const yesterday = createMemo(() => {
+    const day = addDays(mealAt().day, -1), inMeal = new Set(items().map(keyOf));
+    return state.events.flatMap(ev => ev.kind === "meal" && dateKey(ev.at) === day && bandOf(ev.at).name === mealAt().band ? ev.items : [])
+      .filter(e => !inMeal.has(keyOf(e)));
+  });
+  const addAll = async () => {
+    try {
+      const entries = yesterday().map(copy), m = await addItems(entries);
+      toast(`Yesterday's ${mealAt().band.toLowerCase()} added`, () => takeBack(m.id, entries));
+    } catch (error) { reportSaveError(error); }
+  };
   // Often at this meal: the foods and recipes you've had most at this band over the last eight weeks, not already in.
   const often = createMemo(() => {
     const since = addDays(mealAt().day, -56), count = new Map<string, { n: number; e: Entry }>();
@@ -41,7 +55,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
         count.set(k, { n: (c?.n ?? 0) + 1, e: it });
       }
     }
-    const inMeal = new Set(items().map(i => i.src.kind === "quick" ? "" : i.src.id));
+    const inMeal = new Set([...items(), ...yesterday()].map(keyOf));
     return [...count.entries()].filter(([k]) => !inMeal.has(k)).sort((a, b) => b[1].n - a[1].n).slice(0, 3).flatMap(([k, { e }]) => {
       const f = state.foods.find(x => x.id === k), r = state.recipes.find(x => x.id === k);
       // The amount you usually have, at today's label.
@@ -95,6 +109,12 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
         amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For>
       <button class="fadd" onClick={() => { if (!busy()) open({ name: "add", target: "meal" }); }}><span><Plus size={16} /></span>Add food</button>
+      <Show when={yesterday().length}>
+        <Section right={yesterday().length > 1 ? <Button variant="ghost" size="sm" onClick={addAll}>Add all</Button> : undefined}>Yesterday</Section>
+        <For each={yesterday()}>{(e) => <FoodRow name={e.name} sub={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={e.name}
+          onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })}
+          end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />}</For>
+      </Show>
       <Show when={often().length}>
         <Section>Often at {mealAt().band.toLowerCase()}</Section>
         <For each={often()}>{(e) => <FoodRow name={e.name} sub={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={e.name}

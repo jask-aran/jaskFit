@@ -178,27 +178,28 @@ async function competingSave() {
 }
 
 async function repeatBand() {
-  const { assert, until, byLabel, click, button, events, sheet, home , itemRow, lunchToday } = fixture;
+  const { assert, until, byLabel, click, button, events, sheet, home, itemRow } = fixture;
   click(byLabel("Next day"));
-  const repeat = await until(() => fixture.shown(".dl-again"), "Repeat yesterday's lunch");
-  click(repeat);
-  repeat.click();
-  const row = await until(() => fixture.shown(".dl-row"), "Repeated meal");
-  assert(events("meal").length === 2, "Two taps repeated the same lunch twice");
-  click(row);
+  await until(() => fixture.shown(".dl-empty"), "Empty day");
+  click(byLabel("Add to Lunch"));
   await sheet("Lunch");
-  click(await until(() => itemRow("Lunch fixture"), "item"));
+  const add = await until(() => byLabel("Add Lunch fixture"), "Yesterday's lunch in the meal");
+  click(add);
+  await until(() => itemRow("Lunch fixture"), "Added from yesterday");
+  assert(!byLabel("Add Lunch fixture"), "Yesterday still offered what is already in the meal");
+  assert(events("meal").length === 2, "Adding from yesterday made more than one meal");
+  click(itemRow("Lunch fixture"));
   await sheet("How much Lunch fixture");
-  assert(byLabel("Amount").value === "0.5", "Again changed the saved portion");
+  assert(byLabel("Amount").value === "0.5", "Yesterday's portion changed");
   click(byLabel("Back"));
   await sheet("Lunch");
   click(byLabel("More"));
   click(await until(() => button("Delete"), "Delete in the meal menu"));
   await home();
-  assert(events("meal").length === 1, "Deleting the repeat affected the original");
+  assert(events("meal").length === 1, "Deleting the copy affected the original");
   click(byLabel("Previous day"));
   await until(() => fixture.shown(".dl-row"), "Original lunch");
-  return "Double-tapped Again and removed the copy without changing the original meal";
+  return "Added yesterday's lunch from the meal screen and removed the copy without changing the original";
 }
 
 async function goals() {
@@ -614,9 +615,13 @@ async function verifyHeads() {
     for (const g of fixture.top().querySelectorAll("[role=radiogroup]")) if (g.getBoundingClientRect().height) segs.push([sheet.name, box(g).h, getComputedStyle(g.querySelector("[role=radio]") ?? g).fontSize]);
     for (let i = 0; i < 4 && fixture.top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   }
-  const bad = [], first = Object.entries(rows)[0];
+  // The period pages (Day, Week, Month) centre their date between back and forward: their title's left edge is their
+  // own, shared by the three; its top, size, the header's height and where content starts are everyone's.
+  const bad = [], first = Object.entries(rows)[0], period = v => ["day", "week", "month"].includes(v);
   for (const [v, r] of Object.entries(rows)) for (const k of ["title", "font", "head", "content"]) {
-    if (JSON.stringify(r[k]) !== JSON.stringify(first[1][k])) bad.push(`${v}: ${k} ${JSON.stringify(r[k])} vs ${first[0]} ${JSON.stringify(first[1][k])}`);
+    const ref = k === "title" && !period(v) ? rows.fridge : first[1], name = k === "title" && !period(v) ? "fridge" : first[0];
+    const a = k === "title" ? { ...r[k], l: period(v) ? 0 : r[k].l } : r[k], b = k === "title" ? { ...ref[k], l: period(v) ? 0 : ref[k].l } : ref[k];
+    if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${v}: ${k} ${JSON.stringify(r[k])} vs ${name} ${JSON.stringify(ref[k])}`);
   }
   for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
   assert(!bad.length, "Headers differ:\n" + bad.join("\n"));

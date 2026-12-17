@@ -1,6 +1,6 @@
 import { readEntry, readEvent } from "../domain/codec";
 import { uid } from "../domain/id";
-import { bandTime, findMeal, mealAtOf, repeatBand, type MealAt } from "../domain/meals";
+import { bandTime, findMeal, mealAtOf, type MealAt } from "../domain/meals";
 import { identifier, sameJson, timestamp, uniqueIds } from "../domain/parse";
 import type { Entry, Event, Meal } from "../domain/types";
 import { transact } from "./session";
@@ -78,9 +78,3 @@ export async function moveMeal(mealId: string, at: number, from?: number) {
   });
 }
 
-export function repeatMealBand(day: string, name: string) {
-  return transact(current => {
-    const result = repeatBand(current.events, day, name);
-    return { changes: result ? { events: [result] } : {}, result };
-  });
-}

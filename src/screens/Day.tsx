@@ -1,35 +1,24 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo } from "solid-js";
-import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-solid";
+import { TrendingUp } from "lucide-solid";
+import { Button } from "@/components/ui/controls";
 import { diary, energyOn, weightTrend } from "../store/derived";
-import { state, repeatMealBand, deleteEvent } from "../store/store";
-import { BANDS, bandOf, bandTime, addDays, parseKey, mealTitle, mealTotal, gramsFromSplit, PRESETS } from "../domain/calc";
+import { state } from "../store/store";
+import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { Seg, Page, reportSaveError, toast } from "../ui/kit";
+import { Seg, Page } from "../ui/kit";
 import type { Meal, Cook } from "../domain/types";
 import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 import { Ring } from "../ui/food";
 
-// What Day, Week and Month put on the right of their Page header: Today when you've moved off the period, back and
-// forward, and the D / W / M zoom.
-export function PeriodNav(p: { v: "day" | "week" | "month"; prev: string; next: string; onPrev: () => void; onNext: () => void; current: boolean }) {
-  return <>
-    <Show when={!p.current}><button class="bd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
-    <button class="bd-chev" aria-label={p.prev} onClick={p.onPrev}><ChevronLeft size={18} stroke-width={2} /></button>
-    <button class="bd-chev" aria-label={p.next} onClick={p.onNext}><ChevronRight size={18} stroke-width={2} /></button>
-    <ZoomPill v={p.v} />
-  </>;
+// Under a period page's header: the D / W / M zoom across the width, and Today when you've moved off the period.
+export function PeriodBar(p: { v: "day" | "week" | "month"; current: boolean }) {
+  return <div class="pd-bar">
+    <Seg class="pd-zoom" label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "Day" }, { v: "week", label: "Week" }, { v: "month", label: "Month" }]} />
+    <Show when={!p.current}><Button variant="secondary" class="pd-today" onClick={() => send({ type: "DATE", date: today() })}>Today</Button></Show>
+  </div>;
 }
-export function ZoomPill(p: { v: "day" | "week" | "month" }) {
-  return <Seg label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
-}
-// A thin P/C/F proportion bar: a glance at what a meal was made of.
-function MiniMacro(p: { m: Meal }) {
-  const x = () => { const t = mealTotal(p.m); return { p: t.p * 4, c: t.c * 4, f: t.f * 9 }; };
-  return <span class="mini-mac"><i style={{ flex: x().p, background: "var(--p)" }} /><i style={{ flex: x().c, background: "var(--c)" }} /><i style={{ flex: x().f, background: "var(--f)" }} /></span>;
-}
-const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
@@ -43,10 +32,8 @@ export default function Day() {
   const through = () => date() < today() ? date() : today();
   const history = createMemo(() => weightTrend().filter(w => w.date <= through()));
   const kg = () => history().at(-1)?.trend;
-  const lastW = createMemo(() => {
-    const latest = history().at(-1);
-    return latest && diary().day(latest.date).weigh;
-  });
+  // Only this day's own reading (and its photo): a day without one asks for one, with the trend as of then.
+  const lastW = () => dv().weigh;
   const photoUrl = createPhotoUrl(() => lastW()?.photos[0]);
   const tr = createMemo(() => {
     const last = history().at(-1);
@@ -60,18 +47,11 @@ export default function Day() {
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
   const atBand = (name: string) => bandTime(date(), name);
-  // Yesterday's meals in a band, offered on an empty band today as one tap to log the same again.
-  const yesterday = (name: string) => diary().day(addDays(date(), -1)).meals.filter((m) => bandOf(m.at).name === name);
-  const again = async (name: string) => {
-    try {
-      const m = await repeatMealBand(date(), name);
-      if (m) toast(`Logged ${mealTitle(m)} again · ${E(mealTotal(m).kcal)}`, () => deleteEvent(m));
-    } catch (error) { reportSaveError(error); }
-  };
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
-  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<PeriodNav v="day" prev="Previous day" next="Next day" onPrev={() => send({ type: "SHIFT", n: -1 })} onNext={() => send({ type: "SHIFT", n: 1 })} current={isToday()} />}>
+  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} nav={{ prev: "Previous day", next: "Next day", go: (n) => send({ type: "SHIFT", n }) }}>
+    <PeriodBar v="day" current={isToday()} />
     <div class="bd-hero">
       <div>
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
@@ -79,7 +59,7 @@ export default function Day() {
       </div>
       <button class="bd-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
         <span class="bd-pic"><Show when={photoUrl()} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl()} /></Show></span>
-        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={lastW() && kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
+        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>
     <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: ref().p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: ref().c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: ref().f, col: "var(--f)" }]}>{(m) => <div>
@@ -91,8 +71,7 @@ export default function Day() {
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
         <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
         <div class="dl-items">
-          <For each={b().items} fallback={<Show when={yesterday(name).length} fallback={<button class="dl-empty" onClick={() => open({ name: "meal", at: atBand(name) })}>Nothing yet</button>}>
-            <button class="dl-again jf-row" onClick={() => again(name)}><span>Again: {yesterday(name).map(mealTitle).join(", ")}</span><span class="mono">{E(yesterday(name).reduce((t, m) => t + mealTotal(m).kcal, 0)).replace(/ .*/, "")}</span></button></Show>}>{(i) => i.kind === "meal"
+          <For each={b().items} fallback={<button class="dl-empty" onClick={() => open({ name: "meal", at: atBand(name) })}>Nothing yet</button>}>{(i) => i.kind === "meal"
             ? <For each={i.m.items}>{(e) => <button class="dl-row jf-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
                 <span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
                 <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>}</For>

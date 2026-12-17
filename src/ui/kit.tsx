@@ -1,9 +1,9 @@
+import { periodSwipe } from "./periodSwipe";
 import { messageOf } from "../services/host";
 import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
-import { Row } from "@/components/ui/row";
-import { Spinner as CSpinner, Segmented, Switch as CSwitch, Field as CField, Input } from "@/components/ui/controls";
+import { Spinner as CSpinner, Segmented, Switch as CSwitch, Input, Button } from "@/components/ui/controls";
 import { PaneHeader, HeaderButton } from "@/components/ui/header";
-import { For, JSX, Show, createSignal, splitProps } from "solid-js";
+import { JSX, Show } from "solid-js";
 import { ChevronLeft, ChevronRight, X } from "lucide-solid";
 
 // The controls are Conduit's library pieces (components/ui/controls.tsx); these keep the app's call shapes.
@@ -28,9 +28,18 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
 }
 // Every tab is a Page: one header (title and an optional small line on the left, the page's controls on the right),
 // then its content. Same place, same type, on every tab; nothing else draws a tab's header.
-export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; children: JSX.Element }) {
-  return <div class={`screen page ${p.class ?? ""}`}>
-    <header class="pg-head"><div class="pg-t"><b>{p.title}</b><span class="lbl" aria-hidden={p.sub ? undefined : "true"}>{p.sub ?? "\u00a0"}</span></div><div class="pg-r">{p.right}</div></header>
+// A tab's page: its title and subtitle line, controls on the right. A period page (Day, Week, Month) instead centres
+// its date between back and forward, and swipes sideways to the period before or after.
+export type PeriodNav = { prev: string; next: string; go: (dir: -1 | 1) => void };
+export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; nav?: PeriodNav; children: JSX.Element }) {
+  const t = () => <div class="pg-t"><b>{p.title}</b><span class="lbl" aria-hidden={p.sub ? undefined : "true"}>{p.sub ?? "\u00a0"}</span></div>;
+  return <div class={`screen page ${p.class ?? ""}`} data-period={p.nav ? "" : undefined} ref={(el) => { if (p.nav) periodSwipe(el, (d) => p.nav!.go(d)); }}>
+    <Show when={p.nav} fallback={<header class="pg-head">{t()}<div class="pg-r">{p.right}</div></header>}>{(n) =>
+      <header class="pg-head">
+        <Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label={n().prev} onClick={() => n().go(-1)}><ChevronLeft /></Button>
+        {t()}
+        <Button variant="ghost" size="icon" class="pg-chev jf-touch-end" aria-label={n().next} onClick={() => n().go(1)}><ChevronRight /></Button>
+      </header>}</Show>
     {p.children}
   </div>;
 }
