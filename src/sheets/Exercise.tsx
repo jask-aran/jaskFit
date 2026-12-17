@@ -4,7 +4,7 @@ import { haptic } from "@/components/ui/haptics";
 import { state } from "../store/store";
 import { workouts } from "../domain/workout";
 import { LIBRARY, PARTS, equipLabel, partLabel, sameName, findExercise } from "../domain/exercises";
-import { exerciseOrder, newRows, previousFor } from "../domain/training";
+import { blockName, exerciseOrder, newRows, nextBlock, previousFor } from "../domain/training";
 import { back } from "../ctx";
 import { Bar, Section } from "../ui/food";
 import { changePlan, planOf } from "../workout/plan";
@@ -15,7 +15,7 @@ import "../workout/workout.css";
 export default function Exercise(p: { workoutId: string }) {
   const [q, setQ] = createSignal("");
   const w = () => workouts(state.events).find(x => x.id === p.workoutId);
-  const inIt = (n: string) => { const x = w(); return !!x && exerciseOrder(x, planOf(x.id)).some(o => sameName(o, n)); };
+  const inIt = (n: string) => { const x = w(); return !!x && exerciseOrder(x, planOf(x.id)).some(o => sameName(blockName(o), n)); };
   const has = (n: string) => q().trim().split(/\s+/).every(t => n.toLowerCase().includes(t.toLowerCase()));
   // Every name you've logged, newest first, so your own names (and ones you typed) come back.
   const recent = createMemo(() => {
@@ -31,16 +31,20 @@ export default function Exercise(p: { workoutId: string }) {
     const x = w(); if (!x) return back();
     haptic("confirm");
     const prev = previousFor(state.events, name, x.at);
+    // Already in the workout: it comes again as its own block, below the rest.
     changePlan(x.id, plan => {
-      if (!plan.ex.some(n => sameName(n, name))) plan.ex = [...exerciseOrder(x, plan), name];
-      if (!(plan.rows[name]?.length) && !x.sets.some(s => sameName(s.exercise, name))) plan.rows[name] = newRows(prev);
+      const ex = exerciseOrder(x, plan), key = nextBlock(ex, name);
+      plan.ex = [...ex, key];
+      if (!(plan.rows[key]?.length)) plan.rows[key] = newRows(prev);
       return plan;
     });
     back();
   };
-  const row = (n: string) => <button class="frow jf-row" role="button" aria-label={`Add ${n}`} disabled={inIt(n)} onClick={() => add(n)}>
-    <div class="frow-n"><div>{n}</div><small>{inIt(n) ? "In this workout" : sub(n)}</small></div>
-  </button>;
+  // Rows are role=button divs, as in Add food: a drag that starts anywhere on one scrolls the list.
+  const row = (n: string) => <div class="frow jf-row" role="button" tabindex="0" aria-label={`Add ${n}`} onClick={() => add(n)}
+    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(n); } }}>
+    <div class="frow-n"><div>{n}</div><small>{inIt(n) ? `${sub(n)} · In this workout` : sub(n)}</small></div>
+  </div>;
 
   return <div class="full addfood2 wo" role="dialog" aria-label="Add exercise">
     <Bar onBack={back} title="Add exercise" />

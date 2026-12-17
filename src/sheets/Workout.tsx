@@ -6,7 +6,7 @@ import { activeDuration, workouts } from "../domain/workout";
 import { uid } from "../domain/id";
 import { sameName } from "../domain/exercises";
 import {
-  DEFAULT_REST, bestYet, exerciseOrder, fill, fmtClock, fmtDur, fmtNum, fmtSet, isCardio, loggedIds, previousFor,
+  DEFAULT_REST, bestYet, blockName, exerciseOrder, sameBlock, fill, fmtClock, fmtDur, fmtNum, fmtSet, isCardio, loggedIds, previousFor,
   rowFromSet, rowsFor, setFromRow, volume, working, type PlanRow,
 } from "../domain/training";
 import { close, open } from "../ctx";
@@ -61,9 +61,9 @@ export default function Workout(p: { workoutId: string }) {
   const edit = (name: string, f: (rows: PlanRow[]) => PlanRow[]) => {
     const x = w(); if (!x) return;
     changePlan(x.id, pl => {
-      const key = Object.keys(pl.rows).find(k => sameName(k, name)) ?? name;
+      const key = Object.keys(pl.rows).find(k => sameBlock(k, name)) ?? name;
       pl.rows[key] = f(rowsFor(x, pl, name));
-      if (!pl.ex.some(n => sameName(n, name))) pl.ex = [...exerciseOrder(x, pl)];
+      if (!pl.ex.some(n => sameBlock(n, name))) pl.ex = [...exerciseOrder(x, pl)];
       return pl;
     });
   };
@@ -72,13 +72,13 @@ export default function Workout(p: { workoutId: string }) {
   const toggle = (name: string, row: PlanRow, i: number) => {
     const x = w(); if (!x) return;
     if (logged().has(row.id)) { haptic("dismiss"); return save(x, { type: "removeSet", id: row.id }); }
-    const prev = previousFor(state.events, name, x.at)?.[i];
-    const full = fill(row, prev), set = setFromRow(full, name, isCardio(name, x.sets));
+    const prev = previousFor(state.events, blockName(name), x.at)?.[i];
+    const full = fill(row, prev), set = setFromRow(full, blockName(name), isCardio(blockName(name), x.sets));
     if (typeof set === "string") { haptic("dismiss"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
     save(x, { type: "putSet", set });
-    const secs = plan().rest[Object.keys(plan().rest).find(k => sameName(k, name)) ?? name] ?? DEFAULT_REST;
+    const secs = plan().rest[Object.keys(plan().rest).find(k => sameBlock(k, name)) ?? name] ?? DEFAULT_REST;
     if (x.status === "running" && secs) setRest({ workoutId: x.id, exercise: name, until: Date.now() + secs * 1000, total: secs });
   };
   // Typing into a ticked set changes the saved set when you leave the field (or it's put back if it isn't valid).
@@ -86,7 +86,7 @@ export default function Workout(p: { workoutId: string }) {
   const commit = (name: string, id: string) => {
     const x = w(), row = rowsOf(name).find(r => r.id === id);
     if (!x || !row || !logged().has(id)) return;
-    const set = setFromRow(row, name, isCardio(name, x.sets));
+    const set = setFromRow(row, blockName(name), isCardio(blockName(name), x.sets));
     if (typeof set !== "string") return save(x, { type: "putSet", set });
     toast(set);
     const saved = x.sets.find(s => s.id === id);
@@ -101,15 +101,15 @@ export default function Workout(p: { workoutId: string }) {
   };
   const removeExercise = (name: string) => {
     const x = w(); if (!x) return;
-    const sets = x.sets.filter(s => sameName(s.exercise, name));
-    changePlan(x.id, pl => { pl.ex = exerciseOrder(x, pl).filter(n => !sameName(n, name));
-      for (const k of Object.keys(pl.rows)) if (sameName(k, name)) delete pl.rows[k]; return pl; });
+    const ids = new Set(rowsFor(x, plan(), name).map(r => r.id)), sets = x.sets.filter(s => ids.has(s.id));
+    changePlan(x.id, pl => { pl.ex = exerciseOrder(x, pl).filter(n => !sameBlock(n, name));
+      for (const k of Object.keys(pl.rows)) if (sameBlock(k, name)) delete pl.rows[k]; return pl; });
     (async () => { for (const s of sets) await updateWorkout(x.id, { type: "removeSet", id: s.id }); })().catch(reportSaveError);
-    toast(`${name} removed`, sets.length ? async () => { for (const s of sets) await updateWorkout(x.id, { type: "putSet", set: s }); } : undefined);
+    toast(`${blockName(name)} removed`, sets.length ? async () => { for (const s of sets) await updateWorkout(x.id, { type: "putSet", set: s }); } : undefined);
   };
   const move = (name: string, by: number) => {
     const x = w(); if (!x) return;
-    changePlan(x.id, pl => { const ex = exerciseOrder(x, pl), i = ex.findIndex(n => sameName(n, name)), j = i + by;
+    changePlan(x.id, pl => { const ex = exerciseOrder(x, pl), i = ex.findIndex(n => sameBlock(n, name)), j = i + by;
       if (i >= 0 && j >= 0 && j < ex.length) [ex[i], ex[j]] = [ex[j], ex[i]]; pl.ex = ex; return pl; });
   };
   const setRestFor = (name: string, secs: number) => { const x = w(); if (x) changePlan(x.id, pl => { pl.rest[name] = secs; return pl; }); };
@@ -169,18 +169,18 @@ export default function Workout(p: { workoutId: string }) {
       </Show>
       <div class="fscroll" style={{ "padding-top": "var(--space-lg)" }}><div class="flist" style={{ "padding-bottom": "var(--space-3xl)" }}>
         <For each={order()}>{(name) => {
-          const cardio = () => isCardio(name, x().sets);
-          const prev = createMemo(() => previousFor(state.events, name, x().at));
-          const restOf = () => plan().rest[Object.keys(plan().rest).find(k => sameName(k, name)) ?? name] ?? DEFAULT_REST;
+          const cardio = () => isCardio(blockName(name), x().sets);
+          const prev = createMemo(() => previousFor(state.events, blockName(name), x().at));
+          const restOf = () => plan().rest[Object.keys(plan().rest).find(k => sameBlock(k, name)) ?? name] ?? DEFAULT_REST;
           const exMenu = (): MenuItem[] => [
             ...RESTS.map(s => ({ label: `Rest ${restLabel(s)}`, on: restOf() === s, run: () => setRestFor(name, s) })),
-            ...(order()[0] && !sameName(order()[0], name) ? [{ label: "Move up", run: () => move(name, -1) }] : []),
-            ...(order().at(-1) && !sameName(order().at(-1)!, name) ? [{ label: "Move down", run: () => move(name, 1) }] : []),
+            ...(order()[0] && !sameBlock(order()[0], name) ? [{ label: "Move up", run: () => move(name, -1) }] : []),
+            ...(order().at(-1) && !sameBlock(order().at(-1)!, name) ? [{ label: "Move down", run: () => move(name, 1) }] : []),
             { label: "Remove exercise", danger: true, run: () => removeExercise(name) },
           ];
           return <div class="wo-ex">
             <Section right={<DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="fbar-b jf-touch-end wo-more" aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal size={20} /></button>} />}>
-              <span class="wo-name">{name}</span><Show when={bestYet(state.events, x(), name)}><span class="wo-best">Best yet</span></Show>
+              <span class="wo-name">{blockName(name)}</span><Show when={bestYet(state.events, x(), blockName(name))}><span class="wo-best">Best yet</span></Show>
             </Section>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
               <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span><Check size={14} /></span></div>

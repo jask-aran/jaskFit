@@ -484,13 +484,19 @@ async function workoutTab() {
   assert(set.exercise === "Bench press, barbell" && set.loadKg === 60 && set.reps === 8, "Wrong set: " + JSON.stringify(set));
   assert(await until(() => top().querySelector("[role=timer]"), "rest timer"), "No rest timer after a set");
   click(button("Skip"));
+  click(button("Add exercise"));
+  await until(() => byLabel("Search exercises"), "Add exercise again");
+  type("Search exercises", "bench barbell");
+  click(await until(() => byLabel("Add Bench press, barbell"), "Bench press, barbell offered again"));
+  await until(() => [...top().querySelectorAll(".wo-name")].filter(n => n.textContent === "Bench press, barbell").length === 2, "the same exercise twice");
+  assert(top().querySelectorAll('[aria-label^="Tick off set"], [aria-label^="Untick set"]').length === 6, "The second block should start with three empty sets");
   click(button("Finish"));
   await until(() => w().status === "completed", "the workout finished");
   await home();
   assert(await until(() => fixture.shown(`[aria-label="${w().name}"]`), "the workout in History"), "Finished workout missing from History");
   click(byLabel("Day"));
   await until(() => fixture.shown(".dayscreen"), "Day");
-  return "Started a workout from its tab, added bench press, ticked 60 kg × 8 into the log, skipped the rest and finished it";
+  return "Started a workout from its tab, added bench press, ticked 60 kg × 8 into the log, skipped the rest, added bench press a second time and finished it";
 }
 
 async function verifyReload() {

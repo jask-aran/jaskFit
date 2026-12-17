@@ -11,21 +11,34 @@ export type Plan = { ex: string[]; rows: Record<string, PlanRow[]>; rest: Record
 export const emptyPlan = (): Plan => ({ ex: [], rows: {}, rest: {} });
 export const DEFAULT_REST = 90;
 
-// Exercises in the order you added them, then any that only the saved sets know about.
+// An exercise can come more than once in a workout: each time is a block, keyed by its name and, from the second on,
+// " #2", " #3"… Sets keep the plain exercise name; which block a set is in is which block's rows hold its id.
+const SUFFIX = / #\d+$/;
+export const blockName = (key: string) => key.replace(SUFFIX, "");
+export const sameBlock = (a: string, b: string) => sameName(blockName(a), blockName(b)) && (a.match(SUFFIX)?.[0] ?? "") === (b.match(SUFFIX)?.[0] ?? "");
+export function nextBlock(keys: readonly string[], name: string) {
+  const n = keys.filter(k => sameName(blockName(k), name)).length;
+  return n ? `${name} #${n + 1}` : name;
+}
+
+// Blocks in the order you added them, then any exercise only the saved sets know about.
 export function exerciseOrder(w: Workout, plan: Plan) {
   const out: string[] = [];
-  for (const n of [...plan.ex, ...w.sets.map(s => s.exercise)]) if (!out.some(o => sameName(o, n))) out.push(n);
+  for (const k of plan.ex) if (!out.some(o => sameBlock(o, k))) out.push(k);
+  for (const s of w.sets) if (!out.some(o => sameName(blockName(o), s.exercise))) out.push(s.exercise);
   return out;
 }
 export const rowFromSet = (s: WorkoutSet): PlanRow => s.kind === "cardio"
   ? { id: s.id, min: Math.round(s.durationSec / 6) / 10, ...(s.distanceM === undefined ? {} : { km: Math.round(s.distanceM) / 1000 }) }
   : { id: s.id, kg: s.loadKg, reps: s.reps, ...(s.warmup ? { warm: true } : {}) };
-const planned = (plan: Plan, name: string) => Object.entries(plan.rows).find(([k]) => sameName(k, name))?.[1] ?? [];
-// The plan's rows, then any saved set the plan has lost (another device, cleared storage).
-export function rowsFor(w: Workout, plan: Plan, name: string): PlanRow[] {
-  const rows = planned(plan, name);
-  const extra = w.sets.filter(s => sameName(s.exercise, name) && !rows.some(r => r.id === s.id)).map(rowFromSet);
-  return [...rows, ...extra];
+const planned = (plan: Plan, key: string) => Object.entries(plan.rows).find(([k]) => sameBlock(k, key))?.[1] ?? [];
+// A block's rows, then (in the exercise's first block) any saved set no block holds (another device, cleared storage).
+export function rowsFor(w: Workout, plan: Plan, key: string): PlanRow[] {
+  const rows = planned(plan, key), name = blockName(key);
+  const first = exerciseOrder(w, plan).find(k => sameName(blockName(k), name));
+  if (!first || !sameBlock(first, key)) return rows;
+  const held = new Set(Object.entries(plan.rows).filter(([k]) => sameName(blockName(k), name)).flatMap(([, r]) => r.map(x => x.id)));
+  return [...rows, ...w.sets.filter(s => sameName(s.exercise, name) && !held.has(s.id)).map(rowFromSet)];
 }
 export const loggedIds = (w: Workout) => new Set(w.sets.map(s => s.id));
 export const isCardio = (name: string, sets: readonly WorkoutSet[] = []) =>

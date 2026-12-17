@@ -4,7 +4,7 @@ import { haptic } from "@/components/ui/haptics";
 import { state } from "../store/store";
 import { activeDuration, workouts } from "../domain/workout";
 import { addDays, dateKey } from "../domain/calendar";
-import { best, exerciseOrder, fmtClock, fmtDur, fmtNum, fmtSet, volume, working } from "../domain/training";
+import { best, blockName, exerciseOrder, rowsFor, fmtClock, fmtDur, fmtNum, fmtSet, volume, working } from "../domain/training";
 import { sameName } from "../domain/exercises";
 import { open, today } from "../ctx";
 import { Page } from "../ui/kit";
@@ -20,14 +20,15 @@ const day = (at: number) => {
     : new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", ...(k.slice(0, 4) !== t.slice(0, 4) ? { year: "numeric" } : {}) });
 };
 export const summary = (w: Workout) => {
-  const ex = exerciseOrder(w, planOf(w.id)).filter(n => w.sets.some(s => sameName(s.exercise, n)));
+  const ex = [...new Set(exerciseOrder(w, planOf(w.id)).map(blockName))].filter(n => w.sets.some(s => sameName(s.exercise, n)));
   const v = volume(w);
   return [`${working(w).length} set${working(w).length === 1 ? "" : "s"}`, v ? `${fmtNum(Math.round(v))} kg` : "", ex.length ? ex.slice(0, 3).join(", ") + (ex.length > 3 ? ` +${ex.length - 3}` : "") : ""].filter(Boolean).join(" · ");
 };
 
 // History, as Strong lays it out: each exercise as "sets × name" with its best set, then time and volume.
-const lines = (w: Workout) => exerciseOrder(w, planOf(w.id)).map(name => {
-  const sets = working(w).filter(s => sameName(s.exercise, name)), top = best(sets), last = sets.at(-1);
+const lines = (w: Workout) => exerciseOrder(w, planOf(w.id)).map(key => {
+  const ids = new Set(rowsFor(w, planOf(w.id), key).map(r => r.id)), name = blockName(key);
+  const sets = working(w).filter(s => ids.has(s.id)), top = best(sets), last = sets.at(-1);
   return { name, n: sets.length, best: top ? fmtSet(top) : last ? fmtSet(last) : "" };
 }).filter(l => l.n);
 

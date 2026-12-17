@@ -74,3 +74,19 @@ test("clock and duration read like a stopwatch", () => {
   assert.equal(fmtDur(45 * 60e3), "45 min");
   assert.equal(fmtDur(75 * 60e3), "1 h 15");
 });
+
+test("an exercise can come twice: each block keeps its own sets", async () => {
+  const { exerciseOrder, rowsFor, nextBlock, blockName, emptyPlan } = await import("../src/domain/training.ts");
+  const set = (id, kg) => ({ id, exercise: "Bench press, barbell", kind: "strength", reps: 8, loadKg: kg });
+  const w = { id: "w", kind: "workout", name: "W", at: 0, status: "running", sets: [set("a", 60), set("b", 50), set("c", 40)] };
+  const plan = emptyPlan();
+  plan.ex = ["Bench press, barbell", nextBlock(["Bench press, barbell"], "Bench press, barbell")];
+  plan.rows[plan.ex[0]] = [{ id: "a" }];
+  plan.rows[plan.ex[1]] = [{ id: "b" }];
+  assert.equal(plan.ex[1], "Bench press, barbell #2");
+  assert.equal(blockName(plan.ex[1]), "Bench press, barbell");
+  assert.deepEqual(exerciseOrder(w, plan), plan.ex);
+  // The first block takes the set no block holds; the second keeps only its own.
+  assert.deepEqual(rowsFor(w, plan, plan.ex[0]).map(r => r.id), ["a", "c"]);
+  assert.deepEqual(rowsFor(w, plan, plan.ex[1]).map(r => r.id), ["b"]);
+});
