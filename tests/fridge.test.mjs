@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allocation, fridge, reconciliationEvents } from "../src/domain/fridge.ts";
-import { canFinishCook, createCookPlan, makeDraft } from "../src/machines/cook.ts";
+import { canFinishCook, createCookFlow, createCookPlan, makeDraft } from "../src/machines/cook.ts";
 import { readEntry } from "../src/domain/codec.ts";
 import { dayView } from "../src/domain/diary.ts";
 import { fromFood } from "../src/domain/entry.ts";
@@ -9,6 +9,77 @@ import { at, day, food, localStore } from "./fixtures.mjs";
 
 const pot = { kind: "cook", id: "pot", name: "Soup", at: at(0, 19), cookedG: 100, ingredients: [fromFood(food())] };
 const split = { kind: "split", day: day(0), eaten: 10.2 };
+
+function editor(draft, forMeal = false) {
+  const state = { taken: 0, busy: false };
+  const flow = createCookFlow(draft, {
+    forMeal, taken: () => state.taken, busy: () => state.busy, setWeight: g => { draft.cookedG = g; },
+  });
+  return { state, flow };
+}
+
+test("cook steps reject invalid actions, preserve a typed weight and bound portions after Back", () => {
+  const draft = makeDraft({ kind: "blank", serves: 4 });
+  const { flow, state } = editor(draft, true);
+  flow.goWeigh();
+  assert.equal(flow.step(), "cook");
+  flow.key("8");
+  assert.equal(flow.pad(), "");
+  assert.equal(flow.finish(), undefined);
+  Object.assign(draft, { name: "Soup", ingredients: pot.ingredients, cookedG: 200 });
+  flow.goWeigh();
+  assert.equal(flow.step(), "weigh");
+  assert.ok(flow.canAdvance(false));
+  flow.key("0");
+  assert.equal(flow.weighNext(false), undefined);
+  assert.equal(draft.cookedG, 200);
+  for (const key of ["4", "0", "0", ".", ".", "2", "x"]) flow.key(key);
+  assert.equal(flow.pad(), "400.2");
+  assert.equal(flow.weighNext(false), "portions");
+  assert.equal(flow.weighNext(false), undefined);
+  assert.equal(flow.finish().eatNowG, 100.05);
+  flow.setEatN(7);
+  assert.equal(flow.eatN(), 4);
+  assert.equal(flow.finish().eatNowG, 400.2);
+  flow.previous();
+  assert.equal(flow.pad(), "400.2");
+  flow.previous();
+  draft.serves = 2;
+  flow.goWeigh();
+  assert.equal(flow.eatN(), 2);
+  assert.equal(flow.pad(), "");
+  assert.equal(flow.weighNext(true), "portions");
+  assert.equal(draft.cookedG, 100);
+  assert.equal(flow.finish().eatNowG, 100);
+  state.busy = true;
+  flow.previous();
+  flow.setEatN(1);
+  assert.equal(flow.step(), "portions");
+  assert.equal(flow.eatN(), 2);
+  assert.equal(flow.finish(), undefined);
+  state.busy = false;
+  flow.setEatN(0);
+  assert.equal(flow.finish().eatNowG, undefined);
+});
+
+test("a saved pot cannot allocate a second meal or shrink below the amount already withdrawn", () => {
+  const draft = makeDraft({ kind: "cook", cook: pot });
+  const { flow, state } = editor(draft);
+  state.taken = 90;
+  flow.goWeigh();
+  flow.key("8");
+  flow.key("0");
+  assert.equal(flow.weighNext(false), undefined);
+  assert.equal(draft.cookedG, 100);
+  flow.key("⌫");
+  flow.key("⌫");
+  flow.key("9");
+  flow.key("0");
+  assert.equal(flow.weighNext(false), "save");
+  assert.equal(draft.cookedG, 90);
+  assert.equal(flow.finish(), undefined);
+  assert.equal(flow.step(), "weigh");
+});
 
 test("split decisions require two positive portions and round fractional grams once", () => {
   assert.equal(allocation(20, undefined, split).phase, "weigh");

@@ -94,15 +94,13 @@ test("editor drafts never inherit an old id, recipe, clock, or quantity", () => 
   resetDraft({ kind: "cook", cook: { ...r, id: "pot", kind: "cook", at: at(0), cookedG: 80, recipeId: r.id } });
   assert.equal(draft.id, "pot");
   assert.equal(draft.at, at(0));
-  resetDraft({ kind: "recipe", recipe: r, eatNowG: 55 });
+  resetDraft({ kind: "recipe", recipe: r });
   assert.equal(draft.id, undefined);
-  assert.equal(draft.eatNowG, 55);
   setDraft("ingredients", 0, "amt", 20);
   assert.equal(r.ingredients[0].amt, 100);
   resetDraft();
   assert.equal(draft.recipeId, undefined);
   assert.equal(draft.cookedG, undefined);
-  assert.equal(draft.eatNowG, undefined);
   assert.equal(draft.ingredients.length, 0);
   assert.equal(draft.saveRecipe, true);
   resetDraft({ kind: "blank", serves: 4 });

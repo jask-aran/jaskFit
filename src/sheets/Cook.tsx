@@ -1,8 +1,8 @@
-import { For, Show, createMemo, createSignal, onMount } from "solid-js";
+import { For, Show, createMemo, onMount } from "solid-js";
 import { ChevronRight } from "lucide-solid";
 import { state, putEvent, deleteEvent, saveCook } from "../store/store";
 import { cookRemaining, grams } from "../domain/calc";
-import { sumOf, rawG, macrosOf, cloneEntry } from "../domain/entry";
+import { sumOf, macrosOf, cloneEntry } from "../domain/entry";
 import { amountText, fmt } from "../domain/amount";
 import { sameJson } from "../domain/parse";
 import { back, close, open, E, unit, logTime } from "../ctx";
@@ -11,10 +11,9 @@ import { toast, Switch } from "../ui/kit";
 import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, Stepper } from "../ui/food";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
-import { canFinishCook, createCookPlan } from "../machines/cook";
+import { canFinishCook, createCookFlow, createCookPlan } from "../machines/cook";
 import type { Cook as CookT } from "../domain/types";
 
-type Step = "cook" | "weigh" | "portions";
 const fmtDay = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
 
 // A cook (canvas 4, C1–C5, D3, 5): a real pot. Ingredients go in as you cook them, raw, with a running total. Done
@@ -30,34 +29,26 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     else if (opened) resetDraft({ kind: "recipe", recipe: opened });
     else resetDraft({ kind: "blank", serves: 4 });
   });
-  const [step, setStep] = createSignal<Step>("cook");
-  const [eatN, setEatN] = createSignal(p.forMeal ? 1 : 0);
-  const [pad, setPad] = createSignal("");
   const tot = createMemo(() => sumOf(draft.ingredients));
-  const raw = () => Math.round(rawG(draft.ingredients));
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-  const serves = () => draft.serves || 1;
-  const portion = () => (draft.cookedG ?? 0) / serves();
   const eaten = () => existing ? existing.cookedG - cookRemaining(existing, state.events) : 0;
   // A cook from a recipe that came out different can update the recipe.
   const changed = () => { const r = opened; return !!r && !sameJson(r.ingredients.map(i => ({ ...i, id: "" })), draft.ingredients.map(i => ({ ...cloneEntry(i), id: "" }))); };
   const eatMeal = () => p.forMeal ? mealAt() : mealAtTime(logTime());
   const plan = createCookPlan();
 
-  const goWeigh = () => { if (!draft.name.trim() || !draft.ingredients.length) return; setPad(""); setStep("weigh"); };
-  const key = (k: string) => setPad(v => k === "⌫" ? v.slice(0, -1) : k === "." ? (v.includes(".") ? v : (v || "0") + ".") : (v + k).replace(/^0+(?=\d)/, "").slice(0, 6));
+  const flow = createCookFlow(draft, {
+    busy, taken: eaten, forMeal: p.forMeal, setWeight: g => setDraft("cookedG", g),
+  });
+  const { step, pad, raw, key, serves, goWeigh, previous, portion, eatN, setEatN } = flow;
   const weighNext = (skip: boolean) => {
-    const g = skip ? raw() : Number(pad()) || draft.cookedG || 0;
-    if (!(g > 0)) return;
-    setDraft("cookedG", g);
-    if (existing) return saveExisting();
-    setStep("portions");
+    if (flow.weighNext(skip) === "save") return saveExisting();
   };
   function finish() {
-    setDraft("eatNowG", eatN() ? grams(Math.min(draft.cookedG ?? 0, eatN() * portion())) : undefined);
-    if (busy() || !canFinishCook(draft)) return;
+    const input = flow.finish();
+    if (!input) return;
     const target = p.forMeal ? captureMeal() : undefined;
-    const command = plan(draft, opened, target?.at ?? eatMeal());
+    const command = plan(input, opened, target?.at ?? eatMeal());
     const { cook } = command, portions = eatN();
     return submit(() => saveCook(command, { recipe: opened }), result => {
       if (result) target?.committed(result.meal);
@@ -70,8 +61,8 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   }
   function saveExisting() {
     const c = existing;
-    if (!c || busy() || !canFinishCook({ ...draft, eatNowG: 0 }, eaten())) return;
-    const command = plan({ ...draft, eatNowG: undefined, saveRecipe: false }, opened);
+    if (!c || busy() || !canFinishCook(draft, eaten())) return;
+    const command = plan({ ...draft, saveRecipe: false }, opened);
     return submit(() => saveCook(command, { cook: c }), () => { close(); toast("Cook updated"); });
   }
   const del = () => {
@@ -95,38 +86,38 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
             onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
         </div>
         <div class="fpad"><Section>Makes</Section></div>
-        <button class="fline" style={{ width: "100%", "text-align": "left" }} onClick={goWeigh} disabled={!draft.name.trim() || !draft.ingredients.length}><span>Pot weight</span>
+        <button class="fline" style={{ width: "100%", "text-align": "left" }} onClick={goWeigh} disabled={!flow.canWeigh()}><span>Pot weight</span>
           <span class="quiet">{draft.cookedG ? `${fmt(draft.cookedG)} g` : "weigh when done"}<ChevronRight size={16} /></span></button>
         <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} sub={draft.ingredients.length ? `${E(tot().kcal / serves())} ${unit()}` : undefined} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
         <Show when={opened && changed() && !existing}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></Show>
         <Show when={existing && eaten() > 0}><div class="fline"><span class="muted" style={{ "font-size": "var(--text-row)" }}>{fmt(eaten())} g already eaten or thrown out</span></div></Show>
       </div>
       <Foot>
-        <Show when={existing} fallback={<><Btn small onClick={goWeigh} disabled={!draft.name.trim() || !draft.ingredients.length}>Done cooking</Btn><Btn onClick={addIng}>Add ingredient</Btn></>}>
-          <Btn small onClick={addIng}>Add ingredient</Btn><Btn onClick={saveExisting} disabled={busy() || !canFinishCook({ ...draft, eatNowG: 0 }, eaten())}>Save</Btn>
+        <Show when={existing} fallback={<><Btn small onClick={goWeigh} disabled={!flow.canWeigh()}>Done cooking</Btn><Btn onClick={addIng}>Add ingredient</Btn></>}>
+          <Btn small onClick={addIng}>Add ingredient</Btn><Btn onClick={saveExisting} disabled={busy() || !canFinishCook(draft, eaten())}>Save</Btn>
         </Show>
       </Foot>
     </Show>
 
     <Show when={step() === "weigh"}>
-      <Bar onBack={() => setStep("cook")} />
+      <Bar onBack={previous} />
       <div class="fhead"><div class="lbl">Done cooking</div><h1>Weigh the pot</h1></div>
       <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(draft.cookedG ?? 0)}</b><span>g</span></div><small>food only · minus the pot · {fmt(raw())} g went in</small></div>
       <div style={{ flex: 1 }} />
       <div class="keypad" role="group" aria-label="Pot weight">
         <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => key(k)}>{k === "." ? "·" : k}</button>}</For>
       </div>
-      <div class="ffoot" style={{ "margin-top": 0 }}><Btn small onClick={() => weighNext(true)}>Skip</Btn><Btn onClick={() => weighNext(false)} disabled={!(Number(pad()) > 0 || (draft.cookedG ?? 0) > 0)}>{existing ? "Save" : "Next"}</Btn></div>
+      <div class="ffoot" style={{ "margin-top": 0 }}><Btn small onClick={() => weighNext(true)} disabled={!flow.canAdvance(true)}>Skip</Btn><Btn onClick={() => weighNext(false)} disabled={!flow.canAdvance(false)}>{existing ? "Save" : "Next"}</Btn></div>
     </Show>
 
     <Show when={step() === "portions"}>
-      <Bar onBack={() => setStep("weigh")} />
+      <Bar onBack={previous} />
       <div class="fhead"><div class="lbl">Cooked · {fmtDay(draft.at)}</div><h1>{draft.name}</h1></div>
       <Big n={fmt(draft.cookedG ?? 0)} unit="g pot" />
       <Macros m={tot()} lead={<span style={{ color: "var(--fg)" }}>{E(tot().kcal)} {unit()}</span>} />
       <div class="fbars" aria-hidden="true"><For each={Array.from({ length: Math.min(serves(), 12) })}>{(_, i) => <i data-on={i() < eatN() ? "" : undefined} />}</For></div>
       <div class="fsplit">
-        <div><div class="lbl">Eat now · {eatMeal().band}</div><div style={{ "margin-top": "var(--space-md)" }}><Stepper label="now" min={0} value={eatN()} sub={`${fmt(eatN() * portion())} g`} onChange={(n) => setEatN(Math.min(serves(), Math.max(0, n)))} /></div></div>
+        <div><div class="lbl">Eat now · {eatMeal().band}</div><div style={{ "margin-top": "var(--space-md)" }}><Stepper label="now" min={0} value={eatN()} sub={`${fmt(eatN() * portion())} g`} onChange={setEatN} /></div></div>
         <div><div class="lbl">To the fridge</div><div class="fbig-s"><b>{serves() - eatN()}</b><small>{fmt((serves() - eatN()) * portion())} g</small></div></div>
       </div>
       <div style={{ "padding-top": "var(--space-2xl)" }}>
