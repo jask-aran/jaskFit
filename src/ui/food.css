@@ -71,7 +71,7 @@
 
 .fdrop { position: relative; display: inline-flex; }
 .fdrop-scrim { position: fixed; inset: 0; z-index: var(--layer-drop); background: var(--dim); animation: fade-in var(--duration-quick) ease; }
-.fdrop-menu { width: max-content; position: absolute; top: calc(100% + var(--space-md)); z-index: calc(var(--layer-drop) + 1); transform-origin: top; animation: drop-in var(--duration-quick) var(--ease); }
+.fdrop-menu { width: max-content; --menu-width: calc(100vw - var(--space-xl)); position: absolute; top: calc(100% + var(--space-md)); z-index: calc(var(--layer-drop) + 1); transform-origin: top; animation: drop-in var(--duration-quick) var(--ease); }
 .fdrop-menu[data-align=right] { right: 0; } .fdrop-menu[data-align=left] { left: 0; }
 .fdrop-menu[data-align=center] { left: 50%; translate: -50% 0; }
 .fdrop[data-block] { display: flex; flex-direction: column; }
