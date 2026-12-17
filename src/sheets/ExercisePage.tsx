@@ -1,4 +1,4 @@
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, createUniqueId } from "solid-js";
 import { state } from "../store/store";
 import { equipLabel, findExercise, partLabel } from "../domain/exercises";
 import { fmtNum, fmtSet } from "../domain/training";
@@ -23,6 +23,9 @@ export default function ExercisePage(p: { exercise: string }) {
     return new Map(list().map(s => { const w = byId.get(s.workoutId); return [s.workoutId, w ? prsIn(state.events, w).find(x => x.exercise.toLowerCase() === p.exercise.toLowerCase())?.kinds ?? [] : []]; }));
   });
   const point = (s: Session) => cardio() ? (s.km ?? s.min) : s.e1rm;
+  const heroValue = () => cardio() ? (rec().km ?? rec().min)?.value : rec().e1rm?.value;
+  // How far the best has come: the record against the first session's best.
+  const gain = () => { const first = list().find(point), h = heroValue(); return first && h && h - point(first)! > 0.5 ? h - point(first)! : undefined; };
 
   return <div class="full fmeal wo" role="dialog" aria-label={p.exercise}>
     <Bar onBack={back} />
@@ -34,29 +37,31 @@ export default function ExercisePage(p: { exercise: string }) {
     </div>
     <div class="fscroll" style={{ "padding-top": "var(--space-xl)" }}><div class="flist" style={{ "padding-bottom": "calc(var(--space-3xl) + var(--safe-b))" }}>
       <Show when={list().length} fallback={<div class="af2-empty">No sessions yet.</div>}>
-        <div class="xp-recs">
-          <Show when={!cardio()} fallback={<>
-            <div><b>{rec().km ? fmtNum(rec().km!.value) : "–"}</b><span>Longest km</span></div>
-            <div><b>{rec().min ? fmtNum(Math.round(rec().min!.value)) : "–"}</b><span>Longest min</span></div>
-          </>}>
-            <div><b>{rec().e1rm ? fmtNum(Math.round(rec().e1rm!.value)) : "–"}</b><span>Est. 1RM kg</span></div>
+        <div class="xp-hero">
+          <div class="xp-big">
+            <span class="xp-k">{cardio() ? "Longest" : "Est. 1RM"}</span>
+            <div><b>{fmtNum(Math.round(heroValue() ?? 0))}</b><small>{cardio() ? (rec().km ? "km" : "min") : "kg"}</small></div>
+            <Show when={gain()}><span class="xp-gain">+{fmtNum(Math.round(gain()!))} since {date(list()[0].at)}</span></Show>
+          </div>
+          <Show when={!cardio()}><div class="xp-side">
             <div><b>{rec().heaviest ? fmtNum(rec().heaviest!.value) : "–"}</b><span>Heaviest kg</span></div>
             <div><b>{rec().volume ? fmtNum(Math.round(rec().volume!.value)) : "–"}</b><span>Best volume</span></div>
-          </Show>
+          </div></Show>
         </div>
         <Show when={list().filter(point).length > 1}><Chart values={list().filter(point).map(s => ({ at: s.at, v: point(s)! }))} /></Show>
         <Show when={rec().repMaxes.length}>
           <Section>Rep records</Section>
-          <For each={rec().repMaxes}>{(r) => <div class="xp-rep">
-            <span>{r.reps} {r.reps === 1 ? "rep" : "reps"}</span><b class="mono">{fmtNum(r.value)} kg</b><span>{date(r.at)}</span>
-          </div>}</For>
+          <div class="xp-reps" data-mobile-swipe-ignore data-bleed><For each={rec().repMaxes}>{(r) => <div class="xp-tile">
+            <span>{r.reps} {r.reps === 1 ? "rep" : "reps"}</span><b>{fmtNum(r.value)}<small>kg</small></b>
+          </div>}</For></div>
         </Show>
         <Section>History · {list().length}</Section>
         <For each={[...list()].reverse()}>{(s) =>
-          <div class="jf-row wo-card" role="button" tabindex="0" aria-label={`Session ${date(s.at)}`} onClick={() => open({ name: "workout", workoutId: s.workoutId })}>
-            <div class="wo-card-h"><b>{date(s.at)}</b>
-              <span class="xp-prs"><For each={prs().get(s.workoutId) ?? []}>{(k) => <span class="wo-best">{PR_LABEL[k]} PR</span>}</For></span></div>
-            <For each={s.sets}>{(x, i) => <div class="wo-card-l"><span>{i() + 1}{x.kind === "strength" && x.warmup ? " · warm-up" : ""}</span><span class="mono">{fmtSet(x)}</span></div>}</For>
+          <div class="frow jf-row xp-sess" role="button" tabindex="0" aria-label={`Session ${date(s.at)}`} onClick={() => open({ name: "workout", workoutId: s.workoutId })}>
+            <span class="xp-date">{date(s.at)}</span>
+            <span class="xp-sets mono">{s.sets.map(x => fmtSet(x).replace(" kg", "").replace(" × ", "×")).join("   ")}</span>
+            <Show when={(prs().get(s.workoutId) ?? []).length} fallback={<b class="xp-best mono">{point(s) ? fmtNum(Math.round(point(s)!)) : ""}</b>}>
+              <span class="wo-best">PR</span></Show>
           </div>}</For>
       </Show>
     </div></div>
@@ -68,12 +73,15 @@ function Chart(p: { values: { at: number; v: number }[] }) {
   const W = 320, H = 80, PAD = 6;
   const pts = () => {
     const v = p.values, lo = Math.min(...v.map(x => x.v)), hi = Math.max(...v.map(x => x.v)), t0 = v[0].at, t1 = v.at(-1)!.at;
-    return v.map(x => [PAD + (t1 > t0 ? (x.at - t0) / (t1 - t0) : 0.5) * (W - 2 * PAD), H - PAD - (hi > lo ? (x.v - lo) / (hi - lo) : 0.5) * (H - 2 * PAD)] as const);
+    return v.map(x => [PAD + (t1 > t0 ? (x.at - t0) / (t1 - t0) : 0.5) * (W - 2 * PAD), H - PAD - (hi > lo ? (x.v - lo) / (hi - lo) : 0.7) * (H - 2 * PAD)] as const);
   };
   const hi = () => Math.max(...p.values.map(x => x.v)), lo = () => Math.min(...p.values.map(x => x.v));
+  const fade = createUniqueId();
   return <div class="xp-chart">
     <div class="xp-axis"><span>{fmtNum(Math.round(hi()))}</span><span>{hi() > lo() ? fmtNum(Math.round(lo())) : ""}</span></div>
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Best each session" preserveAspectRatio="none">
+      <defs><linearGradient id={fade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" /><stop offset="1" /></linearGradient></defs>
+      <polygon fill={`url(#${fade})`} points={`${pts()[0][0]},${H} ${pts().map(q => q.join(",")).join(" ")} ${pts().at(-1)![0]},${H}`} />
       <polyline points={pts().map(q => q.join(",")).join(" ")} />
     </svg>
     <div class="xp-dates"><span>{date(p.values[0].at)}</span><span>{date(p.values.at(-1)!.at)}</span></div>

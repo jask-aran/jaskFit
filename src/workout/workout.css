@@ -63,7 +63,7 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
 /* The exercise's name is a heading in the body face, not the section label's. */
 .wo-name { font-family: var(--font-sans); }
 
-.wo-card { display: grid; gap: var(--space-2xs); width: 100%; text-align: left; padding-block: var(--space-lg); border-bottom: var(--hairline) solid var(--line); }
+.wo-card { display: grid; gap: var(--space-2xs); width: 100%; text-align: left; padding-block: var(--space-md); }
 @media (hover: hover) { .wo-card:hover { background: var(--fill-faint); } }
 .wo-card { cursor: pointer; -webkit-touch-callout: none; }
 .wo-card[data-pressed] { background: var(--fill-faint); opacity: 1; }
@@ -106,16 +106,29 @@ button.frow:disabled { opacity: var(--opacity-disabled); }
    rep records as a table. */
 button.wo-name { text-align: left; color: var(--fg); }
 @media (hover: hover) { button.wo-name:hover { text-decoration: underline; text-underline-offset: var(--space-2xs); } }
-.xp-recs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-lg); padding-block: var(--space-sm) var(--space-xl); }
-.xp-recs > div { display: flex; flex-direction: column; gap: var(--space-xs); }
-.xp-recs b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
-.xp-recs span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.xp-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-xl); padding-block: var(--space-sm) var(--space-xl); }
+.xp-big { display: flex; flex-direction: column; gap: var(--space-xs); }
+.xp-big > div { display: flex; align-items: baseline; gap: var(--space-xs); }
+.xp-big b { font-size: var(--text-figure); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; }
+.xp-big small { font-size: var(--text-title); color: var(--muted); }
+.xp-k, .xp-side span, .xp-tile > span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.xp-gain { align-self: flex-start; font-size: var(--text-caption); color: var(--live); background: var(--live-wash); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); }
+.xp-side { display: flex; flex-direction: column; gap: var(--space-lg); text-align: right; }
+.xp-side > div { display: flex; flex-direction: column; gap: var(--space-2xs); }
+.xp-side b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.xp-reps { display: flex; gap: var(--space-sm); overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-xl); scrollbar-width: none; }
+.xp-tile { flex: none; display: flex; flex-direction: column; gap: var(--space-xs); min-width: var(--size-5xl); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: var(--fill-faint); }
+.xp-tile b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.xp-tile small { margin-left: var(--space-2xs); font-size: var(--text-caption); color: var(--muted); font-weight: var(--weight-rest); }
+.xp-sess { min-height: var(--size-touch); gap: var(--space-lg); }
+.xp-date { flex: none; width: var(--size-5xl); font-size: var(--text-row); color: var(--muted); }
+.xp-sets { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-row); color: var(--fg); }
+.xp-best { flex: none; font-size: var(--text-row); color: var(--fg-quiet); font-weight: var(--weight-rest); }
 .xp-chart { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-md); margin-bottom: var(--space-xl); }
-.xp-chart svg { display: block; width: 100%; height: var(--size-3xl); overflow: visible; }
+.xp-chart svg { display: block; width: 100%; height: var(--size-5xl); overflow: visible; }
 .xp-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .xp-dates { grid-column: 2; display: flex; justify-content: space-between; margin-top: var(--space-xs); font-size: var(--text-caption); color: var(--muted); }
+.xp-chart polygon { stroke: none; }
+.xp-chart stop { stop-color: var(--live); stop-opacity: var(--opacity-faint); }
+.xp-chart stop[offset="1"] { stop-opacity: 0; }
 .xp-chart polyline { fill: none; stroke: var(--live); stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.xp-rep { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-xl); align-items: baseline; padding-block: var(--space-sm); font-size: var(--text-row); color: var(--fg-quiet); }
-.xp-rep b { color: var(--fg); font-weight: var(--weight-rest); }
-.xp-rep span:last-child { min-width: var(--size-3xl); text-align: right; color: var(--muted); font-size: var(--text-caption); }
-.xp-prs { display: flex; gap: var(--space-xs); flex-wrap: wrap; justify-content: flex-end; }
