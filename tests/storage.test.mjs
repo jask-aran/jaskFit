@@ -275,6 +275,60 @@ test("imports validate the entire backup before writing and merge idempotently",
   assert.deepEqual(JSON.parse(clean.exportData()), JSON.parse(copy));
 });
 
+test("ambiguous daily decisions, empty meals and duplicate barcodes cannot partially merge", async () => {
+  const disk = instrumented();
+  const store = await localStore(disk);
+  const decision = { kind: "intakeStatus", id: "choice", at: at(0), status: "complete" };
+  const first = { ...food(), barcode: "123456" };
+  const second = { ...first, id: "cereal" };
+  const otherGoal = { ...goal, id: "second-goal", kcal: 2200 };
+  const otherDecision = { ...decision, id: "later", at: at(0, 22), status: "partial" };
+  for (const change of [
+    { events: [goal, otherGoal] }, { events: [decision, otherDecision] },
+    { events: [{ ...meal(0, 220), items: [] }] },
+    { events: [{ ...pot, ingredients: [] }] }, { foods: [first, second] },
+  ]) {
+    assert.throws(() => readBackup(change), /Duplicate daily|at least one|needs ingredients|barcode already/);
+    await assert.rejects(store.importData({ ...change, settings: { unit: "kJ" } }));
+  }
+  assert.equal(disk.count, 0);
+  await store.importData({ events: [goal, decision], foods: [first] });
+  const before = store.exportData();
+  for (const change of [{ events: [otherGoal] }, { events: [otherDecision] }, { foods: [second] }]) {
+    await assert.rejects(store.importData({ ...change, settings: { unit: "kJ" } }), /decision already|barcode already/);
+  }
+  await assert.rejects(store.putEvents([goal, otherGoal]), /Duplicate daily/);
+  assert.equal(disk.count, 1);
+  assert.equal(store.exportData(), before);
+  await store.importData({ foods: [{ ...first, barcode: "000" }, second], events: [{ ...goal, kcal: 1900 }] });
+  assert.equal(disk.count, 2);
+  assert.equal(store.state.foods.find(f => f.id === "cereal").barcode, "123456");
+  assert.equal(goalOn(store.state.events, day(1)).kcal, 1900);
+});
+
+test("a queued import captures its input, merges current settings and keeps unrelated intake ids", async () => {
+  const store = await localStore();
+  const source = {
+    settings: { age: 37 },
+    events: [{ kind: "intakeStatus", id: "intake-" + day(0), at: at(3), status: "partial" }],
+  };
+  const setting = store.saveSettings({ unit: "kJ" });
+  const pending = store.importData(source);
+  source.events[0].status = "complete";
+  source.settings.age = 88;
+  await Promise.all([setting, pending]);
+  await store.setIntakeStatus(day(0), "complete");
+  await store.startStore();
+  assert.equal(store.state.settings.age, 37);
+  assert.equal(store.state.settings.unit, "kJ");
+  assert.equal(store.state.events.length, 2);
+  assert.equal(dayView(store.state.events, day(3)).intakeStatus, "partial");
+  assert.equal(dayView(store.state.events, day(0)).intakeStatus, "complete");
+  await store.setIntakeStatus(day(0), "auto");
+  assert.equal(store.state.events.length, 1);
+  assert.equal(dayView(store.state.events, day(3)).intakeStatus, "partial");
+});
+
 test("legacy food, recipe and meal shapes decode without rewriting a saved document", async () => {
   const oldFood = { id: "f", name: "Rice", per100: macros(130), servings: [{ label: "cup", g: 180 }] };
   const oldItem = { name: "Rice", g: 120, per100: macros(130), foodId: "f" };

@@ -13,10 +13,6 @@ export async function putFood(food: Food, original?: Expected<Food>) {
   const expected = original && original !== "absent" ? readFood(original) : original;
   await transact(current => {
     checkRevision(current.foods, next.id, expected, "food");
-    const old = current.foods.find(f => f.id === next.id);
-    if (next.barcode && old?.barcode !== next.barcode && current.foods.some(f => f.barcode === next.barcode)) {
-      throw new Error("This barcode already belongs to a saved food");
-    }
     return { changes: { foods: [next] }, result: undefined };
   });
 }

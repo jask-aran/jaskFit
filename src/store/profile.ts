@@ -67,7 +67,7 @@ export function setIntakeStatus(day: string, status: "complete" | "partial" | "a
   return transact(current => {
     if (!isDateKey(day)) throw new Error("Invalid intake date");
     const existing = current.events.find(e => e.kind === "intakeStatus" && dateKey(e.at) === day);
-    const id = existing?.id ?? "intake-" + day;
+    const id = existing?.id ?? uid();
     const changes = status === "auto" ? { deleteEvents: existing ? [existing.id] : [] }
       : { events: [readEvent({ kind: "intakeStatus", id, at: atHour(day, 12), status })] };
     return { changes, result: undefined };

@@ -5,9 +5,10 @@ export function exportData() {
   const { settings, events, foods, recipes } = savedLog();
   return JSON.stringify({ version: 1, settings, events, foods, recipes }, null, 1);
 }
-export function importData(value: unknown) {
+export async function importData(value: unknown) {
+  const backup = structuredClone(value);
   return transact(current => {
-    const changes = readBackup(value, current.settings);
+    const changes = readBackup(backup, current.settings);
     const result = { events: changes.events?.length ?? 0, foods: changes.foods?.length ?? 0, recipes: changes.recipes?.length ?? 0 };
     return { changes, result };
   }, true);

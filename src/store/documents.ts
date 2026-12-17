@@ -1,5 +1,6 @@
 import { dateKey } from "../domain/calendar";
 import { readEvent, readFood, readGoal, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { checkBarcodes, checkEventBatch, daySlot } from "../domain/identity";
 import { checkInventory } from "../domain/fridge";
 import { list, sameJson, uniqueIds } from "../domain/parse";
 import { resolveRecipes } from "../domain/recipes";
@@ -99,11 +100,6 @@ function libraryWrites(collection: "foods" | "recipes", before: (Food | Recipe)[
   return changes;
 }
 
-// Goals and explicit intake decisions are unique by effective day as well as id.
-function daySlot(e: Event) {
-  if (e.kind === "goal") return "goal:" + e.from;
-  if (e.kind === "intakeStatus") return "intake:" + dateKey(e.at);
-}
 type PlanOptions = { restoring?: boolean; backend?: Backend["name"] };
 function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) {
   const slots = new Map<string, string>();
@@ -133,7 +129,15 @@ function eventWrites(current: Snapshot, changes: Changes, options: PlanOptions) 
     origins.delete(id);
   }
   for (const id of changes.deleteEvents ?? []) remove(id);
-  for (const e of uniqueIds(changes.events ?? [], "event")) {
+  const incoming = checkEventBatch(uniqueIds(changes.events ?? [], "event"));
+  if (options.restoring) {
+    for (const e of incoming) {
+      const slot = daySlot(e);
+      const owner = slot && slots.get(slot);
+      if (owner && owner !== e.id) throw new Error("A saved decision already exists for " + slot);
+    }
+  }
+  for (const e of incoming) {
     const old = events.get(e.id);
     if (old && old.kind !== e.kind) throw new Error("An event id cannot change kind");
     if (old?.kind === "workout" && e.kind === "workout" && old.status === "completed" && e.status !== "completed") {
@@ -181,6 +185,7 @@ export function plan(current: Snapshot, changes: Changes, options: PlanOptions =
   const writes: Write[] = [];
   if (changes.foods || changes.recipes || changes.deleteFoods || changes.deleteRecipes) {
     const foods = merge(current.foods, changes.foods, changes.deleteFoods);
+    if (changes.foods) checkBarcodes(foods, current.foods);
     const recipes = resolveRecipes(merge(current.recipes, changes.recipes, changes.deleteRecipes), foods);
     writes.push(...libraryWrites("foods", current.foods, foods), ...libraryWrites("recipes", current.recipes, recipes));
   }

@@ -1,3 +1,4 @@
+import { checkBarcodes, checkEventBatch } from "./identity";
 import { isDateKey } from "./calendar";
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
@@ -135,8 +136,8 @@ export function readBackup(value: unknown, initial = DEFAULT_SETTINGS): Partial<
   if (!("events" in v || "foods" in v || "recipes" in v || "settings" in v)) throw new Error("Not a jaskFit backup");
   return {
     settings: v.settings === undefined ? undefined : readSettings(v.settings, v.version === 1 ? DEFAULT_SETTINGS : initial),
-    events: v.events === undefined ? undefined : uniqueIds(list(v.events, "events").map(readEvent), "event"),
-    foods: v.foods === undefined ? undefined : uniqueIds(list(v.foods, "foods").map(readFood), "food"),
+    events: v.events === undefined ? undefined : checkEventBatch(uniqueIds(list(v.events, "events").map(readEvent), "event")),
+    foods: v.foods === undefined ? undefined : checkBarcodes(uniqueIds(list(v.foods, "foods").map(readFood), "food")),
     recipes: v.recipes === undefined ? undefined : uniqueIds(list(v.recipes, "recipes").map(readRecipe), "recipe"),
   };
 }
