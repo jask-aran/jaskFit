@@ -1,0 +1,51 @@
+/* Workouts: the tab, a workout and Add exercise. Tokens only, laid on the same grammar as the meal screens
+   (food.css): rows are .frow, sections .fsec, the add row .fadd. */
+button.frow { width: 100%; text-align: left; }
+button.frow:disabled { opacity: var(--opacity-disabled); }
+
+.wo-start { padding-block: var(--space-xl) 0; }
+.wo-start button { display: flex; align-items: center; justify-content: center; gap: var(--space-md); width: 100%; height: var(--size-button); border-radius: var(--radius-round); font-size: var(--text-body); font-weight: var(--weight-strong); color: var(--fg); }
+.wo-start button[data-pressed] { transform: scale(var(--press)); opacity: 1; }
+.wo-live { margin-top: var(--space-lg); }
+.wo-dot { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-round); background: var(--live-wash); color: var(--live); display: grid; place-items: center; flex: none; position: relative; }
+.wo-dot:not([data-paused])::after { content: ""; width: var(--icon-dot); height: var(--icon-dot); border-radius: var(--radius-round); background: var(--live); }
+.wo-clock { font-family: var(--font-data); font-size: var(--text-body); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
+
+.wo-pp { width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-round); background: var(--raise); display: grid; place-items: center; color: var(--fg); flex: none; }
+.wo-pp[data-pressed] { transform: scale(var(--press)); opacity: 1; }
+
+/* The exercise menu's mark is drawn at --icon-lg, the size the layout contract aligns to the gutter. */
+.wo-more { --ink: var(--icon-lg); }
+.wo-more svg { width: var(--icon-lg); height: var(--icon-lg); }
+.wo-ex .fsec .lbl { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
+.wo-name { font-size: var(--text-body); font-weight: var(--weight-strong); color: var(--fg); text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-best { flex: none; font-size: var(--text-caption); color: var(--live); background: var(--live-wash); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); text-transform: none; letter-spacing: normal; }
+
+.wo-sets { display: grid; grid-template-columns: var(--size-touch) minmax(0, 1fr) var(--size-3xl) var(--size-3xl) var(--size-touch); column-gap: var(--space-sm); align-items: center; }
+.wo-hd, .wo-row { display: contents; }
+.wo-hd > span { font-size: var(--text-caption); color: var(--muted); text-align: center; padding-bottom: var(--space-xs); }
+.wo-hd > span:nth-child(2) { text-align: left; }
+.wo-row > * { margin-block: var(--space-2xs); }
+.wo-n { height: var(--size-field); width: 100%; border-radius: var(--radius-field); font-size: var(--text-row); font-weight: var(--weight-lift); color: var(--fg); font-variant-numeric: tabular-nums; }
+.wo-n[data-warm] { color: var(--warn); }
+.wo-row .fdrop { display: block; }
+.wo-prev { font-size: var(--text-row); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo-in { width: 100%; height: var(--size-field); border: 0; outline: 0; border-radius: var(--radius-field); background: var(--raise); color: var(--fg); text-align: center; font-size: var(--text-body); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.wo-in::-webkit-outer-spin-button, .wo-in::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.wo-in::placeholder { color: var(--faint); }
+.wo-in:focus { box-shadow: inset 0 0 0 var(--stroke) var(--line-strong); }
+.wo-tick { height: var(--size-field); width: 100%; border-radius: var(--radius-field); background: var(--raise); color: var(--faint); display: grid; place-items: center; transition: background-color var(--duration-follow), color var(--duration-follow); }
+.wo-row[data-done] .wo-tick { background: var(--live); color: var(--on-fg); }
+.wo-row[data-done] .wo-in { background: var(--live-wash); }
+.wo-row[data-done] .wo-n { color: var(--live); }
+.wo-tick[data-pressed], .wo-n[data-pressed] { transform: scale(var(--press)); opacity: 1; }
+.wo-addset { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); width: 100%; height: var(--size-field); margin-top: var(--space-sm); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--muted); font-size: var(--text-row); font-weight: var(--weight-lift); }
+.wo-addset[data-pressed] { background: var(--fill); opacity: 1; }
+.wo .fadd { margin-top: var(--space-xl); }
+
+.wo-rest { position: relative; display: flex; align-items: center; gap: var(--space-md); height: var(--size-button); margin-top: var(--space-md); border-radius: var(--radius-round); background: var(--raise); overflow: hidden; padding-inline: var(--space-lg); }
+.wo-rest-bar { position: absolute; inset: 0; transform: scaleX(var(--p)); transform-origin: left; background: var(--live-wash); transition: transform var(--duration-gentle) linear; pointer-events: none; }
+.wo-rest > b { position: relative; flex: 1; text-align: center; font-size: var(--text-title); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
+.wo-rest > button { position: relative; min-width: var(--size-touch); height: var(--control-lg); border-radius: var(--radius-round); font-size: var(--text-row); font-weight: var(--weight-lift); color: var(--fg); }
+.wo-rest > button:last-child { color: var(--muted); }
+.wo-rest > button[data-pressed] { background: var(--fill-faint); opacity: 1; }

@@ -9,6 +9,9 @@ import { App as CapApp } from "@capacitor/app";
 import Day from "./screens/Day";
 import { Week, Month } from "./screens/Calendar";
 import Trends from "./screens/Trends";
+import Workouts from "./screens/Workouts";
+import Workout from "./sheets/Workout";
+import Exercise from "./sheets/Exercise";
 import Dock from "./ui/Dock";
 import Recipe from "./sheets/Recipe";
 import Kitchen from "./screens/Kitchen";
@@ -51,6 +54,8 @@ function renderSheet(s: Sheet) {
     case "food": return <FoodEdit {...s} />;
     case "add": return <AddFood {...s} />;
     case "amount": return <Amount {...s} />;
+    case "workout": return <Workout {...s} />;
+    case "exercise": return <Exercise {...s} />;
     default: return s satisfies never;
   }
 }
@@ -71,7 +76,7 @@ export default function App() {
         <Tabs current={view} views={{
           day: () => <Day />, week: () => <Week />, month: () => <Month />,
           fridge: () => <Kitchen page="fridge" />, recipes: () => <Kitchen page="recipes" />, foods: () => <Kitchen page="foods" />,
-          trends: () => <Trends />, settings: () => <SettingsPage />,
+          trends: () => <Trends />, workouts: () => <Workouts />, settings: () => <SettingsPage />,
         }} />
         <Dock />
       </div>

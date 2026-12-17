@@ -1,0 +1,101 @@
+import type { Event, Workout, WorkoutSet } from "./types";
+import { uid } from "./id";
+import { exerciseHistory } from "./workout";
+import { findExercise, sameName } from "./exercises";
+
+// What the workout screen shows on top of a saved workout. A saved workout holds only the sets you have ticked off
+// (main's model). The rows you haven't ticked yet, and the order you added exercises in, are a plan kept beside it
+// on the device: ticking a row saves it as a set with the row's id, unticking removes that set.
+export type PlanRow = { id: string; kg?: number; reps?: number; warm?: boolean; min?: number; km?: number };
+export type Plan = { ex: string[]; rows: Record<string, PlanRow[]>; rest: Record<string, number> };
+export const emptyPlan = (): Plan => ({ ex: [], rows: {}, rest: {} });
+export const DEFAULT_REST = 90;
+
+// Exercises in the order you added them, then any that only the saved sets know about.
+export function exerciseOrder(w: Workout, plan: Plan) {
+  const out: string[] = [];
+  for (const n of [...plan.ex, ...w.sets.map(s => s.exercise)]) if (!out.some(o => sameName(o, n))) out.push(n);
+  return out;
+}
+export const rowFromSet = (s: WorkoutSet): PlanRow => s.kind === "cardio"
+  ? { id: s.id, min: Math.round(s.durationSec / 6) / 10, ...(s.distanceM === undefined ? {} : { km: Math.round(s.distanceM) / 1000 }) }
+  : { id: s.id, kg: s.loadKg, reps: s.reps, ...(s.warmup ? { warm: true } : {}) };
+const planned = (plan: Plan, name: string) => Object.entries(plan.rows).find(([k]) => sameName(k, name))?.[1] ?? [];
+// The plan's rows, then any saved set the plan has lost (another device, cleared storage).
+export function rowsFor(w: Workout, plan: Plan, name: string): PlanRow[] {
+  const rows = planned(plan, name);
+  const extra = w.sets.filter(s => sameName(s.exercise, name) && !rows.some(r => r.id === s.id)).map(rowFromSet);
+  return [...rows, ...extra];
+}
+export const loggedIds = (w: Workout) => new Set(w.sets.map(s => s.id));
+export const isCardio = (name: string, sets: readonly WorkoutSet[] = []) =>
+  findExercise(name)?.cardio === true || sets.some(s => s.kind === "cardio" && sameName(s.exercise, name));
+
+// A row as a set to save, or the reason it can't be saved yet.
+export function setFromRow(row: PlanRow, exercise: string, cardio: boolean): WorkoutSet | string {
+  if (cardio) {
+    if (!(row.min! > 0)) return "Add the minutes first";
+    if (row.km !== undefined && !(row.km > 0)) return "Distance has to be more than 0";
+    return { id: row.id, exercise, kind: "cardio", durationSec: Math.round(row.min! * 60), ...(row.km ? { distanceM: Math.round(row.km * 1000) } : {}) };
+  }
+  if (!(row.reps! > 0) || !Number.isInteger(row.reps)) return "Add the reps first";
+  if (row.kg !== undefined && !(row.kg >= 0)) return "Weight can't be negative";
+  return { id: row.id, exercise, kind: "strength", reps: row.reps!, loadKg: row.kg ?? 0, ...(row.warm ? { warmup: true } : {}) };
+}
+
+// Last time: the sets of the most recent finished session with this exercise that started before this one.
+export function previousFor(events: readonly Event[], exercise: string, before: number): WorkoutSet[] | undefined {
+  return exerciseHistory(events as Event[], exercise).filter(h => h.at < before).at(-1)?.sets;
+}
+// Ticking an empty row takes last time's numbers for that set, like the grey hints in the row.
+export function fill(row: PlanRow, prev?: WorkoutSet): PlanRow {
+  if (!prev) return row;
+  const p = rowFromSet(prev), out: PlanRow = { ...row };
+  for (const k of ["kg", "reps", "min", "km"] as const) if (out[k] === undefined && p[k] !== undefined) out[k] = p[k];
+  return out;
+}
+// A new exercise starts with as many rows as last time (3 if never done), each blank so the hints show.
+export const newRows = (prev?: readonly WorkoutSet[]): PlanRow[] => Array.from({ length: prev?.length || 3 }, (_, i) =>
+  ({ id: uid(), ...(prev?.[i]?.kind === "strength" && prev[i].warmup ? { warm: true } : {}) }));
+// Repeat a past workout: same exercises and numbers, nothing ticked.
+export function planFrom(w: Workout): Plan {
+  const plan = emptyPlan();
+  for (const s of w.sets) {
+    const name = plan.ex.find(n => sameName(n, s.exercise)) ?? (plan.ex.push(s.exercise), s.exercise);
+    (plan.rows[name] ??= []).push({ ...rowFromSet(s), id: uid() });
+  }
+  return plan;
+}
+
+export const working = (w: Workout) => w.sets.filter(s => s.kind === "cardio" || !s.warmup);
+export const volume = (w: Workout) => w.sets.reduce((t, s) => s.kind === "strength" && !s.warmup ? t + s.loadKg * s.reps : t, 0);
+export const e1rm = (kg: number, reps: number) => reps <= 1 ? kg : kg * (1 + reps / 30);
+export function best(sets: readonly WorkoutSet[]) {
+  let top: Extract<WorkoutSet, { kind: "strength" }> | undefined;
+  for (const s of sets) if (s.kind === "strength" && !s.warmup && s.loadKg > 0 && (!top || e1rm(s.loadKg, s.reps) > e1rm(top.loadKg, top.reps))) top = s;
+  return top;
+}
+// Best yet: this session's best set beats every earlier session's best for the exercise.
+export function bestYet(events: readonly Event[], w: Workout, exercise: string) {
+  const mine = best(w.sets.filter(s => sameName(s.exercise, exercise)));
+  if (!mine) return false;
+  const before = exerciseHistory(events as Event[], exercise).filter(h => h.at < w.at && h.workoutId !== w.id);
+  return before.length > 0 && before.every(h => { const b = best(h.sets); return !b || e1rm(b.loadKg, b.reps) < e1rm(mine.loadKg, mine.reps); });
+}
+
+export const fmtNum = (n: number) => n.toLocaleString("en-AU", { maximumFractionDigits: 1 });
+export function fmtClock(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+export function fmtDur(ms: number) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+export const fmtSet = (s: WorkoutSet) => s.kind === "cardio"
+  ? `${fmtNum(Math.round(s.durationSec / 6) / 10)} min${s.distanceM ? ` · ${fmtNum(s.distanceM / 1000)} km` : ""}`
+  : s.loadKg ? `${fmtNum(s.loadKg)} kg × ${s.reps}` : `${s.reps} reps`;
+export function defaultName(at: number) {
+  const h = new Date(at).getHours();
+  return h < 5 ? "Night workout" : h < 12 ? "Morning workout" : h < 17 ? "Afternoon workout" : h < 21 ? "Evening workout" : "Night workout";
+}

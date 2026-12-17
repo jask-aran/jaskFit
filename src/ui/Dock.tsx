@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createSignal } from "solid-js";
-import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Settings as Gear } from "lucide-solid";
+import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell, Settings as Gear } from "lucide-solid";
 import { Frost } from "@/components/ui/frost";
 import { Menu, Section, Item } from "@/components/ui/popover";
 import { haptic } from "@/components/ui/haptics";
@@ -11,6 +11,7 @@ const PAGES = [
   { v: "day", label: "Day", icon: CalendarDays },
   { v: "trends", label: "Trends", icon: TrendingUp },
   { v: "fridge", label: "Kitchen", icon: Refrigerator },
+  { v: "workouts", label: "Workouts", icon: Dumbbell },
   { v: "settings", label: "Settings", icon: Gear },
 ] as const;
 type Page = (typeof PAGES)[number]["v"];

@@ -2,7 +2,7 @@ import { setup, assign } from "xstate";
 import { addDays, dateKey, isDateKey } from "../domain/calendar";
 import type { Entry } from "../domain/types";
 
-export const VIEWS = ["day", "week", "month", "fridge", "recipes", "foods", "trends", "settings"] as const;
+export const VIEWS = ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"] as const;
 export type View = typeof VIEWS[number];
 export type Target = "meal" | "cook" | "log" | "library";
 export type Sheet =
@@ -17,7 +17,8 @@ export type Sheet =
   | { name: "reconcile"; cookId: string }
   | { name: "recipe"; recipeId?: string }
   | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean }
-  | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string };
+  | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string }
+  | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId: string };
 
 type Context = { today: string; date: string; sheets: Sheet[] };
 export type AppEvent =
@@ -52,7 +53,7 @@ export const appMachine = setup({
     view: {
       initial: "day",
       on: { VIEW: VIEWS.map(v => ({ guard: ({ event }: { event: AppEvent }) => event.type === "VIEW" && event.view === v, target: "." + v })) },
-      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, foods: {}, trends: {}, settings: {} },
+      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, foods: {}, trends: {}, workouts: {}, settings: {} },
     },
     sheet: {
       on: {

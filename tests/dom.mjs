@@ -461,6 +461,38 @@ async function finishTraining() {
   return "Resumed after reload, finished and backfilled training. The 200 kcal report left maintenance unchanged";
 }
 
+// The Workouts tab end to end: start, add an exercise, fill and tick a set (saved at once, rest timer runs), finish.
+async function workoutTab() {
+  const { assert, until, byLabel, type, click, button, top, home, events } = fixture;
+  await home();
+  click(byLabel("Workouts"));
+  click(await until(() => [...document.querySelectorAll("button")].find(b => fixture.visible(b) && b.textContent.trim() === "Start a workout"), "Start a workout"));
+  const id = await until(() => events("workout").find(w => w.status !== "completed")?.id, "a running workout");
+  await until(() => top() !== document && button("Add exercise"), "the workout screen");
+  click(button("Add exercise"));
+  await until(() => byLabel("Search exercises"), "Add exercise");
+  type("Search exercises", "bench barbell");
+  click(await until(() => byLabel("Add Bench press, barbell"), "Bench press, barbell in the list"));
+  await until(() => byLabel("Set 1 reps"), "three empty sets for a new exercise");
+  assert(top().querySelectorAll('[aria-label^="Tick off set"]').length === 3, "A new exercise should start with three sets");
+  type("Set 1 weight in kg", "60");
+  type("Set 1 reps", "8");
+  click(byLabel("Tick off set 1"));
+  const w = () => events("workout").find(x => x.id === id);
+  await until(() => w().sets.length === 1, "the ticked set in the log");
+  const set = w().sets[0];
+  assert(set.exercise === "Bench press, barbell" && set.loadKg === 60 && set.reps === 8, "Wrong set: " + JSON.stringify(set));
+  assert(await until(() => top().querySelector("[role=timer]"), "rest timer"), "No rest timer after a set");
+  click(button("Skip"));
+  click(button("Finish"));
+  await until(() => w().status === "completed", "the workout finished");
+  await home();
+  assert(await until(() => fixture.shown(`[aria-label="${w().name}"]`), "the workout in History"), "Finished workout missing from History");
+  click(byLabel("Day"));
+  await until(() => fixture.shown(".dayscreen"), "Day");
+  return "Started a workout from its tab, added bench press, ticked 60 kg × 8 into the log, skipped the rest and finished it";
+}
+
 async function verifyReload() {
   const { assert, until, byLabel, click, events, log, home, top } = fixture;
   await home();
@@ -470,7 +502,7 @@ async function verifyReload() {
   assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
   assert(Object.keys(log().recipes).length === 3, "Missing recipe: Porridge, the kept Dinner and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
-    ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Settings", "settings"], ["Day", "day"]]) {
+    ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
     const tab = byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
       ?? [...document.querySelectorAll("button[role=radio]")].find(b => fixture.visible(b) && b.textContent.trim() === name);
     assert(tab, "No control for " + name);
@@ -512,7 +544,7 @@ async function verifyGutters() {
   };
   const settle = () => new Promise(r => setTimeout(r, 450));
   const send = e => window.__app.send(e);
-  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "settings", "day"]) {
+  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle(); check(view);
   }
   const sheets = [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]];
@@ -523,7 +555,9 @@ async function verifyGutters() {
   top().querySelector(".fgroup-x").closest("[role=button]").click(); await settle(); check("add: oil opened");
   top().querySelectorAll(".frow-n")[1].click(); await settle(); check("amount");
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
-  for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }]]) {
+  for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }],
+    ...JSON.parse(localStorage.getItem("cal.v1")).root ? Object.values(JSON.parse(localStorage.getItem("cal.v1")).root).flatMap(d => d.events ?? []).filter(e => e.kind === "workout" && e.sets?.some(x => x.kind === "strength")).slice(0, 1)
+      .flatMap(w => [["workout", { name: "workout", workoutId: w.id }], ["exercise", { name: "exercise", workoutId: w.id }]]) : []]) {
     open(s); await settle(); check(name);
     for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   }
@@ -595,7 +629,7 @@ async function verifyFeel() {
       if (before === after) dead.push(`${where}: ${el.getAttribute("aria-label") ?? el.textContent.trim().slice(0, 24)} (${el.className})`);
     }
   };
-  for (const view of ["day", "fridge", "recipes", "foods", "trends", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
+  for (const view of ["day", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
   for (const [name, s] of [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]]) { open(s); await settle(); sweep(name); }
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   still.remove();
@@ -622,6 +656,7 @@ await runChrome(async ({ navigate, evaluate }) => {
   await evaluate(ready);
   console.log(await evaluate(finishTraining));
   console.log(await evaluate(verifyReload));
+  console.log(await evaluate(workoutTab));
   console.log(await evaluate(verifyGutters));
   console.log(await evaluate(verifyFeel));
 });
