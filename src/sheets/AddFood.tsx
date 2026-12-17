@@ -4,12 +4,13 @@ import { progressive } from "../ui/progressive";
 import { Search, ScanBarcode, X, Camera, Check, ChevronDown } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { haptic } from "@/components/ui/haptics";
-import { state, putFood, saveScannedFood } from "../store/store";
+import { state, saveScannedFood } from "../store/store";
 import { fridge, byRecent, uid, KJ, BANDS } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf, perLabel, quickAdd } from "../domain/entry";
 import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
-import { groupCommon, sameMacros, loadFoodDb, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
+import { loadFoodDb } from "../services/foods";
+import { groupCommon, sameMacros, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, open, E, unit } from "../ctx";
 import { offLookup } from "../services/off";
@@ -63,7 +64,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   // letter shows the moment it's typed and the list follows.
   const typed = createDeferred(q, { timeoutMs: duration("--duration-quick") });
   const common = createMemo(() => searchCommon(db(), typed(), grouping() ? 400 : 30));
-  const commonRows = createMemo<CommonRow[]>(() => { const fs = common().foods.filter(g => !state.foods.some(f => f.id === g.id));
+  const savedFoods = createMemo(() => new Set(state.foods.map(f => f.id)));
+  const commonRows = createMemo<CommonRow[]>(() => { const fs = common().foods.filter(g => !savedFoods().has(g.id));
     return grouping() ? groupCommon(fs, typed()) : fs.map(food => ({ food })); });
   const commonShown = progressive(commonRows);
   const generic = createMemo(() => commonRows().flatMap(r => "food" in r ? [foodRow(r.food)] : r.members.map(foodRow)));
@@ -79,7 +81,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const where = () => forMeal ? mealAt().band : (cookDraft.name.trim() || "the recipe");
   const unAdd = (key: string) => setAdded(l => { const i = l.lastIndexOf(key); return i < 0 ? l : [...l.slice(0, i), ...l.slice(i + 1)]; });
 
-  const saveGeneric = async (food?: Food) => { if (food && food.id.startsWith("gen-") && !state.foods.some(f => f.id === food.id)) await putFood(food); };
+  const saveGeneric = async (food?: Food) => { if (food && food.id.startsWith("gen-") && !savedFoods().has(food.id)) await saveScannedFood(food); };
   // A ring tap is a finished decision: it lands even if the screen is left before a common food's first save ends.
   async function put(e: Entry, food?: Food) {
     const key = srcId(e);

@@ -1,7 +1,7 @@
 // Search over named things (your foods, recipes, pots, and the common-foods database).
 // Every word typed must start a word of the name: "oil" finds "Olive oil" and "Oil, canola", never "boiled";
 // "chick thigh" finds "Chicken thigh". Common foods come only from public-domain data: the USDA database in
-// public/foods-db.json, which loads the first time you search so the app starts as fast as before.
+// public/foods-db.json, loaded and validated by services/foods.ts.
 import type { Food } from "./types";
 
 const split = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter(Boolean);
@@ -46,15 +46,6 @@ function score(name: string, query: string[]) {
 // variants. At an otherwise equal match the survey food comes first. Survey ids are the newer, larger ones.
 const SURVEY_FROM = 2_000_000;
 const lab = (f: Food) => Number(f.id.replace("gen-fdc-", "")) < SURVEY_FROM ? 15 : 0;
-
-type Row = [id: number, name: string, kcal: number, p: number, c: number, f: number, units?: [string, number][]];
-// The database ships as public/foods-db.json beside the app, not inside app.js, so launching never parses it.
-const fetchDb = (): Promise<{ foods: Row[] }> => fetch("./foods-db.json").then(r => { if (!r.ok) throw new Error("Food database unavailable"); return r.json(); });
-let db: Promise<Food[]> | undefined;
-export const loadFoodDb = (load = fetchDb) => db ??= load().then(({ foods }) => foods.map(([id, name, kcal, p, c, f, units]) => ({
-  id: "gen-fdc-" + id, name, base: "g" as const, per: { kcal, p, c, f },
-  units: (units ?? []).map(([label, amt]) => ({ label, amt })),
-}))).catch(e => { db = undefined; throw e; });
 
 // Common foods for a query, best first, at most `limit`. When nothing has every word you typed ("takeaway sushi"),
 // the nearest foods come instead, by how many of your words they have: an analogue to weigh your portion against.

@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { fromFood, fromRecipe, normalAmount } from "../src/domain/entry.ts";
 import { amountText, facts, otherReading, potEntry, unitChoices, currentUnit, stepOf } from "../src/domain/amount.ts";
 import { at } from "./fixtures.mjs";
+import { readFile } from "node:fs/promises";
+import { readFood } from "../src/domain/codec.ts";
+import { createFoodDatabase, readFoodDb } from "../src/services/foods.ts";
+
+const loadFoodDb = createFoodDatabase(async () =>
+  JSON.parse(await readFile(new URL("../public/foods-db.json", import.meta.url), "utf8")));
 
 const yog = { id: "y", name: "Yoghurt", base: "g", per: { kcal: 58, p: 10, c: 4, f: 0.5 }, units: [{ label: "pot", amt: 170 }, { label: "tbsp", amt: 20 }] };
 const lib = (events = [], recipes = []) => ({ foods: [yog], recipes, events });
@@ -53,12 +59,49 @@ test("a recipe's facts give a serving, the whole and per 100 g", () => {
   assert.deepEqual(facts(e, lib([], [r])).map(r => [r.k, r.g]), [["1 serving", 200], ["Whole recipe", 800], ["Per 100 g", 100]]);
 });
 
+test("every food in the shipped database is valid to save, including the zero-weight tablet row", async t => {
+  const all = await loadFoodDb();
+  assert.ok(Object.isFrozen(all));
+  let count = 0;
+  for (const f of all) {
+    assert.ok(Object.isFrozen(f.per) && Object.isFrozen(f.units));
+    const saved = readFood(f);
+    assert.equal(saved.id, f.id);
+    assert.deepEqual(saved.units, f.units);
+    count += f.units.length;
+  }
+  t.diagnostic(all.length + " foods, " + count + " named units");
+  const powder = all.find(f => f.id === "gen-fdc-2710269");
+  assert.ok(powder.units.some(u => u.label === "individual packet"));
+  assert.ok(powder.units.every(u => u.amt > 0));
+});
+
+test("a broken database fails before publication and concurrent requests share the next retry", async () => {
+  const valid = [11, "Oats", 395, 12, 65, 7, [["cup", 100]]];
+  for (const foods of [[], [valid, valid], [[1, "bad"]], [[1, "bad", 0, -3, 0, 0]],
+    [[-1, "bad", 0, 0, 0, 0]], [[1, "bad", 0, 0, 0, 0, [["cup", -1]]]]]) {
+    assert.throws(() => readFoodDb({ foods }));
+  }
+  let attempts = 0;
+  const load = createFoodDatabase(async () => {
+    if (++attempts === 1) throw new Error("temporary failure");
+    return { foods: attempts === 2 ? [valid, valid] : [valid] };
+  });
+  const first = load();
+  assert.equal(load(), first);
+  await assert.rejects(first, /temporary failure/);
+  await assert.rejects(load(), /Duplicate/);
+  const [a, b] = await Promise.all([load(), load()]);
+  assert.equal(a, b);
+  assert.equal(a[0].id, "gen-fdc-11");
+  assert.equal(attempts, 3);
+});
+
 test("search matches word starts, ranks plain names first, and offers the nearest foods for anything else", async () => {
-  const { matches, queryOf, searchCommon, loadFoodDb } = await import("../src/domain/foodSearch.ts");
+  const { matches, queryOf, searchCommon } = await import("../src/domain/foodSearch.ts");
   assert.equal(matches("Potato, boiled", queryOf("oil")), false);
   assert.equal(matches("Chicken thigh, cooked", queryOf("chick thi")), true);
-  const { readFile } = await import("node:fs/promises");
-  const db = await loadFoodDb(async () => JSON.parse(await readFile(new URL("../public/foods-db.json", import.meta.url), "utf8")));
+  const db = await loadFoodDb();
   assert.ok(db.length > 10000);
   const oil = searchCommon(db, "oil").foods.map(f => f.name);
   assert.ok(!oil.some(n => /boiled/i.test(n)) && oil.some(n => /olive/i.test(n)) && oil.some(n => /canola/i.test(n)), oil.join(" | "));
@@ -69,9 +112,8 @@ test("search matches word starts, ranks plain names first, and offers the neares
 });
 
 test("similar common foods fold into one row; different foods stay apart", async () => {
-  const { searchCommon, groupCommon, loadFoodDb } = await import("../src/domain/foodSearch.ts");
-  const { readFile } = await import("node:fs/promises");
-  const db = await loadFoodDb(async () => JSON.parse(await readFile(new URL("../public/foods-db.json", import.meta.url), "utf8")));
+  const { searchCommon, groupCommon } = await import("../src/domain/foodSearch.ts");
+  const db = await loadFoodDb();
   const show = (rows) => rows.map(r => "members" in r ? `[${r.name} · ${r.members.length}]` : r.food.name).join(" | ");
   const oil = groupCommon(searchCommon(db, "oil", 400).foods, "oil");
   const oils = oil.find(r => "members" in r && r.name === "Oil");

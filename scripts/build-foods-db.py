@@ -19,7 +19,7 @@ def build(d,kind):
         g=float(r['gram_weight'] or 0)
         if g<=0: continue
         if kind=='fndds':
-            m=re.match(r'^\s*(\d+(?:\.\d+)?(?:/\d+)?|\d+\s+\d+/\d+)\s+(.+)$',r['portion_description'])
+            m=re.match(r'^\s*(\d+\s+\d+/\d+|\d+(?:\.\d+)?(?:/\d+)?)\s+(.+)$',r['portion_description'])
             if not m: continue
             num=m.group(1); label=m.group(2).strip()
         else:
@@ -30,8 +30,10 @@ def build(d,kind):
             for x in parts: v+= (lambda a,b: float(a)/float(b))(*x.split('/')) if '/' in x else float(x)
         except: continue
         if v<=0 or not label or re.search(r'not specified|^guideline',label,re.I): continue
-        label=re.sub(r'\s+',' ',label)[:40]
-        units[r['fdc_id']].append((label,round(g/v,1)))
+        label=re.sub(r'\s+',' ',label)[:40].rstrip()
+        grams=g/v
+        if not math.isfinite(grams) or label=='g': continue
+        units[r['fdc_id']].append((label,round(grams,1) or grams))
     return foods,n,units
 skip_f={'Baby food: cereals','Baby food: fruit','Baby food: vegetables','Baby food: meat and dinners','Baby food: yogurt','Baby food: snacks and sweets','Baby juice','Baby water','Formula, ready-to-feed','Formula, prepared from powder','Human milk','Baby food: mixtures'}
 cats={r['wweia_food_category']:r['wweia_food_category_description'] for r in rows('raw/*/wweia_food_category.csv')}

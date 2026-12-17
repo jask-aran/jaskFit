@@ -11,9 +11,18 @@ const files = readdirSync(root, { recursive: true }).filter(p => /\.tsx?$/.test(
 const moduleName = path => path.slice(0, -extname(path).length).replaceAll("\\", "/");
 const graph = new Map(files.map(f => [moduleName(f), new Set()]));
 const external = new Map();
+const effects = [];
+const browserApis = new Set(["fetch", "window", "document", "navigator", "indexedDB", "localStorage", "sessionStorage", "XMLHttpRequest", "WebSocket"]);
 for (const f of files) {
   const source = ts.createSourceFile(f, readFileSync(new URL(f, root), "utf8"), ts.ScriptTarget.Latest);
   const owner = moduleName(f);
+  if (owner.startsWith("domain/")) {
+    function inspect(node) {
+      if (ts.isIdentifier(node) && browserApis.has(node.text)) effects.push(owner + " -> " + node.text);
+      ts.forEachChild(node, inspect);
+    }
+    inspect(source);
+  }
   for (const stmt of source.statements) {
     if (ts.isImportDeclaration(stmt)) {
       if (stmt.importClause?.isTypeOnly) continue;
@@ -43,6 +52,7 @@ test("domain calculations have no runtime imports from storage, services or rend
   const deps = modules.flatMap(k => [...graph.get(k), ...external.get(k) ?? []]
     .filter(dep => !dep.startsWith("domain/")).map(dep => k + " -> " + dep));
   assert.deepEqual(deps, []);
+  assert.deepEqual(effects, []);
 });
 
 test("the source has no circular static runtime dependencies", t => {
