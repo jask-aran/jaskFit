@@ -26,6 +26,18 @@
   --line: var(--border);
   --line-strong: color-mix(in oklch, var(--foreground), transparent var(--tone-line));
 
+  /* Frost menus: raised material, legible action labels and an icon that gains weight on interaction. */
+  --menu-frost-fill: color-mix(in srgb, var(--frost-fill), var(--bg) 8%);
+  --menu-frost-blur: var(--frost-blur) saturate(1.15);
+  --menu-label: var(--fg-strong);
+  --menu-icon: var(--fg-rest);
+  --menu-active: var(--fg);
+  --menu-active-fill: var(--frost-glow);
+  --menu-text: var(--text-control);
+  --menu-weight: var(--weight-lift);
+  --menu-icon-stroke: 2.25;
+  --menu-active-icon-stroke: 2.75;
+
   /* States */
   --warn: var(--status-warn);
   --live-wash: color-mix(in oklch, var(--live), transparent var(--tone-quiet));

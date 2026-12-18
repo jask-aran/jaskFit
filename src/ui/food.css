@@ -161,6 +161,51 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 /* An add row reads as one more row of the panel, not a stray button. */
 .fe-add { width: 100%; color: var(--muted); }
 .fe-add svg { color: var(--muted); }
+/* DropMenu uses Conduit's Frost surface and MenuRow with the app's action tokens. */
+.ui-menu[data-slot="ui-menu-content"] {
+  min-width: 0;
+  --frost-fill: var(--menu-frost-fill);
+  --frost-blur: var(--menu-frost-blur);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"] {
+  font-size: var(--menu-text);
+  font-weight: var(--menu-weight);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:not([data-disabled], [data-destructive], [data-checked]) {
+  color: var(--menu-label);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:not([data-disabled], [data-destructive], [data-checked]) > .ui-icon {
+  color: var(--menu-icon);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"] > .ui-icon svg.lucide {
+  stroke-width: var(--menu-icon-stroke);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active):not([data-disabled], [data-destructive]) {
+  color: var(--menu-active);
+  background: var(--menu-active-fill);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active, [data-checked]):not([data-disabled], [data-destructive]) > .ui-icon {
+  color: var(--menu-active);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active, [data-checked]):not([data-disabled]) > .ui-icon svg.lucide {
+  stroke-width: var(--menu-active-icon-stroke);
+}
+.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-checked]:not([data-disabled]) {
+  font-weight: var(--weight-current);
+}
+@media (hover: none) {
+  .ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled], [data-destructive]) {
+    color: var(--menu-label);
+    font-weight: var(--menu-weight);
+    background: transparent;
+  }
+  .ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled], [data-destructive]) > .ui-icon {
+    color: var(--menu-icon);
+  }
+  .ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled]) > .ui-icon svg.lucide {
+    stroke-width: var(--menu-icon-stroke);
+  }
+}
 /* A screen's title under Conduit's phone header (which carries none). */
 .ftitle { margin-bottom: var(--space-lg); }
 .frow .ui-row-end { display: inline-flex; align-items: center; gap: var(--space-lg); }
