@@ -69,11 +69,8 @@ export default function Trends() {
     const all = allWeights(); const st = all.filter((w) => dateKey(w.at) <= g.from).pop()?.trend ?? all[0]?.trend ?? k; const tot = st - g.targetKg;
     return { pct: tot ? Math.max(0, Math.min(1, (st - k) / tot)) : 1, left: Math.abs(k - g.targetKg) }; };
 
-  // Laid out as the period pages are: what to show across the width under the title, the number where Day's is, the
-  // chart, then the range across the width under it.
-  return <Page title="Trends">
+  return <Page title="Trends" right={<Seg label="Show" value={m()} onChange={(v) => { setM(v); setCur(null); }} options={[{ v: "weight", label: "Weight" }, { v: "burn", label: "Expenditure" }, { v: "intake", label: "Intake" }]} />}>
     <div class="ts">
-      <Seg class="jf-fill" label="Show" value={m()} onChange={(v) => { setM(v); setCur(null); }} options={[{ v: "weight", label: "Weight" }, { v: "burn", label: "Expenditure" }, { v: "intake", label: "Intake" }]} />
       <div class="bd-hero"><div class="bd-kc"><span class="mono bd-big">{read().v}</span><span class="mono bd-den"> {read().u}</span><Show when={read().s}><span class="mono ts-s" data-good={read().good ? "" : undefined}>{read().s}</span></Show></div></div>
 
       <svg ref={svg} class="ts-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${m()} over time`}

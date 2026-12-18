@@ -344,7 +344,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* One header for every tab, by construction: the title line and the subtitle line are always there (an empty
    subtitle keeps its room), and the controls on the right centre on the title line, so nothing a tab puts in its
    header can move its title or where its content starts. tests/dom.mjs verifyHeads checks it. */
-.pg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding-top: calc(var(--space-xl) + var(--safe-t)); }
+.pg-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-top: calc(var(--space-xl) + var(--safe-t)); }
 .pg-t { display: flex; flex-direction: column; min-width: 0; min-height: var(--size-touch); }
 .pg-t b { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-t .lbl { margin-top: var(--space-2xs); }
@@ -424,7 +424,6 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 /* A period page's header (ui/kit.tsx Page nav): back and forward hug the date on the left (the back mark on the
    gutter), the D / W / M zoom on the right, a touch target per letter. Today sits in the subtitle line when away. */
 :where(.page[data-period], .page[data-period] *) { touch-action: pan-y; }
-.page[data-period] > .pg-head { align-items: center; }
 .pg-date { display: flex; align-items: center; min-width: 0; }
 .pg-chev { --ink: var(--icon-lg); width: var(--size-touch); height: var(--size-touch); flex: none; border: 0; color: var(--muted-foreground); }
 .pg-chev svg { width: var(--icon-lg); height: var(--icon-lg); }

@@ -601,13 +601,18 @@ async function verifyGutters() {
 async function verifyHeads() {
   const { assert, until } = fixture;
   const settle = () => new Promise(r => setTimeout(r, 450)), send = e => window.__app.send(e);
-  const rows = {}, segs = [];
+  const rows = {}, segs = [], headerSegs = {};
   const box = el => { const r = el.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), h: Math.round(r.height) }; };
   for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"]) {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle();
     const page = fixture.shown(".page"); page.scrollTop = 0; await settle();
     const head = page.querySelector(".pg-head"), title = head.querySelector(".pg-t b"), next = head.nextElementSibling;
     rows[view] = { title: box(title), font: getComputedStyle(title).fontSize, head: box(head).h, content: next ? box(next).t : null };
+    const control = head.querySelector("[role=radiogroup]");
+    if (control) {
+      const rect = control.getBoundingClientRect();
+      headerSegs[view] = { top: Math.round(rect.top), right: Math.round(rect.right) };
+    }
     for (const g of page.querySelectorAll("[role=radiogroup]")) if (g.getBoundingClientRect().height) segs.push([view, box(g).h, getComputedStyle(g.querySelector("[role=radio]") ?? g).fontSize]);
   }
   for (const sheet of [{ name: "add", target: "meal" }, { name: "food" }, { name: "goals" }, { name: "settings" }, { name: "recipe" }]) {
@@ -624,6 +629,9 @@ async function verifyHeads() {
     if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${v}: ${k} ${JSON.stringify(r[k])} vs ${name} ${JSON.stringify(ref[k])}`);
   }
   for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
+  for (const view of ["week", "month", "fridge", "recipes", "foods", "trends"]) {
+    if (JSON.stringify(headerSegs[view]) !== JSON.stringify(headerSegs.day)) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs day ${JSON.stringify(headerSegs.day)}`);
+  }
   assert(!bad.length, "Headers differ:\n" + bad.join("\n"));
   return "Every tab's title, header and content start sit in one place, and every segmented control is one size";
 }

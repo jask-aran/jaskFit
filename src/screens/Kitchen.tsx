@@ -36,9 +36,8 @@ export default function Kitchen(props: { page: KPage }) {
     <input placeholder="Search" aria-label={label} value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
     <Show when={q()}><button aria-label="Clear search" onClick={() => setQ("")}><X size={18} /></button></Show></label></div>;
 
-  return <Page title="Kitchen">
-    <div class="ktabs"><Seg label="Kitchen" value={props.page} onChange={(v) => { setQ(""); send({ type: "VIEW", view: v }); }}
-      options={[{ v: "fridge", label: "Fridge" }, { v: "recipes", label: "Recipes" }, { v: "foods", label: "Ingredients" }]} /></div>
+  return <Page title="Kitchen" right={<Seg label="Kitchen" value={props.page} onChange={(v) => { setQ(""); send({ type: "VIEW", view: v }); }}
+      options={[{ v: "fridge", label: "Fridge" }, { v: "recipes", label: "Recipes" }, { v: "foods", label: "Ingredients" }]} />}>
 
     <Show when={props.page === "fridge"}>
       <Big n={E(inFridge().kcal)} unit={`${unit()} in the fridge`} />
