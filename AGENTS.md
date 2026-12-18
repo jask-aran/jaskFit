@@ -1,0 +1,1 @@
+For UI changes, rebuild the local preview at http://127.0.0.1:4173/, visually inspect it in the Windows Chrome DevTools profile (CDP port 9222), and bring the updated preview tab to the foreground for my approval before publishing to Cloudflare.
