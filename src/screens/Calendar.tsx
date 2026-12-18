@@ -14,8 +14,8 @@ const goDay = (k: string) => { send({ type: "DATE", date: k }); send({ type: "VI
 export function Week() {
   const from = () => weekStart(date());
   const days = createMemo(() => diary().range(from(), 7));
-  const fmt = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-  return <Page class="bd" title={from() === weekStart(today()) ? "This week" : `Week of ${fmt(from())}`} sub={`${fmt(from())} – ${fmt(addDays(from(), 6))}`} right={<Zoom v="week" />}
+  const range = () => new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" }).formatRange(parseKey(from()), parseKey(addDays(from(), 6)));
+  return <Page class="bd" title="Week" sub={range()} right={<Zoom v="week" />}
     nav={{ prev: "Previous week", next: "Next week", go: (d) => send({ type: "SHIFT", n: 7 * d }), current: from() === weekStart(today()), today: () => send({ type: "DATE", date: today() }) }}>
     <RangeHeader days={days()} />
     <div class="wk-list">
@@ -54,7 +54,7 @@ export function Month() {
     return out;
   });
   const t = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  return <Page class="" title={parseKey(first()).toLocaleDateString("en-AU", { month: "long" })} sub={String(parseKey(first()).getFullYear())} nav={{ prev: "Previous month", next: "Next month", go: (n) => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + n, 1)) }); },
+  return <Page class="" title={parseKey(first()).toLocaleDateString("en-AU", { month: first().slice(0, 7) === today().slice(0, 7) ? "long" : "short" })} sub={String(parseKey(first()).getFullYear())} nav={{ prev: "Previous month", next: "Next month", go: (n) => { const d = parseKey(first()); send({ type: "DATE", date: dateKey(new Date(d.getFullYear(), d.getMonth() + n, 1)) }); },
       current: first().slice(0, 7) === today().slice(0, 7), today: () => send({ type: "DATE", date: today() }) }}
     right={<Zoom v="month" />}>
     <RangeHeader days={cells().filter((d) => parseKey(d.date).getMonth() === month())} />

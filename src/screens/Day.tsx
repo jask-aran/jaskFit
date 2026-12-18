@@ -46,7 +46,7 @@ export default function Day() {
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
-  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "long" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<Zoom v="day" />}
+  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "short" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<Zoom v="day" />}
     nav={{ prev: "Previous day", next: "Next day", go: (n) => send({ type: "SHIFT", n }), current: isToday(), today: () => send({ type: "DATE", date: today() }) }}>
     <div class="bd-hero">
       <div>
