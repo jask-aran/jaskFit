@@ -169,6 +169,13 @@ html, body { font-size: var(--text-body); }
 .wg-add { width: var(--size-4xl); height: var(--measure-2xs); flex: none; border-radius: var(--radius-field); border: var(--hairline) dashed var(--line-strong); display: grid; place-items: center; color: var(--muted); }
 
 /* Dev only: the markup tool (src/markup.tsx): its layer over everything, and its corner button. */
+/* Conduit's selection walker skips display:contents nodes because they have no visible box.
+   Give its structural wrappers boxes during markup without changing the screen geometry. */
+html[data-markup-active] .tab-slot:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+html[data-markup-active] .sheet-host { display: block; height: 0; }
+html[data-markup-active] .jf-pilltabs { display: inline-flex; }
+/* The meal-band label sits at the top of a stretched row; select its visible control instead of the empty stretch. */
+html[data-markup-active] .dl-band { align-self: flex-start; min-height: var(--size-touch); }
 .ui-markup-layer { --layer-markup: 2147482000; }
 .markup-toggle { position: fixed; right: var(--space-lg); bottom: calc(var(--size-5xl) + var(--safe-b)); z-index: calc(var(--layer-feedback) + 1); width: var(--control); height: var(--control); border-radius: var(--radius-round); background: var(--fill); color: var(--fg); font-size: var(--text-body); }
 .markup-toggle[data-on] { background: var(--fg); color: var(--well); }

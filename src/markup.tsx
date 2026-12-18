@@ -23,10 +23,10 @@ const Tool = lazy(async () => {
 });
 
 // Conduit's tool treats only controls, landmarks and [role] elements as pieces unless an element says data-piece.
-// Most of this app is classed divs and spans, so while the tool is open every classed element (and any text-bearing
-// element or SVG text without a class) is marked as a piece named by its first class: a click then takes the
-// innermost thing under the pointer, and the comment names it as the code does.
+// Name app components by their own classes. Utility-only text inside a button is part of the button,
+// so selecting its visible label identifies the control instead of a generic span.
 const SKIP = ".ui-markup-layer, .markup-toggle";
+const STRUCTURE = new Set(["tab-slot", "sheet-host", "jf-pilltabs"]);
 // Shared utility classes say how something looks, not what it is: name a piece by its first other class.
 const UTIL = new Set(["mono", "lbl", "muted", "faint", "block", "ui-frost", "dot", "live", "warn", "bad", "list", "chip", "chips"]);
 function markPieces(root: Element) {
@@ -34,7 +34,8 @@ function markPieces(root: Element) {
   for (const el of all) {
     if (el.hasAttribute("data-piece") || el.closest(SKIP)) continue;
     const list = (typeof el.className === "string" ? el.className : (el as SVGElement).className?.baseVal ?? "").trim().split(/\s+/).filter(Boolean);
-    const cls = list.find((c: string) => !UTIL.has(c)) ?? list[0];
+    const cls = list.find((c: string) => !UTIL.has(c) && !STRUCTURE.has(c));
+    if (list.some((c: string) => STRUCTURE.has(c)) || (!cls && el.parentElement?.closest("button"))) continue;
     const texty = !cls && ["SPAN", "B", "SMALL", "I", "P", "STRONG", "text"].includes(el.tagName) && el.textContent?.trim();
     if (cls) el.setAttribute("data-piece", cls); else if (texty) el.setAttribute("data-piece", el.tagName.toLowerCase());
   }
@@ -42,6 +43,7 @@ function markPieces(root: Element) {
 let watch: MutationObserver | undefined;
 function pieces(on: boolean) {
   watch?.disconnect(); watch = undefined;
+  document.documentElement.toggleAttribute("data-markup-active", on);
   if (!on) return;
   const root = document.getElementById("root"); if (!root) return;
   markPieces(root);
