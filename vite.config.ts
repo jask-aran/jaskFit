@@ -3,6 +3,7 @@ import solid from "vite-plugin-solid";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 // HTTPS=1: serve with the self-signed cert in .local/ (gitignored), for a phone on the LAN, where the camera needs https.
 const cert = process.env.HTTPS && existsSync(".local/dev.crt") ? { cert: readFileSync(".local/dev.crt"), key: readFileSync(".local/dev.key") } : undefined;
 
@@ -18,9 +19,21 @@ const conduitCss = {
   },
 };
 
+// Use the same source-derived component catalogue as Conduit's own markup host.
+const uiPieces = {
+  name: "jaskfit-ui-pieces",
+  resolveId(id: string) { return id === "virtual:ui-pieces" ? "\0virtual:ui-pieces" : null; },
+  async load(id: string) {
+    if (id !== "\0virtual:ui-pieces") return null;
+    const { buildUiPieces } = await import(pathToFileURL(path.join(CONDUIT, "scripts/ui-pieces.mjs")).href);
+    const { pieces, classes, styles, anchors } = buildUiPieces(CONDUIT);
+    return `export default ${JSON.stringify({ pieces, classes, styles, anchors })};`;
+  },
+};
+
 // __BUNDLE__ names this build; the release script sets BUNDLE_VERSION so the app knows which bundle it is running.
 export default defineConfig(({ command }) => ({
-  plugins: [conduitCss, solid()],
+  plugins: [conduitCss, solid(), ...(command === "serve" ? [uiPieces] : [])],
   base: "./",
   define: { __BUNDLE__: JSON.stringify(process.env.BUNDLE_VERSION ?? "dev") },
   resolve: { alias: [{ find: /^@\//, replacement: CONDUIT + "/src/" }], dedupe: ["solid-js"] },

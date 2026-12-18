@@ -4,6 +4,8 @@
 // Ctrl/Cmd+Shift+M or the corner button toggles it.
 import { Show, createEffect, createSignal, lazy } from "solid-js";
 import { render } from "solid-js/web";
+// @ts-ignore: the development-only catalogue is generated from Conduit source by Vite.
+import names from "virtual:ui-pieces";
 
 const Tool = lazy(async () => {
   // @ts-ignore: Conduit source, resolved by vite.config.ts in dev only
@@ -15,7 +17,7 @@ const Tool = lazy(async () => {
   };
   const clientId = "jaskfit-" + Math.random().toString(36).slice(2, 8);
   const host = {
-    names: m.NO_NAMES, anchors: ["data-region"], transport: m.httpTransport(request), clientId: () => clientId,
+    names, anchors: ["data-region"], transport: m.httpTransport(request), clientId: () => clientId,
     client: async () => ({ kind: "browser", build: "dev" }),
     notify: (outcome: string, message: string) => console[outcome === "sent" ? "info" : "error"]("[markup]", message),
   } as any;
@@ -34,10 +36,12 @@ function markPieces(root: Element) {
   for (const el of all) {
     if (el.hasAttribute("data-piece") || el.closest(SKIP)) continue;
     const list = (typeof el.className === "string" ? el.className : (el as SVGElement).className?.baseVal ?? "").trim().split(/\s+/).filter(Boolean);
-    const cls = list.find((c: string) => !UTIL.has(c) && !STRUCTURE.has(c));
-    if (list.some((c: string) => STRUCTURE.has(c)) || (!cls && el.parentElement?.closest("button"))) continue;
+    // Let the catalogue distinguish library roots from their internal parts. App-owned classes can still
+    // name a piece drawn through a library control (for example fbar-b).
+    const cls = list.find((c: string) => !UTIL.has(c) && !STRUCTURE.has(c) && !names.classes[c] && !c.startsWith("ui-") && !c.startsWith("lucide"));
+    if (list.some((c: string) => STRUCTURE.has(c)) || (!cls && (list.some((c: string) => names.classes[c] || c.startsWith("ui-") || c.startsWith("lucide")) || el.parentElement?.closest("button")))) continue;
     const texty = !cls && ["SPAN", "B", "SMALL", "I", "P", "STRONG", "text"].includes(el.tagName) && el.textContent?.trim();
-    if (cls) el.setAttribute("data-piece", cls); else if (texty) el.setAttribute("data-piece", el.tagName.toLowerCase());
+    if (cls) el.setAttribute("data-piece", cls); else if (texty || el.matches("button, a, input, select, textarea, label, img, h1, h2, h3, h4, h5, h6, [role]")) el.setAttribute("data-piece", el.tagName.toLowerCase());
   }
 }
 let watch: MutationObserver | undefined;

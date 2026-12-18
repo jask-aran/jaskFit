@@ -5,7 +5,7 @@
    secondary button beside a primary one. */
 .ui-frost[data-quiet] { --frost-fill: var(--fill-faint); --frost-stroke: var(--fill-strong); }
 /* Ring boxes end at the ring's edge (see Ring), so --ring and --ring-add are the rings' visible sizes. */
-.mring { flex: none; display: block; width: var(--ring); height: var(--ring); }
+.mring { flex: none; display: block; width: var(--macro-ring); height: var(--macro-ring); }
 .mring[data-plus] { width: var(--ring-add); height: var(--ring-add); }
 .mring circle { fill: none; }
 .mring .mring-bg { stroke: var(--fill-strong); }

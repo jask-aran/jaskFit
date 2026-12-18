@@ -59,7 +59,7 @@
   /* Element sizes past Conduit's controls: a touch target, a field, a primary button, then larger marks */
   --size-touch: calc(2.75 * var(--u-touch));
   /* Macro rings, measured to the ring's outer edge: in a list row, and on an add button or a figure. */
-  --ring: var(--icon);
+  --macro-ring: var(--icon);
   --ring-add: calc(var(--size-touch) - var(--space-xs));
   --size-field: calc(3 * var(--u-touch));
   --size-button: calc(3.5 * var(--u-touch));

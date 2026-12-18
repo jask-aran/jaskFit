@@ -200,7 +200,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dl-items { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dl-row { display: flex; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); text-align: left; }
 .dl-row[data-pressed] { opacity: var(--opacity-rest); }
-.dl-ring-sp { width: var(--ring); flex: none; }
+.dl-ring-sp { width: var(--macro-ring); flex: none; }
 .dl-n { flex: 1; min-width: 0; font-size: var(--text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl-q { color: var(--muted); }
 .dl-k { font-size: var(--text-row); color: var(--muted); }
