@@ -161,8 +161,6 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 /* An add row reads as one more row of the panel, not a stray button. */
 .fe-add { width: 100%; color: var(--muted); }
 .fe-add svg { color: var(--muted); }
-/* Conduit's menus, sized to what they hold: a short list of actions needs no minimum width. */
-[data-slot="ui-menu-content"] { min-width: 0; }
 /* A screen's title under Conduit's phone header (which carries none). */
 .ftitle { margin-bottom: var(--space-lg); }
 .frow .ui-row-end { display: inline-flex; align-items: center; gap: var(--space-lg); }

@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 /* In Conduit's reset layer, so its components (sized with :where) win over these. */
 @layer reset { button, input, select, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; } }
 input, select, textarea { font-size: var(--text-body); }
-:focus-visible { outline: var(--stroke) solid var(--fg-strong); outline-offset: var(--space-2xs); border-radius: var(--radius-inset); }
+:focus-visible:where(:not(.ui-menu)) { outline: var(--stroke) solid var(--fg-strong); outline-offset: var(--space-2xs); border-radius: var(--radius-inset); }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .lbl { font-family: var(--mono); font-size: var(--text-label); letter-spacing: var(--label-tracking); font-weight: var(--weight-rest); text-transform: uppercase; color: var(--muted); }
 .muted { color: var(--muted); } .faint { color: var(--faint); }
