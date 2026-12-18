@@ -342,13 +342,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-big[data-over] { color: var(--warn); }
 /* Page (ui/kit.tsx): the one tab header. Title left, the page's controls right. */
 /* One header for every tab, by construction: the title line and the subtitle line are always there (an empty
-   subtitle keeps its room), and the controls on the right centre on the title line, so nothing a tab puts in its
+   subtitle keeps its room), and the controls on the right centre on the title line (or the date and subtitle together on period pages), so nothing a tab puts in its
    header can move its title or where its content starts. tests/dom.mjs verifyHeads checks it. */
 .pg-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-top: calc(var(--space-xl) + var(--safe-t)); }
 .pg-t { display: flex; flex-direction: column; min-width: 0; min-height: var(--size-touch); }
 .pg-t b { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-t .lbl { margin-top: var(--space-2xs); }
 .pg-r { display: flex; align-items: center; gap: var(--space-2xs); flex: none; height: calc(var(--text-heading) * 1.2); }
+.page:not([data-period]) > .pg-head > .pg-r { align-self: flex-start; }
 .pg-r > div:last-child { margin-left: var(--space-sm); }
 .set-body { padding: var(--space-xl) 0 var(--measure-2xs); }
 .tr-bar { flex-basis: 100%; display: block; height: var(--stroke); border-radius: var(--radius-track); background: var(--fill-faint); margin-top: var(--space-md); overflow: hidden; }

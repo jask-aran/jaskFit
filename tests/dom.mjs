@@ -611,7 +611,8 @@ async function verifyHeads() {
     const control = head.querySelector("[role=radiogroup]");
     if (control) {
       const rect = control.getBoundingClientRect();
-      headerSegs[view] = { top: Math.round(rect.top), right: Math.round(rect.right) };
+      const anchor = (head.querySelector(".pg-date") ?? title).getBoundingClientRect();
+      headerSegs[view] = { right: Math.round(rect.right), centerOffset: Math.round(rect.top + rect.height / 2 - anchor.top - anchor.height / 2) };
     }
     for (const g of page.querySelectorAll("[role=radiogroup]")) if (g.getBoundingClientRect().height) segs.push([view, box(g).h, getComputedStyle(g.querySelector("[role=radio]") ?? g).fontSize]);
   }
@@ -630,7 +631,7 @@ async function verifyHeads() {
   }
   for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
   for (const view of ["week", "month", "fridge", "recipes", "foods", "trends"]) {
-    if (JSON.stringify(headerSegs[view]) !== JSON.stringify(headerSegs.day)) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs day ${JSON.stringify(headerSegs.day)}`);
+    if (!headerSegs[view] || headerSegs[view].right !== headerSegs.day.right || Math.abs(headerSegs[view].centerOffset) > 1) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs day ${JSON.stringify(headerSegs.day)}`);
   }
   assert(!bad.length, "Headers differ:\n" + bad.join("\n"));
   return "Every tab's title, header and content start sit in one place, and every segmented control is one size";
