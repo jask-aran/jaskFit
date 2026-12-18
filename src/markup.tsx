@@ -8,8 +8,6 @@ import { render } from "solid-js/web";
 const Tool = lazy(async () => {
   // @ts-ignore: Conduit source, resolved by vite.config.ts in dev only
   const m: any = await import("@/components/markup");
-  // @ts-ignore
-  await import("@/components/ui/styles/index.ts");
   const request = async <T,>(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string | Blob }): Promise<T> => {
     const res = await fetch(url, { method: init?.method, body: init?.body, headers: { "content-type": "application/json", ...init?.headers } });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
@@ -52,8 +50,17 @@ function pieces(on: boolean) {
 }
 
 export function startMarkup() {
-  // A wide window shows the app as a phone-sized column with room under it for the tool (styles.css).
-  const frame = () => document.documentElement.toggleAttribute("data-dev-frame", innerWidth > 600);
+  // The S25+ is 1440 × 3120 at device scale 3.75, giving a 384 × 832 CSS-pixel screen.
+  const frame = () => {
+    const root = document.documentElement;
+    const wide = innerWidth > 600;
+    root.toggleAttribute("data-dev-frame", wide);
+    if (wide) {
+      const scale = Math.max(0.1, Math.min(1, (innerHeight - 100) / 832, (innerWidth - 96) / 384));
+      root.style.setProperty("--dev-phone-scale", String(scale));
+      root.style.setProperty("--dev-phone-half-width", `${192 * scale}px`);
+    }
+  };
   frame(); addEventListener("resize", frame);
   const [mode, setMode] = createSignal<"select" | "use" | null>(null);
   const toggle = () => setMode(mode() ? null : "select");

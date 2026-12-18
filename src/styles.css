@@ -175,9 +175,9 @@ html, body { font-size: var(--text-body); }
 
 /* No slideovers: every sheet, panel and builder is a full screen over the tabs; nothing dims or floats. */
 .sheet, .panel, /* Add food (sheets/AddFood.tsx): the live camera on top */
-html[data-dev-frame] body { background: var(--well); overflow: hidden; }
-html[data-dev-frame] #root { width: var(--measure-lg); height: min(var(--measure-3xl), calc(100vh - var(--measure-xs))); margin: var(--space-2xl) auto 0; border-radius: var(--radius-sheet); overflow: hidden; outline: var(--hairline) solid var(--fill); position: relative; transform: translateZ(0); }
-html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(50% + var(--measure-xs)); bottom: auto; top: var(--space-2xl); }
+html[data-dev-frame] body { background: var(--well); overflow: hidden; display: flow-root; }
+html[data-dev-frame] #root { width: 384px; height: 832px; margin: 24px auto 0; background: var(--bg); border-radius: var(--radius-sheet); overflow: hidden; outline: var(--hairline) solid var(--fill); position: relative; transform: translateZ(0) scale(var(--dev-phone-scale, 1)); transform-origin: top center; }
+html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(50% + var(--dev-phone-half-width, 192px) + var(--space-md)); bottom: auto; top: 24px; }
 
 /* The day's diary (screens/Day.tsx), laid out like MyFitnessPal: a section per meal, a line per food item, Add food. */
 .dayscroll { mask-image: none; -webkit-mask-image: none; margin-top: 0; border-top: 0; padding: var(--space-xs) 0 calc(var(--size-5xl) + var(--safe-b)); }
