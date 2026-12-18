@@ -2,9 +2,8 @@ import { periodSwipe } from "./periodSwipe";
 import { messageOf } from "../services/host";
 import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Input, Button } from "@/components/ui/controls";
-import { PaneHeader, HeaderButton } from "@/components/ui/header";
 import { JSX, Show } from "solid-js";
-import { ChevronLeft, ChevronRight, X } from "lucide-solid";
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-solid";
 
 // The controls are Conduit's library pieces (components/ui/controls.tsx); these keep the app's call shapes.
 export function Seg<T extends string>(p: { value: T; options: { v: T; label: string; aria?: string }[]; onChange: (v: T) => void; label?: string; class?: string }) {
@@ -18,10 +17,17 @@ export function NumInput(p: { value: number | undefined; onInput: (v: number | u
     onBlur={() => p.onCommit?.()} onKeyDown={e => { if (e.key === "Enter") p.onCommit?.(); }}
     value={p.value ?? ""} onInput={(e) => { const v = e.currentTarget.value; p.onInput(v === "" ? undefined : Number(v)); }} /><Show when={p.unit}><span>{p.unit}</span></Show></div>;
 }
-// Full-screen pushed sheet: chevron left, centred title, one quiet action right.
+// A pushed screen's navigation bar uses Conduit's ghost buttons at every viewport width.
+export function SheetHeader(p: { onBack: () => void; close?: boolean; down?: boolean; action?: JSX.Element }) {
+  return <header class="fbar">
+    <Button variant="ghost" size="icon" class="fbar-b jf-touch-start" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />}</Button>
+    <div class="fbar-actions">{p.action}</div>
+  </header>;
+}
+// Full-screen pushed sheet: navigation and a heading above its content.
 export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean }) {
   return <div class="full" role="dialog" aria-label={p.title}>
-    <PaneHeader class="fbar" lead={<HeaderButton label={p.close ? "Close" : "Back"} icon={p.close ? <X /> : <ChevronLeft />} onClick={p.onBack} tabIndex={0} />} actions={p.action} />
+    <SheetHeader onBack={p.onBack} close={p.close} action={p.action} />
     <div class="body"><Show when={!p.untitled}><div class="fhead ftitle"><h1>{p.title}</h1></div></Show>{p.children}</div>
     <Show when={p.foot}><div class="foot">{p.foot}</div></Show>
   </div>;

@@ -23,7 +23,11 @@
 .frow [data-warn] { color: var(--f); }
 .frow-k { width: var(--size-touch); text-align: right; font-size: var(--text-row); flex: none; }
 
-.fbar { display: flex; align-items: center; gap: var(--space-md); padding: calc(var(--space-lg) + var(--safe-t)) var(--space-lg) var(--space-sm); }
+.fbar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-md); padding: calc(var(--space-md) + var(--safe-t)) var(--space-lg) var(--space-xs); }
+.fbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); }
+.fbar .fbar-b { --ink: var(--icon-xl); width: var(--size-touch); height: var(--size-touch); border-width: 0; }
+.fbar-actions > .fdrop:last-child:has(> .fbar-b) { margin-inline-end: calc((var(--icon-xl) - var(--size-touch)) / 2); }
+.fbar .fbar-b svg { width: var(--ink); height: var(--ink); }
 
 .fhead { padding: var(--space-xs) 0 0; }
 .fhead .lbl { font-size: var(--text-caption); }
@@ -218,4 +222,3 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 /* A unit you can change sits where the unit does, and takes taps (the plain unit lets them through to the input). */
 .input-unit > .lf-pick { pointer-events: auto; right: var(--space-sm); }
 .lf-num[data-pick] > .ui-input { padding-right: var(--size-5xl); }
-.fbar-plain { margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); }

@@ -1,8 +1,8 @@
 import { For, Show, createSignal, type JSX } from "solid-js";
-import { Check, ChevronDown, ChevronLeft, MoreHorizontal, Plus, X } from "lucide-solid";
+import { Check, ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
-import { PaneHeader, HeaderButton } from "@/components/ui/header";
+import { SheetHeader } from "./kit";
 import { Row } from "@/components/ui/row";
 import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";
 import "./food.css";
@@ -64,11 +64,8 @@ export const Section = (p: { children: JSX.Element; right?: JSX.Element }) => <d
 
 // The top bar: back (or close) on the left, a chip and actions on the right.
 // down: the screen goes away but keeps going (a live workout), so its mark points down, not back.
-// plain: the right side is a row of its own controls (a live workout's clock, pause and Finish), not a frosted group.
-export function Bar(p: { onBack: () => void; close?: boolean; down?: boolean; right?: JSX.Element; title?: string; plain?: boolean }) {
-  // Conduit's phone header carries no title: the screen's title is its first heading.
-  return <><PaneHeader class="fbar" lead={<HeaderButton label={p.close ? "Close" : "Back"} icon={p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />} onClick={p.onBack} tabIndex={0} />}
-    after={p.plain ? <div class="fbar-plain">{p.right}</div> : undefined} actions={p.plain ? undefined : p.right} /><Show when={p.title}><div class="fhead ftitle"><h1>{p.title}</h1></div></Show></>;
+export function Bar(p: { onBack: () => void; close?: boolean; down?: boolean; right?: JSX.Element; title?: string }) {
+  return <><SheetHeader onBack={p.onBack} close={p.close} down={p.down} action={p.right} /><Show when={p.title}><div class="fhead ftitle"><h1>{p.title}</h1></div></Show></>;
 }
 export const Chip = (p: { children: JSX.Element; onClick?: () => void; menu?: boolean; label?: string }) =>
   <Button variant="ghost" size="sm" aria-label={p.label} onClick={p.onClick} haptic={p.onClick ? undefined : false}>{p.children}<Show when={p.menu}><ChevronDown /></Show></Button>;
