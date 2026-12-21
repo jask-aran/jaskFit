@@ -6,7 +6,7 @@ import { findExercise, sameName } from "./exercises";
 // What the workout screen shows on top of a saved workout. A saved workout holds only the sets you have ticked off
 // (main's model). The rows you haven't ticked yet, and the order you added exercises in, are a plan kept beside it
 // on the device: ticking a row saves it as a set with the row's id, unticking removes that set.
-export type PlanRow = { id: string; kg?: number; reps?: number; warm?: boolean; min?: number; km?: number };
+export type PlanRow = { id: string; kg?: number; reps?: number; warm?: boolean; min?: number; km?: number; type?: "drop" | "failure" };
 export type Plan = { ex: string[]; rows: Record<string, PlanRow[]>; rest: Record<string, number> };
 export const emptyPlan = (): Plan => ({ ex: [], rows: {}, rest: {} });
 
@@ -29,7 +29,7 @@ export function exerciseOrder(w: Workout, plan: Plan) {
 }
 export const rowFromSet = (s: WorkoutSet): PlanRow => s.kind === "cardio"
   ? { id: s.id, min: Math.round(s.durationSec / 6) / 10, ...(s.distanceM === undefined ? {} : { km: Math.round(s.distanceM) / 1000 }) }
-  : { id: s.id, kg: s.loadKg, reps: s.reps, ...(s.warmup ? { warm: true } : {}) };
+  : { id: s.id, kg: s.loadKg, reps: s.reps, ...(s.warmup ? { warm: true } : {}), ...(s.type ? { type: s.type } : {}) };
 const planned = (plan: Plan, key: string) => Object.entries(plan.rows).find(([k]) => sameBlock(k, key))?.[1] ?? [];
 // A block's rows, then (in the exercise's first block) any saved set no block holds (another device, cleared storage).
 export function rowsFor(w: Workout, plan: Plan, key: string): PlanRow[] {
@@ -73,7 +73,14 @@ export function setFromRow(row: PlanRow, exercise: string, cardio: boolean): Wor
   }
   if (!(row.reps! > 0) || !Number.isInteger(row.reps)) return "Add the reps first";
   if (row.kg !== undefined && !(row.kg >= 0)) return "Weight can't be negative";
-  return { id: row.id, exercise, kind: "strength", reps: row.reps!, loadKg: row.kg ?? 0, ...(row.warm ? { warmup: true } : {}) };
+  return { id: row.id, exercise, kind: "strength", reps: row.reps!, loadKg: row.kg ?? 0, ...(row.warm ? { warmup: true } : {}), ...(row.type && !row.warm ? { type: row.type } : {}) };
+}
+// What a ticked set records beyond the row: when it was ticked, and for bodyweight or assisted lifts your trend weight
+// then (so history doesn't shift when the trend is recalculated) and the assistance.
+export function stamp(set: WorkoutSet, tracks: string, at: number, bodyKg?: number): WorkoutSet {
+  if (set.kind !== "strength") return set;
+  return { ...set, doneAt: at, ...((tracks === "bodyweight" || tracks === "assisted") && bodyKg ? { bodyKg: Math.round(bodyKg * 10) / 10 } : {}),
+    ...(tracks === "assisted" ? { assistKg: set.loadKg } : {}) };
 }
 
 // Last time: the sets of the most recent finished session with this exercise that started before this one.

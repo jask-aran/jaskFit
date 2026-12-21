@@ -8,13 +8,16 @@ import { uid } from "../domain/id";
 import { sameName } from "../domain/exercises";
 import {
   REST_CHOICES, blockName, exerciseOrder, sameBlock, fill, fmtClock, fmtDur, fmtNum, fmtSet, insertAt, isCardio, loggedIds, moveTo,
-  previousFor, restFor, rowFromSet, rowsFor, setFromRow, volume, working, type PlanRow,
+  previousFor, restFor, rowFromSet, rowsFor, setFromRow, stamp, volume, working, type PlanRow,
 } from "../domain/training";
 import { close, open } from "../ctx";
 import { toast, reportSaveError } from "../ui/kit";
 import { Bar, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
 import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, setRest, setRestDefault } from "../workout/plan";
 import { HOLD, SWIPE, lockDirection, release, slotFor } from "../ui/gesture";
+import { CATALOG } from "../domain/catalog";
+import { trendOn } from "../store/derived";
+import { dateKey } from "../domain/calendar";
 import { begin } from "../workout/start";
 import type { Workout as WorkoutT } from "../domain/types";
 import { prCount, prsIn } from "../domain/progress";
@@ -126,7 +129,7 @@ export default function Workout(p: { workoutId: string }) {
     if (typeof set === "string") { haptic("dismiss"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
-    save(x, { type: "putSet", set });
+    save(x, { type: "putSet", set: stamp(set, CATALOG.variant(blockName(name)).variant.tracks, Date.now(), trendOn()(dateKey(x.at))) });
     const secs = restFor(plan(), name, restDefaults());
     if (x.status === "running" && secs) setRest({ workoutId: x.id, exercise: name, until: Date.now() + secs * 1000, total: secs });
   };
@@ -136,7 +139,11 @@ export default function Workout(p: { workoutId: string }) {
     const x = w(), row = rowsOf(name).find(r => r.id === id);
     if (!x || !row || !logged().has(id)) return;
     const set = setFromRow(row, blockName(name), isCardio(blockName(name), x.sets));
-    if (typeof set !== "string") return save(x, { type: "putSet", set });
+    if (typeof set !== "string") {
+      // An edit keeps when the set was ticked and the body weight it was ticked at.
+      const was = x.sets.find(s => s.id === id), at = was?.kind === "strength" ? was.doneAt : undefined, body = was?.kind === "strength" ? was.bodyKg : undefined;
+      return save(x, { type: "putSet", set: stamp(set, CATALOG.variant(blockName(name)).variant.tracks, at ?? Date.now(), body ?? trendOn()(dateKey(x.at))) });
+    }
     toast(set);
     const saved = x.sets.find(s => s.id === id);
     if (saved) change(name, row, rowFromSet(saved));
@@ -279,6 +286,7 @@ export default function Workout(p: { workoutId: string }) {
       <div class="fscroll" style={{ "padding-top": "var(--space-lg)" }}><div class="flist" ref={listEl} data-lifting={lift() ? "" : undefined} style={{ "padding-bottom": "var(--space-3xl)" }}>
         <For each={order()}>{(name, index) => {
           const cardio = () => isCardio(blockName(name), x().sets);
+          const tracks = () => CATALOG.variant(blockName(name)).variant.tracks;
           const prev = createMemo(() => previousFor(state.events, blockName(name), x().at));
           const restOf = () => restFor(plan(), name, restDefaults());
           const held = () => lift()?.name === name;
@@ -299,7 +307,7 @@ export default function Workout(p: { workoutId: string }) {
               <span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical size={16} /></span><button class="wo-name" onClick={() => open({ name: "exercisePage", exercise: blockName(name) })}>{blockName(name)}</button><For each={prs().find(p => sameName(p.exercise, blockName(name)))?.kinds ?? []}>{(k) => <span class="wo-best">{PR_LABEL[k]} PR</span>}</For>
             </Section>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
-              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span><Check size={14} /></span></div>
+              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : tracks() === "assisted" ? "Assist kg" : tracks() === "bodyweight" ? "+kg" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span><Check size={14} /></span></div>
               <Index each={rowsOf(name)}>{(row, i) => {
                 const done = () => logged().has(row().id);
                 const p0 = () => prev()?.[i];
@@ -313,9 +321,11 @@ export default function Workout(p: { workoutId: string }) {
                 return <div class="wo-row" role="row" data-done={done() ? "" : undefined} {...swipeRow(() => removeRow(name, row()))}>
                   <button class="wo-del" data-bleed tabIndex={-1} aria-label={`Delete set ${label()}`} onClick={() => { haptic("dismiss"); closeOpenRow = undefined; removeRow(name, row()); }}><Trash2 size={22} /></button><span class="wo-band" data-bleed aria-hidden="true" />
                   <DropMenu label={`Set ${label()}`} align="left" items={() => [
-                    ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm }); commit(name, row().id); } }]),
+                    ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm, type: undefined }); commit(name, row().id); } },
+                      { label: "Drop set", on: row().type === "drop", run: () => { change(name, row(), { type: row().type === "drop" ? undefined : "drop", warm: undefined }); commit(name, row().id); } },
+                      { label: "Failure set", on: row().type === "failure", run: () => { change(name, row(), { type: row().type === "failure" ? undefined : "failure", warm: undefined }); commit(name, row().id); } }]),
                     { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
-                  ]} trigger={(o) => <button class="wo-n" data-warm={row().warm ? "" : undefined} aria-label={`Set ${label()} options`} onClick={o}>{label()}</button>} />
+                  ]} trigger={(o) => <button class="wo-n" data-warm={row().warm ? "" : undefined} data-type={row().type} aria-label={`Set ${label()} options`} onClick={o}>{row().type === "drop" ? "D" : row().type === "failure" ? "F" : label()}</button>} />
                   <span class="wo-prev">{p0() ? fmtSet(p0()!) : "—"}</span>
                   {cardio() ? num("min", "minutes") : num("kg", "weight in kg")}
                   {cardio() ? num("km", "distance in km") : num("reps", "reps")}

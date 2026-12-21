@@ -10,6 +10,7 @@ import { back, open } from "../ctx";
 import { byDay, records, sessions } from "../domain/progress";
 import { Bar, Section } from "../ui/food";
 import { changePlan, planOf } from "../workout/plan";
+import { CATALOG, type Movement } from "../domain/catalog";
 import "../workout/workout.css";
 
 // Add exercise (laid out like Add food): search, then what you've done lately, then every exercise by body part.
@@ -58,6 +59,17 @@ export default function Exercise(p: { workoutId?: string }) {
     onKeyDown={(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(n); } }}
     label={n} detail={inIt(n) ? `${sub(n)} · In this workout` : sub(n)} meta={browse() ? bestOf(n) || undefined : undefined} />;
 
+  const [openMove, setOpenMove] = createSignal<string | undefined>();
+  const movementRow = (m: Movement) => {
+    const vs = () => m.variants.filter(v => has(v.name));
+    if (m.variants.length === 1) return row(m.variants[0].name);
+    return <>
+      <Row class="frow jf-row" role="button" tabindex="0" aria-expanded={openMove() === m.id || !!q()} onClick={() => setOpenMove(openMove() === m.id ? undefined : m.id)}
+        onKeyDown={(e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenMove(openMove() === m.id ? undefined : m.id); } }}
+        label={m.name} detail={m.variants.map(v => v.label).join(" · ")} />
+      <Show when={openMove() === m.id || q()}><div class="wo-variants"><For each={vs()}>{(v) => row(v.name)}</For></div></Show>
+    </>;
+  };
   return <div class="full addfood2 wo" role="dialog" aria-label={browse() ? "Exercises" : "Add exercise"}>
     <Bar onBack={back} title={browse() ? "Exercises" : "Add exercise"} />
     <div class="af2-search"><label><Search size={18} />
@@ -70,8 +82,9 @@ export default function Exercise(p: { workoutId?: string }) {
       </Show>
       <Show when={recent().filter(has).length}><Section>Recent</Section><For each={recent().filter(has).slice(0, q() ? 50 : 8)}>{row}</For></Show>
       <For each={PARTS}>{(part) => {
-        const list = () => LIBRARY.filter(e => e.part === part.v && has(e.name) && !recent().some(r => sameName(r, e.name))).map(e => e.name);
-        return <Show when={list().length}><Section>{part.label}</Section><For each={list()}>{row}</For></Show>;
+        // Each exercise is a movement; a movement with more than one variant (barbell, dumbbell, Smith…) opens to them.
+        const moves = () => CATALOG.movements.filter(m => m.region === part.v && m.variants.some(v => has(v.name) && !recent().some(r => sameName(r, v.name))));
+        return <Show when={moves().length}><Section>{part.label}</Section><For each={moves()}>{(m) => movementRow(m)}</For></Show>;
       }}</For>
     </div></div>
   </div>;
