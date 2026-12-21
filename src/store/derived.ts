@@ -1,12 +1,76 @@
 import { createMemo } from "solid-js";
-import { createDiary, createEnergyEstimator, trend, weighIns } from "../domain/calc";
-import { sameProfiles } from "../domain/profile";
+import { createDiary, createEnergyEstimator, dateKey, trend, weighIns, addDays, goals, daysBetween } from "../domain/calc";
+import { sameProfiles, profileOn } from "../domain/profile";
+import { dailyInputs, dayOf, expenditureModel, type ExpenditureDay } from "../domain/expenditure";
+import { strengthIndex, type StrengthWeek } from "../domain/strength";
+import { dailyBudgets, easeToBurn, endOf } from "../domain/periods";
+import type { GoalPeriod } from "../domain/types";
 import { state } from "./session";
 
 // Unit and onboarding changes don't affect the model. Share one pass over
 // the weight trend and one set of fits across all dates and charts.
 const profiles = createMemo(() => state.settings, undefined, { equals: sameProfiles });
 const estimate = createEnergyEstimator();
+const now = () => dateKey(Date.now());
 export const weightTrend = createMemo(() => trend(weighIns(state.events)));
 export const energyOn = createMemo(() => estimate(state.events, profiles(), weightTrend()));
-export const diary = createMemo(() => createDiary(state.events, profiles(), energyOn()));
+
+// The trend weight on or before a day.
+export const trendOn = createMemo(() => {
+  const ws = weightTrend();
+  return (date: string) => { let lo = 0, hi = ws.length - 1; if (!ws.length || ws[0].date > date) return undefined;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ws[mid].date <= date) lo = mid; else hi = mid - 1; } return ws[lo].trend; };
+});
+
+// Strength index across the whole log, rebased on the current goal's start.
+export const strength = createMemo((): StrengthWeek[] => {
+  const g = goals(state.events).filter(x => x.from <= now()).at(-1);
+  return strengthIndex(state.events, trendOn(), g?.from);
+});
+// How well lean mass is kept (k in the expenditure model): on a cut, strength holding says lean is kept (0.4),
+// falling strength says it isn't (1.0); with no strength data the model decides from the energy balance.
+const leanShare = createMemo(() => {
+  const weeks = strength(), all = goals(state.events);
+  return (date: string) => {
+    const g = all.filter(x => x.from <= date).at(-1);
+    if (!g || g.phase !== "lose") return g?.phase === "gain" ? 1 : undefined;
+    const recent = weeks.filter(w => w.week <= date && daysBetween(w.week, date) <= 56);
+    if (recent.length < 3) return 0.55;
+    const pctPerMonth = (recent.at(-1)!.index / recent[0].index - 1) * 100 * 30.44 / Math.max(7, daysBetween(recent[0].week, recent.at(-1)!.week));
+    return Math.min(1, Math.max(0.4, 0.4 + (0 - pctPerMonth) / 2 * 0.6));
+  };
+});
+// The expenditure model, filtered (what was known each day, for budgets) and smoothed (for charts).
+export const expenditure = createMemo(() => {
+  const inputs = dailyInputs(state.events, now(), energyOn().intake, state.settings.wakeTime);
+  const k = leanShare(), opts = { k: (d: string) => k(d) };
+  const live = expenditureModel(inputs, state.settings, { ...opts, smooth: false });
+  const smooth = expenditureModel(inputs, state.settings, opts);
+  return { live, smooth, liveOn: (d: string) => dayOf(live, d), on: (d: string) => dayOf(smooth, d) };
+});
+export type { ExpenditureDay };
+
+// A goal period's daily budget, and after it ends, the ease toward your burn.
+function periodBudget(g: GoalPeriod) {
+  if (g.pacePct === undefined && g.until === undefined && g.ended === undefined) return undefined;
+  const x = expenditure(), t = trendOn(), through = addDays(now(), 1);
+  const startKg = g.baseline?.kg ?? t(g.from);
+  const end = endOf(g, weightTrend(), startKg);
+  const last = end && end.date < through ? end.date : through;
+  const days = dailyBudgets(g, x.liveOn, t, d => profileOn(state.settings, d), last);
+  const byDate = new Map(days.map(d => [d.date, d.kcal]));
+  return (date: string) => {
+    if (end && date > end.date) {
+      const lastKcal = byDate.get(end.date) ?? g.kcal, burn = x.liveOn(date)?.kcal ?? lastKcal;
+      return Math.round(easeToBurn(lastKcal, burn, daysBetween(end.date, date)));
+    }
+    return byDate.get(date) ?? days.at(-1)?.kcal ?? g.kcal;
+  };
+}
+export const budgetDays = createMemo(() => {
+  const g = goals(state.events).filter(x => x.from <= now()).at(-1);
+  if (!g || g.pacePct === undefined) return [];
+  const x = expenditure();
+  return dailyBudgets(g, x.liveOn, trendOn(), d => profileOn(state.settings, d), now());
+});
+export const diary = createMemo(() => createDiary(state.events, profiles(), energyOn(), periodBudget));

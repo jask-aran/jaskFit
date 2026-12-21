@@ -26,7 +26,7 @@ export type ExpenditureDay = {
   formula: number;   // the burn the formula gives at this lean mass and activity, without A or b
 };
 export type ExpenditureOptions = {
-  k?: (date: string) => number;           // lean share multiplier; default from the sign of the energy balance
+  k?: (date: string) => number | undefined;   // lean share multiplier; undefined: from the sign of the energy balance
   startBodyFat?: { pct: number; sd: number };
   smooth?: boolean;
 };

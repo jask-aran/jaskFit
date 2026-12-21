@@ -19,7 +19,9 @@ const empty = (): DayLog => ({ meals: [], cooks: [], workouts: [], discards: [],
 
 // Group once for the whole calendar. Goals stay in their own timeline so an
 // open-ended goal doesn't require allocating one record per future date.
-export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, history?: EnergyHistory) {
+// periodBudget gives a goal period's daily budget (domain/periods.ts) when it has one; other goals keep budgetFor.
+export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, history?: EnergyHistory,
+  periodBudget?: (g: GoalPeriod) => ((date: string) => number) | undefined) {
   const logs = new Map<string, DayLog>();
   const periods = goals(events);
   const budgets = new Map<string, (date: string) => number>();
@@ -46,8 +48,8 @@ export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, histor
     if (g.targetKg === undefined) return g.kcal;
     let plan = budgets.get(g.id);
     if (!plan) {
-      history ??= energyHistory(events, settings);
-      plan = budgetFor(g, settings, history);
+      plan = periodBudget?.(g);
+      if (!plan) { history ??= energyHistory(events, settings); plan = budgetFor(g, settings, history); }
       budgets.set(g.id, plan);
     }
     return plan(date);
