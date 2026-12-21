@@ -175,6 +175,13 @@ function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
     if (typeof n.on !== "boolean") throw new Error("Invalid weigh-in nudge");
     out.weighNudge = { on: n.on, ...(n.time === undefined ? {} : { time: clock(n.time, "nudge time") }) };
   }
+  if (v.notify !== undefined) {
+    const n = record(v.notify, "notifications"), o: NonNullable<Settings["notify"]> = {};
+    for (const k of ["meals", "workout", "budget"] as const) if (n[k] !== undefined) { if (typeof n[k] !== "boolean") throw new Error("Invalid notification setting"); o[k] = n[k] as boolean; }
+    if (n.mealTimes !== undefined) { const t = record(n.mealTimes, "meal times"); o.mealTimes = {};
+      for (const m of ["Breakfast", "Lunch", "Dinner"] as const) if (t[m] !== undefined) o.mealTimes[m] = clock(t[m], m.toLowerCase() + " time"); }
+    out.notify = o;
+  }
   return out;
 }
 

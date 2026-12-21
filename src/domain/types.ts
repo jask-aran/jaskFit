@@ -109,6 +109,9 @@ export type Settings = Profile & {
   waistCm?: number;
   bodyFatReadings?: BodyFatReading[];
   wakeTime?: string;                              // "07:00", to guess a weigh-in's context and time the nudge
-  weighNudge?: { on: boolean; time?: string };    // a quiet morning prompt; notification only at a time you pick
+  weighNudge?: { on: boolean; time?: string };    // the morning weigh-in nudge (on unless switched off)
+  // Notifications, each on unless switched off: meal-time nudges (at the start of each meal window you set, skipped
+  // once that meal is logged), the live workout notification, and a notice when the budget changes.
+  notify?: { meals?: boolean; mealTimes?: Partial<Record<"Breakfast" | "Lunch" | "Dinner", string>>; workout?: boolean; budget?: boolean };
 };
 export const DEFAULT_SETTINGS: Settings = { sex: "m", age: 30, heightCm: 178, activity: 1.375, unit: "kcal", onboarded: false };

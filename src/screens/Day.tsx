@@ -32,7 +32,7 @@ export default function Day() {
   const lastW = () => dv().weigh;
   const photoUrl = createPhotoUrl(() => lastW()?.photos[0]);
   // The optional morning nudge: before noon today with no morning reading yet, the weight button asks quietly.
-  const nudge = () => !!state.settings.weighNudge?.on && isToday() && new Date().getHours() < 12 && (!lastW() || (lastW()!.context ?? "wake") !== "wake");
+  const nudge = () => state.settings.weighNudge?.on !== false && isToday() && new Date().getHours() < 12 && (!lastW() || (lastW()!.context ?? "wake") !== "wake");
   const tr = createMemo(() => {
     const last = history().at(-1);
     if (!last) return 0;

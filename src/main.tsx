@@ -5,6 +5,7 @@ import App from "./App";
 import { tracker } from "./services/tracker";
 import { startStore, stopStore } from "./store/session";
 import { keepBackup } from "./services/backups";
+import { startNotifications } from "./workout/notify";
 import { startUpdates } from "./services/updates";
 import { startPress } from "./ui/press";
 import { startStretch } from "./ui/stretch";
@@ -17,6 +18,7 @@ startStore();
 if (import.meta.hot) import.meta.hot.dispose(stopStore);
 render(() => <App />, document.getElementById("root")!);
 startUpdates();
+startNotifications();
 startPress();
 startStretch();
 // The food database (1.5 MB) loads once the first screen has painted and the app is idle, so the first search finds it
