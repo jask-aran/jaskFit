@@ -4,12 +4,15 @@ import "./styles.css";
 import App from "./App";
 import { tracker } from "./services/tracker";
 import { startStore, stopStore } from "./store/session";
+import { keepBackup } from "./services/backups";
 import { startUpdates } from "./services/updates";
 import { startPress } from "./ui/press";
 import { startStretch } from "./ui/stretch";
 import { loadFoodDb } from "./services/foods";
 import { searchCommon } from "./domain/foodSearch";
 window.jaskFit = tracker;
+// The copy reads the saved log synchronously before the store starts, so nothing this version writes is in it.
+keepBackup();
 startStore();
 if (import.meta.hot) import.meta.hot.dispose(stopStore);
 render(() => <App />, document.getElementById("root")!);

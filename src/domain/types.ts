@@ -35,12 +35,33 @@ export type Meal = { id: string; kind: "meal"; at: number; items: Entry[] };
 // serves splits the pot into portions (a portion is cookedG / serves).
 export type Cook = { id: string; kind: "cook"; at: number; name: string; recipeId?: string; ingredients: Entry[]; cookedG: number; serves?: number; done?: false };
 export type Discard = { id: string; kind: "discard"; at: number; cookId: string; g: number };
-export type WeighIn = { id: string; kind: "weigh"; at: number; kg: number; photos: string[] };
+// context says when you stepped on: "wake" is after waking and the bathroom, before food or drink, the reading the
+// expenditure model trusts most. Readings saved before contexts existed count as wake.
+export type WeighContext = "wake" | "day" | "bed";
+export type WeighIn = { id: string; kind: "weigh"; at: number; kg: number; photos: string[]; context?: WeighContext };
 // A goal runs from its day until the next one starts: a daily budget and how it splits into macros (percent of energy).
 // With a target weight (and date) it was set as "weight by date"; without one, as "set my intake".
+// A goal period has three linked parts: body (weight or intake), strength and training. Every field after baseline
+// is optional, so goals saved before periods existed still read, and an older app still opens a newer log.
+export type Phase = "lose" | "maintain" | "gain";
+export type StrengthTarget =
+  | { kind: "hold"; bandPct: number }       // index stays within 100 ± bandPct of its start
+  | { kind: "grow"; pctPerMonth: number }   // index follows 100 × (1 + pct/100) ^ months
+  | { kind: "off" };
+export type LiftTarget = { exercise: string; kg: number; reps: number; by?: string };
 export type GoalPeriod = {
   id: string; kind: "goal"; at: number; from: string; kcal: number; split: Omit<Macros, "kcal">;
-  baseline?: { kg: number; maintenance: number };
+  baseline?: { kg: number; maintenance: number; strength?: number };
+  phase?: Phase;
+  pacePct?: number;             // % of body weight a week the period was planned at (negative loses)
+  path?: "percent" | "linear";  // how the weight path is drawn; missing reads as linear (as saved before)
+  strength?: StrengthTarget;    // missing: the default for the phase
+  lifts?: LiftTarget[];
+  sessionsPerWeek?: number;
+  until?: string;               // end day for an intake goal
+  ended?: string;               // day a goal was ended early by hand
+  revises?: string;             // id of the goal this one changes
+  after?: string;               // queued: starts the day after that goal ends
 } & ({ targetKg: number; targetDate: string } | { targetKg?: never; targetDate?: never });
 // An explicit day-level decision takes precedence over the inference made
 // from meals. With no event the estimator infers coverage from the log.
@@ -68,11 +89,19 @@ export type Preset = { id: string; name: string; exercises: PresetExercise[] };
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Profile = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number };
+// How the starting body fat was found, which sets how sure the expenditure model is of it, and later readings.
+export type BodyFatMethod = "guide" | "formula" | "dexa" | "scale" | "tape";
+export type BodyFatReading = { at: number; pct: number; method: BodyFatMethod };
 export type Settings = Profile & {
   unit: "kcal" | "kJ"; onboarded: boolean;
   // Search folds near-identical common foods into one row you can open (absent: on).
   groupFoods?: boolean;
   // One previous profile per effective date, end-exclusive. No rows on a fresh install.
   profileHistory?: { before: string; profile: Profile }[];
+  bodyFatSource?: BodyFatMethod;
+  waistCm?: number;
+  bodyFatReadings?: BodyFatReading[];
+  wakeTime?: string;                              // "07:00", to guess a weigh-in's context and time the nudge
+  weighNudge?: { on: boolean; time?: string };    // a quiet morning prompt; notification only at a time you pick
 };
 export const DEFAULT_SETTINGS: Settings = { sex: "m", age: 30, heightCm: 178, activity: 1.375, unit: "kcal", onboarded: false };

@@ -2,7 +2,7 @@ import { Note } from "@/components/ui/state";
 import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { For, Show, createEffect, onCleanup, untrack } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { state, saveSettings, saveProfile, importData as mergeBackup, exportData, storeStatus } from "../store/store";
 import { messageOf } from "../services/host";
 import { diary, energyOn } from "../store/derived";
@@ -10,6 +10,7 @@ import { createSettingField, openProfile, type NumericSetting } from "../machine
 import { goals, goalOn, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace, view } from "../ctx";
 import { BUNDLE } from "../services/updates";
+import { listBackups, restoreBackup, type Backup } from "../services/backups";
 import { Full, NumInput, Seg, toast, Page, reportSaveError } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
 import type { Activity, GoalPeriod } from "../domain/types";
@@ -24,6 +25,15 @@ const importData = async (file: File) => {
     const result = await mergeBackup(JSON.parse(await file.text()));
     toast(`Imported ${result.events} entries, ${result.foods} foods`);
   } catch (error) { toast("Import failed: " + messageOf(error)); }
+};
+// The copy kept before this update, as the exact saved text.
+const restore = (b: Backup) => {
+  const when = new Date(b.at).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  if (confirm(`Replace everything saved since ${when} with the copy from before the update?`)) restoreBackup(b);
+};
+const copyBackup = async (b: Backup) => {
+  try { await navigator.clipboard.writeText(b.raw); toast("Copied the earlier copy of your log"); }
+  catch (error) { toast("Copy failed: " + messageOf(error)); }
 };
 const copyData = async () => {
   try { await navigator.clipboard.writeText(exportData()); toast("Copied all data as JSON"); }
@@ -64,6 +74,8 @@ function Fields(p: { first?: boolean; editor?: ReturnType<typeof openProfile>; c
     createEffect(() => { if (view() !== "settings") untrack(flush); });
   }
   const copy = () => finish().then(p.copy).catch(reportSaveError);
+  const [backups, setBackups] = createSignal<Backup[]>([]);
+  if (!p.first) listBackups().then(setBackups);
   const importData = (file: File) => finish().then(() => p.importData(file)).catch(reportSaveError);
   return <>
     <Show when={p.first}><div class="muted" style={{ "font-size": "var(--text-row)", margin: "var(--space-xs) 0 var(--space-xl)" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div></Show>
@@ -86,6 +98,10 @@ function Fields(p: { first?: boolean; editor?: ReturnType<typeof openProfile>; c
         <Button variant="secondary" onClick={copy}>Copy all data</Button>
         <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Import</Button><input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) importData(f); e.currentTarget.value = ""; }} />
       </div>
+      <Show when={backups()[0]}>{(b) => <>
+        <Note><span>{`A copy of your log from ${new Date(b().at).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}, before this update, is kept on this phone.`}</span></Note>
+        <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}><Button variant="secondary" onClick={() => copyBackup(b())}>Copy it</Button><Button variant="secondary" onClick={() => restore(b())}>Restore it</Button></div>
+      </>}</Show>
       <div class="muted" style={{ "font-size": "var(--text-caption)", "margin-top": "var(--space-lg)" }}>Version {BUNDLE}</div>
     </Show>
   </>;

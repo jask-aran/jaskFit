@@ -2,7 +2,7 @@ import { checkBarcodes, checkEventBatch } from "./identity";
 import { isDateKey } from "./calendar";
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
-  type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
+  type BodyFatMethod, type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
 import { readProfile, readProfileHistory } from "./profile";
 import { readWorkout } from "./workout";
 
@@ -79,14 +79,43 @@ export function readGoal(value: unknown): GoalPeriod {
   const split = nutrients(record(v.split, "macro split"));
   if (Math.abs(split.p + split.c + split.f - 100) > 1e-6) throw new Error("Macro percentages must sum to 100");
   const baseline = v.baseline === undefined ? undefined : record(v.baseline, "goal baseline");
-  const goal = {
+  const goal: GoalPeriod = {
     id: identifier(v.id), kind: "goal", at: timestamp(v.at), from: v.from, kcal: positive(v.kcal, "goal budget"), split,
-    baseline: baseline && { kg: positive(baseline.kg, "starting weight"), maintenance: positive(baseline.maintenance, "starting maintenance") },
-  } satisfies GoalPeriod;
+    baseline: baseline && { kg: positive(baseline.kg, "starting weight"), maintenance: positive(baseline.maintenance, "starting maintenance"),
+      ...(baseline.strength === undefined ? {} : { strength: positive(baseline.strength, "starting strength") }) },
+    ...readPeriod(v),
+  };
   if (v.targetKg === undefined && v.targetDate === undefined) return goal;
   if (!isDateKey(v.targetDate) || v.targetDate <= v.from) throw new Error("Invalid goal target date");
   return { ...goal, targetKg: positive(v.targetKg, "target weight"), targetDate: v.targetDate };
 }
+
+const PHASES = ["lose", "maintain", "gain"] as const;
+// The period fields of a goal. Each is optional; a value that doesn't fit is an error rather than silently dropped,
+// so a bad import is refused before anything is written.
+type PeriodFields = Pick<GoalPeriod, "phase" | "pacePct" | "path" | "strength" | "lifts" | "sessionsPerWeek" | "until" | "ended" | "revises" | "after">;
+function readPeriod(v: Record<string, unknown>): PeriodFields {
+  const out: PeriodFields = {};
+  if (v.phase !== undefined) { if (!PHASES.includes(v.phase as never)) throw new Error("Invalid goal phase"); out.phase = v.phase as GoalPeriod["phase"]; }
+  if (v.pacePct !== undefined) out.pacePct = numberIn(v.pacePct, "goal pace", -3, 3);
+  if (v.path !== undefined) { if (v.path !== "percent" && v.path !== "linear") throw new Error("Invalid goal path"); out.path = v.path; }
+  if (v.strength !== undefined) {
+    const t = record(v.strength, "strength target");
+    out.strength = t.kind === "hold" ? { kind: "hold", bandPct: numberIn(t.bandPct, "strength band", 0, 50) }
+      : t.kind === "grow" ? { kind: "grow", pctPerMonth: numberIn(t.pctPerMonth, "strength rate", -20, 20) }
+      : t.kind === "off" ? { kind: "off" } : (() => { throw new Error("Invalid strength target"); })();
+  }
+  if (v.lifts !== undefined) out.lifts = list(v.lifts, "lift targets").map(x => {
+    const l = record(x, "lift target");
+    return { exercise: text(l.exercise, "lift exercise"), kg: numberIn(l.kg, "lift weight", 0, 1000), reps: numberIn(l.reps, "lift reps", 1, 100),
+      ...(l.by === undefined ? {} : { by: dateKey(l.by, "lift date") }) };
+  });
+  if (v.sessionsPerWeek !== undefined) out.sessionsPerWeek = numberIn(v.sessionsPerWeek, "sessions a week", 0, 14);
+  for (const k of ["until", "ended"] as const) if (v[k] !== undefined) out[k] = dateKey(v[k], "goal " + k);
+  for (const k of ["revises", "after"] as const) if (v[k] !== undefined) out[k] = identifier(v[k]);
+  return out;
+}
+const dateKey = (v: unknown, field: string) => { if (!isDateKey(v)) throw new Error("Invalid " + field); return v; };
 
 export function readEvent(value: unknown): Event {
   const v = record(value, "event"), id = identifier(v.id), at = timestamp(v.at);
@@ -105,8 +134,11 @@ export function readEvent(value: unknown): Event {
       ...(v.done === false ? { done: false as const } : {}),
     };
     case "discard": return { id, kind, at, cookId: identifier(v.cookId), g: positive(v.g, "discard amount") };
-    case "weigh": return { id, kind, at, kg: positive(v.kg, "weight"),
-      photos: list(v.photos ?? [], "photos").map(p => text(p, "photo id")) };
+    case "weigh": {
+      if (v.context !== undefined && v.context !== "wake" && v.context !== "day" && v.context !== "bed") throw new Error("Invalid weigh-in context");
+      return { id, kind, at, kg: positive(v.kg, "weight"),
+        photos: list(v.photos ?? [], "photos").map(p => text(p, "photo id")), ...(v.context === undefined ? {} : { context: v.context }) };
+    }
     case "goal": return readGoal(v);
     case "workout": return readWorkout(v);
     case "intakeStatus": {
@@ -123,7 +155,27 @@ export function readSettings(value: unknown, initial = DEFAULT_SETTINGS): Settin
   if (typeof v.onboarded !== "boolean") throw new Error("Invalid onboarding state");
   const profileHistory = readProfileHistory(v.profileHistory);
   if (v.groupFoods !== undefined && typeof v.groupFoods !== "boolean") throw new Error("Invalid food grouping setting");
-  return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }) };
+  return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }),
+    ...readBodySettings(v) };
+}
+const METHODS = ["guide", "formula", "dexa", "scale", "tape"] as const;
+const clock = (v: unknown, field: string) => { if (typeof v !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error("Invalid " + field); return v; };
+function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
+  const out: Partial<Settings> = {};
+  if (v.bodyFatSource !== undefined) { if (!METHODS.includes(v.bodyFatSource as never)) throw new Error("Invalid body fat source"); out.bodyFatSource = v.bodyFatSource as Settings["bodyFatSource"]; }
+  if (v.waistCm !== undefined) out.waistCm = numberIn(v.waistCm, "waist", 30, 250);
+  if (v.bodyFatReadings !== undefined) out.bodyFatReadings = list(v.bodyFatReadings, "body fat readings").map(x => {
+    const r = record(x, "body fat reading");
+    if (!METHODS.includes(r.method as never)) throw new Error("Invalid body fat method");
+    return { at: timestamp(r.at), pct: numberIn(r.pct, "body fat", 2, 70), method: r.method as BodyFatMethod };
+  });
+  if (v.wakeTime !== undefined) out.wakeTime = clock(v.wakeTime, "wake time");
+  if (v.weighNudge !== undefined) {
+    const n = record(v.weighNudge, "weigh-in nudge");
+    if (typeof n.on !== "boolean") throw new Error("Invalid weigh-in nudge");
+    out.weighNudge = { on: n.on, ...(n.time === undefined ? {} : { time: clock(n.time, "nudge time") }) };
+  }
+  return out;
 }
 
 const optionalNum = (v: unknown, field: string) => v === undefined ? undefined : numberIn(v, field);
