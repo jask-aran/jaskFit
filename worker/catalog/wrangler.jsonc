@@ -1,0 +1,11 @@
+// Not deployed. To deploy (Jask's call): create the D1 database, put its id below, apply schema.sql, then deploy,
+// and build the app with VITE_CATALOG_URL set to the Worker's URL so it starts sending.
+//   npx wrangler d1 create jaskfit-catalog
+//   npx wrangler d1 execute jaskfit-catalog --remote --file schema.sql
+//   npx wrangler deploy
+{
+  "name": "jaskfit-catalog",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "jaskfit-catalog", "database_id": "REPLACE_WITH_D1_ID" }]
+}

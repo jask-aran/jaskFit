@@ -560,3 +560,21 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .timeline-reference { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); margin-top: var(--space-lg); font-size: var(--text-caption); color: var(--muted); }
 .timeline-reference button { min-height: var(--control-sm); padding: 0 var(--space-sm); color: var(--muted); border-bottom: var(--stroke) solid transparent; }
 .timeline-reference button[aria-pressed="true"] { color: var(--fg); border-bottom-color: var(--fg); font-weight: var(--weight-strong); }
+/* Goal periods: aims, the strength target, the budget path, reviews of past periods. */
+.gl3-aims { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+.gl3-aim { border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: var(--radius-round); padding: var(--space-xs) var(--space-md); font: inherit; font-size: var(--text-caption); }
+.gl3-aim[data-on] { border-color: var(--live); color: var(--live); }
+.gl3-lane { display: flex; flex-direction: column; gap: var(--space-2xs); margin-top: var(--space-md); font-size: var(--text-caption); }
+.gl3-faint { color: var(--muted-foreground); }
+.gl3-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); font-size: var(--text-caption); }
+.gl3-step { display: inline-flex; align-items: center; gap: var(--space-sm); }
+.gl3-step button { width: 28px; height: 28px; border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--fg); display: inline-flex; align-items: center; justify-content: center; }
+.gl3-warn { margin-top: var(--space-sm); color: #e49e22; font-size: var(--text-caption); }
+.gl3-more { grid-column: 1 / -1; justify-self: start; background: none; border: 0; color: var(--muted-foreground); font: inherit; font-size: var(--text-caption); padding: 0; text-decoration: underline; }
+.gl3-review { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2xs); font-size: var(--text-caption); padding: var(--space-sm) 0; }
+.bd-w[data-nudge] { box-shadow: inset 0 0 0 1px var(--live); }
+.gl3-lift { display: grid; grid-template-columns: 1fr 64px auto 48px 32px; gap: var(--space-sm); align-items: center; margin-top: var(--space-sm); }
+.gl3-lift select, .gl3-lift input { background: var(--fill-faint); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--fg); padding: var(--space-xs) var(--space-sm); font: inherit; min-width: 0; }
+.gl3-lift button { width: 28px; height: 28px; border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--fg); }
+.gl3-queue { display: flex; gap: var(--space-sm); align-items: center; margin-top: var(--space-lg); font-size: var(--text-caption); }
+.set-part { padding-bottom: var(--measure-2xs); }

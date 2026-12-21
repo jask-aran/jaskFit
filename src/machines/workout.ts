@@ -1,14 +1,15 @@
 import { uid } from "../domain/id";
 import { identifier, list, numberIn, positive, record, timestamp } from "../domain/parse";
-import type { ExerciseSet, Workout, WorkoutSet } from "../domain/types";
-import { activeDuration, readSet, readWorkout } from "../domain/workout";
+import type { ExerciseSet, Workout, WorkoutBlock, WorkoutSet } from "../domain/types";
+import { activeDuration, readBlocks, readSet, readWorkout } from "../domain/workout";
 
 export type WorkoutAction =
   | { type: "pause" | "resume"; at: number }
   | { type: "finish"; at: number; reportedKcal?: number }
   | { type: "putSet"; set: WorkoutSet }
   | { type: "removeSet"; id: string }
-  | { type: "notes"; text: string };
+  | { type: "notes"; text: string }
+  | { type: "layout"; blocks: WorkoutBlock[] };
 
 export type ManualWorkout = {
   name: string; durationSec: number; at?: number; reportedKcal?: number;
@@ -39,6 +40,7 @@ export function readWorkoutAction(value: unknown): WorkoutAction {
   switch (v.type) {
     case "putSet": return { type: v.type, set: readSet(v.set) };
     case "removeSet": return { type: v.type, id: identifier(v.id) };
+    case "layout": return { type: v.type, blocks: readBlocks(v.blocks) };
     case "notes":
       if (typeof v.text !== "string") throw new Error("Invalid workout notes");
       return { type: v.type, text: v.text.trim() };
@@ -64,12 +66,13 @@ export function transitionWorkout(w: Workout, action: WorkoutAction): Workout {
     }
     case "removeSet": return readWorkout({ ...w, sets: w.sets.filter(s => s.id !== action.id) });
     case "notes": return readWorkout({ ...w, notes: action.text.trim() || undefined });
+    case "layout": return readWorkout({ ...w, blocks: action.blocks });
   }
   if (w.status === "completed") throw new Error("Workout is already completed");
   const boundary = w.status === "running" ? w.since : w.pausedAt;
   if (action.at < boundary) throw new Error("Workout clock cannot move backwards");
-  const { id, kind, name, at, sets, notes } = w;
-  const base = { id, kind, name, at, sets, notes, activeMs: activeDuration(w, action.at) };
+  const { id, kind, name, at, sets, notes, blocks } = w;
+  const base = { id, kind, name, at, sets, notes, blocks, activeMs: activeDuration(w, action.at) };
   switch (action.type) {
     case "pause":
       if (w.status !== "running") throw new Error("Only a running workout can pause");

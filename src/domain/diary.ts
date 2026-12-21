@@ -19,7 +19,9 @@ const empty = (): DayLog => ({ meals: [], cooks: [], workouts: [], discards: [],
 
 // Group once for the whole calendar. Goals stay in their own timeline so an
 // open-ended goal doesn't require allocating one record per future date.
-export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, history?: EnergyHistory) {
+// periodBudget gives a goal period's daily budget (domain/periods.ts) when it has one; other goals keep budgetFor.
+export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, history?: EnergyHistory,
+  periodBudget?: (g: GoalPeriod) => ((date: string) => number) | undefined) {
   const logs = new Map<string, DayLog>();
   const periods = goals(events);
   const budgets = new Map<string, (date: string) => number>();
@@ -35,7 +37,9 @@ export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, histor
       case "workout": log.workouts.push(e); break;
       case "cook": log.cooks.push(e); break;
       case "discard": log.discards.push(e); break;
-      case "weigh": if (!log.weigh || e.at >= log.weigh.at) log.weigh = e; break;
+      // The day's weight is its morning reading; a day or bed reading stands in only without one.
+      case "weigh": { const m = (w: WeighIn) => (w.context ?? "wake") === "wake";
+        if (!log.weigh || (m(e) && !m(log.weigh)) || (m(e) === m(log.weigh) && e.at >= log.weigh.at)) log.weigh = e; break; }
       case "intakeStatus": log.intakeStatus = e.status; break;
       default: { const exhaustive: never = e; return exhaustive; }
     }
@@ -46,8 +50,8 @@ export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, histor
     if (g.targetKg === undefined) return g.kcal;
     let plan = budgets.get(g.id);
     if (!plan) {
-      history ??= energyHistory(events, settings);
-      plan = budgetFor(g, settings, history);
+      plan = periodBudget?.(g);
+      if (!plan) { history ??= energyHistory(events, settings); plan = budgetFor(g, settings, history); }
       budgets.set(g.id, plan);
     }
     return plan(date);

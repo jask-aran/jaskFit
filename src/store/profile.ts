@@ -17,7 +17,9 @@ export async function saveWeighIn(value: WeighIn, original?: WeighIn) {
   const day = dateKey(next.at);
   const expected = original && readEvent(original);
   await transact(current => {
-    const saved = current.events.filter(e => e.kind === "weigh" && dateKey(e.at) === day).at(-1);
+    // One reading per day for each context (morning, day, bed); readings saved before contexts count as morning.
+    const ctx = next.context ?? "wake";
+    const saved = current.events.filter(e => e.kind === "weigh" && dateKey(e.at) === day && (e.context ?? "wake") === ctx).at(-1);
     if (!sameJson(saved, expected)) {
       throw new Error("This weigh-in has changed. Reopen it before saving.");
     }

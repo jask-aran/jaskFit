@@ -1,5 +1,5 @@
 import { dateKey } from "../domain/calendar";
-import { readEvent, readFood, readGoal, readPreset, readRecipe, readSettings, type LogData } from "../domain/codec";
+import { readCustomExercise, readEvent, readFood, readGoal, readPreset, readRecipe, readSettings, type LogData } from "../domain/codec";
 import { checkBarcodes, checkEventBatch, daySlot } from "../domain/identity";
 import { checkInventory } from "../domain/fridge";
 import { list, sameJson, uniqueIds } from "../domain/parse";
@@ -21,6 +21,7 @@ export type Changes = Partial<LogData> & {
   deleteFoods?: string[];
   deleteRecipes?: string[];
   deletePresets?: string[];
+  deleteExercises?: string[];
 };
 
 function library<T extends { id: string }>(docs: DocMap, read: (row: unknown) => T) {
@@ -86,7 +87,11 @@ export function decode(docs: Documents, previous?: Snapshot): Snapshot {
   const rawPresets = docs.root.get("presets");
   const presets = previous && previous.docs.root.get("presets") === rawPresets
     ? previous.presets : immutable(uniqueIds(list(rawPresets?.list ?? [], "presets").map(readPreset), "preset"));
-  return { docs, ...log, settings, foods, recipes, blockedRecipes, presets };
+  // Exercises you added: one more small document beside presets. Older apps don't read it and leave it alone.
+  const rawEx = docs.root.get("exercises");
+  const exercises = previous && previous.docs.root.get("exercises") === rawEx
+    ? previous.exercises : immutable(uniqueIds(list(rawEx?.list ?? [], "exercises").map(readCustomExercise), "exercise"));
+  return { docs, ...log, settings, foods, recipes, blockedRecipes, presets, exercises };
 }
 
 function merge<T extends { id: string }>(base: T[], added: T[] = [], removed: string[] = []) {
@@ -200,6 +205,10 @@ export function plan(current: Snapshot, changes: Changes, options: PlanOptions =
   if (changes.presets || changes.deletePresets) {
     const next = merge(current.presets, changes.presets, changes.deletePresets);
     if (!sameJson(next, current.presets)) writes.push({ collection: "root", id: "presets", data: next.length ? { list: next } : null });
+  }
+  if (changes.exercises || changes.deleteExercises) {
+    const next = merge(current.exercises ?? [], changes.exercises, changes.deleteExercises);
+    if (!sameJson(next, current.exercises ?? [])) writes.push({ collection: "root", id: "exercises", data: next.length ? { list: next } : null });
   }
   if (changes.settings && !sameJson(current.settings, changes.settings)) {
     writes.push({ collection: "root", id: "settings", data: changes.settings });

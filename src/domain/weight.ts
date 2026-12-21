@@ -17,12 +17,15 @@ export function lastWeighIn(events: Event[], through: string) {
 
 // Match the weigh-in that Day and the editor show. Multiple measurements or
 // corrections on a single date must never count as independent days.
+// A morning reading (after waking and the bathroom, or saved before contexts existed) is the day's weight; a day
+// or bed reading stands in only on a day without one.
+const morning = (w: WeighIn) => w.context === undefined || w.context === "wake";
 export function dailyWeights(ws: WeighIn[]) {
   const byDay = new Map<string, WeighIn>();
   for (const w of ws) {
     const key = dateKey(w.at);
     const prior = byDay.get(key);
-    if (!prior || prior.at <= w.at) byDay.set(key, w);
+    if (!prior || (morning(w) && !morning(prior)) || (morning(w) === morning(prior) && prior.at <= w.at)) byDay.set(key, w);
   }
   return [...byDay.values()].sort((a, b) => a.at - b.at);
 }
