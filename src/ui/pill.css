@@ -16,3 +16,5 @@
 .jf-pillbar .ui-pill[data-open] svg { transform: rotate(45deg); }
 .jf-pillbar .ui-pill svg { transition: transform var(--duration-quick); }
 .jf-pilltabs { display: contents; }
+
+.jf-pillbar .ui-seg:not(:has([aria-checked="true"])) .ui-seg-thumb { opacity: 0; }

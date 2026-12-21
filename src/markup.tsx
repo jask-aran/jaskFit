@@ -27,7 +27,7 @@ const Tool = lazy(async () => {
 // Conduit's tool treats only controls, landmarks and [role] elements as pieces unless an element says data-piece.
 // Name app components by their own classes. Utility-only text inside a button is part of the button,
 // so selecting its visible label identifies the control instead of a generic span.
-const SKIP = ".ui-markup-layer, .markup-toggle";
+const SKIP = ".ui-markup-layer, .markup-toggle, .markup-compact";
 const STRUCTURE = new Set(["tab-slot", "sheet-host", "jf-pilltabs"]);
 // Shared utility classes say how something looks, not what it is: name a piece by its first other class.
 const UTIL = new Set(["mono", "lbl", "muted", "faint", "block", "ui-frost", "dot", "live", "warn", "bad", "list", "chip", "chips"]);
@@ -69,12 +69,19 @@ export function startMarkup() {
   };
   frame(); addEventListener("resize", frame);
   const [mode, setMode] = createSignal<"select" | "use" | null>(null);
+  const [compact, setCompact] = createSignal(false);
   const toggle = () => setMode(mode() ? null : "select");
+  const toggleCompact = () => {
+    const next = !compact();
+    setCompact(next);
+    document.documentElement.toggleAttribute("data-markup-compact", next);
+  };
   addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); toggle(); } });
   createEffect(() => pieces(!!mode()));
   const el = document.createElement("div"); document.body.append(el);
   render(() => <>
     <button class="markup-toggle" aria-label="Markup" title="Markup (Ctrl+Shift+M)" data-on={mode() ? "" : undefined} onClick={toggle}>✎</button>
+    <Show when={mode()}><button class="markup-compact" data-markup-own aria-label={compact() ? "Show feedback" : "Hide feedback"} aria-pressed={compact()} onClick={toggleCompact}>{compact() ? "Show feedback" : "Hide feedback"}</button></Show>
     <Show when={mode()}><Tool mode={mode()} onMode={setMode} onClose={() => setMode(null)} keys={() => ["Ctrl", "Shift", "M"]} /></Show>
   </>, el);
 }

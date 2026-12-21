@@ -51,7 +51,6 @@ export default function Workouts() {
   const [now, setNow] = createSignal(Date.now());
   const tick = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(tick));
   const done = createMemo(() => workouts(state.events).filter((w): w is Extract<Workout, { status: "completed" }> => w.status === "completed").sort((a, b) => b.at - a.at));
-  const week = createMemo(() => { const from = addDays(today(), -6); return done().filter(w => dateKey(w.at) >= from).length; });
   // Do it again: your most recent workout of each name that has sets, up to four.
   const repeats = createMemo(() => {
     const seen: string[] = [];
@@ -60,7 +59,7 @@ export default function Workouts() {
   const prMap = createMemo(() => new Map(done().map(w => [w.id, prCount(state.events, w)])));
   const lifts = createMemo(() => doneExercises(state.events));
   const monthPRs = createMemo(() => { const from = Date.now() - 30 * 86400e3; return done().filter(w => w.at >= from).reduce((n, w) => n + (prMap().get(w.id) ?? 0), 0); });
-  return <Page title="Workouts" sub={week() ? `${week()} in the last 7 days` : undefined}>
+  return <Page title="Workouts">
     <Show when={current()} fallback={<div class="wo-start"><Button variant="secondary" size="lg" class="block" onClick={() => begin()}><Play />Start a workout</Button></div>}>
       {(w) => <div class="flist"><Row element="button" class="frow jf-row wo-live" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Open ${w().name}`}
         lead={<span class="wo-dot" data-paused={w().status === "paused" ? "" : undefined}>{w().status === "paused" ? <Pause size={14} /> : null}</span>}
@@ -68,10 +67,10 @@ export default function Workouts() {
         end={<b class="wo-clock">{fmtClock(activeDuration(w(), now()))}</b>} /></div>}
     </Show>
     <div class="wo-tiles">
-      <div class="jf-row wo-tile" role="button" tabindex="0" aria-label="Exercises" onClick={() => open({ name: "exercise" })}>
+      <div class="wo-tile" role="button" tabindex="0" aria-label="Exercises" onClick={() => open({ name: "exercise" })}>
         <span>Exercises</span><b>{lifts().length || LIBRARY.length}</b><small>{lifts().length ? "done" : "to try"}</small>
       </div>
-      <div class="jf-row wo-tile" role="button" tabindex="0" aria-label="Records" onClick={() => open({ name: "exercise" })}>
+      <div class="wo-tile" role="button" tabindex="0" aria-label="Records" onClick={() => open({ name: "exercise" })}>
         <span>PRs</span><b>{monthPRs()}</b><small>last 30 days</small>
       </div>
     </div>
@@ -110,7 +109,7 @@ export default function Workouts() {
         return <DropMenu label={`${w.name} actions`} align="right" block
           items={() => [{ label: saved() ? "Update saved workout" : "Save as workout", run: () => save(w) }, { label: "Do again", run: () => { haptic("confirm"); begin(w); } }]}
           trigger={(openMenu) =>
-        <div class="jf-row wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
+        <div class="wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
           <div class="wo-card-h"><b>{w.name}</b><Show when={prMap().get(w.id)}>{(n) => <span class="wo-best">{n()} PR{n() === 1 ? "" : "s"}</span>}</Show>
             <span class="wo-card-m">{[day(w.at), fmtDur(w.activeMs), volume(w) ? `${fmtNum(Math.round(volume(w)))} kg` : ""].filter(Boolean).join(" · ")}</span></div>
           <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span>{l.best}</span></div>}</For>

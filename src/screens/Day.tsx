@@ -1,21 +1,16 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo } from "solid-js";
-import { TrendingUp } from "lucide-solid";
+import { CalendarDays, Plus, TrendingUp } from "lucide-solid";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
 import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { Seg, Page } from "../ui/kit";
+import { Page } from "../ui/kit";
+import { Button } from "@/components/ui/controls";
 import type { Meal, Cook } from "../domain/types";
 import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 import { Ring } from "../ui/food";
-
-// The D / W / M zoom on the right of a period page's header.
-export function Zoom(p: { v: "day" | "week" | "month" }) {
-  return <Seg class="pg-zoom" label="Zoom" value={p.v} onChange={(v) => send({ type: "VIEW", view: v })} options={[{ v: "day", label: "D", aria: "Day" }, { v: "week", label: "W", aria: "Week" }, { v: "month", label: "M", aria: "Month" }]} />;
-}
-
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
@@ -46,8 +41,9 @@ export default function Day() {
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
-  return <Page class="dayscreen bd" title={isToday() ? "Today" : d().toLocaleDateString("en-AU", { weekday: "short" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<Zoom v="day" />}
+  return <Page class="dayscreen bd" title={d().toLocaleDateString("en-AU", { weekday: "short" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<Button variant="ghost" size="icon" aria-label="Week and month" onClick={() => send({ type: "VIEW", view: "week" })}><CalendarDays /></Button>}
     nav={{ prev: "Previous day", next: "Next day", go: (n) => send({ type: "SHIFT", n }), current: isToday(), today: () => send({ type: "DATE", date: today() }) }}>
+    <div class="bd-pane">
     <div class="bd-hero">
       <div>
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
@@ -67,13 +63,14 @@ export default function Day() {
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
         <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
         <div class="dl-items">
-          <For each={b().items} fallback={<button class="dl-empty" onClick={() => open({ name: "meal", at: atBand(name) })}>Nothing yet</button>}>{(i) => i.kind === "meal"
+          <For each={b().items} fallback={<button class="dl-empty" aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus size={22} aria-hidden="true" /></button>}>{(i) => i.kind === "meal"
             ? <For each={i.m.items}>{(e) => <button class="dl-row jf-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
-                <span class="dl-n">{e.name}<Show when={isDish(e) || e.unit}><span class="dl-q"> · {fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
+                <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={isDish(e) || e.unit}><span class="dl-q">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
                 <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>}</For>
-            : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n">{i.c.name} → fridge</span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
+            : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n"><span class="dl-title">{i.c.name} → fridge</span></span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
         </div>
       </div>; }}</For>
+    </div>
     </div>
   </Page>;
 }

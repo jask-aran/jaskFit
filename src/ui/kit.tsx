@@ -1,9 +1,10 @@
+import { send, view } from "../ctx";
 import { periodSwipe } from "./periodSwipe";
 import { messageOf } from "../services/host";
 import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Input, Button } from "@/components/ui/controls";
 import { JSX, Show } from "solid-js";
-import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-solid";
+import { ChevronDown, ChevronLeft, ChevronRight, Settings, X } from "lucide-solid";
 
 // The controls are Conduit's library pieces (components/ui/controls.tsx); these keep the app's call shapes.
 export function Seg<T extends string>(p: { value: T; options: { v: T; label: string; aria?: string }[]; onChange: (v: T) => void; label?: string; class?: string }) {
@@ -35,16 +36,18 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
 // Every tab uses one header with an inline title, optional date or subtitle, and controls on the right.
 // Period pages also provide previous/next navigation and swipe between periods.
 export type PeriodNav = { prev: string; next: string; go: (dir: -1 | 1) => void; current: boolean; today: () => void };
-export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; nav?: PeriodNav; children: JSX.Element }) {
-  return <div class={`screen page ${p.class ?? ""}`} data-period={p.nav ? "" : undefined} ref={(el) => { if (p.nav) periodSwipe(el, (d) => p.nav!.go(d)); }}>
+export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; nav?: PeriodNav; swipe?: (dir: -1 | 1) => void; onBack?: () => void; children: JSX.Element }) {
+  return <div class={`screen page ${p.class ?? ""}`} data-period={p.nav ? "" : undefined} ref={(el) => { if (p.nav) periodSwipe(el, (d) => p.nav!.go(d), p.class?.includes("dayscreen") ? ".dayscroll" : undefined); else if (p.swipe) periodSwipe(el, p.swipe, ".analysis-pane"); }}>
     <header class="pg-head">
       <div class="pg-date">
+        <Show when={p.onBack}><Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label="Back" onClick={() => p.onBack?.()}><ChevronLeft /></Button></Show>
         <Show when={p.nav}>{(n) => <Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label={n().prev} onClick={() => n().go(-1)}><ChevronLeft /></Button>}</Show>
         <div class="pg-t"><b>{p.title}</b><Show when={p.sub}><span class="lbl">{p.sub}</span></Show>
-          <Show when={p.nav && !p.nav.current}><button class="pg-today lbl" onClick={() => p.nav!.today()}>Today</button></Show></div>
+          </div>
         <Show when={p.nav}>{(n) => <Button variant="ghost" size="icon" class="pg-chev" aria-label={n().next} onClick={() => n().go(1)}><ChevronRight /></Button>}</Show>
+        <Show when={p.nav && !p.nav.current}><button class="pg-today lbl" onClick={() => p.nav!.today()}>Today</button></Show>
       </div>
-      <div class="pg-r">{p.right}</div>
+      <div class="pg-r">{p.right}<Show when={view() !== "settings"}><Button variant="ghost" size="icon" aria-label="Settings" onClick={() => send({ type: "VIEW", view: "settings" })}><Settings /></Button></Show></div>
     </header>
     {p.children}
   </div>;

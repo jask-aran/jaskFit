@@ -1,3 +1,4 @@
+import { backFromSettings } from "../ctx";
 import { Note } from "@/components/ui/state";
 import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
@@ -97,7 +98,7 @@ export function SettingsPage() {
   const cur = () => goalOn(state.events, today());
   const name = (g: GoalPeriod) => g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
   const span = (g: GoalPeriod) => { const to = goalTo(state.events, g); const f = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }); return to ? `${f(g.from)} – ${f(to)}` : `since ${f(g.from)}`; };
-  return <Page title="Settings">
+  return <Page title="Settings" onBack={backFromSettings}>
     <div class="set-body">
       <div class="lbl">Goal</div>
       <div class="rows">

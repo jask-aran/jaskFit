@@ -3,7 +3,7 @@ import { isDateKey } from "../domain/calendar";
 import { record } from "../domain/parse";
 import { messageOf } from "../services/host";
 
-export const UPDATE_URL = "https://calorie-tracker-updates.jaskarann-singhh.workers.dev/jaskfit";
+export const UPDATE_URL = "https://jaskfit.jask-aran.com/updates";
 export const OFFER_MS = 10000;
 type Manifest = { version: string; url: string; checksum: string; notes: string };
 type Bundle = Pick<BundleInfo, "id" | "version" | "checksum" | "status">;

@@ -7,13 +7,14 @@ import { swipeBlocked } from "@/components/ui/edge-swipe";
 // Vertical scroll stays the browser's (the page is pan-y), and a swipe that lands is never also a tap.
 const LOCK = 10, COMMIT = 1 / 3, FLICK = 0.5, VELOCITY_MS = 80;
 
-export function periodSwipe(el: HTMLElement, go: (dir: -1 | 1) => void) {
+export function periodSwipe(el: HTMLElement, go: (dir: -1 | 1) => void, movingSelector?: string) {
+  const moving = () => movingSelector ? el.querySelector<HTMLElement>(movingSelector) ?? el : el;
   let x0 = 0, y0 = 0, id = -1, state: "idle" | "pending" | "swiping" = "idle", slop = 0;
   let recent: { x: number; t: number }[] = [];
   const W = () => el.clientWidth || document.documentElement.clientWidth;
-  const at = (x: number) => { el.getAnimations().forEach((a) => a.cancel()); el.style.transform = x ? `translateX(${x}px)` : ""; };
+  const at = (x: number) => { moving().getAnimations().forEach((a) => a.cancel()); moving().style.transform = x ? `translateX(${x}px)` : ""; };
   const slide = (from: number, to: number, ease: "--ease-leave" | "--ease-arrive" | "--ease-settle") => reducedMotion() ? Promise.resolve(at(to)) :
-    el.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
+    moving().animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
       { duration: duration("--duration-quick"), easing: easing(ease) }).finished.then(() => at(to), () => {});
 
   const down = (e: PointerEvent) => {

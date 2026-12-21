@@ -1,4 +1,4 @@
-import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell, Settings as Gear } from "lucide-solid";
+import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell } from "lucide-solid";
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { send, open, view, sheets } from "../ctx";
@@ -6,11 +6,10 @@ import { send, open, view, sheets } from "../ctx";
 // The dock is a PillBar (ui/pill.tsx): Conduit's frosted page switcher and the plus as a pill button beside it.
 // The plus is each page's own menu: on Home it opens the add overlay; elsewhere a short list of that page's actions.
 const PAGES = [
+  { v: "workouts", label: "Workouts", icon: Dumbbell },
   { v: "day", label: "Day", icon: CalendarDays },
   { v: "trends", label: "Trends", icon: TrendingUp },
   { v: "fridge", label: "Kitchen", icon: Refrigerator },
-  { v: "workouts", label: "Workouts", icon: Dumbbell },
-  { v: "settings", label: "Settings", icon: Gear },
 ] as const;
 type Page = (typeof PAGES)[number]["v"];
 
@@ -23,7 +22,7 @@ const ADD = [
   { label: "Add recipe", icon: BookOpen, run: () => open({ name: "recipe" }) },
 ];
 export default function Dock() {
-  const page = (): Page => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" || v === "foods" ? "fridge" : v; };
+  const page = (): Page | "settings" => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" || v === "foods" ? "fridge" : v; };
   // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
   return <div class="dk-layer" inert={sheets().length ? true : undefined}>
     <PillBar label="Pages">

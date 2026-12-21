@@ -1,0 +1,10 @@
+{
+  "name": "jaskfit-downloads",
+  "main": "jaskfit.js",
+  "compatibility_date": "2026-12-21",
+  "account_id": "2158dea73d15111ed8386b254f69dbb2",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "jaskfit.jask-aran.com", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "B", "bucket_name": "calorie-tracker-updates" }]
+}

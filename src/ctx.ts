@@ -12,7 +12,14 @@ app.subscribe((s) => setSnap(s));
 declare global { interface Window { __app: typeof app } }
 window.__app = app;
 
-export const send = (e: AppEvent) => app.send(e);
+let beforeSettings: View = "day";
+export const send = (e: AppEvent) => {
+  if (e.type === "VIEW" && e.view === "settings" && app.getSnapshot().value.view !== "settings") {
+    beforeSettings = app.getSnapshot().value.view;
+  }
+  app.send(e);
+};
+export const backFromSettings = () => send({ type: "VIEW", view: beforeSettings });
 export const view = (): View => snap().value.view;
 export const date = () => snap().context.date;
 export const sheets = () => snap().context.sheets;

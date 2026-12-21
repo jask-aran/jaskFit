@@ -21,6 +21,8 @@
   :is(.screen, .full) > * { padding-inline: var(--gutter) !important; }
   :is(.screen, .full) > [data-bleed] { padding-inline: 0 !important; }
   .jf-row { margin-inline: calc(-1 * var(--row-pad)) !important; padding-inline: var(--row-pad) !important; }
+  /* Diary rows align their content with the empty-band placeholder. */
+  .dl-row.jf-row { margin-inline: calc(-1 * var(--space-md)) !important; padding-inline: var(--space-md) !important; }
   .jf-touch-end { margin-inline-end: calc((var(--ink) - var(--size-touch)) / 2) !important; }
   .jf-touch-start { margin-inline-start: calc((var(--ink) - var(--size-touch)) / 2) !important; }
   :is(.jf-touch-start, .jf-touch-end) { border-color: transparent !important; border-width: 0 !important; }
