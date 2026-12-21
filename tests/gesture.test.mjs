@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { SWIPE, lockDirection, release, slotFor } from "../src/ui/gesture.ts";
+import { emptyPlan, insertAt, moveTo, restFor, REST_CHOICES } from "../src/domain/training.ts";
+
+test("a drag decides its direction after 12 px, within 30 degrees of horizontal", () => {
+  assert.equal(lockDirection(-8, 2), undefined);
+  assert.equal(lockDirection(-14, 3), "sideways");
+  assert.equal(lockDirection(-14, 10), "scroll");
+  assert.equal(lockDirection(2, 20), "scroll");
+});
+
+test("a released row snaps open, deletes on a long drag or flick, or springs back", () => {
+  assert.equal(release(-20, 0, 360), "close");
+  assert.equal(release(-SWIPE.openPx, 0, 360), "open");
+  assert.equal(release(-200, 0, 360), "delete");
+  assert.equal(release(-40, -0.8, 360), "delete");
+  assert.equal(release(-10, -0.8, 360), "close");
+  assert.equal(release(-60, 0.6, 360), "close");
+});
+
+test("a lifted item lands after the others whose centres sit above the pointer", () => {
+  assert.equal(slotFor(50, [100, 200, 300]), 0);
+  assert.equal(slotFor(250, [100, 200, 300]), 2);
+  assert.equal(slotFor(900, [100, 200, 300]), 3);
+});
+
+test("rest is off unless the workout or your default sets it", () => {
+  const plan = emptyPlan();
+  assert.equal(restFor(plan, "Bench press, barbell"), 0);
+  assert.equal(restFor(plan, "Bench press, barbell", { "bench press, barbell": 120 }), 120);
+  plan.rest["Bench press, barbell"] = 90;
+  assert.equal(restFor(plan, "Bench press, barbell", { "Bench press, barbell": 120 }), 90);
+  assert.equal(restFor(plan, "Bench press, barbell #2", { "Bench press, barbell": 120 }), 120);
+  assert.deepEqual([...REST_CHOICES], [0, 60, 90, 120, 150, 180]);
+});
+
+test("moving and restoring keep the others in order", () => {
+  assert.deepEqual(moveTo(["a", "b", "c", "d"], 0, 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveTo(["a", "b", "c", "d"], 3, 0), ["d", "a", "b", "c"]);
+  assert.deepEqual(moveTo(["a", "b"], 5, 0), ["a", "b"]);
+  assert.deepEqual(insertAt(["a", "c"], 1, "b"), ["a", "b", "c"]);
+  assert.deepEqual(insertAt(["a"], 9, "b"), ["a", "b"]);
+});

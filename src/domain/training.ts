@@ -9,7 +9,6 @@ import { findExercise, sameName } from "./exercises";
 export type PlanRow = { id: string; kg?: number; reps?: number; warm?: boolean; min?: number; km?: number };
 export type Plan = { ex: string[]; rows: Record<string, PlanRow[]>; rest: Record<string, number> };
 export const emptyPlan = (): Plan => ({ ex: [], rows: {}, rest: {} });
-export const DEFAULT_REST = 90;
 
 // An exercise can come more than once in a workout: each time is a block, keyed by its name and, from the second on,
 // " #2", " #3"… Sets keep the plain exercise name; which block a set is in is which block's rows hold its id.
@@ -39,6 +38,27 @@ export function rowsFor(w: Workout, plan: Plan, key: string): PlanRow[] {
   if (!first || !sameBlock(first, key)) return rows;
   const held = new Set(Object.entries(plan.rows).filter(([k]) => sameName(blockName(k), name)).flatMap(([, r]) => r.map(x => x.id)));
   return [...rows, ...w.sets.filter(s => sameName(s.exercise, name) && !held.has(s.id)).map(rowFromSet)];
+}
+// Rest is off unless you set it, as in Strong. The workout's own choice for a block (from its template, or changed
+// during it) comes first, then your default for the exercise, then none.
+export const REST_CHOICES = [0, 60, 90, 120, 150, 180] as const;
+export function restFor(plan: Plan, key: string, defaults: Readonly<Record<string, number>> = {}) {
+  const own = Object.entries(plan.rest).find(([k]) => sameBlock(k, key))?.[1];
+  if (own !== undefined) return own;
+  return Object.entries(defaults).find(([k]) => sameName(k, blockName(key)))?.[1] ?? 0;
+}
+// Move one item to a new place, the others keeping their order. Out-of-range places are clamped.
+export function moveTo<T>(items: readonly T[], from: number, to: number): T[] {
+  if (from < 0 || from >= items.length) return [...items];
+  const out = [...items], [it] = out.splice(from, 1);
+  out.splice(Math.max(0, Math.min(out.length, to)), 0, it);
+  return out;
+}
+// Put a removed row back where it was, so an undo restores the same set in the same place.
+export function insertAt<T>(items: readonly T[], at: number, item: T): T[] {
+  const out = [...items];
+  out.splice(Math.max(0, Math.min(out.length, at)), 0, item);
+  return out;
 }
 export const loggedIds = (w: Workout) => new Set(w.sets.map(s => s.id));
 export const isCardio = (name: string, sets: readonly WorkoutSet[] = []) =>
