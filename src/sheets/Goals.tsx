@@ -3,15 +3,16 @@ import { Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, onCleanup } from "solid-js";
 import { createStore } from "solid-js/store";
 import { state, saveGoal, saveSettings, putEvent } from "../store/store";
-import { energyOn, weightTrend, expenditure, strength, trendOn, diary } from "../store/derived";
-import { AIMS, WARNING_TEXT, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, review, strengthTarget, warnings, type StrengthChoice } from "../domain/periods";
-import { goalOn, daysBetween } from "../domain/calc";
+import { energyOn, weightTrend, expenditure, strength, trendOn, diary, activeGoal } from "../store/derived";
+import { AIMS, WARNING_TEXT, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, queueGoal, review, strengthTarget, warnings, type StrengthChoice } from "../domain/periods";
+import { daysBetween } from "../domain/calc";
 import { workouts } from "../domain/workout";
 import type { LiftTarget } from "../domain/types";
 import { createSignal } from "solid-js";
 import { gramsFromSplit, PRESETS, goalHistory, minimumBudget, addDays, parseKey, dateKey } from "../domain/calc";
+import { uid } from "../domain/id";
 import { profileOn } from "../domain/profile";
-import { adjustMacro, moveMacroBoundary, openGoal, projectGoal } from "../machines/goal";
+import { adjustMacro, moveMacroBoundary, openGoal, projectGoal, goalSource } from "../machines/goal";
 import { back, close, E, unit, toU, fromU } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
@@ -61,7 +62,7 @@ export default function Goals() {
     addEventListener("pointercancel", up);
   };
   // ---- A goal period: one pace sets the weight path, the intake and the strength you can expect (Goal model board).
-  const current = () => goalOn(state.events, from);
+  const current = () => activeGoal(from);
   const [aim, setAim] = createSignal<keyof typeof AIMS | undefined>();
   const [choice, setChoice] = createSignal<StrengthChoice>("expected");
   const [sessions, setSessions] = createSignal(current()?.sessionsPerWeek ?? 3);
@@ -71,7 +72,7 @@ export default function Goals() {
   // Lift targets: a weight for reps on a lift you do, optionally by a date.
   const [lifts, setLifts] = createSignal<LiftTarget[]>(current()?.lifts ?? []);
   const liftNames = createMemo(() => { const out: string[] = []; for (const w of workouts(state.events).slice().reverse()) for (const x of w.sets) if (x.kind === "strength" && !out.includes(x.exercise)) out.push(x.exercise); return out.slice(0, 30); });
-  const pace = () => form.mode === "byIntake" ? 0 : (preview().target >= preview().kg ? 1 : -1) * preview().rate;
+  const pace = () => form.mode === "byIntake" ? preview().pace / preview().kg * 100 : (preview().target >= preview().kg ? 1 : -1) * preview().rate;
   const pastPeriods = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from))
     .filter(h => h.to && h.actual !== undefined).map(h => ({ pacePct: h.actual! / (h.gp.baseline?.kg ?? 80) * 100,
       strengthPctPerMonth: (() => { const a = strength().find(w => w.week >= h.gp.from), b = strength().filter(w => w.week <= h.to!).at(-1); return a && b ? (b.index / a.index - 1) * 100 * 30.44 / Math.max(7, daysBetween(a.week, b.week)) : 0; })() })).reverse());
@@ -102,12 +103,12 @@ export default function Goals() {
     const period = {
       phase: phaseOf(pace()), strength: target(), sessionsPerWeek: sessions(),
       ...(form.mode === "byDate" && preview().byDate ? { pacePct: Math.round(pace() * 1000) / 1000, path: "percent" as const, kcal: Math.round(budgetNow()) } : {}),
-      ...(aim() === "recomp" ? { until: addDays(from, 7 * (AIMS.recomp.weeks ?? 12)) } : {}),
+      ...(aim() === "recomp" && form.mode === "byIntake" ? { until: addDays(from, 7 * (AIMS.recomp.weeks ?? 12)) } : {}),
       ...(next.goal.baseline && s0 ? { baseline: { ...next.goal.baseline, strength: s0 } } : {}),
     };
     const end = currentEnd(), q = queued() && end && end >= from ? addDays(end, 1) : undefined;
-    const goal = { ...next.goal, ...period, ...(lifts().length ? { lifts: lifts() } : {}), ...(q ? { from: q, after: current()!.id } : {}) } as typeof next.goal;
-    return submit(() => saveGoal({ ...next, goal, ...(q ? { reading: undefined } : {}) }), () => { close(); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
+    const goal = { ...next.goal, ...period, ...(lifts().length ? { lifts: lifts() } : {}), } as typeof next.goal;
+    return submit(() => saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }), () => { close(); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
   };
   // ---- The goal running now, to end by hand, and past periods with their review.
   const endNow = () => { const g = current(); if (!g) return;
@@ -159,11 +160,10 @@ export default function Goals() {
     <GoalChart kg0={preview().kg} end={preview().byDate ? preview().target : preview().kg + preview().pace * 12} weeks={preview().weeks} safeWeeks={preview().byDate ? Math.abs(preview().target - preview().kg) / (preview().kg * 0.005) : 12} byDate={preview().byDate} from={from}
       curve={plan() ? (d: number) => plan()![Math.min(plan()!.length - 1, Math.max(0, Math.round(d)))].kg : undefined} />
     <Show when={plan()}>{(pl) => <div class="gl3-lane"><span class="lbl">Budget path</span>
-      <span class="mono">Budget {E(pl()[0].budget)} → {E(pl().at(-1)!.budget)} · burn {E(pl()[0].burn)} → {E(pl().at(-1)!.burn)} {unit()}</span>
-      <span class="mono gl3-faint">{Math.round(pl()[0].rho).toLocaleString("en-AU")} kcal per kg of change at the start; the budget moves in small daily steps as your burn estimate does.</span></div>}</Show>
+      <span class="mono">Budget {E(pl()[0].budget)} → {E(pl().at(-1)!.budget)} · burn {E(pl()[0].burn)} → {E(pl().at(-1)!.burn)} {unit()}</span></div>}</Show>
     <div class="gl2-h" style={{ "padding-top": "var(--space-xl)" }}><span class="lbl">Strength</span><span class="mono">expect {expected().lo.toFixed(1)} to {expected().hi.toFixed(1)}%/mo</span></div>
     <Seg class="jf-fill" label="Strength target" value={choice()} onChange={setChoice} options={[{ v: "hold", label: "Hold" }, { v: "expected", label: "Expected" }, { v: "push", label: "Push" }]} />
-    <div class="gl3-row"><span class="mono">{target().kind === "hold" ? "Stay within 97 to 103" : target().kind === "grow" ? `Grow ${(target() as { pctPerMonth: number }).pctPerMonth}% a month` : "Off"}</span>
+    <div class="gl3-row"><span class="mono">{target().kind === "hold" ? "Stay within 97 to 103" : target().kind === "grow" ? `${(target() as { pctPerMonth: number }).pctPerMonth > 0 ? "+" : ""}${String((target() as { pctPerMonth: number }).pctPerMonth).replace("-", "−")}% a month` : "Off"}</span>
       <span class="gl3-step"><span class="lbl">Sessions/wk</span><button aria-label="Fewer sessions" onClick={() => setSessions(Math.max(0, sessions() - 1))}><Minus size={14} /></button><b class="mono">{sessions()}</b><button aria-label="More sessions" onClick={() => setSessions(Math.min(14, sessions() + 1))}><Plus size={14} /></button></span></div>
     <For each={goalWarnings()}>{(w) => <div class="gl3-warn">{WARNING_TEXT[w]}</div>}</For>
     <div class="gl2-h" style={{ "padding-top": "var(--space-xl)" }}><span class="lbl">Lift targets · optional</span>

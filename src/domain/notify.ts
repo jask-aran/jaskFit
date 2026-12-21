@@ -40,15 +40,15 @@ export function plannedNudges(events: readonly Event[], s: Settings, now: number
 // A notice for today's budget when it moved from yesterday's, once per day.
 const REASONS: Record<string, string> = { burn: "your burn estimate moved", ahead: "you're ahead of the plan", behind: "you're behind the plan",
   adaptation: "adaptation is larger than planned", floor: "it's held at the minimum", reached: "you reached your target", start: "your goal started" };
-export function budgetNotice(days: readonly { date: string; kcal: number; reason: string }[], today: string, unit = "kcal"): Omit<Planned, "at"> | undefined {
+export function budgetNotice(days: readonly { date: string; kcal: number; reason: string }[], today: string, show = (kcal: number) => Math.round(kcal).toLocaleString("en-AU") + " kcal"): Omit<Planned, "at"> | undefined {
   const i = days.findIndex(d => d.date === today); if (i < 1) return undefined;
   const a = days[i - 1], b = days[i]; if (a.kcal === b.kcal) return undefined;
-  return { id: idFor(3, today), kind: "budget", title: `Budget ${b.kcal > a.kcal ? "up" : "down"} to ${Math.round(b.kcal).toLocaleString("en-AU")} ${unit}`,
-    body: `${b.kcal > a.kcal ? "+" : "−"}${Math.abs(Math.round(b.kcal - a.kcal))} from yesterday, because ${REASONS[b.reason] ?? "your plan moved"}.` };
+  return { id: idFor(3, today), kind: "budget", title: `Budget ${b.kcal > a.kcal ? "up" : "down"} to ${show(b.kcal)}`,
+    body: `${b.kcal > a.kcal ? "+" : "−"}${show(Math.abs(b.kcal - a.kcal))} from yesterday, because ${REASONS[b.reason] ?? "your plan moved"}.` };
 }
 
 // The ongoing workout notification: name and start, what's next, and the rest if one is running.
-export const WORKOUT_ID = 900001;
+export const WORKOUT_ID = 1;   // the dated ids above are all over 100,000
 export function workoutCard(w: Workout, next: { exercise: string; set: number } | undefined, restUntil: number | undefined, now: number) {
   const started = new Date(w.status === "running" ? w.since - w.activeMs : w.at).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
   const parts = [w.status === "paused" ? "Paused" : `Started ${started}`, next ? `${next.exercise}, set ${next.set}` : undefined,

@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import type { Planned } from "../domain/notify";
+import { WORKOUT_ID, type Planned } from "../domain/notify";
 
 // The phone's notifications, through Capacitor's local notifications plugin. An app installed before the plugin was
 // added (or the web) doesn't have it, so every call checks first and quietly does nothing.
@@ -13,7 +13,10 @@ async function allowed() {
   catch { granted = false; }
   return granted;
 }
-const NUDGE_IDS = (ids: number[]) => ids.filter(id => id < 900000);
+const NUDGE_IDS = (ids: number[]) => ids.filter(id => id !== WORKOUT_ID);
+// Inexact on purpose: asking for exact alarms opens Android's "Alarms & reminders" settings on every schedule until
+// it's allowed, and a reminder a few minutes late is fine.
+const EASY = { isExactNotification: false } as const;
 // Replace every scheduled nudge with this plan.
 export async function scheduleNudges(plan: Planned[]) {
   if (!(await allowed())) return;
@@ -21,19 +24,19 @@ export async function scheduleNudges(plan: Planned[]) {
     const pending = await LocalNotifications.getPending();
     const old = NUDGE_IDS(pending.notifications.map(n => n.id));
     if (old.length) await LocalNotifications.cancel({ notifications: old.map(id => ({ id })) });
-    if (plan.length) await LocalNotifications.schedule({ notifications: plan.map(p => ({ id: p.id, title: p.title, body: p.body, schedule: { at: new Date(p.at), allowWhileIdle: true }, extra: { kind: p.kind } })) });
+    if (plan.length) await LocalNotifications.schedule({ notifications: plan.map(p => ({ ...EASY, id: p.id, title: p.title, body: p.body, schedule: { at: new Date(p.at), allowWhileIdle: true }, extra: { kind: p.kind } })) });
   } catch { /* a refused schedule leaves the in-app nudges */ }
 }
 export async function notifyNow(n: { id: number; title: string; body: string; kind: string }) {
   if (!(await allowed())) return;
-  try { await LocalNotifications.schedule({ notifications: [{ id: n.id, title: n.title, body: n.body, extra: { kind: n.kind } }] }); } catch { /* best effort */ }
+  try { await LocalNotifications.schedule({ notifications: [{ ...EASY, id: n.id, title: n.title, body: n.body, extra: { kind: n.kind } }] }); } catch { /* best effort */ }
 }
 // The ongoing workout notification: posted again with the same id to update it, cancelled when the workout ends.
 // Android keeps it until cancelled (ongoing). A ticking clock while the app is closed needs a native foreground
 // service, which this doesn't add: the text updates whenever the app does.
 export async function showOngoing(n: { id: number; title: string; body: string }) {
   if (!(await allowed())) return;
-  try { await LocalNotifications.schedule({ notifications: [{ id: n.id, title: n.title, body: n.body, ongoing: true, autoCancel: false, extra: { kind: "workout" } }] }); } catch { /* best effort */ }
+  try { await LocalNotifications.schedule({ notifications: [{ ...EASY, id: n.id, title: n.title, body: n.body, ongoing: true, autoCancel: false, extra: { kind: "workout" } }] }); } catch { /* best effort */ }
 }
 export async function clearOngoing(id: number) {
   if (!available()) return;

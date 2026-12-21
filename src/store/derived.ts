@@ -5,7 +5,8 @@ import { dailyInputs, dayOf, expenditureModel, type ExpenditureDay } from "../do
 import { strengthIndex, type StrengthWeek } from "../domain/strength";
 import { withExtras } from "../domain/catalog";
 import { published } from "./published";
-import { dailyBudgets, easeToBurn, endOf } from "../domain/periods";
+import { dailyBudgets, easeToBurn, endOf, isOver } from "../domain/periods";
+import { budgetFor } from "../domain/goals";
 import type { GoalPeriod } from "../domain/types";
 import { state } from "./session";
 
@@ -55,25 +56,32 @@ export const expenditure = createMemo(() => {
 });
 export type { ExpenditureDay };
 
+// When a goal ends, and the goal in force today: none once it's over, until the next one starts.
+export const goalEnd = (g: GoalPeriod) => endOf(g, weightTrend(), g.baseline?.kg ?? trendOn()(g.from));
+export const activeGoal = (today = now()) => {
+  const g = goals(state.events).filter(x => x.from <= today).at(-1);
+  return g && !isOver(goalEnd(g), today) ? g : undefined;
+};
 // A goal period's daily budget, and after it ends, the ease toward your burn.
 function periodBudget(g: GoalPeriod) {
   if (g.pacePct === undefined && g.until === undefined && g.ended === undefined) return undefined;
   const x = expenditure(), t = trendOn(), through = addDays(now(), 1);
-  const startKg = g.baseline?.kg ?? t(g.from);
-  const end = endOf(g, weightTrend(), startKg);
+  const end = goalEnd(g);
   const last = end && end.date < through ? end.date : through;
-  const days = dailyBudgets(g, x.liveOn, t, d => profileOn(state.settings, d), last);
+  // Goals saved before paces keep the budgets they had while they ran (weekly reviews, or the fixed intake).
+  const before = g.pacePct === undefined ? budgetFor(g, profiles(), energyOn()) : undefined;
+  const days = before ? [] : dailyBudgets(g, x.liveOn, t, d => profileOn(state.settings, d), last);
   const byDate = new Map(days.map(d => [d.date, d.kcal]));
   return (date: string) => {
     if (end && date > end.date) {
-      const lastKcal = byDate.get(end.date) ?? g.kcal, burn = x.liveOn(date)?.kcal ?? lastKcal;
+      const lastKcal = before?.(end.date) ?? byDate.get(end.date) ?? g.kcal, burn = x.liveOn(date)?.kcal ?? lastKcal;
       return Math.round(easeToBurn(lastKcal, burn, daysBetween(end.date, date)));
     }
-    return byDate.get(date) ?? days.at(-1)?.kcal ?? g.kcal;
+    return before?.(date) ?? byDate.get(date) ?? days.at(-1)?.kcal ?? g.kcal;
   };
 }
 export const budgetDays = createMemo(() => {
-  const g = goals(state.events).filter(x => x.from <= now()).at(-1);
+  const g = activeGoal();
   if (!g || g.pacePct === undefined) return [];
   const x = expenditure();
   return dailyBudgets(g, x.liveOn, trendOn(), d => profileOn(state.settings, d), now());

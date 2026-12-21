@@ -87,7 +87,8 @@ async function tabFields() {
   const { assert, until, read } = fixture;
   const view = view => window.__app.send({ type: "VIEW", view });
   view("settings");
-  const field = name => document.querySelector('.set-body [aria-label="' + name + '"]');
+  window.__app.send({ type: "OPEN", sheet: { name: "settingsPart", part: "you" } });
+  const field = name => document.querySelector('.set-part [aria-label="' + name + '"]');
   await until(() => field("Height"), "settings fields");
   const type = (el, text) => {
     el.value = text;
@@ -110,10 +111,10 @@ async function tabFields() {
   type(age, "48");
   age.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   await until(() => read().root.settings.age === 48, "age on Enter");
-  type(field("Body fat"), "17.5");
-  view("day");
-  await until(() => read().root.settings.bodyFat === 17.5, "body fat on navigation");
-  return "Profile fields committed once on blur, Enter or leaving the Settings tab.";
+  type(field("Height"), "183");
+  window.__app.send({ type: "BACK" });
+  await until(() => read().root.settings.heightCm === 183, "height on leaving");
+  return "Profile fields committed once on blur, Enter or leaving About you.";
 }
 
 async function restoredProfile() {

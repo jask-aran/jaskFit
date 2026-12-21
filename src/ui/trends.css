@@ -29,8 +29,12 @@ button.tr-card { cursor: pointer; }
 .tr-svg .up { fill: var(--c-warn); fill-opacity: 0.7; } .tr-svg .down { fill: var(--c-good); fill-opacity: 0.7; }
 .tr-bars { display: grid; grid-template-columns: 1fr 90px 56px; align-items: center; gap: var(--space-sm); min-height: 26px; font-size: var(--text-caption); }
 .tr-bars i { display: block; height: 6px; border-radius: 3px; background: var(--fill-faint); overflow: hidden; } .tr-bars i b { display: block; height: 100%; border-radius: 3px; }
-.tr-back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); background: none; border: 0; font: inherit; padding: 0; cursor: pointer; }
-.tr-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
-.tr-days i { aspect-ratio: 1; border-radius: 3px; background: var(--fill-faint); } .tr-days i[data-on] { background: var(--c-good); }
+/* Habits: a column a week, Monday at the top. */
+.tr-cal { display: grid; grid-template-rows: repeat(7, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-xs); }
+.tr-cal i { aspect-ratio: 1; border-radius: var(--radius-track); background: var(--fill); } .tr-cal i[data-on] { background: var(--c-good); }
+.tr-status { min-height: 1.4em; } .tr-tone[data-tone="good"] { color: var(--c-good); } .tr-tone[data-tone="warn"] { color: var(--c-warn); }
+.tr-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); text-align: left; color: inherit; }
+.tr-facts > span { display: flex; flex-direction: column; gap: var(--space-2xs); } .tr-facts b { font-size: var(--text-row); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
+.tr-svg .today { stroke: var(--c-plan); stroke-opacity: 0.5; stroke-dasharray: 2 4; } .tr-svg .w-dot[data-end] { fill-opacity: 1; }
 .tr-list { display: flex; flex-direction: column; }
 .tr-list > * { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-sm) 0; border-bottom: 1px solid var(--border); background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; text-align: left; }

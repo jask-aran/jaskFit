@@ -8,7 +8,9 @@ import type { Event, Settings, WeighContext, WeighIn } from "./types";
 // logged calories. One daily state-space model, filtered forward and smoothed backward (an extended Kalman filter with
 // an RTS smoother):
 //   state   F fat mass, L lean mass (kg), b personal offset (kcal/day)
-//   burn    E = (370 + 21.6 L) × activity + A + b + c × trained        (Katch-McArdle on modelled lean mass)
+//   burn    E = (370 + 21.6 L) × activity + A + b        (Katch-McArdle on modelled lean mass)
+//           Training adds no fixed amount on the day: activity already covers it and b learns the rest, so the estimate
+//           (and the budget that follows it) is a steady level rather than a spike on each training day.
 //   split   ΔE = I − E;  L' = L + p ΔE / 1816;  F' = F + (1 − p) ΔE / 9440;  p = k × 10.4 / (10.4 + F)   (Hall, Forbes)
 //   scale   y = F + L + g + o(context) + v,  v Student-t (ν = 4)
 // A (adaptation) and g (glycogen and water) follow from the inputs; k (how well lean is kept) from phase and strength.
@@ -16,7 +18,7 @@ export const FAT_KCAL = 9440, LEAN_KCAL = 1816, FORBES = 10.4;
 const NU = 4, Z80 = 1.2816;
 const SD = { wake: 0.45, day: 0.7, bed: 0.6 } as const;
 const PRIOR_OFFSET = { day: 0.08, bed: 0.9 } as const;   // kg per hour awake; kg at bedtime over the morning
-const B_DRIFT = 12, B_FAST = 36, B_PRIOR = 300, UNKNOWN_SD = 600, KNOWN_SD = 150, TRAIN_KCAL = 150;
+const B_DRIFT = 12, B_FAST = 36, B_PRIOR = 300, UNKNOWN_SD = 600, KNOWN_SD = 150;
 const ADAPT_DAYS = 21, GLYCOGEN_PER_KCAL = 0.9 / 1000, TRAIN_WATER = 0.2;
 
 export type DayInput = { date: string; kcal?: number; carbKcal?: number; trained: boolean; weighIns: { kg: number; context: WeighContext; hoursAwake?: number }[] };
@@ -107,7 +109,7 @@ export function expenditureModel(days: readonly DayInput[], settings: Settings, 
   let P: M3 = [[varF, -varF, 0], [-varF, varM + varF, 0], [0, 0, B_PRIOR ** 2]];
   const offsets = contextOffsets(days);
   let adapt = 0, balance = 0, fastCarb: number | undefined, slowCarb: number | undefined, sinceTrain = 99, surprises = 0, fastUntil = -1;
-  type Step = { xp: V3; Pp: M3; xf: V3; Pf: M3; J: M3; A: number; g: number; act: number; k: number; train: boolean };
+  type Step = { xp: V3; Pp: M3; xf: V3; Pf: M3; J: M3; A: number; g: number; act: number; k: number };
   const steps: Step[] = [];
   days.forEach((d, t) => {
     const act = profileOn(settings, d.date).activity;
@@ -131,8 +133,8 @@ export function expenditureModel(days: readonly DayInput[], settings: Settings, 
     if (surprises >= 3) { fastUntil = t + 7; surprises = 0; }
     const xf = [...x] as V3, Pf = P.map(r => [...r]) as M3;
     // ---- predict tomorrow
-    const [F, L, b] = x, slope = 21.6 * act, train = d.trained;
-    const E = (370 + slope * L) + adapt + b + (train ? TRAIN_KCAL : 0);
+    const [F, L, b] = x, slope = 21.6 * act;
+    const E = (370 + slope * L) + adapt + b;
     const known = d.kcal !== undefined, dE = known ? d.kcal! - E : 0;
     balance += (dE - balance) / 7;
     const target = balance < 0 ? -Math.min(150, 0.12 * -balance) : Math.min(100, 0.10 * balance);
@@ -148,7 +150,7 @@ export function expenditureModel(days: readonly DayInput[], settings: Settings, 
     const qb = (t <= fastUntil ? B_FAST : B_DRIFT) ** 2;
     const Q: M3 = [[u[0] * u[0], u[0] * u[1], 0], [u[1] * u[0], u[1] * u[1], 0], [0, 0, qb]];
     const Pp = add(mul(mul(J, P), tr(J)), Q);
-    steps.push({ xp: [...x] as V3, Pp, xf, Pf, J, A: adapt, g, act, k, train });
+    steps.push({ xp: [...x] as V3, Pp, xf, Pf, J, A: adapt, g, act, k });
     P = Pp;
   });
   // ---- RTS smoother over the filtered states
@@ -161,7 +163,7 @@ export function expenditureModel(days: readonly DayInput[], settings: Settings, 
   }
   return days.map((d, t) => {
     const [F, L, b] = xs[t], P0 = Ps[t], s = steps[t], slope = 21.6 * s.act;
-    const formula = 370 + slope * L, kcal = formula + s.A + b + (s.train ? TRAIN_KCAL : 0);
+    const formula = 370 + slope * L, kcal = formula + s.A + b;
     const sd = Math.sqrt(Math.max(1, slope * slope * P0[1][1] + P0[2][2] + 2 * slope * P0[1][2]));
     return { date: d.date, kcal, sd, lo: kcal - Z80 * sd, hi: kcal + Z80 * sd, fat: F, lean: L, mass: F + L, adaptation: s.A, offset: b,
       rho: energyPerKg(F, s.k), k: s.k, water: s.g, formula };
@@ -169,7 +171,7 @@ export function expenditureModel(days: readonly DayInput[], settings: Settings, 
 }
 
 // Why the estimate moved between two days: body weight (the formula at the new lean mass), adaptation, and what was
-// learned from your log (the offset, with training days folded in). The three add up to the change.
+// learned from your log (the offset). The three add up to the change.
 export function whyItMoved(a: ExpenditureDay, b: ExpenditureDay) {
   const body = b.formula - a.formula, adaptation = b.adaptation - a.adaptation;
   return { total: b.kcal - a.kcal, body, adaptation, learned: b.kcal - a.kcal - body - adaptation };

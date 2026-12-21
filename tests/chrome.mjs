@@ -83,7 +83,7 @@ export async function runChrome(run) {
     const url = new URL(request.url);
     const file = url.origin === origin ? files.get(url.pathname) : undefined;
     const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[path.extname(url.pathname)];
-    if (!file && url.pathname !== "/favicon.ico") failures.push("Unexpected request for " + request.url);
+    if (!file && url.pathname !== "/favicon.ico" && !url.pathname.endsWith("/exercises.json")) failures.push("Unexpected request for " + request.url);
     void send("Fetch.fulfillRequest", {
       requestId, responseCode: file ? 200 : 404,
       responseHeaders: [{ name: "Content-Type", value: type ?? "application/octet-stream" }],

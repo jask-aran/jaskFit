@@ -1,8 +1,8 @@
 import { createMemo, createSignal } from "solid-js";
-import { diary, energyOn, expenditure, strength, trendOn, weightTrend, budgetDays } from "../../store/derived";
+import { diary, energyOn, expenditure, strength, trendOn, weightTrend, budgetDays, goalEnd, activeGoal } from "../../store/derived";
 import { state } from "../../store/store";
 import { addDays, daysBetween, goals, weighIns, dailyWeights, dateKey } from "../../domain/calc";
-import { endOf, pathKg, phaseOf } from "../../domain/periods";
+import { pathKg, phaseOf } from "../../domain/periods";
 import { habitDays } from "../../domain/trends";
 import { today } from "../../ctx";
 import type { GoalPeriod, Macros } from "../../domain/types";
@@ -32,12 +32,12 @@ export const periods = createMemo(() => {
   const all = goals(state.events), f = from(), to = today();
   return all.map((g, k) => {
     const next = all[k + 1]?.from, startKg = g.baseline?.kg ?? trendOn()(g.from);
-    const end = endOf(g, weightTrend(), startKg), stop = [next ? addDays(next, -1) : undefined, end?.date, to].filter(Boolean).sort()[0]!;
+    const end = goalEnd(g), stop = [next ? addDays(next, -1) : undefined, end?.date, to].filter(Boolean).sort()[0]!;
     const phase = g.phase ?? (g.targetKg !== undefined && startKg !== undefined ? phaseOf((g.targetKg - startKg) / startKg * 100) : "maintain");
     return { g, start: g.from, stop, phase, startKg };
   }).filter(p => p.stop >= f && p.start <= to);
 });
-export const current = createMemo(() => periods().at(-1));
+export const current = createMemo(() => { const g = activeGoal(today()); return g && periods().find(p => p.g.id === g.id); });
 // The goal's weight path through the range and on to its target, and where today's pace would land.
 export const goalPath = createMemo(() => {
   const p = current(); if (!p) return undefined;
@@ -56,6 +56,24 @@ export const projection = createMemo(() => {
   if (!perDay || (g.target - b.trend) / perDay < 0) return { pts: [{ date: b.date, kg: b.trend }], perDay };
   const days = Math.min(365, Math.ceil((g.target - b.trend) / perDay));
   return { pts: [{ date: b.date, kg: b.trend }, { date: addDays(b.date, days), kg: g.target }], perDay, reach: addDays(b.date, days) };
+});
+// The chart's time axis: the range up to today on the left, then what's ahead (the goal's date or where your pace
+// lands, whichever is later) squeezed into the last fifth. With nothing ahead, today is the right edge.
+export const ahead = createMemo(() => {
+  const g = goalPath(), t = today(), p = projection();
+  if (!g || (g.end <= t && !p?.reach)) return undefined;
+  return [g.end, p?.reach ?? ""].sort().at(-1)!;
+});
+export function timeScale(width: number) {
+  const f = from(), t = today(), end = ahead(), now = end ? width * 0.8 : width, past = Math.max(1, daysBetween(f, t));
+  return { now, x: (d: string) => d <= t || !end ? daysBetween(f, d) / past * now : now + daysBetween(t, d) / Math.max(1, daysBetween(t, end)) * (width - now) };
+}
+// Where the trend sits against the goal's path today: the gap in kg, and whether that's on plan (within 0.15), ahead or behind.
+export const standing = createMemo(() => {
+  const p = current(), kg = trendOn()(today());
+  if (!p || p.g.targetKg === undefined || p.startKg === undefined || kg === undefined) return undefined;
+  const gap = kg - pathKg(p.g, p.startKg, today()), toward = Math.sign(p.g.targetKg - p.startKg);
+  return { left: Math.abs(p.g.targetKg - kg), gap: Math.abs(gap), state: Math.abs(gap) <= 0.15 ? "on" as const : gap * toward > 0 ? "ahead" as const : "behind" as const };
 });
 export const habits = createMemo(() => habitDays(state.events, energyOn().intake, addDays(today(), -83), today()));
 export { strength, budgetDays, expenditure, weightTrend };

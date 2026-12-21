@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { state, saveSettings, saveProfile, importData as mergeBackup, exportData, storeStatus } from "../store/store";
 import { messageOf } from "../services/host";
-import { diary, energyOn, weightTrend } from "../store/derived";
+import { activeGoal, diary, energyOn, weightTrend } from "../store/derived";
 import { createSettingField, openProfile, type NumericSetting } from "../machines/profile";
 import type { SettingsPart } from "../machines/app";
-import { goals, goalOn, goalTo, parseKey } from "../domain/calc";
+import { goals, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace } from "../ctx";
 import { BUNDLE } from "../services/updates";
 import { listBackups, restoreBackup, type Backup } from "../services/backups";
@@ -74,7 +74,6 @@ export default function Settings(p: { first?: boolean }) {
 
 const Cell = (p: { label: string; children: any }) => <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>{p.label}</div>{p.children}</div>;
 const Head = (p: { children: any; first?: boolean }) => <div class="lbl" style={{ "margin-top": p.first ? "var(--space-md)" : "var(--space-2xl)" }}>{p.children}</div>;
-const Hint = (p: { children: any }) => <div class="muted" style={{ "font-size": "var(--text-caption)", "margin-top": "var(--space-sm)" }}>{p.children}</div>;
 
 // Typed numbers save when you leave the field, leave the page or put the app away.
 function numberFields() {
@@ -95,7 +94,6 @@ function Activity(p: { s: Settings; change: (patch: Partial<Settings>) => unknow
   return <>
     <Head>Activity</Head>
     <div class="rows">{ACT.map((a) => <Row element="button" class="jf-row" current={p.s.activity === a.v} onClick={() => p.change({ activity: a.v })} label={a.t} meta={a.s} />)}</div>
-    <Hint>Only the first estimate uses this. Once you've logged a couple of weeks of meals and weigh-ins, your expenditure is learned from them.</Hint>
   </>;
 }
 
@@ -135,7 +133,6 @@ function BodyFat(p: { s: Settings; change: (patch: Partial<Settings>) => unknown
     <Show when={p.live && p.s.bodyFatReadings?.length}>
       <Head>Readings</Head>
       <div class="rows"><For each={p.s.bodyFatReadings!.slice().reverse()}>{(r) => <Row quiet label={`${r.pct}%`} detail={(({ dexa: "DEXA", scale: "Smart scale", tape: "Tape" }) as Record<string, string>)[r.method] ?? r.method} meta={day(r.at, true)} />}</For></div>
-      <Hint>The newest reading sets the start. The budget barely moves with this: 5 points is about 15 to 25 {unit()} a day.</Hint>
     </Show>
   </>;
 }
@@ -147,9 +144,8 @@ function Weighing() {
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
       <Cell label="Usual wake time"><input class="mono jf-time" type="time" aria-label="Usual wake time" value={s().wakeTime ?? "07:00"} onChange={(e) => save({ wakeTime: e.currentTarget.value })} /></Cell>
     </div>
-    <Hint>Step on after waking and the bathroom, before food or drink. Readings later in the day are welcome; they count for less and teach the app your usual daytime offset.</Hint>
     <div class="rows" style={{ "margin-top": "var(--space-lg)" }}>
-      <Row label="Morning reminder" detail="A reminder 15 minutes after you wake, skipped once you've weighed" end={<Switch label="Morning reminder" checked={on(s().weighNudge?.on)} onChange={(v) => save({ weighNudge: { ...s().weighNudge, on: v } })} />} />
+      <Row label="Morning reminder" end={<Switch label="Morning reminder" checked={on(s().weighNudge?.on)} onChange={(v) => save({ weighNudge: { ...s().weighNudge, on: v } })} />} />
     </div>
   </>;
 }
@@ -160,14 +156,14 @@ function Notifications() {
   const s = () => state.settings, n = () => s().notify ?? {};
   const set = (patch: NonNullable<Settings["notify"]>) => save({ notify: { ...n(), ...patch } });
   const time = (m: Meal) => n().mealTimes?.[m] ?? MEAL_TIMES[m];
-  const row = (label: string, detail: string, checked: boolean, change: (v: boolean) => void) =>
-    <Row label={label} detail={detail} end={<Switch label={label} checked={checked} onChange={change} />} />;
+  const row = (label: string, checked: boolean, change: (v: boolean) => void) =>
+    <Row label={label} end={<Switch label={label} checked={checked} onChange={change} />} />;
   return <>
     <div class="rows" style={{ "margin-top": "var(--space-md)" }}>
-      {row("Meal reminders", "At the start of each meal, skipped once it's logged", on(n().meals), (v) => set({ meals: v }))}
-      {row("Workout in progress", "Stays in your notifications while a workout runs, with your next set and rest", on(n().workout), (v) => set({ workout: v }))}
-      {row("Morning weigh-in", "15 minutes after you wake, skipped once you've weighed", on(s().weighNudge?.on), (v) => save({ weighNudge: { ...s().weighNudge, on: v } }))}
-      {row("Budget changes", "When today's budget moves, with the reason", on(n().budget), (v) => set({ budget: v }))}
+      {row("Meal reminders", on(n().meals), (v) => set({ meals: v }))}
+      {row("Workout in progress", on(n().workout), (v) => set({ workout: v }))}
+      {row("Morning weigh-in", on(s().weighNudge?.on), (v) => save({ weighNudge: { ...s().weighNudge, on: v } }))}
+      {row("Budget changes", on(n().budget), (v) => set({ budget: v }))}
     </div>
     <Show when={on(n().meals)}>
       <Head>Meal times</Head>
@@ -177,7 +173,6 @@ function Notifications() {
         </Cell>}</For>
       </div>
     </Show>
-    <Hint>Notifications need the latest app installed from the site. The phone asks once whether jaskFit may send them.</Hint>
   </>;
 }
 
@@ -198,7 +193,6 @@ function Exercises() {
           meta={e.submittedAt ? "Sent for review" : "Kept on this phone"} />}
       </For>
     </div>
-    <Hint>Your own exercises count in the strength index with the rest. Once the catalog server is set up, each is sent once for review, with only its name, body part and equipment.</Hint>
   </>;
 }
 
@@ -235,12 +229,12 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
 // The Settings tab: your goal, then a short list of sections, each line saying how it's set now.
 export function SettingsPage() {
   const all = () => goals(state.events).slice().reverse();
-  const cur = () => goalOn(state.events, today());
+  const cur = () => activeGoal(today());
   const s = () => state.settings;
   const name = (g: GoalPeriod) => g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
   const span = (g: GoalPeriod) => { const to = goalTo(state.events, g); const f = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }); return to ? `${f(g.from)} – ${f(to)}` : `since ${f(g.from)}`; };
   const go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
-  const chev = <ChevronRight size={16} class="faint" />;
+  const chev = () => <ChevronRight size={16} class="faint" />;
   const bf = () => startingBodyFat(s(), weightTrend().at(-1)?.trend ?? 75);
   const notes = () => { const n = s().notify ?? {}; const k = [on(n.meals), on(n.workout), on(s().weighNudge?.on), on(n.budget)].filter(Boolean).length; return k === 4 ? "All on" : k ? `${k} of 4 on` : "All off"; };
   const mine = () => state.exercises.length;
@@ -249,28 +243,28 @@ export function SettingsPage() {
     <div class="set-body">
       <div class="lbl">Goal</div>
       <div class="rows">
-        <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "Set a goal"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} today · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={chev} />
+        <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "Set a goal"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} today · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={chev()} />
         <Show when={all().length > 1}>
-          <Show when={showPast()} fallback={<Row element="button" quiet onClick={() => setShowPast(true)} label={`Earlier goals (${all().length - 1})`} end={chev} />}>
+          <Show when={showPast()} fallback={<Row element="button" quiet onClick={() => setShowPast(true)} label={`Earlier goals (${all().length - 1})`} end={chev()} />}>
             <For each={all().filter((g) => g !== cur())}>{(g) => <Row quiet label={name(g)} meta={span(g)} />}</For>
           </Show>
         </Show>
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>You</div>
       <div class="rows">
-        <Row element="button" onClick={go("you")} label="About you" detail={`${s().sex === "m" ? "Male" : "Female"} · ${s().age} · ${s().heightCm} cm · ${ACT.find(a => a.v === s().activity)?.short ?? ""}`} end={chev} />
-        <Row element="button" onClick={go("body")} label="Body fat" detail={`About ${bf().pct.toFixed(0)}%${s().bodyFatReadings?.length ? " · from your reading" : s().bodyFatSource === "guide" ? " · from the description" : ""}`} end={chev} />
-        <Row element="button" onClick={go("weighing")} label="Weigh-ins" detail={`Wake ${s().wakeTime ?? "07:00"} · morning reminder ${on(s().weighNudge?.on) ? "on" : "off"}`} end={chev} />
+        <Row element="button" onClick={go("you")} label="About you" detail={`${s().sex === "m" ? "Male" : "Female"} · ${s().age} · ${s().heightCm} cm · ${ACT.find(a => a.v === s().activity)?.short ?? ""}`} end={chev()} />
+        <Row element="button" onClick={go("body")} label="Body fat" detail={`About ${bf().pct.toFixed(0)}%${s().bodyFatReadings?.length ? " · from your reading" : s().bodyFatSource === "guide" ? " · from the description" : ""}`} end={chev()} />
+        <Row element="button" onClick={go("weighing")} label="Weigh-ins" detail={`Wake ${s().wakeTime ?? "07:00"} · morning reminder ${on(s().weighNudge?.on) ? "on" : "off"}`} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>App</div>
       <div class="rows">
-        <Row element="button" onClick={go("notifications")} label="Notifications" detail={notes()} end={chev} />
-        <Row element="button" onClick={go("display")} label="Units and lists" detail={`${s().unit} · similar foods ${s().groupFoods === false ? "all shown" : "grouped"}`} end={chev} />
-        <Row element="button" onClick={go("exercises")} label="Your exercises" detail={mine() ? `${mine()} added` : "None yet"} end={chev} />
+        <Row element="button" onClick={go("notifications")} label="Notifications" detail={notes()} end={chev()} />
+        <Row element="button" onClick={go("display")} label="Units and lists" detail={`${s().unit} · similar foods ${s().groupFoods === false ? "all shown" : "grouped"}`} end={chev()} />
+        <Row element="button" onClick={go("exercises")} label="Your exercises" detail={mine() ? `${mine()} added` : "None yet"} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Data</div>
       <div class="rows">
-        <Row element="button" onClick={go("data")} label="Data and backup" detail={storeStatus().backend === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev} />
+        <Row element="button" onClick={go("data")} label="Data and backup" detail={storeStatus().backend === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={BUNDLE} />
       </div>
     </div>

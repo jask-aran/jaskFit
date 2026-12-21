@@ -76,3 +76,10 @@ test("day and bed readings are corrected by your own offsets", () => {
   assert.ok(Math.abs(contextOffsets(days).bed - 1.1) < 1e-9);
   assert.equal(contextOffsets(days.slice(0, 2)).bed, 0.9);
 });
+
+test("a training day doesn't make the burn estimate jump", () => {
+  const { days } = simulate({ plan: (_, E) => E - 400, seed: 4 });
+  const live = expenditureModel(days.map((d, i) => ({ ...d, trained: i % 7 < 5 && i % 2 === 0 })), S, { smooth: false }).slice(56);
+  const jump = live.slice(1).reduce((t, d, i) => t + Math.abs(d.kcal - live[i].kcal), 0) / (live.length - 1);
+  assert.ok(jump < 20, `average daily jump ${jump.toFixed(0)}`);
+});

@@ -89,7 +89,6 @@ export default function Exercise(p: { workoutId?: string }) {
     <div class="wo-chips"><For each={PARTS}>{(x) => <button aria-pressed={making()?.part === x.v} onClick={() => setMaking({ ...making()!, part: x.v })}>{x.label}</button>}</For></div>
     <span class="wo-new-h">Equipment</span>
     <div class="wo-chips"><For each={EQUIPS}>{(x) => <button aria-pressed={making()?.equip === x} onClick={() => setMaking({ ...making()!, equip: x })}>{equipLabel(x)}</button>}</For></div>
-    <p class="wo-new-note">It's saved on your phone and used straight away. It's also sent for review so it can join the list for everyone, with only its name, body part and equipment.</p>
     <div class="wo-new-act"><button onClick={() => setMaking(undefined)}>Cancel</button><button class="primary" disabled={!making()?.name.trim()} onClick={create}>Add exercise</button></div>
   </div>; };
   return <div class="full addfood2 wo" role="dialog" aria-label={browse() ? "Exercises" : "Add exercise"}>

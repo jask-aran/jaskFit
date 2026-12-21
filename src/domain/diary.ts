@@ -47,10 +47,10 @@ export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, histor
   }
   for (const log of logs.values()) log.meals.sort((a, b) => a.at - b.at);
   function budget(g: GoalPeriod, date: string) {
-    if (g.targetKg === undefined) return g.kcal;
     let plan = budgets.get(g.id);
     if (!plan) {
       plan = periodBudget?.(g);
+      if (!plan && g.targetKg === undefined) plan = () => g.kcal;
       if (!plan) { history ??= energyHistory(events, settings); plan = budgetFor(g, settings, history); }
       budgets.set(g.id, plan);
     }

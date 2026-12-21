@@ -409,6 +409,9 @@ async function weigh() {
   click(byLabel("Next day"));
   click(byLabel("Weight"));
   await sheet("Weight in kg");
+  // The sheet guesses the reading from the clock; this one is the morning's.
+  click([...top().querySelectorAll("[role=radio]")].find(b => b.textContent.trim() === "Morning"));
+  await until(() => byLabel("Weight in kg")?.value, "the morning reading");
   assert(byLabel("Weight in kg").value === "81.2", "Previously observed weight lost");
   type("Weight in kg", "81.3");
   click(byLabel("Add progress photo"));
@@ -484,7 +487,10 @@ async function workoutTab() {
   await until(() => w().sets.length === 1, "the ticked set in the log");
   const set = w().sets[0];
   assert(set.exercise === "Bench press, barbell" && set.loadKg === 60 && set.reps === 8, "Wrong set: " + JSON.stringify(set));
-  assert(await until(() => top().querySelector("[role=timer]"), "rest timer"), "No rest timer after a set");
+  assert(!top().querySelector("[role=timer]"), "A rest started without one being set");
+  click(byLabel("Start a rest"));
+  click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Rest 1:00"), "Rest 1:00"));
+  await until(() => top().querySelector("[role=timer]"), "rest timer");
   click(button("Skip"));
   click(button("Add exercise"));
   await until(() => byLabel("Search exercises"), "Add exercise again");
@@ -650,14 +656,14 @@ async function verifyFeel() {
   await home();
 
   // Tabs: instant, and back where you were.
-  send({ type: "VIEW", view: "settings" }); await settle();
+  send({ type: "VIEW", view: "trends" }); await settle();
   const page = shown(".page"); page.scrollTop = 200;
-  assert(page.scrollTop > 0, "Settings does not scroll at phone size");
+  assert(page.scrollTop > 0, "Trends does not scroll at phone size");
   const offset = page.scrollTop;
   send({ type: "VIEW", view: "day" }); await wait(50);
   assert(visible(shown(".dayscreen")) && !shown(".dayscreen").getAnimations({ subtree: true }).some(a => a.playState === "running" && a.effect?.getKeyframes().some(k => "translate" in k || "opacity" in k && k.opacity === 0)), "Day animated in on a tab switch");
-  send({ type: "VIEW", view: "settings" }); await wait(100);
-  assert(shown(".page").scrollTop === offset, `Settings lost its scroll: ${shown(".page").scrollTop} after ${offset}`);
+  send({ type: "VIEW", view: "trends" }); await wait(100);
+  assert(shown(".page").scrollTop === offset, `Trends lost its scroll: ${shown(".page").scrollTop} after ${offset}`);
   send({ type: "VIEW", view: "day" }); await settle();
 
   // Stack: slides in, base shifted beneath; a short swipe springs back; a long one goes back.
@@ -707,7 +713,7 @@ async function verifyFeel() {
   assert(!dead.length, "No pressed look:\n" + [...new Set(dead)].slice(0, 30).join("\n"));
 
   // Stretch: pull a list down past its top.
-  send({ type: "VIEW", view: "settings" }); await settle();
+  send({ type: "VIEW", view: "trends" }); await settle();
   const list = shown(".page"); list.scrollTop = 0;
   const touch = (type, y) => { const t = new Touch({ identifier: 9, target: list, clientX: 200, clientY: y }); list.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true })); };
   touch("touchstart", 200); for (let y = 210; y <= 360; y += 15) touch("touchmove", y);

@@ -24,7 +24,7 @@ export default {
       }
     }
     const key = pathname.startsWith("/updates/") ? pathname.slice(9) : "";
-    const manifest = key === "version.json" || key === "apk.json";
+    const manifest = key === "version.json" || key === "apk.json" || key === "exercises.json";
     const apk = apkPath.test(key);
     if (manifest || apk || bundlePath.test(key)) {
       const object = await (head ? env.B.head(prefix + key) : env.B.get(prefix + key));

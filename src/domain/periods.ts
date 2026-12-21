@@ -168,15 +168,26 @@ export function dailyBudgets(g: GoalPeriod, live: (date: string) => ExpenditureD
 export function endOf(g: GoalPeriod, trend: readonly { date: string; trend: number }[], startKg?: number) {
   if (g.ended) return { date: g.ended, why: "ended" as const };
   if (g.targetKg !== undefined && startKg !== undefined) {
-    let held = 0;
+    // Held for a week of days, however often you weigh, and only up to its date: whichever comes first ends it.
+    let since: string | undefined;
     for (const w of trend) {
       if (w.date < g.from) continue;
-      if ((g.targetKg - startKg) * (g.targetKg - w.trend) <= 0) { if (++held >= 7) return { date: w.date, why: "reached" as const }; } else held = 0;
+      if (g.targetDate && w.date > g.targetDate) break;
+      if ((g.targetKg - startKg) * (g.targetKg - w.trend) > 0) { since = undefined; continue; }
+      since ??= w.date;
+      if (daysBetween(since, w.date) >= 6) return { date: w.date, why: "reached" as const };
     }
   }
   if (g.targetDate) return { date: g.targetDate, why: "date" as const };
   if (g.until) return { date: g.until, why: "date" as const };
   return undefined;
+}
+// Over once its last day has passed; a goal ended by hand is over from that moment.
+export const isOver = (end: { date: string; why: string } | undefined, today: string) => !!end && (end.why === "ended" ? end.date <= today : end.date < today);
+// A queued goal keeps its planned length: its dates move with its start, and its starting weight is read on the day.
+export function queueGoal(g: GoalPeriod, from: string, after: string, id: string): GoalPeriod {
+  const shift = daysBetween(g.from, from), { baseline: _, ...rest } = g;
+  return { ...rest, id, from, after, ...(g.targetDate ? { targetDate: addDays(g.targetDate, shift) } : {}), ...(g.until ? { until: addDays(g.until, shift) } : {}) } as GoalPeriod;
 }
 export function easeToBurn(lastBudget: number, burn: number, daysSinceEnd: number) {
   const step = (BUDGET.perWeek / 7) * daysSinceEnd;

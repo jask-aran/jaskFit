@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AIMS, BUDGET, dailyBudgets, dateForPace, easeToBurn, endOf, expectedStrength, fitStrengthPrior, pathKg, paceForDate,
-  phaseOf, plannedPath, review, strengthLine, strengthTarget, warnings } from "../src/domain/periods.ts";
+  isOver, phaseOf, plannedPath, queueGoal, review, strengthLine, strengthTarget, warnings } from "../src/domain/periods.ts";
+import { createDiary } from "../src/domain/diary.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 
 const P = { ...DEFAULT_SETTINGS, sex: "m", activity: 1.375 };
@@ -92,4 +93,22 @@ test("trend helpers: deltas, habits, streaks, averages", () => {
   assert.equal(vsBudget([{ kcal: 2000, budget: 2100 }, { kcal: 2500, budget: 2100 }, { budget: 2100 }]).within, 1);
   const m = macroAverages([{ logged: true, total: { kcal: 2000, p: 150, c: 200, f: 60 }, target: { kcal: 2100, p: 160, c: 210, f: 60 } }]);
   assert.equal(m.proteinDays, 1);
+});
+
+test("a goal is reached after a week of days, not seven weigh-ins, and never after its date", () => {
+  const g = { id: "g", kind: "goal", at: 0, from: "2027-01-01", kcal: 2000, split: { p: 30, c: 40, f: 30 }, targetKg: 78, targetDate: "2027-01-20" };
+  assert.deepEqual(endOf(g, [{ date: "2027-01-05", trend: 77.9 }, { date: "2027-01-12", trend: 77.8 }], 80), { date: "2027-01-12", why: "reached" });
+  assert.deepEqual(endOf(g, [{ date: "2027-01-19", trend: 77.9 }, { date: "2027-01-30", trend: 77.8 }], 80), { date: "2027-01-20", why: "date" });
+  assert.equal(isOver({ date: "2027-01-20", why: "date" }, "2027-01-20"), false);
+  assert.equal(isOver({ date: "2027-01-20", why: "ended" }, "2027-01-20"), true);
+});
+test("a queued goal keeps its length and reads its starting weight on the day", () => {
+  const g = { id: "g", kind: "goal", at: 0, from: "2027-01-01", kcal: 2700, split: { p: 30, c: 40, f: 30 }, baseline: { kg: 82, maintenance: 2600 }, targetKg: 84, targetDate: "2027-03-26" };
+  const q = queueGoal(g, "2027-03-02", "cut", "new");
+  assert.equal(q.targetDate, "2027-05-25"); assert.equal(q.baseline, undefined); assert.equal(q.id, "new"); assert.equal(q.after, "cut");
+});
+test("an ended intake goal follows the easing budget instead of holding", () => {
+  const g = { id: "g", kind: "goal", at: 0, from: "2027-01-01", kcal: 2000, split: { p: 30, c: 40, f: 30 }, ended: "2027-01-10" };
+  assert.equal(createDiary([g], P, undefined, () => () => 2150).budget(g, "2027-01-17"), 2150);
+  assert.equal(createDiary([g], P, undefined, () => undefined).budget(g, "2027-01-17"), 2000);
 });

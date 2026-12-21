@@ -5,7 +5,7 @@ import { dateKey } from "../domain/calendar";
 import { budgetNotice, on, plannedNudges, workoutCard, WORKOUT_ID } from "../domain/notify";
 import { blockName, exerciseOrder, loggedIds, rowsFor, withLayout } from "../domain/training";
 import { clearOngoing, notifyNow, onTap, scheduleNudges, showOngoing } from "../services/notifications";
-import { open, unit } from "../ctx";
+import { E, open, unit } from "../ctx";
 import { current } from "./start";
 import { planOf, rest } from "./plan";
 
@@ -21,7 +21,7 @@ export function startNotifications() {
     }));
     createEffect(() => {
       if (!state.loaded || !on(state.settings.notify?.budget)) return;
-      const today = dateKey(Date.now()), n = budgetNotice(budgetDays(), today, unit());
+      const today = dateKey(Date.now()), n = budgetNotice(budgetDays(), today, k => `${E(k)} ${unit()}`);
       if (!n) return;
       try { if (localStorage.getItem("jf.notified.budget") === today) return; localStorage.setItem("jf.notified.budget", today); } catch { return; }
       notifyNow(n);

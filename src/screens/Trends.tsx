@@ -1,5 +1,4 @@
-import { Match, Switch, createSignal } from "solid-js";
-import { ChevronLeft } from "lucide-solid";
+import { Match, Show, Switch, createSignal } from "solid-js";
 import { Page, Seg } from "../ui/kit";
 import { range, setRange, type Range } from "./trends/data";
 import { Home, type View } from "./trends/Home";
@@ -12,8 +11,10 @@ const TITLES: Record<View, string> = { home: "Trends", weight: "Weight & goal", 
 // Every number comes from the core (src/domain) through store/derived; this file only lays them out.
 export default function Trends() {
   const [view, setView] = createSignal<View>("home");
-  return <Page title={TITLES[view()]} right={view() === "home" ? undefined : <button class="tr-back" onClick={() => setView("home")}><ChevronLeft size={18} />Trends</button>}>
+  const ranges = () => <Seg class="jf-fill" label="Range" value={range()} onChange={(v) => setRange(v as Range)} options={(["1M", "3M", "6M", "1Y"] as Range[]).map(v => ({ v, label: v }))} />;
+  return <Page title={TITLES[view()]} onBack={view() === "home" ? undefined : () => setView("home")}>
     <div class="tr">
+      <Show when={view() !== "habits"}>{ranges()}</Show>
       <Switch>
         <Match when={view() === "home"}><Home go={setView} /></Match>
         <Match when={view() === "weight"}><WeightView /></Match>
@@ -22,7 +23,6 @@ export default function Trends() {
         <Match when={view() === "training"}><TrainingView /></Match>
         <Match when={view() === "habits"}><HabitsView /></Match>
       </Switch>
-      <Seg class="jf-fill" label="Range" value={range()} onChange={(v) => setRange(v as Range)} options={(["1M", "3M", "6M", "1Y"] as Range[]).map(v => ({ v, label: v }))} />
     </div>
   </Page>;
 }

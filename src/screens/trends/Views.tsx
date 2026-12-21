@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { E, unit, today, open } from "../../ctx";
-import { parseKey, addDays, daysBetween, weekStart } from "../../domain/calc";
+import { E, unit, today, open, toU } from "../../ctx";
+import { parseKey, addDays, dateKey, daysBetween, weekStart } from "../../domain/calc";
 import { whyItMoved } from "../../domain/expenditure";
 import { strengthLine } from "../../domain/periods";
 import { delta, macroAverages, perWeek, rolling, streak, vsBudget } from "../../domain/trends";
@@ -11,7 +11,7 @@ import { state } from "../../store/store";
 import { trendOn, catalog } from "../../store/derived";
 import { Seg } from "../../ui/kit";
 import { area, dateScale, fmtK, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
-import { budgetDays, current, expenditure, from, goalPath, habits, projection, rows, strength, weightTrend } from "./data";
+import { ahead, budgetDays, current, expenditure, from, goalPath, habits, projection, rows, strength, timeScale, weightTrend } from "./data";
 
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 const W = 340, P = 30;
@@ -21,7 +21,7 @@ function Axis(p: { lo: string; hi: string; y: number }) {
 
 // ---- Weight & goal: weigh-ins, trend, the goal's path and the projection, the changes, and the budget's history.
 export function WeightView() {
-  const H = 200, x = createMemo(() => dateScale(from(), today(), 0, W - P));
+  const H = 200, scale = createMemo(() => timeScale(W - P)), x = () => scale().x;
   const s = createMemo(() => { const vs = rows().flatMap(d => [d.kg, d.trend]).filter((v): v is number => v !== undefined); const g = goalPath()?.target; if (g !== undefined) vs.push(g);
     const n = nice(Math.min(...vs), Math.max(...vs), 0.5, 0.2); return { ...n, y: linear(n.lo, n.hi, H - 18, 8) }; });
   const deltas = () => [["1 wk", 7], ["1 mo", 30], ["3 mo", 91], ["1 yr", 364]].map(([l, n]) => ({ l, d: delta(weightTrend(), today(), n as number) }));
@@ -33,11 +33,12 @@ export function WeightView() {
         <Show when={projection()?.reach}><span class="tr-mono">Goal at this pace {fmtD(projection()!.reach!)}</span></Show></div>
       <svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight trend, weigh-ins and the projection to your goal">
         <For each={[s().lo, (s().lo + s().hi) / 2, s().hi]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={s().y(v)} y2={s().y(v)} /><text class="ax" x={W - P + 4} y={s().y(v) + 3}>{v.toFixed(1)}</text></>}</For>
-        <Show when={goalPath()}>{(g) => <path class="plan" d={line(g().pts.filter(q => q.date >= from() && q.date <= today()).map(q => [x()(q.date), s().y(q.kg)] as Pt))} />}</Show>
+        <Show when={goalPath()}>{(g) => <path class="plan" d={line(g().pts.filter(q => q.date >= from()).map(q => [x()(q.date), s().y(q.kg)] as Pt))} />}</Show>
         <For each={rows().filter(d => d.kg !== undefined)}>{(d) => <circle class="w-dot" cx={x()(d.date)} cy={s().y(d.kg!)} r={2} />}</For>
         <path class="w-line" d={line(rows().map(d => d.trend === undefined ? undefined : [x()(d.date), s().y(d.trend)] as Pt))} />
-        <Show when={projection() && projection()!.pts.length > 1}><path class="proj" d={line(projection()!.pts.map(q => [Math.min(W - P, x()(q.date)), s().y(q.kg)] as Pt))} /></Show>
-        <Axis lo={fmtD(from())} hi="Today" y={H - 2} />
+        <Show when={projection() && projection()!.pts.length > 1}><path class="proj" d={line(projection()!.pts.map(q => [x()(q.date), s().y(q.kg)] as Pt))} /></Show>
+        <Show when={ahead()}><line class="today" x1={scale().now} x2={scale().now} y1={2} y2={H - 14} /></Show>
+        <text class="ax" x={0} y={H - 2}>{fmtD(from())}</text><text class="ax" x={scale().now} y={H - 2} text-anchor={ahead() ? "middle" : "end"}>Today</text><Show when={ahead()}><text class="ax" x={W} y={H - 2} text-anchor="end">{fmtD(ahead()!)}</text></Show>
       </svg>
     </section>
     <section class="tr-card"><span class="tr-lbl">Trend change</span>
@@ -69,22 +70,22 @@ export function EnergyView() {
   return <>
     <section class="tr-card" aria-label="Burn estimate">
       <div class="tr-row"><span><span class="tr-lbl">Burn estimate</span><br /><span class="tr-big">{now() ? E(now()!.kcal) : "—"}</span> <span class="tr-mono">±{now() ? E(now()!.hi - now()!.kcal) : "—"} {unit()}/day</span></span>
-        <span class="tr-mono">{why() ? `${signed(why()!.total, 0)} since ${fmtD(ex()[0].date)}` : ""}</span></div>
+        <span class="tr-mono">{why() ? `${signed(toU(why()!.total), 0)} since ${fmtD(ex()[0].date)}` : ""}</span></div>
       <Show when={ex().length > 1} fallback={<span class="tr-mono">Weigh in and log meals for a few days to see your burn.</span>}>
         <svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Estimated burn with its 80% range">
-          <For each={[s().lo, s().hi]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={s().y(v)} y2={s().y(v)} /><text class="ax" x={W - P + 4} y={s().y(v) + 3}>{fmtK(v)}</text></>}</For>
+          <For each={[s().lo, s().hi]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={s().y(v)} y2={s().y(v)} /><text class="ax" x={W - P + 4} y={s().y(v) + 3}>{fmtK(toU(v))}</text></>}</For>
           <path class="e-band" d={area(ex().map(d => [x()(d.date), s().y(d.hi)] as Pt), ex().map(d => [x()(d.date), s().y(d.lo)] as Pt))} />
           <path class="e-line" d={line(ex().map(d => [x()(d.date), s().y(d.kcal)] as Pt))} />
           <Axis lo={fmtD(ex()[0].date)} hi="Today" y={H - 2} />
         </svg>
-        <For each={bars()}>{(b) => <div class="tr-bars"><span>{b.l}</span><i><b style={{ width: b.w, background: b.v < 0 ? "var(--c-warn)" : "var(--c-good)" }} /></i><span class="tr-mono" style={{ "text-align": "right" }}>{signed(b.v, 0)}</span></div>}</For>
+        <For each={bars()}>{(b) => <div class="tr-bars"><span>{b.l}</span><i><b style={{ width: b.w, background: b.v < 0 ? "var(--c-warn)" : "var(--c-good)" }} /></i><span class="tr-mono" style={{ "text-align": "right" }}>{signed(toU(b.v), 0)}</span></div>}</For>
       </Show>
     </section>
     <section class="tr-card" aria-label="Calories eaten, budget and burn">
       <div class="tr-row"><span class="tr-lbl">{mode() === "eaten" ? "Eaten, budget and burn" : "Each day against budget"}</span>
-        <Show when={cmp()}><span class="tr-mono">{cmp()!.within}/{cmp()!.logged} days within ±150</span></Show></div>
+        <Show when={cmp()}><span class="tr-mono">{cmp()!.within}/{cmp()!.logged} days within ±{E(150)}</span></Show></div>
       <svg class="tr-svg" viewBox={`0 0 ${W} ${H2}`} role="img" aria-label={mode() === "eaten" ? "Calories eaten with budget and estimated burn" : "Each day's intake minus the budget"}>
-        <For each={[e2().lo, mode() === "gap" ? 0 : e2().hi / 2, e2().hi]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={e2().y(v)} y2={e2().y(v)} /><text class="ax" x={W - P + 4} y={e2().y(v) + 3}>{fmtK(v)}</text></>}</For>
+        <For each={[e2().lo, mode() === "gap" ? 0 : e2().hi / 2, e2().hi]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={e2().y(v)} y2={e2().y(v)} /><text class="ax" x={W - P + 4} y={e2().y(v) + 3}>{fmtK(toU(v))}</text></>}</For>
         <Show when={mode() === "eaten"} fallback={<>
           <For each={rows().filter(d => d.logged && d.eaten !== undefined && d.budget !== undefined)}>{(d) => { const v = d.eaten! - d.budget!; return <rect class={v > 0 ? "up" : "down"} x={x()(d.date) - bw() / 2} y={e2().y(Math.max(0, v))} width={bw()} height={Math.abs(e2().y(v) - e2().y(0))} />; }}</For>
           <path class="e-avg" d={line(rows().map((d, i) => avgGap()[i] === undefined ? undefined : [x()(d.date), e2().y(avgGap()[i]!)] as Pt))} /></>}>
@@ -95,7 +96,7 @@ export function EnergyView() {
         <Axis lo={fmtD(from())} hi="Today" y={H2 - 2} />
       </svg>
       <Seg class="jf-fill" label="View" value={mode()} onChange={setMode} options={[{ v: "eaten", label: "Eaten" }, { v: "gap", label: "Vs budget" }]} />
-      <Show when={cmp()}><span class="tr-mono">Average {E(cmp()!.eaten)} eaten against {E(cmp()!.budget)} budget, {signed(cmp()!.gap, 0)} a day</span></Show>
+      <Show when={cmp()}><span class="tr-mono">Average {E(cmp()!.eaten)} eaten against {E(cmp()!.budget)} budget, {signed(toU(cmp()!.gap), 0)} a day</span></Show>
     </section>
   </>;
 }
@@ -110,7 +111,7 @@ export function MacrosView() {
   return <>
     <section class="tr-card"><span class="tr-lbl">Calories from each macro</span>
       <svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Calories split into protein, carbs and fat, with budget">
-        <For each={[0, hi() / 2, hi()]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={y()(v)} y2={y()(v)} /><text class="ax" x={W - P + 4} y={y()(v) + 3}>{fmtK(v)}</text></>}</For>
+        <For each={[0, hi() / 2, hi()]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={y()(v)} y2={y()(v)} /><text class="ax" x={W - P + 4} y={y()(v) + 3}>{fmtK(toU(v))}</text></>}</For>
         <For each={rows().filter(d => d.eaten !== undefined)}>{(d) => { let base = 0; return <For each={M}>{([k, , c, kc]) => { const v = d.total[k] * kc, y0 = base; base += v;
           return <rect x={x()(d.date) - bw() / 2} y={y()(y0 + v)} width={bw()} height={Math.max(0, y()(y0) - y()(y0 + v))} fill={c} opacity={d.logged ? 0.85 : 0.4} />; }}</For>; }}</For>
         <path class="e-budget" d={steps(rows().filter(d => d.budget !== undefined).map(d => [x()(d.date), y()(d.budget!)] as Pt))} />
@@ -135,7 +136,7 @@ export function TrainingView() {
   const target = createMemo(() => { const c = current(); if (!c) return undefined;
     const pts = weeks().filter(w => w.week >= c.g.from).map(w => ({ w, l: strengthLine(c.g.strength, c.phase, daysBetween(c.g.from, w.week) / 30.44) })).filter(q => q.l);
     return pts.length ? area(pts.map(q => [xw(q.w.week), s().y(q.l!.hi)] as Pt), pts.map(q => [xw(q.w.week), s().y(q.l!.lo)] as Pt)) : undefined; });
-  const prWeeks = createMemo(() => { const set = new Set<string>(); for (const w of workouts(state.events)) if (w.status === "completed" && w.at >= parseKey(from()).getTime() && prCount(state.events, w)) set.add(weekStart(new Date(w.at).toISOString().slice(0, 10))); return set; });
+  const prWeeks = createMemo(() => { const set = new Set<string>(); for (const w of workouts(state.events)) if (w.status === "completed" && w.at >= parseKey(from()).getTime() && prCount(state.events, w)) set.add(weekStart(dateKey(w.at))); return set; });
   const work = createMemo(() => workPerSet(state.events, addDays(today(), -27), today(), trendOn(), catalog()));
   const change = createMemo(() => workChange(state.events, today(), 28, trendOn(), catalog()));
   const lifts = createMemo(() => [...work().lifts.entries()].sort((a, b) => b[1].sets - a[1].sets).slice(0, 8));
@@ -175,7 +176,6 @@ export function HabitsView() {
     <Seg class="jf-fill" label="Habit" value={h()} onChange={setH} options={[{ v: "food", label: "Food" }, { v: "weight", label: "Weight" }, { v: "training", label: "Training" }]} />
     <div class="tr-row"><span class="tr-mid">{perWeek(habits(), h(), 4).toFixed(1)}<span class="tr-mono"> days a week</span></span>
       <Show when={h() !== "training"}><span class="tr-mono">{LABEL[h()]} {streak(habits(), h() as "food" | "weight")} days running</span></Show></div>
-    <div class="tr-days" role="img" aria-label={`${LABEL[h()]} days, last 12 weeks`}><For each={pad()}>{(d) => <i data-on={d && d[h()] ? "" : undefined} style={{ visibility: d ? "visible" : "hidden" }} />}</For></div>
-    <span class="tr-mono">Mon to Sun, newest at the bottom</span>
+    <div class="tr-cal" role="img" aria-label={`${LABEL[h()]} days, last 12 weeks`}><For each={pad()}>{(d) => <i data-on={d && d[h()] ? "" : undefined} style={{ visibility: d ? "visible" : "hidden" }} />}</For></div>
   </section>;
 }
