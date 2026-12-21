@@ -439,3 +439,16 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 .ui-button[data-variant="secondary"], .ui-input:not([data-bare], [data-look]) { background: var(--fill-faint); border-color: transparent; }
 .ui-button[data-variant="secondary"][data-pressed] { background: var(--fill); }
 .ui-input:not([data-bare], [data-look]):focus-within { border-color: var(--fill-strong); }
+
+/* Goal periods: aims, the strength target, the budget path, reviews of past periods. */
+.gl3-aims { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+.gl3-aim { border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: var(--radius-round); padding: var(--space-xs) var(--space-md); font: inherit; font-size: var(--text-caption); }
+.gl3-aim[data-on] { border-color: var(--live); color: var(--live); }
+.gl3-lane { display: flex; flex-direction: column; gap: var(--space-2xs); margin-top: var(--space-md); font-size: var(--text-caption); }
+.gl3-faint { color: var(--muted-foreground); }
+.gl3-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); font-size: var(--text-caption); }
+.gl3-step { display: inline-flex; align-items: center; gap: var(--space-sm); }
+.gl3-step button { width: 28px; height: 28px; border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--fg); display: inline-flex; align-items: center; justify-content: center; }
+.gl3-warn { margin-top: var(--space-sm); color: #e49e22; font-size: var(--text-caption); }
+.gl3-more { grid-column: 1 / -1; justify-self: start; background: none; border: 0; color: var(--muted-foreground); font: inherit; font-size: var(--text-caption); padding: 0; text-decoration: underline; }
+.gl3-review { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2xs); font-size: var(--text-caption); padding: var(--space-sm) 0; }

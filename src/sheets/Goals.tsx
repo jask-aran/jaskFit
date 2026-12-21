@@ -2,8 +2,12 @@ import { Button } from "@/components/ui/controls";
 import { Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, onCleanup } from "solid-js";
 import { createStore } from "solid-js/store";
-import { state, saveGoal, saveSettings } from "../store/store";
-import { energyOn, weightTrend } from "../store/derived";
+import { state, saveGoal, saveSettings, putEvent } from "../store/store";
+import { energyOn, weightTrend, expenditure, strength, trendOn, diary } from "../store/derived";
+import { AIMS, WARNING_TEXT, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, review, strengthTarget, warnings, type StrengthChoice } from "../domain/periods";
+import { goalOn, daysBetween } from "../domain/calc";
+import { workouts } from "../domain/workout";
+import { createSignal } from "solid-js";
 import { gramsFromSplit, PRESETS, goalHistory, minimumBudget, addDays, parseKey, dateKey } from "../domain/calc";
 import { profileOn } from "../domain/profile";
 import { adjustMacro, moveMacroBoundary, openGoal, projectGoal } from "../machines/goal";
@@ -55,11 +59,58 @@ export default function Goals() {
     addEventListener("pointerup", up);
     addEventListener("pointercancel", up);
   };
+  // ---- A goal period: one pace sets the weight path, the intake and the strength you can expect (Goal model board).
+  const current = () => goalOn(state.events, from);
+  const [aim, setAim] = createSignal<keyof typeof AIMS | undefined>();
+  const [choice, setChoice] = createSignal<StrengthChoice>("expected");
+  const [sessions, setSessions] = createSignal(current()?.sessionsPerWeek ?? 3);
+  const pace = () => form.mode === "byIntake" ? 0 : (preview().target >= preview().kg ? 1 : -1) * preview().rate;
+  const pastPeriods = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from))
+    .filter(h => h.to && h.actual !== undefined).map(h => ({ pacePct: h.actual! / (h.gp.baseline?.kg ?? 80) * 100,
+      strengthPctPerMonth: (() => { const a = strength().find(w => w.week >= h.gp.from), b = strength().filter(w => w.week <= h.to!).at(-1); return a && b ? (b.index / a.index - 1) * 100 * 30.44 / Math.max(7, daysBetween(a.week, b.week)) : 0; })() })).reverse());
+  const prior = createMemo(() => fitStrengthPrior(pastPeriods()));
+  const expected = () => expectedStrength(pace(), prior(), sessions());
+  const target = () => strengthTarget(choice(), pace(), prior(), sessions());
+  const est = () => expenditure().on(from);
+  const plan = createMemo(() => {
+    const e = est(); if (!e || form.mode !== "byDate" || !preview().byDate) return undefined;
+    const g = { from, targetKg: preview().target, targetDate: preview().date, path: "percent" as const, pacePct: pace() };
+    return plannedPath(g, { ...e, fat: e.fat * preview().kg / e.mass, lean: e.lean * preview().kg / e.mass }, profile().activity, Math.max(7, daysBetween(from, preview().date)));
+  });
+  const budgetNow = () => plan()?.[0]?.budget ?? preview().kcal;
+  const goalWarnings = () => warnings(pace(), target(), plan()?.map(d => d.budget) ?? [preview().kcal], profile(), prior(), sessions());
+  const pickAim = (k: keyof typeof AIMS) => {
+    const a = AIMS[k]; setAim(k); setChoice(a.strength);
+    setForm("split", { ...PRESETS[a.split] });
+    if (k === "recomp") { setForm("mode", "byIntake"); setForm("intake", Math.round(preview().maintenance)); return; }
+    setForm("mode", "byDate");
+    const kg = preview().kg, dir = a.pacePct > 0 ? 1 : -1;
+    setForm("targetKg", Math.round((kg + dir * Math.max(2, Math.abs(a.pacePct) / 100 * kg * 12)) * 2) / 2);
+    setForm("schedule", { kind: "rate", percent: Math.abs(a.pacePct) });
+  };
   const start = () => {
     if (!preview().valid) return;
     const next = editor.build(form, energyOn()(from), profile());
-    return submit(() => saveGoal(next), () => { close(); toast("New goal started"); });
+    const s0 = strength().at(-1)?.index;
+    const period = {
+      phase: phaseOf(pace()), strength: target(), sessionsPerWeek: sessions(),
+      ...(form.mode === "byDate" && preview().byDate ? { pacePct: Math.round(pace() * 1000) / 1000, path: "percent" as const, kcal: Math.round(budgetNow()) } : {}),
+      ...(aim() === "recomp" ? { until: addDays(from, 7 * (AIMS.recomp.weeks ?? 12)) } : {}),
+      ...(next.goal.baseline && s0 ? { baseline: { ...next.goal.baseline, strength: s0 } } : {}),
+    };
+    const goal = { ...next.goal, ...period } as typeof next.goal;
+    return submit(() => saveGoal({ ...next, goal }), () => { close(); toast("New goal started"); });
   };
+  // ---- The goal running now, to end by hand, and past periods with their review.
+  const endNow = () => { const g = current(); if (!g) return;
+    putEvent({ ...g, ended: from }, g).then(() => { close(); toast("Goal ended: easing toward maintenance"); }).catch((e) => toast("Couldn't save: " + (e as Error).message)); };
+  const [opened, setOpened] = createSignal<string | undefined>();
+  const reviewOf = (g: Parameters<typeof review>[0], to: string) => review(g, to, {
+    trendOn: trendOn(), budget: (d) => diary().day(d).target?.kcal ?? g.kcal,
+    intake: (d) => { const i = energyOn().intake(d); return { kcal: i.kcal, logged: i.status === "complete" || i.status === "inferred" }; },
+    strengthOn: (d) => strength().filter(w => w.week <= d).at(-1)?.index,
+    sessions: (a, b) => workouts(state.events).filter(w => w.status === "completed" && dateKey(w.at) >= a && dateKey(w.at) <= b).length,
+  });
   const history = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from)));
   const sign = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(2);
   // One screen: the target (big), the pace that gets there (its kg and % a week ride on the slider), then the numbers
@@ -67,6 +118,9 @@ export default function Goals() {
   return <Full title="New goal" onBack={back}
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: unit() === "kcal" ? "kJ" : "kcal" })}>{unit()} ⇄</button>}
     foot={<Button variant="primary" size="lg" class="block" disabled={busy() || !preview().valid} onClick={start}>Start this goal</Button>}>
+    <div class="gl3-aims" role="group" aria-label="Aim">
+      <For each={Object.entries(AIMS) as [keyof typeof AIMS, (typeof AIMS)[keyof typeof AIMS]][]}>{([k, a]) => <button class="gl3-aim" data-on={aim() === k ? "" : undefined} onClick={() => pickAim(k)}>{a.label}</button>}</For>
+    </div>
     <div class="gl2-top">
       <Seg label="Goal" value={form.mode} onChange={mode => setForm("mode", mode)} options={[{ v: "byDate", label: "Weight by date" }, { v: "byIntake", label: "Set my intake" }]} />
       <label class="gl2-now"><span class="lbl">Now</span><input class="mono" inputmode="decimal" type="number" step="0.1" aria-label="Current weight" placeholder={base.kg.toFixed(1)} value={form.currentKg ?? ""} onInput={(e) => setForm("currentKg", e.currentTarget.value === "" ? undefined : +e.currentTarget.value)} /><span class="mono">kg</span></label>
@@ -87,14 +141,23 @@ export default function Goals() {
     </Show>
     <div class="gl2-nums">
       <Show when={form.mode === "byDate"} fallback={<div><span class="lbl">Pace</span><b class="mono" classList={{ "gl2-bad": !!warn() }}>{sign(preview().pace)}</b><small class="mono">kg/wk</small></div>}>
-        <div><span class="lbl">Daily target</span><b class="mono">{E(preview().kcal)}</b><small class="mono">{unit()}</small></div>
+        <div><span class="lbl">Daily target</span><b class="mono">{E(budgetNow())}</b><small class="mono">{unit()}</small></div>
       </Show>
-      <div><span class="lbl">Maintenance</span><b class="mono">{E(preview().maintenance)}</b><small class="mono">{unit()}</small></div>
+      <div><span class="lbl">Burn est.</span><b class="mono">{E(est()?.kcal ?? preview().maintenance)}</b><small class="mono">{est() ? `±${E(est()!.hi - est()!.kcal)}` : unit()}</small></div>
       <Show when={preview().byDate} fallback={<div><span class="lbl">In 12 wk</span><b class="mono">{(preview().kg + preview().pace * 12).toFixed(1)}</b><small class="mono">kg</small></div>}>
         <label class="gl2-by"><span class="lbl">By</span><b class="mono">{parseKey(preview().date).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}</b><input type="date" min={addDays(from, 7)} value={form.schedule.kind === "date" ? form.schedule.date : preview().date} aria-label="Target date" onChange={(e) => setForm("schedule", { kind: "date", date: e.currentTarget.value })} /></label>
       </Show>
     </div>
-    <GoalChart kg0={preview().kg} end={preview().byDate ? preview().target : preview().kg + preview().pace * 12} weeks={preview().weeks} safeWeeks={preview().byDate ? Math.abs(preview().target - preview().kg) / (preview().kg * 0.005) : 12} byDate={preview().byDate} from={from} />
+    <GoalChart kg0={preview().kg} end={preview().byDate ? preview().target : preview().kg + preview().pace * 12} weeks={preview().weeks} safeWeeks={preview().byDate ? Math.abs(preview().target - preview().kg) / (preview().kg * 0.005) : 12} byDate={preview().byDate} from={from}
+      curve={plan() ? (d: number) => plan()![Math.min(plan()!.length - 1, Math.max(0, Math.round(d)))].kg : undefined} />
+    <Show when={plan()}>{(pl) => <div class="gl3-lane"><span class="lbl">Budget path</span>
+      <span class="mono">Budget {E(pl()[0].budget)} → {E(pl().at(-1)!.budget)} · burn {E(pl()[0].burn)} → {E(pl().at(-1)!.burn)} {unit()}</span>
+      <span class="mono gl3-faint">{Math.round(pl()[0].rho).toLocaleString("en-AU")} kcal per kg of change at the start; the budget moves in small daily steps as your burn estimate does.</span></div>}</Show>
+    <div class="gl2-h" style={{ "padding-top": "var(--space-xl)" }}><span class="lbl">Strength</span><span class="mono">expect {expected().lo.toFixed(1)} to {expected().hi.toFixed(1)}%/mo</span></div>
+    <Seg class="jf-fill" label="Strength target" value={choice()} onChange={setChoice} options={[{ v: "hold", label: "Hold" }, { v: "expected", label: "Expected" }, { v: "push", label: "Push" }]} />
+    <div class="gl3-row"><span class="mono">{target().kind === "hold" ? "Stay within 97 to 103" : target().kind === "grow" ? `Grow ${(target() as { pctPerMonth: number }).pctPerMonth}% a month` : "Off"}</span>
+      <span class="gl3-step"><span class="lbl">Sessions/wk</span><button aria-label="Fewer sessions" onClick={() => setSessions(Math.max(0, sessions() - 1))}><Minus size={14} /></button><b class="mono">{sessions()}</b><button aria-label="More sessions" onClick={() => setSessions(Math.min(14, sessions() + 1))}><Plus size={14} /></button></span></div>
+    <For each={goalWarnings()}>{(w) => <div class="gl3-warn">{WARNING_TEXT[w]}</div>}</For>
     <div class="gl2-h"><span class="lbl">Split the budget</span><span class="mono">P {(g().p / preview().kg).toFixed(1)} g/kg</span></div>
     <Seg class="gl2-pre jf-fill" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setForm("split", { ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n }))} />
     <div class="gl2-mac gl2-mac-h"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div class="lbl" style={{ color: x.col }}>{x.n} <span class="mono">{form.split[x.k]}%</span></div>}</For></div>
@@ -105,12 +168,19 @@ export default function Goals() {
     <div class="gl2-mac"><For each={[{ k: "p", n: "Protein" }, { k: "c", n: "Carbs" }, { k: "f", n: "Fat" }] as const}>{(x) => <div class="gl2-g">
       <span class="mono gl2-v">{g()[x.k]} g</span>
       <span class="gl2-pct"><button aria-label={`Less ${x.n}`} onClick={() => bump(x.k, -5)}><Minus size={12} /></button><button aria-label={`More ${x.n}`} onClick={() => bump(x.k, 5)}><Plus size={12} /></button></span></div>}</For></div>
+    <Show when={current()}><Button variant="secondary" class="block" style={{ "margin-top": "var(--space-2xl)" }} onClick={endNow}>End the current goal</Button></Show>
     <Show when={history().length}>
       <div class="gl2-h" style={{ "padding-top": "var(--space-2xl)" }}><span class="lbl">Goal history</span><span class="mono" style={{ "font-size": "var(--text-label)", color: "var(--faint)" }}>actual vs target kg/wk</span></div>
       <For each={history()}>{(h, i) => <div class="gl2-hi">
         <Show when={i() < history().length - 1}><span class="gl2-line" /></Show><span class="gl2-dot" data-on={i() === 0 && !h.to ? "" : undefined} />
         <div><div class="gl2-hn" data-on={i() === 0 && !h.to ? "" : undefined}>{h.gp.targetKg ? `${h.gp.targetKg} kg${h.gp.targetDate ? " by " + parseKey(h.gp.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `Eat ${E(h.gp.kcal)}`}</div><div class="mono gl2-hd">{fmtD(h.gp.from)} → {h.to ? fmtD(h.to) : ""} · {E(h.gp.kcal).replace(/ .*/, "")}</div></div>
         <div class="mono gl2-ha">{h.actual !== undefined ? `${h.actual.toFixed(1)} / ${h.target.toFixed(1)}` : "no data yet"}</div>
+        <button class="gl3-more" onClick={() => setOpened(opened() === h.gp.id ? undefined : h.gp.id)}>{opened() === h.gp.id ? "Hide review" : "Review"}</button>
+        <Show when={opened() === h.gp.id}>{(_) => { const r = reviewOf(h.gp, h.to ?? from); return <div class="gl3-review">
+          <span><b>Outcome</b> {r.outcome.startKg?.toFixed(1) ?? "—"} → {r.outcome.endKg?.toFixed(1) ?? "—"} kg{r.outcome.pacePct !== undefined ? ` · ${r.outcome.pacePct.toFixed(2)}%/wk` : ""}{r.outcome.plannedPct !== undefined ? ` (planned ${r.outcome.plannedPct.toFixed(2)})` : ""}</span>
+          <span><b>Eating</b> {r.eating.loggedDays}/{r.eating.days} days logged · {r.eating.withinDays} within ±150{r.eating.avgKcal ? ` · avg ${E(r.eating.avgKcal)} of ${E(r.eating.avgBudget!)}` : ""}</span>
+          <span><b>Strength</b> {r.strength.change !== undefined ? `${r.strength.change > 0 ? "+" : ""}${r.strength.change.toFixed(1)}%` : "—"}{r.strength.met !== undefined ? (r.strength.met ? " · on target" : " · below target") : ""}</span>
+          <span><b>Training</b> {r.training.perWeek.toFixed(1)}/wk{r.training.target ? ` of ${r.training.target}` : ""}</span></div>; }}</Show>
       </div>}</For>
     </Show>
   </Full>;
