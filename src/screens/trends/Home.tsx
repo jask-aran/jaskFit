@@ -48,8 +48,8 @@ export function Hero() {
     <svg ref={svg} class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight with goal, daily intake with budget, and strength, stacked on one timeline"
       onPointerDown={(e) => { svg.setPointerCapture(e.pointerId); pick(e); }} onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") pick(e); }}
       onPointerUp={(e) => { if (e.pointerType !== "mouse") setSel(undefined); }} onPointerLeave={() => setSel(undefined)}>
-      <For each={periods()}>{(p) => { const a = () => x()(p.start < from() ? from() : p.start), b = () => x()(p.stop);
-        return <><rect class="goalband" x={a()} y={2} width={Math.max(0, b() - a())} height={H - 14} /><text class="lane" x={b() - 3} y={10} text-anchor="end">{p.phase === "lose" ? "Cut" : p.phase === "gain" ? "Gain" : "Maintain"}</text></>; }}</For>
+      <For each={periods()}>{(p) => { const a = () => x()(p.start < from() ? from() : p.start), b = () => x()(p.stop), name = () => p.phase === "lose" ? "Cut" : p.phase === "gain" ? "Gain" : "Maintain";
+        return <><rect class="goalband" x={a()} y={2} width={Math.max(0, b() - a())} height={H - 14} /><Show when={b() - Math.max(a(), 78) > name().length * 7 + 6}><text class="lane" x={b() - 3} y={10} text-anchor="end">{name()}</text></Show></>; }}</For>
       <text class="lane" x={0} y={L1[0] - 3}>Weight · kg</text>
       <text class="ax" x={W - P + 4} y={wScale().y(wScale().hi) + 3}>{wScale().hi}</text><text class="ax" x={W - P + 4} y={wScale().y(wScale().lo) + 3}>{wScale().lo}</text>
       <Show when={goalPath()}>{(g) => <path class="plan" d={line(g().pts.filter(q => q.date >= from()).map(q => [x()(q.date), wScale().y(q.kg)] as Pt))} />}</Show>
