@@ -37,7 +37,9 @@ export function createDiary(events: Event[], settings = DEFAULT_SETTINGS, histor
       case "workout": log.workouts.push(e); break;
       case "cook": log.cooks.push(e); break;
       case "discard": log.discards.push(e); break;
-      case "weigh": if (!log.weigh || e.at >= log.weigh.at) log.weigh = e; break;
+      // The day's weight is its morning reading; a day or bed reading stands in only without one.
+      case "weigh": { const m = (w: WeighIn) => (w.context ?? "wake") === "wake";
+        if (!log.weigh || (m(e) && !m(log.weigh)) || (m(e) === m(log.weigh) && e.at >= log.weigh.at)) log.weigh = e; break; }
       case "intakeStatus": log.intakeStatus = e.status; break;
       default: { const exhaustive: never = e; return exhaustive; }
     }

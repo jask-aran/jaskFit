@@ -126,3 +126,14 @@ test("changing the day and disposing the preview release only owned blob URLs", 
   dispose();
   assert.deepEqual(revoked, [first, last]);
 });
+
+test("a bed reading saves beside the morning reading instead of replacing it", async () => {
+  const store = await localStore();
+  const morning = editor({ save: store.saveWeighIn, context: "wake" });
+  morning.measure(80.1); await morning.save();
+  const bed = editor({ at: at(0) + 13 * 3600e3, save: store.saveWeighIn, context: "bed" });
+  bed.measure(81.2); await bed.save();
+  const day0 = store.state.events.filter(e => e.kind === "weigh");
+  assert.equal(day0.length, 2);
+  assert.deepEqual(day0.map(e => e.context).sort(), ["bed", "wake"]);
+});

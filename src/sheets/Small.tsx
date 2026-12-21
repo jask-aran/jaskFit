@@ -20,7 +20,7 @@ import { diary, weightTrend } from "../store/derived";
 import { useEditors } from "./editors";
 import { createSheetSubmission } from "./submit";
 import { createWeighIn } from "../machines/weigh";
-import type { Cook } from "../domain/types";
+import type { Cook, WeighContext, WeighIn } from "../domain/types";
 
 // A pot in the fridge (canvas 6): what's left of it, what you've eaten from it, and what to do with the rest.
 // Eat a portion opens How much on the pot; the rest can be logged as eaten or thrown out in one tap.
@@ -126,10 +126,23 @@ export function Reconcile(p: { cookId: string }) {
   </Show></Sheet>;
 }
 
+// When you stepped on: after waking and the bathroom is the reading the expenditure model trusts most; day and bed
+// readings are welcome and used with your own learned offset. Guessed from the time and your usual wake time.
+const CONTEXTS: { v: WeighContext; label: string }[] = [{ v: "wake", label: "Morning" }, { v: "day", label: "Day" }, { v: "bed", label: "Bed" }];
+export function guessContext(at: number, wakeTime = "07:00"): WeighContext {
+  const d = new Date(at), h = d.getHours() + d.getMinutes() / 60, [wh, wm] = wakeTime.split(":").map(Number);
+  return h < wh + wm / 60 + 3 ? "wake" : h >= 20 ? "bed" : "day";
+}
 export function Weigh() {
-  const { active } = useEditors();
   const at = logTime();
-  const editor = createWeighIn({ at, existing: diary().day(dateKey(at)).weigh, today, savePhoto, save: saveWeighIn });
+  const [context, setContext] = createSignal<WeighContext>(guessContext(at, state.settings.wakeTime));
+  return <Show when={context()} keyed>{(c) => <WeighFor at={at} context={c} setContext={setContext} />}</Show>;
+}
+function WeighFor(p: { at: number; context: WeighContext; setContext: (c: WeighContext) => void }) {
+  const { active } = useEditors();
+  const at = p.at;
+  const existing = state.events.filter((e): e is WeighIn => e.kind === "weigh" && dateKey(e.at) === dateKey(at) && (e.context ?? "wake") === p.context).sort((a, b) => b.at - a.at)[0];
+  const editor = createWeighIn({ at: existing?.at ?? at, existing, context: p.context, today, savePhoto, save: saveWeighIn });
   const { kg, measure: setKg, photos, attach: add } = editor;
   const uploading = () => editor.phase() === "saving";
   const [camOn, setCamOn] = createSignal(false);
@@ -154,6 +167,8 @@ export function Weigh() {
   // A change is good when it heads toward the goal weight (down when losing, up when gaining); otherwise plain.
   const good = (d: number) => { const t = goal()?.targetKg, now = tr()[tr().length - 1]?.trend; return t === undefined || now === undefined || Math.abs(d) < 0.05 ? undefined : (t < now ? d < 0 : d > 0) ? "" : undefined; };
   return <Sheet label={`Weigh-in · ${parseKey(editor.date).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}`} onClose={close} foot={<Commit onClick={save} disabled={!editor.canSave()} label={editor.date !== today() ? "Save to this day" : "Save to today"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
+    <Seg class="jf-fill" label="When" value={p.context} onChange={p.setContext} options={CONTEXTS} />
+    <Show when={p.context !== "wake"}><div class="muted" style={{ "font-size": "var(--text-caption)", margin: "var(--space-sm) 0 0" }}>Counted with less weight than a morning reading, corrected by your usual difference.</div></Show>
     <div class="wg-num"><input class="mono" type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} placeholder={hint()?.toFixed(1) ?? "0.0"} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span>kg</span></div>
     <div class="wg-line">
       <Show when={goal()?.targetKg}><button onClick={() => open({ name: "goals" })}>Goal {goal()!.targetKg} kg{goal()!.targetDate ? ` by ${parseKey(goal()!.targetDate!).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}` : ""}</button></Show>
