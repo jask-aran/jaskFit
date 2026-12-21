@@ -34,17 +34,35 @@ export function tracksOf(def: Pick<ExerciseDef, "name" | "equip" | "cardio" | "p
   return "load";
 }
 
-export function buildCatalog(library: readonly ExerciseDef[] = LIBRARY): Catalog {
+// A published catalog (exercises.json, from the review in chat) can add names and say which custom names it replaces,
+// so old sets resolve to the official variant without rewriting any workout.
+export type Published = { version: number; exercises: (ExerciseDef & { replaces?: string[] })[] };
+export function readPublished(value: unknown): Published | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  if (typeof v.version !== "number" || !Array.isArray(v.exercises)) return undefined;
+  const parts = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"], equips = ["barbell", "dumbbell", "machine", "cable", "body", "kettlebell", "other"];
+  const exercises = v.exercises.flatMap(x => {
+    const e = x as Record<string, unknown>;
+    if (typeof e.name !== "string" || !e.name.trim() || !parts.includes(e.part as string) || !equips.includes(e.equip as string)) return [];
+    return [{ name: e.name.trim(), part: e.part as Part, equip: e.equip as Equip, ...(e.cardio === true ? { cardio: true as const } : {}),
+      ...(Array.isArray(e.replaces) ? { replaces: e.replaces.filter((r): r is string => typeof r === "string") } : {}) }];
+  });
+  return { version: v.version, exercises };
+}
+type Def = ExerciseDef & { replaces?: string[]; mine?: true };
+export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
   const movements = new Map<string, Movement>();
   const byName = new Map<string, { movement: Movement; variant: Variant }>();
   const key = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
   for (const def of library) {
     const { base, label } = split(def.name);
     const id = slug(base);
-    const m = movements.get(id) ?? { id, name: base, region: def.part, pattern: patternOf(def.name, def.part), variants: [], source: "official" as const };
+    const m = movements.get(id) ?? { id, name: base, region: def.part, pattern: patternOf(def.name, def.part), variants: [], source: def.mine ? "custom" as const : "official" as const };
     const v: Variant = { id: `${id}.${slug(label || def.equip)}`, name: def.name, label: label || equipName(def.equip), equipment: def.equip,
-      tracks: tracksOf(def), ...(/one-arm|single arm|single-arm|bulgarian/i.test(def.name) ? { unilateral: true as const } : {}), source: "official" };
+      tracks: tracksOf(def), ...(/one-arm|single arm|single-arm|bulgarian/i.test(def.name) ? { unilateral: true as const } : {}), source: def.mine ? "custom" : "official" };
     m.variants.push(v); movements.set(id, m); byName.set(key(def.name), { movement: m, variant: v });
+    for (const old of def.replaces ?? []) if (!byName.has(key(old))) byName.set(key(old), { movement: m, variant: v });
   }
   const custom = new Map<string, { movement: Movement; variant: Variant }>();
   return {
@@ -66,4 +84,11 @@ export function buildCatalog(library: readonly ExerciseDef[] = LIBRARY): Catalog
 }
 const equipName = (e: Equip) => ({ barbell: "Barbell", dumbbell: "Dumbbell", machine: "Machine", cable: "Cable", body: "Bodyweight", kettlebell: "Kettlebell", other: "Other" })[e];
 export const CATALOG = buildCatalog();
+// The library, then what the published catalog adds, then your own exercises: the first name wins.
+export function withExtras(published: Published | undefined, custom: readonly ExerciseDef[]) {
+  const seen = new Set(LIBRARY.map(e => e.name.trim().toLowerCase())), all: Def[] = [...LIBRARY];
+  const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), mine: true as const }));
+  for (const e of [...(published?.exercises ?? []), ...mine]) { const k = e.name.trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); all.push(e); } }
+  return buildCatalog(all);
+}
 export const sameMovement = (a: string, b: string) => sameName(a, b) || CATALOG.variant(a).movement.id === CATALOG.variant(b).movement.id;

@@ -2,15 +2,18 @@ import { Row } from "@/components/ui/row";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Search, X, Plus } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
-import { state } from "../store/store";
+import { state, putExercise } from "../store/store";
+import { catalog } from "../store/derived";
+import { uid } from "../domain/id";
+import type { Equip, Part } from "../domain/exercises";
 import { workouts } from "../domain/workout";
-import { LIBRARY, PARTS, equipLabel, partLabel, sameName, findExercise } from "../domain/exercises";
+import { LIBRARY, PARTS, EQUIPS, equipLabel, partLabel, sameName } from "../domain/exercises";
 import { blockName, exerciseOrder, newRows, nextBlock, previousFor, fmtNum } from "../domain/training";
 import { back, open } from "../ctx";
 import { byDay, records, sessions } from "../domain/progress";
 import { Bar, Section } from "../ui/food";
 import { changePlan, planOf } from "../workout/plan";
-import { CATALOG, type Movement } from "../domain/catalog";
+import type { Movement } from "../domain/catalog";
 import "../workout/workout.css";
 
 // Add exercise (laid out like Add food): search, then what you've done lately, then every exercise by body part.
@@ -37,8 +40,18 @@ export default function Exercise(p: { workoutId?: string }) {
   });
   const bestOf = (n: string) => bests().get(n.toLowerCase());
   const typed = () => q().trim().replace(/\s+/g, " ");
-  const known = () => [...recent(), ...LIBRARY.map(e => e.name)].some(n => sameName(n, typed()));
-  const sub = (n: string) => { const d = findExercise(n); return d ? `${partLabel(d.part)} · ${equipLabel(d.equip)}` : "Your own"; };
+  const known = () => [...recent(), ...LIBRARY.map(e => e.name), ...state.exercises.map(e => e.name)].some(n => sameName(n, typed()));
+  const mine = (n: string) => state.exercises.some(e => sameName(e.name, n));
+  const sub = (n: string) => { const { movement, variant } = catalog().variant(n); const listed = variant.source === "official" || mine(n);
+    return listed ? `${partLabel(movement.region)} · ${equipLabel(variant.equipment)}${mine(n) ? " · Yours" : ""}` : "Your own"; };
+  // A name that isn't listed: say what it works and with what, so it lands in the right group and counts in the strength index.
+  const [making, setMaking] = createSignal<{ name: string; part: Part; equip: Equip } | undefined>();
+  const create = async () => {
+    const m = making(); if (!m) return;
+    const name = m.name.trim().replace(/\s+/g, " "); if (!name) return;
+    await putExercise({ id: uid(), name, part: m.part, equip: m.equip, ...(m.part === "cardio" ? { cardio: true as const } : {}), createdAt: Date.now() });
+    setMaking(undefined); setQ(""); add(name);
+  };
 
   const add = (name: string) => {
     if (browse()) return open({ name: "exercisePage", exercise: name });
@@ -70,6 +83,15 @@ export default function Exercise(p: { workoutId?: string }) {
       <Show when={openMove() === m.id || q()}><div class="wo-variants"><For each={vs()}>{(v) => row(v.name)}</For></div></Show>
     </>;
   };
+  const newForm = () => { const m = making()!; return <div class="wo-new" role="group" aria-label="New exercise">
+    <label class="wo-new-name"><span>Name</span><input value={m.name} onInput={(e) => setMaking({ ...m, name: e.currentTarget.value })} aria-label="Exercise name" /></label>
+    <span class="wo-new-h">Body part</span>
+    <div class="wo-chips"><For each={PARTS}>{(x) => <button aria-pressed={making()?.part === x.v} onClick={() => setMaking({ ...making()!, part: x.v })}>{x.label}</button>}</For></div>
+    <span class="wo-new-h">Equipment</span>
+    <div class="wo-chips"><For each={EQUIPS}>{(x) => <button aria-pressed={making()?.equip === x} onClick={() => setMaking({ ...making()!, equip: x })}>{equipLabel(x)}</button>}</For></div>
+    <p class="wo-new-note">It's saved on your phone and used straight away. It's also sent for review so it can join the list for everyone, with only its name, body part and equipment.</p>
+    <div class="wo-new-act"><button onClick={() => setMaking(undefined)}>Cancel</button><button class="primary" disabled={!making()?.name.trim()} onClick={create}>Add exercise</button></div>
+  </div>; };
   return <div class="full addfood2 wo" role="dialog" aria-label={browse() ? "Exercises" : "Add exercise"}>
     <Bar onBack={back} title={browse() ? "Exercises" : "Add exercise"} />
     <div class="af2-search"><label><Search size={18} />
@@ -77,13 +99,15 @@ export default function Exercise(p: { workoutId?: string }) {
       <Show when={q()}><button aria-label="Clear search" onClick={() => setQ("")}><X size={18} /></button></Show>
     </label></div>
     <div class="fscroll" style={{ "padding-bottom": "calc(var(--space-3xl) + var(--safe-b))" }}><div class="flist">
+      <Show when={making()}>{newForm()}</Show>
       <Show when={!browse() && typed() && !known()}>
-        <button class="fadd" onClick={() => add(typed())}><span><Plus size={16} /></span>Add “{typed()}”</button>
+        <button class="fadd" onClick={() => setMaking({ name: typed(), part: "other", equip: "other" })}><span><Plus size={16} /></span>Add “{typed()}”</button>
       </Show>
+      <Show when={!browse() && !making() && !q()}><button class="fadd" onClick={() => setMaking({ name: "", part: "other", equip: "other" })}><span><Plus size={16} /></span>New exercise</button></Show>
       <Show when={recent().filter(has).length}><Section>Recent</Section><For each={recent().filter(has).slice(0, q() ? 50 : 8)}>{row}</For></Show>
       <For each={PARTS}>{(part) => {
         // Each exercise is a movement; a movement with more than one variant (barbell, dumbbell, Smith…) opens to them.
-        const moves = () => CATALOG.movements.filter(m => m.region === part.v && m.variants.some(v => has(v.name) && !recent().some(r => sameName(r, v.name))));
+        const moves = () => catalog().movements.filter(m => m.region === part.v && m.variants.some(v => has(v.name) && !recent().some(r => sameName(r, v.name))));
         return <Show when={moves().length}><Section>{part.label}</Section><For each={moves()}>{(m) => movementRow(m)}</For></Show>;
       }}</For>
     </div></div>

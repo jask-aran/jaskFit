@@ -7,9 +7,8 @@ import { delta, macroAverages, perWeek, rolling, streak, vsBudget } from "../../
 import { workChange, workPerSet } from "../../domain/strength";
 import { prCount } from "../../domain/progress";
 import { workouts } from "../../domain/workout";
-import { CATALOG } from "../../domain/catalog";
 import { state } from "../../store/store";
-import { trendOn } from "../../store/derived";
+import { trendOn, catalog } from "../../store/derived";
 import { Seg } from "../../ui/kit";
 import { area, dateScale, fmtK, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
 import { budgetDays, current, expenditure, from, goalPath, habits, projection, rows, strength, weightTrend } from "./data";
@@ -137,8 +136,8 @@ export function TrainingView() {
     const pts = weeks().filter(w => w.week >= c.g.from).map(w => ({ w, l: strengthLine(c.g.strength, c.phase, daysBetween(c.g.from, w.week) / 30.44) })).filter(q => q.l);
     return pts.length ? area(pts.map(q => [xw(q.w.week), s().y(q.l!.hi)] as Pt), pts.map(q => [xw(q.w.week), s().y(q.l!.lo)] as Pt)) : undefined; });
   const prWeeks = createMemo(() => { const set = new Set<string>(); for (const w of workouts(state.events)) if (w.status === "completed" && w.at >= parseKey(from()).getTime() && prCount(state.events, w)) set.add(weekStart(new Date(w.at).toISOString().slice(0, 10))); return set; });
-  const work = createMemo(() => workPerSet(state.events, addDays(today(), -27), today(), trendOn()));
-  const change = createMemo(() => workChange(state.events, today(), 28, trendOn()));
+  const work = createMemo(() => workPerSet(state.events, addDays(today(), -27), today(), trendOn(), catalog()));
+  const change = createMemo(() => workChange(state.events, today(), 28, trendOn(), catalog()));
   const lifts = createMemo(() => [...work().lifts.entries()].sort((a, b) => b[1].sets - a[1].sets).slice(0, 8));
   const sessions = () => perWeek(habits(), "training", 4);
   const now = () => weeks().at(-1);
@@ -162,7 +161,7 @@ export function TrainingView() {
     </section>
     <section class="tr-card" aria-label="Consistency, last 4 weeks"><div class="tr-row"><span class="tr-lbl">Sessions a week</span><span class="tr-mid">{sessions().toFixed(1)}<Show when={current()?.g.sessionsPerWeek}><span class="tr-mono"> of {current()!.g.sessionsPerWeek}</span></Show></span></div></section>
     <section class="tr-card" aria-label="Lifts"><span class="tr-lbl">Lifts · 4 weeks</span>
-      <div class="tr-list"><For each={lifts()} fallback={<span class="tr-mono">No lifts logged in the last 4 weeks.</span>}>{([name, l]) => <button onClick={() => open({ name: "exercisePage", exercise: CATALOG.variant(name).variant.name })}><span>{CATALOG.variant(name).variant.name}</span><span class="tr-mono">{l.sets} sets</span></button>}</For></div>
+      <div class="tr-list"><For each={lifts()} fallback={<span class="tr-mono">No lifts logged in the last 4 weeks.</span>}>{([name, l]) => <button onClick={() => open({ name: "exercisePage", exercise: catalog().variant(name).variant.name })}><span>{catalog().variant(name).variant.name}</span><span class="tr-mono">{l.sets} sets</span></button>}</For></div>
     </section>
   </>;
 }

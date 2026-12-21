@@ -15,8 +15,7 @@ import { toast, reportSaveError } from "../ui/kit";
 import { Bar, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
 import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, seedPlan, setRest, setRestDefault } from "../workout/plan";
 import { HOLD, SWIPE, lockDirection, release, slotFor } from "../ui/gesture";
-import { CATALOG } from "../domain/catalog";
-import { trendOn } from "../store/derived";
+import { trendOn, catalog } from "../store/derived";
 import { dateKey } from "../domain/calendar";
 import { begin } from "../workout/start";
 import type { Workout as WorkoutT } from "../domain/types";
@@ -133,7 +132,7 @@ export default function Workout(p: { workoutId: string }) {
     if (typeof set === "string") { haptic("dismiss"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
-    save(x, { type: "putSet", set: stamp(set, CATALOG.variant(blockName(name)).variant.tracks, Date.now(), trendOn()(dateKey(x.at))) });
+    save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, Date.now(), trendOn()(dateKey(x.at))) });
     const secs = restFor(plan(), name, restDefaults());
     if (x.status === "running" && secs) setRest({ workoutId: x.id, exercise: name, until: Date.now() + secs * 1000, total: secs });
   };
@@ -146,7 +145,7 @@ export default function Workout(p: { workoutId: string }) {
     if (typeof set !== "string") {
       // An edit keeps when the set was ticked and the body weight it was ticked at.
       const was = x.sets.find(s => s.id === id), at = was?.kind === "strength" ? was.doneAt : undefined, body = was?.kind === "strength" ? was.bodyKg : undefined;
-      return save(x, { type: "putSet", set: stamp(set, CATALOG.variant(blockName(name)).variant.tracks, at ?? Date.now(), body ?? trendOn()(dateKey(x.at))) });
+      return save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, at ?? Date.now(), body ?? trendOn()(dateKey(x.at))) });
     }
     toast(set);
     const saved = x.sets.find(s => s.id === id);
@@ -331,7 +330,7 @@ export default function Workout(p: { workoutId: string }) {
       <div class="fscroll" style={{ "padding-top": "var(--space-lg)" }}><div class="flist" ref={listEl} data-lifting={lift() ? "" : undefined} style={{ "padding-bottom": "var(--space-3xl)" }}>
         <For each={order()}>{(name, index) => {
           const cardio = () => isCardio(blockName(name), x().sets);
-          const tracks = () => CATALOG.variant(blockName(name)).variant.tracks;
+          const tracks = () => catalog().variant(blockName(name)).variant.tracks;
           const prev = createMemo(() => previousFor(state.events, blockName(name), x().at));
           const restOf = () => restFor(plan(), name, restDefaults());
           const held = () => lift()?.name === name;

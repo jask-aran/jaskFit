@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCatalog, CATALOG, patternOf } from "../src/domain/catalog.ts";
+import { buildCatalog, CATALOG, patternOf, readPublished, withExtras } from "../src/domain/catalog.ts";
 import { repSlope, scoreAt, strengthIndex, workChange, workPerSet } from "../src/domain/strength.ts";
 
 const DAY = 864e5, T0 = new Date(2026, 0, 5, 18).getTime(); // a Monday
@@ -73,4 +73,20 @@ test("work per hard set groups by pattern with equal weight, and compares like w
   assert.ok(w.headline > 0);
   const ch = workChange(events, through);
   assert.ok(ch > 0.02 && ch < 0.06, String(ch));
+});
+
+test("your own exercises join the catalog in their group, and a published name can take over a typed one", () => {
+  const mine = [{ id: "a", name: "Belt squat", part: "legs", equip: "machine", createdAt: 1 }];
+  const cat = withExtras(undefined, mine);
+  const hit = cat.variant("belt squat");
+  assert.equal(hit.movement.region, "legs");
+  assert.equal(hit.variant.equipment, "machine");
+  assert.equal(hit.variant.source, "custom");
+  assert.equal(hit.movement.pattern, "legs");
+  const pub = readPublished({ version: 2, exercises: [{ name: "Pendulum squat", part: "legs", equip: "machine", replaces: ["Pendlum squat"] }, { name: 3 }] });
+  assert.equal(pub.exercises.length, 1);
+  const cat2 = withExtras(pub, mine);
+  assert.equal(cat2.variant("Pendlum squat").variant.name, "Pendulum squat");
+  assert.equal(cat2.variant("Pendulum squat").variant.source, "official");
+  assert.equal(readPublished({ exercises: [] }), undefined);
 });

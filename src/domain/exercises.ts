@@ -87,6 +87,7 @@ export const PARTS: { v: Part; label: string }[] = [
   { v: "arms", label: "Arms" }, { v: "core", label: "Core" }, { v: "cardio", label: "Cardio" }, { v: "other", label: "Other" },
 ];
 const EQUIP: Record<Equip, string> = { barbell: "Barbell", dumbbell: "Dumbbell", machine: "Machine", cable: "Cable", body: "Bodyweight", kettlebell: "Kettlebell", other: "Other" };
+export const EQUIPS = Object.keys(EQUIP) as Equip[];
 export const partLabel = (p: Part) => PARTS.find(x => x.v === p)?.label ?? "Other";
 export const equipLabel = (e: Equip) => EQUIP[e];
 const key = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();

@@ -3,6 +3,8 @@ import { createDiary, createEnergyEstimator, dateKey, trend, weighIns, addDays, 
 import { sameProfiles, profileOn } from "../domain/profile";
 import { dailyInputs, dayOf, expenditureModel, type ExpenditureDay } from "../domain/expenditure";
 import { strengthIndex, type StrengthWeek } from "../domain/strength";
+import { withExtras } from "../domain/catalog";
+import { published } from "./published";
 import { dailyBudgets, easeToBurn, endOf } from "../domain/periods";
 import type { GoalPeriod } from "../domain/types";
 import { state } from "./session";
@@ -22,10 +24,13 @@ export const trendOn = createMemo(() => {
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ws[mid].date <= date) lo = mid; else hi = mid - 1; } return ws[lo].trend; };
 });
 
+// The exercise catalog: the library, the published additions, then your own exercises.
+export const catalog = createMemo(() => withExtras(published(), state.exercises));
+
 // Strength index across the whole log, rebased on the current goal's start.
 export const strength = createMemo((): StrengthWeek[] => {
   const g = goals(state.events).filter(x => x.from <= now()).at(-1);
-  return strengthIndex(state.events, trendOn(), g?.from);
+  return strengthIndex(state.events, trendOn(), g?.from, catalog());
 });
 // How well lean mass is kept (k in the expenditure model): on a cut, strength holding says lean is kept (0.4),
 // falling strength says it isn't (1.0); with no strength data the model decides from the energy balance.

@@ -2,7 +2,7 @@ import { checkBarcodes, checkEventBatch } from "./identity";
 import { isDateKey } from "./calendar";
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
-  type BodyFatMethod, type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
+  type BodyFatMethod, type CustomExercise, type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
 import { readProfile, readProfileHistory } from "./profile";
 import { readWorkout } from "./workout";
 
@@ -203,7 +203,16 @@ export function readPreset(value: unknown): Preset {
   };
 }
 
-export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[]; presets: Preset[] };
+const PARTS_ = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"] as const;
+const EQUIP_ = ["barbell", "dumbbell", "machine", "cable", "body", "kettlebell", "other"] as const;
+export function readCustomExercise(value: unknown): CustomExercise {
+  const v = record(value, "custom exercise");
+  if (!PARTS_.includes(v.part as never) || !EQUIP_.includes(v.equip as never)) throw new Error("Invalid custom exercise");
+  return { id: identifier(v.id), name: text(v.name, "exercise name"), part: v.part as CustomExercise["part"], equip: v.equip as CustomExercise["equip"],
+    ...(v.cardio === true ? { cardio: true as const } : {}), createdAt: timestamp(v.createdAt), ...(v.submittedAt === undefined ? {} : { submittedAt: timestamp(v.submittedAt) }) };
+}
+// exercises is optional so older backups and older stores still read.
+export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[]; presets: Preset[]; exercises?: CustomExercise[] };
 
 // Parse every record before the caller can write anything. Older backups
 // omitted the version and occasionally a store, so partial merges are valid.
@@ -217,5 +226,6 @@ export function readBackup(value: unknown, initial = DEFAULT_SETTINGS): Partial<
     foods: v.foods === undefined ? undefined : checkBarcodes(uniqueIds(list(v.foods, "foods").map(readFood), "food")),
     recipes: v.recipes === undefined ? undefined : uniqueIds(list(v.recipes, "recipes").map(readRecipe), "recipe"),
     presets: v.presets === undefined ? undefined : uniqueIds(list(v.presets, "presets").map(readPreset), "preset"),
+    exercises: v.exercises === undefined ? undefined : uniqueIds(list(v.exercises, "exercises").map(readCustomExercise), "exercise"),
   };
 }

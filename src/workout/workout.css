@@ -181,3 +181,16 @@ button.wo-name { text-align: left; color: var(--fg); }
 .wo-row[data-held] { z-index: 2; background: var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
 .wo-row[data-shift="-1"] { transform: translateY(-100%); transition: transform var(--duration-quick) var(--ease-arrive); }
 .wo-row[data-shift="1"] { transform: translateY(100%); transition: transform var(--duration-quick) var(--ease-arrive); }
+/* New exercise: a name, what it works and with what. */
+.wo-new { display: grid; gap: var(--space-sm); padding: var(--space-lg); margin-block-end: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--fill-faint); }
+.wo-new-name { display: grid; gap: var(--space-2xs); font-size: var(--text-caption); color: var(--muted-foreground); }
+.wo-new-name input { font: inherit; font-size: var(--text-body); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-control, 10px); padding: var(--space-sm) var(--space-md); }
+.wo-new-h { font-size: var(--text-caption); color: var(--muted-foreground); margin-block-start: var(--space-xs); }
+.wo-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.wo-chips button { font: inherit; font-size: var(--text-caption); color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); }
+.wo-chips button[aria-pressed="true"] { background: var(--fill-strong); border-color: var(--fg); }
+.wo-new-note { margin: var(--space-xs) 0 0; font-size: var(--text-caption); color: var(--muted-foreground); }
+.wo-new-act { display: flex; justify-content: flex-end; gap: var(--space-sm); }
+.wo-new-act button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-round); padding: var(--space-xs) var(--space-lg); }
+.wo-new-act button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.wo-new-act button:disabled { opacity: 0.4; }
