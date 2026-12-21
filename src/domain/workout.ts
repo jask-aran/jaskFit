@@ -2,6 +2,7 @@ import { identifier, list, numberIn, positive, record, text, timestamp, uniqueId
 import type { Event, Workout, WorkoutSet } from "./types";
 import { dateKey, isDateKey } from "./calendar";
 
+const bad = (field: string): never => { throw new Error("Invalid " + field); };
 export function readSet(value: unknown): WorkoutSet {
   const v = record(value, "exercise set");
   const base = { id: identifier(v.id), exercise: text(v.exercise, "exercise") };
@@ -17,6 +18,11 @@ export function readSet(value: unknown): WorkoutSet {
     ...base, kind: "strength", reps, loadKg: numberIn(v.loadKg, "load"),
     ...(v.warmup ? { warmup: true } : {}),
     ...(v.rir === undefined ? {} : { rir: numberIn(v.rir, "reps in reserve", 0, 10) }),
+    ...(v.type === undefined ? {} : { type: v.type === "drop" || v.type === "failure" ? v.type : bad("set type") }),
+    ...(v.side === undefined ? {} : { side: v.side === "left" || v.side === "right" ? v.side : bad("side") }),
+    ...(v.assistKg === undefined ? {} : { assistKg: numberIn(v.assistKg, "assistance", 0, 500) }),
+    ...(v.bodyKg === undefined ? {} : { bodyKg: positive(v.bodyKg, "body weight") }),
+    ...(v.doneAt === undefined ? {} : { doneAt: timestamp(v.doneAt) }),
   };
 }
 
