@@ -7,6 +7,7 @@ import { energyOn, weightTrend, expenditure, strength, trendOn, diary } from "..
 import { AIMS, WARNING_TEXT, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, review, strengthTarget, warnings, type StrengthChoice } from "../domain/periods";
 import { goalOn, daysBetween } from "../domain/calc";
 import { workouts } from "../domain/workout";
+import type { LiftTarget } from "../domain/types";
 import { createSignal } from "solid-js";
 import { gramsFromSplit, PRESETS, goalHistory, minimumBudget, addDays, parseKey, dateKey } from "../domain/calc";
 import { profileOn } from "../domain/profile";
@@ -64,6 +65,12 @@ export default function Goals() {
   const [aim, setAim] = createSignal<keyof typeof AIMS | undefined>();
   const [choice, setChoice] = createSignal<StrengthChoice>("expected");
   const [sessions, setSessions] = createSignal(current()?.sessionsPerWeek ?? 3);
+  // Queue: start this goal the day after the current one ends, instead of today.
+  const currentEnd = () => { const g = current(); if (!g) return undefined; return g.ended ?? g.targetDate ?? g.until; };
+  const [queued, setQueued] = createSignal(false);
+  // Lift targets: a weight for reps on a lift you do, optionally by a date.
+  const [lifts, setLifts] = createSignal<LiftTarget[]>(current()?.lifts ?? []);
+  const liftNames = createMemo(() => { const out: string[] = []; for (const w of workouts(state.events).slice().reverse()) for (const x of w.sets) if (x.kind === "strength" && !out.includes(x.exercise)) out.push(x.exercise); return out.slice(0, 30); });
   const pace = () => form.mode === "byIntake" ? 0 : (preview().target >= preview().kg ? 1 : -1) * preview().rate;
   const pastPeriods = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from))
     .filter(h => h.to && h.actual !== undefined).map(h => ({ pacePct: h.actual! / (h.gp.baseline?.kg ?? 80) * 100,
@@ -98,8 +105,9 @@ export default function Goals() {
       ...(aim() === "recomp" ? { until: addDays(from, 7 * (AIMS.recomp.weeks ?? 12)) } : {}),
       ...(next.goal.baseline && s0 ? { baseline: { ...next.goal.baseline, strength: s0 } } : {}),
     };
-    const goal = { ...next.goal, ...period } as typeof next.goal;
-    return submit(() => saveGoal({ ...next, goal }), () => { close(); toast("New goal started"); });
+    const end = currentEnd(), q = queued() && end && end >= from ? addDays(end, 1) : undefined;
+    const goal = { ...next.goal, ...period, ...(lifts().length ? { lifts: lifts() } : {}), ...(q ? { from: q, after: current()!.id } : {}) } as typeof next.goal;
+    return submit(() => saveGoal({ ...next, goal, ...(q ? { reading: undefined } : {}) }), () => { close(); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
   };
   // ---- The goal running now, to end by hand, and past periods with their review.
   const endNow = () => { const g = current(); if (!g) return;
@@ -158,6 +166,16 @@ export default function Goals() {
     <div class="gl3-row"><span class="mono">{target().kind === "hold" ? "Stay within 97 to 103" : target().kind === "grow" ? `Grow ${(target() as { pctPerMonth: number }).pctPerMonth}% a month` : "Off"}</span>
       <span class="gl3-step"><span class="lbl">Sessions/wk</span><button aria-label="Fewer sessions" onClick={() => setSessions(Math.max(0, sessions() - 1))}><Minus size={14} /></button><b class="mono">{sessions()}</b><button aria-label="More sessions" onClick={() => setSessions(Math.min(14, sessions() + 1))}><Plus size={14} /></button></span></div>
     <For each={goalWarnings()}>{(w) => <div class="gl3-warn">{WARNING_TEXT[w]}</div>}</For>
+    <div class="gl2-h" style={{ "padding-top": "var(--space-xl)" }}><span class="lbl">Lift targets · optional</span>
+      <button class="gl3-more" style={{ "grid-column": "auto" }} disabled={!liftNames().length} onClick={() => setLifts([...lifts(), { exercise: liftNames()[0], kg: 0, reps: 5 }])}>Add a lift</button></div>
+    <For each={lifts()}>{(l, i) => <div class="gl3-lift">
+      <select aria-label="Lift" value={l.exercise} onChange={(e) => setLifts(lifts().map((x, j) => j === i() ? { ...x, exercise: e.currentTarget.value } : x))}><For each={liftNames()}>{(n) => <option value={n}>{n}</option>}</For></select>
+      <input class="mono" type="number" inputmode="decimal" aria-label="Target kg" value={l.kg || ""} placeholder="kg" onInput={(e) => setLifts(lifts().map((x, j) => j === i() ? { ...x, kg: +e.currentTarget.value || 0 } : x))} />
+      <span class="mono">×</span>
+      <input class="mono" type="number" inputmode="numeric" aria-label="Target reps" value={l.reps} onInput={(e) => setLifts(lifts().map((x, j) => j === i() ? { ...x, reps: Math.max(1, Math.round(+e.currentTarget.value || 1)) } : x))} />
+      <button aria-label="Remove lift target" onClick={() => setLifts(lifts().filter((_, j) => j !== i()))}><Minus size={14} /></button>
+    </div>}</For>
+    <Show when={currentEnd() && currentEnd()! >= from}><label class="gl3-queue"><input type="checkbox" checked={queued()} onChange={(e) => setQueued(e.currentTarget.checked)} />Start after the current goal ends ({fmtD(currentEnd()!)})</label></Show>
     <div class="gl2-h"><span class="lbl">Split the budget</span><span class="mono">P {(g().p / preview().kg).toFixed(1)} g/kg</span></div>
     <Seg class="gl2-pre jf-fill" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setForm("split", { ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n }))} />
     <div class="gl2-mac gl2-mac-h"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div class="lbl" style={{ color: x.col }}>{x.n} <span class="mono">{form.split[x.k]}%</span></div>}</For></div>
