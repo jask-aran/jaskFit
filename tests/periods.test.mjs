@@ -78,3 +78,18 @@ test("a review gives outcome, eating, strength and training as plain numbers", (
   assert.equal(r.eating.loggedDays, 24); assert.equal(r.eating.withinDays, 24); assert.equal(r.strength.met, true);
   assert.ok(Math.abs(r.training.perWeek - 2.75) < 1e-9); assert.ok(r.outcome.pacePct < 0);
 });
+
+import { delta, habitDays, macroAverages, perWeek, rolling, streak, vsBudget } from "../src/domain/trends.ts";
+test("trend helpers: deltas, habits, streaks, averages", () => {
+  const tr = Array.from({ length: 40 }, (_, i) => ({ date: `2027-01-${String(i + 1).padStart(2, "0")}`.replace(/-(3[2-9]|4\d)$/, m => m), trend: 80 - i * 0.05 })).filter(w => !/-(3[2-9]|40)$/.test(w.date));
+  const d = delta(tr, "2027-01-31", 7);
+  assert.ok(Math.abs(d.kg + 0.35) < 1e-9 && d.full);
+  assert.equal(delta(tr, "2027-01-31", 365).full, false);
+  const days = habitDays([{ kind: "weigh", at: new Date(2027, 0, 3, 7).getTime() }], dd => ({ status: dd >= "2027-01-02" ? "complete" : "missing" }), "2027-01-01", "2027-01-05");
+  assert.equal(streak(days, "food"), 4); assert.equal(days[2].weight, true);
+  assert.ok(Math.abs(perWeek(days, "food", 1) - 5.6) < 1e-9);
+  assert.deepEqual(rolling([1, undefined, 3], 2), [1, 1, 3]);
+  assert.equal(vsBudget([{ kcal: 2000, budget: 2100 }, { kcal: 2500, budget: 2100 }, { budget: 2100 }]).within, 1);
+  const m = macroAverages([{ logged: true, total: { kcal: 2000, p: 150, c: 200, f: 60 }, target: { kcal: 2100, p: 160, c: 210, f: 60 } }]);
+  assert.equal(m.proteinDays, 1);
+});
