@@ -1,12 +1,13 @@
 import { createSignal } from "solid-js";
 import { dateKey } from "../domain/calendar";
 import { uid } from "../domain/id";
-import type { WeighIn } from "../domain/types";
+import type { WeighContext, WeighIn } from "../domain/types";
 import type { Photo } from "../services/photos";
 
 type Services = {
   at: number;
   existing?: WeighIn;
+  context?: WeighContext;
   today: () => string;
   savePhoto: (blob: Blob) => Promise<string>;
   save: (w: WeighIn, original?: WeighIn) => Promise<void>;
@@ -45,7 +46,8 @@ export function createWeighIn(services: Services) {
         stored.set(photo, key);
         ids.push(key);
       }
-      const entry: WeighIn = { id, kind: "weigh", at, kg: value, photos: ids };
+      const context = services.context ?? original?.context;
+      const entry: WeighIn = { id, kind: "weigh", at, kg: value, photos: ids, ...(context ? { context } : {}) };
       await services.save(entry, original);
       setPhase("saved");
       return entry;

@@ -31,6 +31,8 @@ export default function Day() {
   // Only this day's own reading (and its photo): a day without one asks for one, with the trend as of then.
   const lastW = () => dv().weigh;
   const photoUrl = createPhotoUrl(() => lastW()?.photos[0]);
+  // The optional morning nudge: before noon today with no morning reading yet, the weight button asks quietly.
+  const nudge = () => state.settings.weighNudge?.on !== false && isToday() && new Date().getHours() < 12 && (!lastW() || (lastW()!.context ?? "wake") !== "wake");
   const tr = createMemo(() => {
     const last = history().at(-1);
     if (!last) return 0;
@@ -53,9 +55,9 @@ export default function Day() {
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
         <div class="bd-kc"><span class="mono bd-big" data-over={left() < 0 && !ref().est ? "" : undefined}>{E(shownKcal()).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(ref().kcal)} {unit()}</span></div>
       </div>
-      <button class="bd-w" aria-label="Weight" onClick={() => open({ name: "weigh" })}>
+      <button class="bd-w" aria-label="Weight" data-nudge={nudge() ? "" : undefined} onClick={() => open({ name: "weigh" })}>
         <span class="bd-pic"><Show when={photoUrl()} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl()} /></Show></span>
-        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
+        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : nudge() ? "Morning weigh-in" : "Weigh in"}</span><Show when={kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>
     <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: ref().p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: ref().c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: ref().f, col: "var(--f)" }]}>{(m) => <div>

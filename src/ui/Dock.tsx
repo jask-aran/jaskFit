@@ -2,6 +2,11 @@ import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPo
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { send, open, view, sheets } from "../ctx";
+import { Show, createSignal, onCleanup } from "solid-js";
+import { current } from "../workout/start";
+import { rest } from "../workout/plan";
+import { activeDuration } from "../domain/workout";
+import { fmtClock } from "../domain/training";
 
 // The dock is a PillBar (ui/pill.tsx): Conduit's frosted page switcher and the plus as a pill button beside it.
 // The plus is each page's own menu: on Home it opens the add overlay; elsewhere a short list of that page's actions.
@@ -31,5 +36,18 @@ export default function Dock() {
       <DropMenu label="Add" up items={() => ADD.map(m => ({ label: m.label, icon: <m.icon />, run: m.run }))}
         trigger={(toggle, isOpen) => <PillButton label="Add" icon={<Plus stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} />
     </PillBar>
+    <ActiveBar />
   </div>;
+}
+
+// The workout in progress, on every tab, under the nav: its name, the clock, and a running rest. Tap to go back to it.
+function ActiveBar() {
+  const [now, setNow] = createSignal(Date.now());
+  const t = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(t));
+  const restLeft = () => { const r = rest(), w = current(); return r && w && r.workoutId === w.id ? Math.max(0, r.until - now()) : 0; };
+  return <Show when={current()}>{(w) => <button class="wo-bar" data-paused={w().status === "paused" ? "" : undefined} onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Back to ${w().name}`}>
+    <i class="wo-bar-dot" /><span class="wo-bar-n">{w().name}</span>
+    <Show when={restLeft() > 0}><span class="wo-bar-rest mono">Rest {fmtClock(restLeft())}</span></Show>
+    <span class="mono">{fmtClock(activeDuration(w(), now()))}</span>
+  </button>}</Show>;
 }

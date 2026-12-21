@@ -5,7 +5,7 @@ import { toast } from "../ui/kit";
 
 // The unticked rows of each workout, and the rest timer, live on this device beside the log (domain/training.ts says
 // why). They are scaffolding for the set you're about to do: losing them loses nothing that was logged.
-const PLANS = "jf.plan.v1", REST = "jf.rest.v1";
+const PLANS = "jf.plan.v1", REST = "jf.rest.v1", REST_DEFAULTS = "jf.restdefaults.v1";
 const read = <T,>(key: string, fallback: T): T => {
   try { const v = JSON.parse(localStorage.getItem(key) ?? "null"); return v && typeof v === "object" ? v : fallback; } catch { return fallback; }
 };
@@ -31,6 +31,14 @@ export function keepLayout(id: string, logged: ReadonlySet<string>) {
 export function prunePlans(keep: (id: string) => boolean) {
   const cur = plans(), next = Object.fromEntries(Object.entries(cur).filter(([id]) => keep(id)));
   if (Object.keys(next).length !== Object.keys(cur).length) { setPlans(next); write(PLANS, next); }
+}
+
+// Your rest per exercise, kept across workouts on this device until the exercise catalog gives it a synced home.
+const [restDefaults, setRestDefaults] = createSignal<Record<string, number>>(read(REST_DEFAULTS, {}));
+export { restDefaults };
+export function setRestDefault(exercise: string, secs: number) {
+  const next = { ...restDefaults(), [exercise]: secs };
+  setRestDefaults(next); write(REST_DEFAULTS, next);
 }
 
 export type Rest = { workoutId: string; exercise: string; until: number; total: number };

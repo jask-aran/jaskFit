@@ -1,0 +1,94 @@
+import { LIBRARY, sameName, type Equip, type ExerciseDef, type Part } from "./exercises";
+
+// Exercises as movements with variants, at the level lifters think in: incline bench press is its own movement, and
+// barbell, dumbbell or Smith are its variants. Sets still carry the exercise name (older apps read it), and a name is
+// a variant: "Incline bench press, dumbbell" is movement "Incline bench press", variant "Dumbbell". Names the library
+// doesn't know (typed in a workout) are custom movements with one variant, so their history still works.
+export type Pattern = "push" | "pull" | "legs" | "hinge" | "core" | "carry" | "cardio";
+export type Tracks = "load" | "bodyweight" | "assisted" | "reps" | "time" | "distance";
+export type Variant = { id: string; name: string; label: string; equipment: Equip; tracks: Tracks; unilateral?: true; source: "official" | "custom" };
+export type Movement = { id: string; name: string; region: Part; pattern?: Pattern; variants: Variant[]; source: "official" | "custom" };
+export type Catalog = { movements: Movement[]; variant: (name: string) => { movement: Movement; variant: Variant } };
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const split = (name: string) => { const i = name.lastIndexOf(", "); return i < 0 ? { base: name, label: "" } : { base: name.slice(0, i), label: name.slice(i + 2) }; };
+
+// The movement pattern from the name, then the body part. Order matters: "leg curl" is legs before "curl" is pull.
+const RULES: [RegExp, Pattern][] = [
+  [/deadlift|hip thrust|back extension|good morning|kettlebell swing/i, "hinge"],
+  [/squat|leg press|lunge|leg extension|leg curl|calf|abduction|adduction|step-up/i, "legs"],
+  [/carry/i, "carry"],
+  [/row|pull-up|chin-up|pulldown|pullover|shrug|curl|face pull|reverse fly/i, "pull"],
+  [/press|bench|fly|crossover|pec deck|push-up|dip|raise|triceps|skull|pushdown|extension/i, "push"],
+];
+export function patternOf(name: string, part: Part): Pattern | undefined {
+  if (part === "cardio") return "cardio";
+  if (part === "core") return "core";
+  return RULES.find(([re]) => re.test(name))?.[1];
+}
+export function tracksOf(def: Pick<ExerciseDef, "name" | "equip" | "cardio" | "part">): Tracks {
+  if (def.cardio) return "distance";
+  if (/assisted/i.test(def.name)) return "assisted";
+  if (/seconds/i.test(def.name)) return "time";
+  if (def.equip === "body") return /weighted/i.test(def.name) || def.part !== "core" ? "bodyweight" : "reps";
+  return "load";
+}
+
+// A published catalog (exercises.json, from the review in chat) can add names and say which custom names it replaces,
+// so old sets resolve to the official variant without rewriting any workout.
+export type Published = { version: number; exercises: (ExerciseDef & { replaces?: string[] })[] };
+export function readPublished(value: unknown): Published | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  if (typeof v.version !== "number" || !Array.isArray(v.exercises)) return undefined;
+  const parts = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"], equips = ["barbell", "dumbbell", "machine", "cable", "body", "kettlebell", "other"];
+  const exercises = v.exercises.flatMap(x => {
+    const e = x as Record<string, unknown>;
+    if (typeof e.name !== "string" || !e.name.trim() || !parts.includes(e.part as string) || !equips.includes(e.equip as string)) return [];
+    return [{ name: e.name.trim(), part: e.part as Part, equip: e.equip as Equip, ...(e.cardio === true ? { cardio: true as const } : {}),
+      ...(Array.isArray(e.replaces) ? { replaces: e.replaces.filter((r): r is string => typeof r === "string") } : {}) }];
+  });
+  return { version: v.version, exercises };
+}
+type Def = ExerciseDef & { replaces?: string[]; mine?: true };
+export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
+  const movements = new Map<string, Movement>();
+  const byName = new Map<string, { movement: Movement; variant: Variant }>();
+  const key = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  for (const def of library) {
+    const { base, label } = split(def.name);
+    const id = slug(base);
+    const m = movements.get(id) ?? { id, name: base, region: def.part, pattern: patternOf(def.name, def.part), variants: [], source: def.mine ? "custom" as const : "official" as const };
+    const v: Variant = { id: `${id}.${slug(label || def.equip)}`, name: def.name, label: label || equipName(def.equip), equipment: def.equip,
+      tracks: tracksOf(def), ...(/one-arm|single arm|single-arm|bulgarian/i.test(def.name) ? { unilateral: true as const } : {}), source: def.mine ? "custom" : "official" };
+    m.variants.push(v); movements.set(id, m); byName.set(key(def.name), { movement: m, variant: v });
+    for (const old of def.replaces ?? []) if (!byName.has(key(old))) byName.set(key(old), { movement: m, variant: v });
+  }
+  const custom = new Map<string, { movement: Movement; variant: Variant }>();
+  return {
+    movements: [...movements.values()],
+    variant(name: string) {
+      const hit = byName.get(key(name)) ?? custom.get(key(name));
+      if (hit) return hit;
+      // A typed name: its own custom movement, unless its base matches an official movement (a new variant of it).
+      const { base, label } = split(name.trim());
+      const official = label ? movements.get(slug(base)) : undefined;
+      const movement: Movement = official ?? { id: "custom." + slug(name), name: base, region: "other", pattern: patternOf(name, "other"), variants: [], source: "custom" };
+      const variant: Variant = { id: movement.id + "." + slug(label || "custom"), name, label: label || "Custom", equipment: "other",
+        tracks: /assisted/i.test(name) ? "assisted" : "load", source: "custom" };
+      const out = { movement, variant };
+      custom.set(key(name), out);
+      return out;
+    },
+  };
+}
+const equipName = (e: Equip) => ({ barbell: "Barbell", dumbbell: "Dumbbell", machine: "Machine", cable: "Cable", body: "Bodyweight", kettlebell: "Kettlebell", other: "Other" })[e];
+export const CATALOG = buildCatalog();
+// The library, then what the published catalog adds, then your own exercises: the first name wins.
+export function withExtras(published: Published | undefined, custom: readonly ExerciseDef[]) {
+  const seen = new Set(LIBRARY.map(e => e.name.trim().toLowerCase())), all: Def[] = [...LIBRARY];
+  const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), mine: true as const }));
+  for (const e of [...(published?.exercises ?? []), ...mine]) { const k = e.name.trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); all.push(e); } }
+  return buildCatalog(all);
+}
+export const sameMovement = (a: string, b: string) => sameName(a, b) || CATALOG.variant(a).movement.id === CATALOG.variant(b).movement.id;

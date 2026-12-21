@@ -5,6 +5,7 @@ import type { Entry } from "../domain/types";
 export const VIEWS = ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"] as const;
 export type View = typeof VIEWS[number];
 export type Target = "meal" | "cook" | "log" | "library";
+export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "data";
 export type Sheet =
   | { name: "scan"; target?: Target }
   | { name: "add"; target: "meal" | "cook" }
@@ -16,7 +17,7 @@ export type Sheet =
   | { name: "eatCook"; cookId: string; target?: Target }
   | { name: "reconcile"; cookId: string }
   | { name: "recipe"; recipeId?: string }
-  | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean }
+  | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "settingsPart"; part: SettingsPart }
   | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string }
   | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string } | { name: "exercisePage"; exercise: string };
 

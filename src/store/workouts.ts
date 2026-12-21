@@ -2,9 +2,9 @@ import { identifier } from "../domain/parse";
 import { beginWorkout, manualWorkout, readWorkoutAction, transitionWorkout, type ManualWorkout, type WorkoutAction } from "../machines/workout";
 import { putEvent } from "./events";
 import { transact } from "./session";
-import { readPreset } from "../domain/codec";
+import { readCustomExercise, readPreset } from "../domain/codec";
 import { sameName } from "../domain/exercises";
-import type { Preset } from "../domain/types";
+import type { CustomExercise, Preset } from "../domain/types";
 
 export function startWorkout(name: string, at = Date.now()) {
   return transact(() => {
@@ -42,6 +42,15 @@ export function putPreset(preset: Preset) {
   return transact(current => {
     const same = current.presets.find(p => p.id !== next.id && sameName(p.name, next.name));
     return { changes: { presets: [next], ...(same ? { deletePresets: [same.id] } : {}) }, result: next };
+  });
+}
+// Exercises you added: save one (it's queued to send for review), or mark it sent.
+export function putExercise(x: CustomExercise) {
+  const next = readCustomExercise(x);
+  return transact(current => {
+    const same = (current.exercises ?? []).find(e => e.id !== next.id && sameName(e.name, next.name));
+    if (same) return { changes: {}, result: same };
+    return { changes: { exercises: [next] }, result: next };
   });
 }
 export function deletePreset(id: string) {
