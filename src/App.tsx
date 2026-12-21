@@ -21,7 +21,7 @@ import Cook from "./sheets/Cook";
 import { EatCook, Reconcile, Weigh } from "./sheets/Small";
 import Meal from "./sheets/Meal";
 import Goals from "./sheets/Goals";
-import Settings, { SettingsPage } from "./sheets/Settings";
+import Settings, { SettingsPage, SettingsPartPage } from "./sheets/Settings";
 import FoodEdit from "./sheets/FoodEdit";
 import AddFood from "./sheets/AddFood";
 import Amount from "./sheets/Amount";
@@ -52,6 +52,7 @@ function renderSheet(s: Sheet) {
     case "weigh": return <Weigh />;
     case "goals": return <Goals />;
     case "settings": return <Settings {...s} />;
+    case "settingsPart": return <SettingsPartPage {...s} />;
     case "food": return <FoodEdit {...s} />;
     case "add": return <AddFood {...s} />;
     case "amount": return <Amount {...s} />;

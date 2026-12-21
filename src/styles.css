@@ -457,3 +457,4 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 .gl3-lift select, .gl3-lift input { background: var(--fill-faint); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--fg); padding: var(--space-xs) var(--space-sm); font: inherit; min-width: 0; }
 .gl3-lift button { width: 28px; height: 28px; border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--fg); }
 .gl3-queue { display: flex; gap: var(--space-sm); align-items: center; margin-top: var(--space-lg); font-size: var(--text-caption); }
+.set-part { padding-bottom: var(--measure-2xs); }
