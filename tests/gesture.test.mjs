@@ -54,3 +54,16 @@ test("a ticked set records drop or failure, when it was ticked, and body weight 
   assert.equal(as.assistKg, 25);
   assert.equal(stamp(setFromRow({ id: "d", kg: 60, reps: 5 }, "Bench press, barbell", false), "load", 5, 80).bodyKg, undefined);
 });
+
+import { layoutOf, withLayout, emptyPlan as ep } from "../src/domain/training.ts";
+test("a workout's layout saves to the log and rebuilds the plan where the plan is missing", () => {
+  const w = { id: "w", kind: "workout", name: "Push", at: 0, status: "completed", endedAt: 1, activeMs: 1,
+    sets: [{ id: "a", exercise: "Bench press, barbell", kind: "strength", reps: 5, loadKg: 60 }, { id: "b", exercise: "Bench press, barbell", kind: "strength", reps: 5, loadKg: 60 }, { id: "c", exercise: "Dip", kind: "strength", reps: 8, loadKg: 0 }] };
+  const plan = ep(); plan.ex = ["Dip", "Bench press, barbell"]; plan.rows = { "Dip": [{ id: "c" }], "Bench press, barbell": [{ id: "b" }, { id: "a" }, { id: "x" }] }; plan.rest = { "Dip": 90 };
+  const blocks = layoutOf(w, plan);
+  assert.deepEqual(blocks, [{ key: "Dip", sets: ["c"], rest: 90 }, { key: "Bench press, barbell", sets: ["b", "a"] }]);
+  const rebuilt = withLayout({ ...w, blocks }, ep());
+  assert.deepEqual(rebuilt.ex, ["Dip", "Bench press, barbell"]);
+  assert.deepEqual(rebuilt.rows["Bench press, barbell"].map(r => r.id), ["b", "a"]);
+  assert.equal(withLayout({ ...w, blocks }, plan), plan);
+});

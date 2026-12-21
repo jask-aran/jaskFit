@@ -76,8 +76,12 @@ export type ExerciseSet = { exercise: string } & (
 export type WorkoutSet = ExerciseSet & { id: string };
 // activeMs is time already banked. Only running sessions have a live clock.
 // No background timer is required to survive a reload or an app suspension.
+// The workout's layout: its blocks in order, which set is in which, and each block's rest. Saved in the log so another
+// device (or a cleared phone) shows the same order and can tell a repeated exercise's blocks apart. Optional: older
+// workouts and older apps go by the set order.
+export type WorkoutBlock = { key: string; sets: string[]; rest?: number };
 export type Workout = {
-  id: string; kind: "workout"; at: number; name: string; sets: WorkoutSet[]; activeMs: number; notes?: string;
+  id: string; kind: "workout"; at: number; name: string; sets: WorkoutSet[]; activeMs: number; notes?: string; blocks?: WorkoutBlock[];
 } & (
   | { status: "running"; since: number }
   | { status: "paused"; pausedAt: number }

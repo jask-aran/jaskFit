@@ -1,4 +1,4 @@
-import type { Event, Preset, PresetExercise, Workout, WorkoutSet } from "./types";
+import type { Event, Preset, PresetExercise, Workout, WorkoutBlock, WorkoutSet } from "./types";
 import { uid } from "./id";
 import { exerciseHistory } from "./workout";
 import { findExercise, sameName } from "./exercises";
@@ -20,6 +20,26 @@ export function nextBlock(keys: readonly string[], name: string) {
   return n ? `${name} #${n + 1}` : name;
 }
 
+// The layout to save in the log: each block in order with the ids of its ticked sets, and its rest.
+export function layoutOf(w: Workout, plan: Plan): WorkoutBlock[] {
+  const logged = new Set(w.sets.map(s => s.id));
+  return exerciseOrder(w, plan).map(key => {
+    const rest = Object.entries(plan.rest).find(([k]) => sameBlock(k, key))?.[1];
+    return { key, sets: rowsFor(w, plan, key).filter(r => logged.has(r.id)).map(r => r.id), ...(rest !== undefined ? { rest } : {}) };
+  }).filter(b => b.sets.length);
+}
+// A workout opened where its plan isn't (another device, cleared storage) takes its layout from the log.
+export function withLayout(w: Workout, plan: Plan): Plan {
+  if (plan.ex.length || !w.blocks?.length) return plan;
+  const byId = new Map(w.sets.map(s => [s.id, s]));
+  const out = emptyPlan();
+  for (const b of w.blocks) {
+    out.ex.push(b.key);
+    out.rows[b.key] = b.sets.flatMap(id => { const s = byId.get(id); return s ? [rowFromSet(s)] : []; });
+    if (b.rest !== undefined) out.rest[b.key] = b.rest;
+  }
+  return out;
+}
 // Blocks in the order you added them, then any exercise only the saved sets know about.
 export function exerciseOrder(w: Workout, plan: Plan) {
   const out: string[] = [];

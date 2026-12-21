@@ -176,3 +176,8 @@ button.wo-name { text-align: left; color: var(--fg); }
 .wo-bar-rest { color: var(--live); }
 .wo-variants { padding-inline-start: var(--space-xl); border-inline-start: 2px solid var(--border); margin-inline-start: var(--space-sm); }
 .wo-n[data-type="drop"], .wo-n[data-type="failure"] { color: #e49e22; }
+/* Hold a set number to drag the set within its exercise. */
+.wo-n { touch-action: none; }
+.wo-row[data-held] { z-index: 2; background: var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
+.wo-row[data-shift="-1"] { transform: translateY(-100%); transition: transform var(--duration-quick) var(--ease-arrive); }
+.wo-row[data-shift="1"] { transform: translateY(100%); transition: transform var(--duration-quick) var(--ease-arrive); }

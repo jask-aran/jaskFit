@@ -8,12 +8,12 @@ import { uid } from "../domain/id";
 import { sameName } from "../domain/exercises";
 import {
   REST_CHOICES, blockName, exerciseOrder, sameBlock, fill, fmtClock, fmtDur, fmtNum, fmtSet, insertAt, isCardio, loggedIds, moveTo,
-  previousFor, restFor, rowFromSet, rowsFor, setFromRow, stamp, volume, working, type PlanRow,
+  layoutOf, previousFor, restFor, rowFromSet, rowsFor, setFromRow, stamp, volume, withLayout, working, type PlanRow,
 } from "../domain/training";
 import { close, open } from "../ctx";
 import { toast, reportSaveError } from "../ui/kit";
 import { Bar, DropMenu, MoreButton, Section, type MenuItem } from "../ui/food";
-import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, setRest, setRestDefault } from "../workout/plan";
+import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, seedPlan, setRest, setRestDefault } from "../workout/plan";
 import { HOLD, SWIPE, lockDirection, release, slotFor } from "../ui/gesture";
 import { CATALOG } from "../domain/catalog";
 import { trendOn } from "../store/derived";
@@ -103,6 +103,10 @@ export default function Workout(p: { workoutId: string }) {
   const [now, setNow] = createSignal(Date.now());
   const tick = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(tick));
   const plan = () => planOf(p.workoutId);
+  // Opened where its plan isn't (another device, cleared storage): start from the layout saved in the log.
+  { const x0 = w(), pl = planOf(p.workoutId); if (x0 && !pl.ex.length && x0.blocks?.length) seedPlan(x0.id, withLayout(x0, pl)); }
+  // Save the layout to the log once sets exist, so the order survives on any device.
+  const saveLayout = () => { const x = w(); if (x?.sets.length) updateWorkout(x.id, { type: "layout", blocks: layoutOf(x, plan()) }).catch(reportSaveError); };
   const order = createMemo(() => { const x = w(); return x ? exerciseOrder(x, plan()) : []; });
   const prs = createMemo(() => { const x = w(); return x ? prsIn(state.events, x) : []; });
   const logged = createMemo(() => { const x = w(); return x ? loggedIds(x) : new Set<string>(); });
@@ -173,7 +177,9 @@ export default function Workout(p: { workoutId: string }) {
     const x = w(); if (!x) return;
     changePlan(x.id, pl => { const ex = exerciseOrder(x, pl), i = ex.findIndex(n => sameBlock(n, name));
       pl.ex = moveTo(ex, i, to); return pl; });
+    saveLayout();
   };
+  const moveSet = (name: string, from: number, to: number) => { edit(name, rows => moveTo(rows, from, to)); saveLayout(); };
   const move = (name: string, by: number) => { const i = order().findIndex(n => sameBlock(n, name)); if (i >= 0) moveExercise(name, i + by); };
   // Rest set on an exercise sticks to this workout (and so to a template saved from it) and becomes your default
   // for that exercise next time.
@@ -230,7 +236,7 @@ export default function Workout(p: { workoutId: string }) {
     const x = w(); if (!x) return;
     if (!x.sets.length) return toast("Tick off a set first, or discard the workout from the menu");
     if (rest()?.workoutId === x.id) setRest(undefined);
-    updateWorkout(x.id, { type: "finish", at: Date.now() }).then(done => {
+    updateWorkout(x.id, { type: "layout", blocks: layoutOf(x, plan()) }).then(() => updateWorkout(x.id, { type: "finish", at: Date.now() })).then(done => {
       keepLayout(x.id, new Set(done.sets.map(s => s.id)));
       prunePlans(id => workouts(state.events).some(o => o.id === id));
       const n = prCount(state.events, done);
@@ -253,6 +259,45 @@ export default function Workout(p: { workoutId: string }) {
   };
   const when = () => { const x = w(); return x ? new Date(x.at).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""; };
   const restLeft = () => { const r = rest(); return r && r.workoutId === p.workoutId ? Math.max(0, r.until - now()) : 0; };
+
+  // Hold a set's number to lift it, then drag it within its exercise; numbers and warm-up labels renumber as it moves.
+  const [setDrag, setSetDrag] = createSignal<{ name: string; id: string; from: number; slot: number; dy: number } | undefined>();
+  const setGrip = (name: string, id: string) => {
+    let timer: ReturnType<typeof setTimeout> | undefined, x0 = 0, y0 = 0, pid = -1, centre = 0, others: number[] = [], lifted = false;
+    const cancel = () => { clearTimeout(timer); timer = undefined; };
+    return {
+      onPointerDown: (e: PointerEvent) => {
+        const el = e.currentTarget as HTMLElement, rowEl = el.closest(".wo-row") as HTMLElement | null, list = el.closest(".wo-sets");
+        pid = e.pointerId; x0 = e.clientX; y0 = e.clientY; lifted = false;
+        timer = setTimeout(() => {
+          timer = undefined;
+          const rows = [...(list?.querySelectorAll<HTMLElement>(".wo-row") ?? [])], from = rows.indexOf(rowEl!); if (from < 0) return;
+          const rects = rows.map(r => r.getBoundingClientRect());
+          centre = rects[from].top + rects[from].height / 2; others = rects.filter((_, i) => i !== from).map(r => r.top + r.height / 2);
+          el.setPointerCapture(pid); lifted = true; haptic("hold");
+          setSetDrag({ name, id, from, slot: from, dy: y0 - centre });
+        }, HOLD.ms);
+      },
+      onPointerMove: (e: PointerEvent) => {
+        if (e.pointerId !== pid) return;
+        if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > HOLD.slopPx) cancel();
+        const l = setDrag(); if (!l || l.id !== id) return;
+        const slot = slotFor(e.clientY, others); if (slot !== l.slot) haptic("select");
+        setSetDrag({ ...l, slot, dy: e.clientY - centre });
+      },
+      onPointerUp: () => {
+        cancel(); const l = setDrag();
+        if (l && l.id === id) {
+          const stop = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+          window.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 300);
+          if (l.slot !== l.from) { haptic("confirm"); moveSet(name, l.from, l.slot); }
+          setSetDrag(undefined);
+        }
+        pid = -1; void lifted;
+      },
+      onPointerCancel: () => { cancel(); setSetDrag(undefined); pid = -1; },
+    };
+  };
 
   return <Show when={w()} fallback={<div class="full wo" role="dialog" aria-label="Workout"><Bar onBack={close} close /><div class="af2-empty">This workout isn't in your log any more.</div></div>}>{(x) =>
     <div class="full fmeal wo" role="dialog" aria-label={x().name} data-mobile-swipe-ignore={live() ? "" : undefined}>
@@ -318,14 +363,17 @@ export default function Workout(p: { workoutId: string }) {
                     placeholder={hint()?.[field] !== undefined ? fmtNum(hint()![field]!) : ""} value={row()[field] ?? ""}
                     onInput={(e) => { const v = e.currentTarget.value; change(name, row(), { [field]: v === "" ? undefined : Number(v) }); }}
                     onBlur={() => commit(name, row().id)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
-                return <div class="wo-row" role="row" data-done={done() ? "" : undefined} {...swipeRow(() => removeRow(name, row()))}>
+                const held = () => setDrag()?.id === row().id;
+                const shiftSet = () => { const l = setDrag(); if (!l || l.name !== name || held()) return 0; return l.from < i && l.slot >= i ? -1 : l.from > i && l.slot <= i ? 1 : 0; };
+                return <div class="wo-row" role="row" data-done={done() ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
+                  style={held() ? { transform: `translateY(${setDrag()!.dy}px)` } : undefined} {...swipeRow(() => removeRow(name, row()))}>
                   <button class="wo-del" data-bleed tabIndex={-1} aria-label={`Delete set ${label()}`} onClick={() => { haptic("dismiss"); closeOpenRow = undefined; removeRow(name, row()); }}><Trash2 size={22} /></button><span class="wo-band" data-bleed aria-hidden="true" />
                   <DropMenu label={`Set ${label()}`} align="left" items={() => [
                     ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm, type: undefined }); commit(name, row().id); } },
                       { label: "Drop set", on: row().type === "drop", run: () => { change(name, row(), { type: row().type === "drop" ? undefined : "drop", warm: undefined }); commit(name, row().id); } },
                       { label: "Failure set", on: row().type === "failure", run: () => { change(name, row(), { type: row().type === "failure" ? undefined : "failure", warm: undefined }); commit(name, row().id); } }]),
                     { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
-                  ]} trigger={(o) => <button class="wo-n" data-warm={row().warm ? "" : undefined} data-type={row().type} aria-label={`Set ${label()} options`} onClick={o}>{row().type === "drop" ? "D" : row().type === "failure" ? "F" : label()}</button>} />
+                  ]} trigger={(o) => <button class="wo-n" {...setGrip(name, row().id)} data-warm={row().warm ? "" : undefined} data-type={row().type} aria-label={`Set ${label()} options`} onClick={o}>{row().type === "drop" ? "D" : row().type === "failure" ? "F" : label()}</button>} />
                   <span class="wo-prev">{p0() ? fmtSet(p0()!) : "—"}</span>
                   {cardio() ? num("min", "minutes") : num("kg", "weight in kg")}
                   {cardio() ? num("km", "distance in km") : num("reps", "reps")}

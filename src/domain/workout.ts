@@ -1,7 +1,9 @@
 import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
-import type { Event, Workout, WorkoutSet } from "./types";
+import type { Event, Workout, WorkoutBlock, WorkoutSet } from "./types";
 import { dateKey, isDateKey } from "./calendar";
 
+export const readBlocks = (value: unknown): WorkoutBlock[] => list(value, "workout layout").map(b => { const x = record(b, "workout block");
+  return { key: text(x.key, "block name"), sets: list(x.sets, "block sets").map(identifier), ...(x.rest === undefined ? {} : { rest: numberIn(x.rest, "block rest", 0, 3600) }) }; });
 const bad = (field: string): never => { throw new Error("Invalid " + field); };
 export function readSet(value: unknown): WorkoutSet {
   const v = record(value, "exercise set");
@@ -35,6 +37,7 @@ export function readWorkout(value: unknown): Workout {
     kind: "workout" as const, id: identifier(v.id), name: text(v.name, "workout name"), at, activeMs,
     sets: uniqueIds(list(v.sets, "sets").map(readSet), "set"),
     ...(v.notes === undefined ? {} : { notes: text(v.notes, "workout notes") }),
+    ...(v.blocks === undefined ? {} : { blocks: readBlocks(v.blocks) }),
   };
   const boundary = (time: unknown) => {
     const ms = timestamp(time);
