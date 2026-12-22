@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createUpdater, readManifest, updateReceipt, UPDATE_URL, OFFER_MS } from "../src/machines/update.ts";
+import { createUpdater, rolledBack, readManifest, updateReceipt, UPDATE_URL, OFFER_MS } from "../src/machines/update.ts";
 
 const current = "2026.12.16-112134";
 function manifest(version = "2026.12.16-130000") {
@@ -10,14 +10,15 @@ const release = manifest();
 const bundle = (m = release) => ({ version: m.version, checksum: m.checksum, id: "cached-" + m.version, status: "pending" });
 function fixture(overrides = {}) {
   let time = 0;
-  const offers = [], downloads = [], applied = [], errors = [];
+  const removed = [], offers = [], downloads = [], applied = [], errors = [];
   const updater = createUpdater({
     current, now: () => time, manifest: async () => release, list: async () => [],
     download: async m => { downloads.push(m); return bundle(m); },
+    remove: async id => { removed.push(id); }, rejected: () => false,
     offer: (notes, restart) => offers.push({ notes, restart }),
     apply: async r => { applied.push(r); }, failed: note => errors.push(note), ...overrides,
   });
-  return { ...updater, offers, applied, downloads, errors, later: () => { time += OFFER_MS; } };
+  return { ...updater, removed, offers, applied, downloads, errors, later: () => { time += OFFER_MS; } };
 }
 
 test("only a newer, valid, checksummed jaskFit bundle can reach the updater", () => {
@@ -52,7 +53,7 @@ test("launch and resume share one download, and only a deliberate Restart can ap
 });
 
 test("pending and successful downloads are reused only with a matching checksum", async () => {
-  for (const status of ["pending", "success", "downloading", "deleting", "error"]) {
+  for (const status of ["pending", "success", "downloading", "deleting"]) {
     const f = fixture({ list: async () => [{ ...bundle(), status }] });
     await f.check();
     assert.equal(f.downloads.length, 0);
@@ -67,6 +68,21 @@ test("pending and successful downloads are reused only with a matching checksum"
   assert.match(bad.state().note, /does not match/);
 });
 
+test("a download cut short is cleared and tried again, but a version that rolled back isn't, except by hand", async () => {
+  const list = async () => [{ ...bundle(), status: "error" }], f = fixture({ list });
+  await f.check();
+  assert.deepEqual([f.removed, f.downloads.length, f.offers.length], [[bundle().id], 1, 1]);
+  const stuck = fixture({ list, remove: async () => { throw new Error("busy"); } }); await stuck.check(); assert.equal(stuck.offers.length, 1);
+  const bad = fixture({ list, rejected: v => v === release.version });
+  await bad.check(); assert.deepEqual([bad.downloads.length, bad.offers.length, bad.state().phase], [0, 0, "idle"]);
+  await bad.check(true); assert.equal(bad.offers.length, 1);
+  await bad.apply(); assert.equal(bad.applied.length, 1);
+});
+test("a rollback is told from an update that worked", () => {
+  const raw = JSON.stringify({ from: current, to: release.version });
+  assert.equal(rolledBack(raw, current), release.version); assert.equal(rolledBack(raw, release.version), undefined);
+  for (const v of [null, "x", JSON.stringify({ from: current })]) assert.equal(rolledBack(v, current), undefined);
+});
 test("a superseded action cannot restart into an outdated bundle", async () => {
   let next = release;
   const f = fixture({ manifest: () => next });

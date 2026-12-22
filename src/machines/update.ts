@@ -22,6 +22,9 @@ type Services = {
   manifest: (signal: AbortSignal) => Promise<unknown>;
   list: () => Promise<Bundle[]>;
   download: (m: Manifest) => Promise<Bundle>;
+  remove: (id: string) => Promise<unknown>;
+  // A version that was started and rolled back. Any other failed copy was a download cut short, worth another go.
+  rejected: (version: string) => boolean;
   offer: (notes: string, restart: () => Promise<void>) => void;
   apply: (release: Release) => Promise<void>;
   failed: (message: string) => void;
@@ -71,6 +74,12 @@ export function updateReceipt(raw: string | null, current: string): { notes: str
   } catch { return; }
 }
 
+// The version an update moved to that isn't the one running: it was rolled back.
+export function rolledBack(raw: string | null, current: string): string | undefined {
+  if (!raw || !version(current)) return;
+  try { const r = record(JSON.parse(raw), "update receipt"); return version(r.to) && r.to !== current && r.from === current ? r.to : undefined; } catch { return; }
+}
+
 function matches(b: Bundle, m: Manifest) {
   return !!b.id && b.version === m.version && b.checksum === m.checksum &&
     (b.status === "pending" || b.status === "success");
@@ -95,7 +104,8 @@ export function createUpdater(services: Services) {
       services.failed(state.note);
     }
   }
-  async function check() {
+  // By hand, a rolled-back version is tried again too.
+  async function check(byHand = false) {
     if (!version(services.current)) return;
     if (state.phase === "ready" && services.now() - state.offeredAt < OFFER_MS) return;
     if (state.phase !== "idle" && state.phase !== "failed" && state.phase !== "ready") return;
@@ -110,13 +120,15 @@ export function createUpdater(services: Services) {
       if (!active(job)) return;
       let bundle = bundles.find(b => matches(b, manifest));
       if (!bundle) {
-        // Do not loop on a version the native updater rejected or rolled back.
-        if (bundles.some(b => b.status === "error" || b.status === "downloading" || b.status === "deleting")) {
+        // Do not loop on a version that rolled back, or cut into one the native updater is still busy with.
+        if ((!byHand && services.rejected(manifest.version)) || bundles.some(b => b.status === "downloading" || b.status === "deleting")) {
           state = { phase: "idle" };
           return;
         }
         job = { phase: "downloading", version: manifest.version };
         state = job;
+        for (const b of bundles) if (b.status === "error") await services.remove(b.id).catch(() => {});
+        if (!active(job)) return;
         bundle = await services.download(manifest);
         if (!active(job)) return;
         if (!matches(bundle, manifest)) throw new Error("Downloaded bundle does not match the release");
@@ -133,5 +145,7 @@ export function createUpdater(services: Services) {
     if (state.phase === "checking") state.controller.abort();
     state = { phase: "stopped" };
   }
-  return { check, stop, state: (): UpdateState => state };
+  // Settings' Restart, for when the offer has gone.
+  const apply = async () => { if (state.phase === "ready") await restart(state); };
+  return { check, apply, stop, state: (): UpdateState => state };
 }

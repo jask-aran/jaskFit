@@ -11,7 +11,7 @@ import { createSettingField, openProfile, type NumericSetting } from "../machine
 import type { SettingsPart } from "../machines/app";
 import { goals, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace } from "../ctx";
-import { BUNDLE } from "../services/updates";
+import { BUNDLE, applyUpdate, checkWeb, webUpdate } from "../services/updates";
 import { appUpdate, canUpdateApp, installApp, updateApp } from "../services/apkUpdates";
 import { listBackups, restoreBackup, type Backup } from "../services/backups";
 import { Full, NumInput, Seg, Switch, toast, Page, reportSaveError } from "../ui/kit";
@@ -228,12 +228,18 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
 
 // The Settings tab: your goal, then a short list of sections, each line saying how it's set now.
 // The app itself (APK): check, download and install in place. Android's own installer asks before it replaces the app.
+// One row for both kinds of update: a new app to install, or a new interface to restart into. A new app comes first.
 function AppUpdateRow() {
-  const u = appUpdate, busy = () => u().phase === "checking" || u().phase === "downloading";
-  const release = () => { const x = u(); return "release" in x ? x.release : undefined; };
-  const word = () => ({ idle: "Check", checking: "Checking…", current: "Up to date", failed: "Try again", waiting: "Download", downloading: "Downloading…", ready: "Install" })[u().phase];
-  return <Row element="button" class="jf-row" disabled={busy()} label="App update" detail={release() && (release()!.notes || release()!.version)} meta={word()}
-    onClick={() => void (u().phase === "ready" ? installApp() : updateApp())} />;
+  const app = appUpdate, release = () => { const x = app(); return "release" in x ? x.release : undefined; };
+  const busy = () => ["checking", "downloading"].includes(app().phase) || webUpdate() === "checking";
+  const word = () => release() ? { waiting: "Download", downloading: "Downloading…", ready: "Install" }[app().phase as "waiting" | "downloading" | "ready"]
+    : busy() ? "Checking…" : webUpdate() === "ready" ? "Restart" : app().phase === "failed" || webUpdate() === "failed" ? "Try again" : webUpdate() === "current" ? "Up to date" : "Check";
+  const go = async () => {
+    if (app().phase === "ready") return installApp();
+    if (!release() && webUpdate() === "ready") return applyUpdate();
+    await updateApp(); if (!release()) await checkWeb(true);
+  };
+  return <Row element="button" class="jf-row" disabled={busy()} label="App update" detail={release() && (release()!.notes || release()!.version)} meta={word()} onClick={() => void go()} />;
 }
 
 export function SettingsPage() {
