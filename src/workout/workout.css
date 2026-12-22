@@ -119,3 +119,11 @@
 .tp-mus > i { position: relative; height: var(--space-md); border-radius: var(--radius-track); background: var(--fill-faint); } .tp-mus > i > b { position: absolute; inset-block: 0; border-radius: var(--radius-track); background: var(--c-train); opacity: 0.75; } .tp-mus > i > em { position: absolute; inset-block: calc(-1 * var(--space-2xs)); width: var(--stroke); background: var(--fg); }
 .tp .tr-key { margin-top: var(--space-md); } .tp-lifts { padding-block: var(--space-sm); border-bottom: var(--hairline) solid var(--line); } .tp-lifts > div { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--size-touch); font-size: var(--text-row); } .tp-lifts .pn-one { flex: 1; } .tp-lifts b { font-weight: var(--weight-lift); } .tp-n { min-width: var(--space-2xl); text-align: center; }
 .tp-lifts > .pn-row { border-bottom: 0; } .tp-lifts .pn-ib[data-small] { width: var(--control-sm); height: var(--control-sm); } .tp-lifts .pn-ib:disabled { opacity: 0.4; }
+
+/* An exercise's figure (ui/Figure.tsx): drawn on the pane's own colour, so it has no box. */
+.fig { position: relative; height: var(--measure-xs); margin-block: calc(-1 * var(--space-sm)) var(--space-xs); }
+.fig { mask-image: linear-gradient(90deg, transparent, var(--well) 12%, var(--well) 88%, transparent); }
+.fig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .fig img[data-off] { visibility: hidden; }
+.fig-thumb { flex: none; display: block; width: var(--size-3xl); aspect-ratio: 4 / 3; } .fig-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fig-row { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
+.wo-mv[data-fig] { grid-template-columns: var(--size-3xl) minmax(0, 1fr) auto auto; gap: var(--space-md); } .wo-mv[data-fig] .wo-mv-s { width: var(--size-3xl); } .wo-mv[data-fig] .wo-mv-s:empty { width: 0; }

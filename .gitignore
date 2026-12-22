@@ -7,3 +7,4 @@ keystore.properties
 release/
 .local/
 .markup/
+__pycache__/

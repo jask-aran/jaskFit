@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 // DOM-only integration check. A private Chrome process loads Vite's real
 // in-memory output via the DevTools pipe. No HTTP server or account needed.
 import { spawn } from "node:child_process";
@@ -81,9 +82,11 @@ export async function runChrome(run) {
     if (method !== "Fetch.requestPaused") return;
     const { requestId, request } = params;
     const url = new URL(request.url);
-    const file = url.origin === origin ? files.get(url.pathname) : undefined;
-    const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[path.extname(url.pathname)];
-    if (!file && url.pathname !== "/favicon.ico" && !url.pathname.endsWith("/exercises.json")) failures.push("Unexpected request for " + request.url);
+    // The figure stills ship with the app; their animations are downloaded, and here there's no reception.
+    const still = url.origin === origin && /^\/figures\/[a-z0-9-]+\.webp$/.test(url.pathname) ? new URL("../public" + url.pathname, import.meta.url) : undefined;
+    const file = still && existsSync(still) ? readFileSync(still) : url.origin === origin ? files.get(url.pathname) : undefined;
+    const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".webp": "image/webp" }[path.extname(url.pathname)];
+    if (!file && url.pathname !== "/favicon.ico" && !url.pathname.endsWith("/exercises.json") && !/^\/updates\/figures\/v\d+\/[a-z0-9-]+\.webp$/.test(url.pathname)) failures.push("Unexpected request for " + request.url);
     void send("Fetch.fulfillRequest", {
       requestId, responseCode: file ? 200 : 404,
       responseHeaders: [{ name: "Content-Type", value: type ?? "application/octet-stream" }],

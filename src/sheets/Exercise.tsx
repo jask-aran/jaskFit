@@ -1,3 +1,4 @@
+import { Thumb } from "../ui/Figure";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Check, ChevronDown, ChevronUp, Plus, Search, X } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
@@ -50,14 +51,14 @@ export default function Exercise(p: { workoutId?: string; planned?: string }) {
   const name = (n: string) => browse() ? n : `${isPicked(n) ? "Remove" : "Add"} ${n}`;
   // One exercise on a line: the movement, then which variant.
   const single = (n: string) => <button class="pn-row" aria-label={name(n)} aria-pressed={browse() ? undefined : isPicked(n)} onClick={() => pick(n)}>
-    <span class="pn-one"><b>{twoPart(n).move}</b> <span>· {twoPart(n).variant}</span></span>
+    <span class="fig-row"><Thumb name={n} /><span class="pn-two"><b>{twoPart(n).move}</b><span class="mono">{twoPart(n).variant}</span></span></span>
     <Show when={browse()} fallback={isPicked(n) ? <Check class="wo-on" /> : <Plus />}><span class="mono pn-meta">{last(n)}</span></Show>
   </button>;
   const movementRow = (m: Movement) => {
     const vs = () => m.variants.filter(fits), isOpen = () => openMove() === m.id || !!q();
     return <Show when={vs().length > 1} fallback={<Show when={vs()[0]}>{(v) => single(v().name)}</Show>}>
       <button class="pn-row" aria-expanded={isOpen()} onClick={() => setOpenMove(openMove() === m.id ? undefined : m.id)}>
-        <span class="pn-two"><b>{m.name}</b><span class="mono">{vs().length} variants{m.pattern ? ` · ${m.pattern}` : ""}</span></span>{isOpen() ? <ChevronUp /> : <ChevronDown />}</button>
+        <span class="fig-row"><Thumb movement={m} /><span class="pn-two"><b>{m.name}</b><span class="mono">{vs().length} variants{m.pattern ? ` · ${m.pattern}` : ""}</span></span></span>{isOpen() ? <ChevronUp /> : <ChevronDown />}</button>
       <Show when={isOpen()}><div class="wo-variants"><For each={vs()}>{(v) => <button aria-label={name(v.name)} aria-pressed={browse() ? undefined : isPicked(v.name)} onClick={() => pick(v.name)}>
           <Show when={!browse()}><i class="wo-box" data-on={isPicked(v.name) ? "" : undefined} /></Show>
           <span class="pn-two"><span>{twoPart(v.name).variant}</span><span class="mono">{[v.gear ?? equipLabel(v.equipment), v.grip].filter(Boolean).join(" · ")}</span></span><span class="mono pn-meta">{last(v.name)}</span></button>}</For>

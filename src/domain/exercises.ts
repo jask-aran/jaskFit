@@ -93,3 +93,5 @@ export const equipLabel = (e: Equip) => EQUIP[e];
 const key = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 export const sameName = (a: string, b: string) => key(a) === key(b);
 export const findExercise = (name: string) => LIBRARY.find(e => sameName(e.name, name));
+/** The file name of an exercise's figure (scripts/figures names them the same way). */
+export const figureSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

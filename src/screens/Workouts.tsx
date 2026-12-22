@@ -1,5 +1,6 @@
+import { Thumb, keepFigures } from "../ui/Figure";
 import { Button } from "@/components/ui/controls";
-import { For, Show, createMemo } from "solid-js";
+import { createEffect, For, Show, createMemo } from "solid-js";
 import { ChevronRight, Plus, Search } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { deletePreset, putPreset, state } from "../store/store";
@@ -55,6 +56,7 @@ export default function Workouts() {
   const planned = () => state.settings.training?.days.length ?? activeGoal(today())?.sessionsPerWeek;
   const exercises = (w: Workout) => new Set(w.sets.map(s => s.exercise.toLowerCase())).size;
   const last = (at?: number) => at === undefined ? "" : ` · last ${day(at).replace("Today", "today").replace("Yesterday", "yesterday")}`;
+  createEffect(() => keepFigures(lifts().map(x => x.name)));
   return <Page title="Workouts" sub={`${week().reduce((n, x) => n + x.n, 0)} this week${planned() ? ` · plan ${planned()}` : ""}`} class="wo wo-tab"
     right={<Button variant="ghost" size="icon" aria-label="Exercises" onClick={() => open({ name: "exercise" })}><Search /></Button>}>
     <div class="full-pane pn-tab">
@@ -74,8 +76,8 @@ export default function Workouts() {
           // Best each day (est. 1RM, or distance for cardio), oldest first: the line and the change since the first day.
           const pts = createMemo(() => byDay(sessions(state.events, x.name)).map(s => s.e1rm ?? s.km).filter((v): v is number => v !== undefined));
           const delta = () => { const p = pts(); return p.length > 1 ? Math.max(...p) - p[0] : 0; };
-          return <button class="pn-row wo-mv" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}>
-            <span class="pn-two"><b>{twoPart(x.name).move}</b><span class="wo-var">{twoPart(x.name).variant}</span></span>
+          return <button class="pn-row wo-mv" data-fig aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}>
+            <Thumb name={x.name} /><span class="pn-two"><b>{twoPart(x.name).move}</b><span class="wo-var">{twoPart(x.name).variant}</span></span>
             <span class="wo-mv-s"><Show when={pts().length > 1}><Spark values={pts()} /></Show></span>
             <span class="wo-mv-n mono"><b>{pts().length ? fmtNum(Math.max(...pts())) : "—"}</b><Show when={delta() >= 0.5}><em>+{fmtNum(Math.round(delta()))}</em></Show></span></button>;
         }}</For></section></Show>

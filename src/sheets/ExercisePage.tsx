@@ -7,6 +7,8 @@ import { sameName } from "../domain/exercises";
 import { workouts } from "../domain/workout";
 import { dateKey } from "../domain/calendar";
 import { back, open } from "../ctx";
+import { musclesOf } from "../domain/catalog";
+import { Figure, figureOf } from "../ui/Figure";
 import { Full, Seg } from "../ui/kit";
 import { twoPart } from "../workout/names";
 import { line, linear, type Pt } from "../ui/charts";
@@ -24,6 +26,7 @@ const RANGES = [{ v: "30", label: "1M" }, { v: "91", label: "3M" }, { v: "182", 
 // A lift (Trends' "how is this lift moving?"): one measure over a range with its records marked, your bests, the
 // heaviest weight at each rep count, then every session. A session opens its workout.
 export default function ExercisePage(p: { exercise: string }) {
+  const muscles = () => musclesOf(catalog().variant(p.exercise).movement);
   const list = createMemo(() => sessions(state.events, p.exercise));
   const days = createMemo(() => byDay(list())), rec = createMemo(() => records(days()));
   const cardio = () => catalog().variant(p.exercise).variant.tracks === "distance" || (list().length > 0 && list().every(s => s.e1rm === undefined && (s.km || s.min)));
@@ -40,6 +43,7 @@ export default function ExercisePage(p: { exercise: string }) {
   const label = () => held() ? "Longest hold" : MEASURE[measure()].label, units = () => held() ? "s" : MEASURE[measure()].unit;
   const top = () => { const m = measure(); if (m !== "most") return rec()[m]; const b = days().reduce<Session | undefined>((a, s) => (s.most ?? 0) > (a?.most ?? 0) ? s : a, undefined); return b && { value: b.most!, at: b.at }; };
   return <Full title={twoPart(p.exercise).move} sub={twoPart(p.exercise).variant} label={p.exercise} onBack={back} pane class="wo">
+    <Show when={figureOf(p.exercise) || muscles().length}><section class="pn-sec"><Figure name={p.exercise} /><Show when={muscles().length}><div class="wo-tags"><For each={muscles()}>{(x, i) => <span data-main={i() ? undefined : ""}>{x}</span>}</For></div></Show></section></Show>
     <Show when={list().length} fallback={<section class="pn-sec"><span class="lbl">No sessions yet</span></section>}>
       <section class="pn-sec xp-hero">
         <Show when={options().length > 1} fallback={<span class="lbl">{label()}</span>}><Seg class="jf-fill" label="Measure" value={measure()} onChange={setPicked} options={options().map(v => ({ v, label: MEASURE[v].label }))} /></Show>

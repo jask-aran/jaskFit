@@ -1,3 +1,4 @@
+import { Thumb } from "../ui/Figure";
 import { For, Index, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer, Trash2 } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
@@ -338,7 +339,7 @@ export default function Workout(p: { workoutId: string }) {
             style={held() ? { transform: `translateY(${lift()!.dy}px)` } : undefined}>
             <div class="wo-exh">
               <span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span>
-              <button class="wo-name" onClick={() => open({ name: "movement", exercise: blockName(name) })}><b>{twoPart(blockName(name)).move}</b><span>{twoPart(blockName(name)).variant}<For each={prs().find(p => sameName(p.exercise, blockName(name)))?.kinds ?? []}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
+              <Thumb name={blockName(name)} /><button class="wo-name" onClick={() => open({ name: "movement", exercise: blockName(name) })}><b>{twoPart(blockName(name)).move}</b><span>{twoPart(blockName(name)).variant}<For each={prs().find(p => sameName(p.exercise, blockName(name)))?.kinds ?? []}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
               <span class="wo-count mono">{rowsOf(name).filter(r => logged().has(r.id)).length} / {rowsOf(name).length}</span>
               <DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(s => ({ label: restLabel(s), on: restOf() === s, run: () => setRestFor(name, s) }))}
                 trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={restOf() ? "" : undefined} aria-label={`Rest for ${blockName(name)}: ${restLabel(restOf())}`} aria-expanded={isOpen} onClick={o}><Timer />Rest {restOf() ? restLabel(restOf()) : "off"}</button>} />

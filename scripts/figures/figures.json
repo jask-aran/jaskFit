@@ -1,0 +1,4610 @@
+{
+"Bench press, barbell": {
+"from": "0025",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.25,
+0.63
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.45
+],
+"length": 1.2,
+"angle": 90
+},
+{
+"type": "barbell",
+"r": 0.17
+}
+],
+"poses": [
+{
+"torso": 270,
+"arms": [
+8,
+4
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 270,
+"arms": [
+100,
+355
+],
+"legs": [
+105,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.72
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Bench press, dumbbell": {
+"from": "0289",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.25,
+0.63
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.45
+],
+"length": 1.2,
+"angle": 90
+},
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 270,
+"arms": [
+8,
+4
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 270,
+"arms": [
+100,
+355
+],
+"legs": [
+105,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.72
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Incline bench press, barbell": {
+"from": "0047",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.2,
+0.62
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.12,
+0.45
+],
+"length": 0.45,
+"angle": 90
+},
+{
+"type": "bench",
+"at": [
+-0.143,
+0.701
+],
+"length": 0.8,
+"angle": 135
+},
+{
+"type": "barbell",
+"r": 0.17
+}
+],
+"poses": [
+{
+"torso": 315,
+"arms": [
+20,
+18
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 315,
+"arms": [
+134,
+6
+],
+"legs": [
+105,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.72
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Incline bench press, dumbbell": {
+"from": "0314",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.2,
+0.62
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.12,
+0.45
+],
+"length": 0.45,
+"angle": 90
+},
+{
+"type": "bench",
+"at": [
+-0.143,
+0.701
+],
+"length": 0.8,
+"angle": 135
+},
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 315,
+"arms": [
+20,
+18
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 315,
+"arms": [
+134,
+6
+],
+"legs": [
+105,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.72
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Incline bench press, Smith": {
+"from": "0757",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.2,
+0.62
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.12,
+0.45
+],
+"length": 0.45,
+"angle": 90
+},
+{
+"type": "bench",
+"at": [
+-0.143,
+0.701
+],
+"length": 0.8,
+"angle": 135
+},
+{
+"type": "rails",
+"at": [
+0.03,
+0
+]
+},
+{
+"type": "barbell",
+"r": 0.17
+}
+],
+"poses": [
+{
+"torso": 315,
+"arms": [
+20,
+18
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 315,
+"arms": [
+134,
+6
+],
+"legs": [
+105,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.72
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Decline bench press, barbell": {
+"from": "0033",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.2,
+0.7
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.028,
+0.44
+],
+"length": 1.1,
+"angle": 70
+},
+{
+"type": "roller",
+"at": [
+0.56,
+0.2
+],
+"r": 0.07
+},
+{
+"type": "barbell",
+"r": 0.17
+}
+],
+"poses": [
+{
+"torso": 250,
+"arms": [
+2,
+0
+],
+"legs": [
+100,
+200,
+120
+]
+},
+{
+"torso": 250,
+"arms": [
+85,
+337
+],
+"legs": [
+100,
+200,
+120
+],
+"shorten": {
+"upperArm": 0.72
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Chest press, machine": {
+"from": "0576",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.0,
+0.56
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.0,
+0.4
+],
+"length": 0.42,
+"angle": 90
+},
+{
+"type": "bench",
+"at": [
+-0.21,
+0.98
+],
+"length": 0.72,
+"angle": 175
+},
+{
+"type": "lever",
+"from": [
+0.5,
+2.05
+]
+}
+],
+"poses": [
+{
+"torso": 355,
+"arms": [
+162.1,
+25.6
+],
+"legs": [
+95,
+180,
+95
+]
+},
+{
+"torso": 355,
+"arms": [
+106.1,
+75.3
+],
+"legs": [
+95,
+180,
+95
+]
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Chest fly, dumbbell": {
+"from": "0308",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.25,
+0.63
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.45
+],
+"length": 1.2,
+"angle": 90
+},
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 270,
+"arms": [
+6,
+6
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 270,
+"arms": [
+176,
+184
+],
+"legs": [
+105,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.35,
+"forearm": 0.35
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": []
+},
+"Cable crossover": {
+"from": "0227",
+"view": "front",
+"anchor": [
+"hip",
+[
+0,
+0.96
+]
+],
+"equipment": [
+{
+"type": "cable",
+"from": [
+1.0,
+1.35
+],
+"on": [
+"nearHand"
+]
+},
+{
+"type": "cable",
+"from": [
+-1.0,
+1.35
+],
+"on": [
+"farHand"
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+95,
+102
+],
+"legs": [
+178,
+182,
+120
+]
+},
+{
+"torso": 0,
+"arms": [
+212,
+196
+],
+"legs": [
+178,
+182,
+120
+],
+"shorten": {
+"upperArm": 0.55,
+"forearm": 0.55
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": []
+},
+"Pec deck": {
+"from": "0596",
+"view": "front",
+"anchor": [
+"hip",
+[
+0,
+0.56
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0,
+0.4
+],
+"length": 0.45,
+"angle": 90
+},
+{
+"type": "lever",
+"from": [
+0.24,
+1.75
+],
+"on": [
+"nearHand"
+]
+},
+{
+"type": "lever",
+"from": [
+-0.24,
+1.75
+],
+"on": [
+"farHand"
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+100,
+104
+],
+"legs": [
+168,
+180,
+120
+],
+"shorten": {
+"thigh": 0.3
+}
+},
+{
+"torso": 0,
+"arms": [
+212,
+196
+],
+"legs": [
+168,
+180,
+120
+],
+"shorten": {
+"thigh": 0.3,
+"upperArm": 0.55,
+"forearm": 0.55
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": []
+},
+"Push-up": {
+"from": "0662",
+"view": "side",
+"anchor": [
+"nearToe",
+[
+-0.6,
+0.02
+]
+],
+"poses": [
+{
+"torso": 73.9,
+"legs": [
+253.91515105189936,
+253.91515105189936,
+185
+],
+"arms": [
+190.3,
+183.8,
+90
+]
+},
+{
+"torso": 88.3,
+"legs": [
+268.3242964483144,
+268.3242964483144,
+185
+],
+"arms": [
+277.5,
+156.7,
+90
+],
+"shorten": {
+"upperArm": 0.75
+}
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"delts",
+"triceps"
+]
+},
+"Dip": {
+"from": "0251",
+"view": "side",
+"anchor": [
+"nearWrist",
+[
+0.0,
+1.15
+]
+],
+"equipment": [
+{
+"type": "parallelBars",
+"at": [
+0.0,
+1.15
+]
+}
+],
+"poses": [
+{
+"torso": 12,
+"arms": [
+180,
+180,
+90
+],
+"legs": [
+172,
+228,
+200
+]
+},
+{
+"torso": 38,
+"arms": [
+273.5,
+173.2,
+90
+],
+"legs": [
+172,
+228,
+200
+]
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"triceps",
+"delts"
+]
+},
+"Dip, assisted": {
+"from": "0009",
+"view": "side",
+"anchor": [
+"nearWrist",
+[
+0.0,
+1.15
+]
+],
+"equipment": [
+{
+"type": "parallelBars",
+"at": [
+0.0,
+1.15
+]
+},
+{
+"type": "lever",
+"from": [
+-0.75,
+0.35
+],
+"on": [
+"nearKnee"
+]
+}
+],
+"poses": [
+{
+"torso": 8,
+"arms": [
+180,
+180,
+90
+],
+"legs": [
+180,
+268,
+260
+]
+},
+{
+"torso": 30,
+"arms": [
+273.5,
+173.2,
+90
+],
+"legs": [
+180,
+268,
+260
+]
+}
+],
+"muscles": [
+"pectorals"
+],
+"secondary": [
+"triceps",
+"delts"
+]
+},
+"Deadlift, barbell": {
+"from": "0032",
+"view": "side",
+"equipment": [
+{
+"type": "barbell",
+"r": 0.2
+}
+],
+"poses": [
+{
+"torso": 65.6,
+"arms": [
+180,
+180
+],
+"legs": [
+107,
+189,
+95
+],
+"head": 50
+},
+{
+"torso": 0,
+"arms": [
+180,
+180
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"muscles": [
+"glutes"
+],
+"secondary": [
+"hamstrings",
+"spine"
+]
+},
+"Pull-up": {
+"from": "0652",
+"view": "front",
+"anchor": [
+"nearWrist",
+[
+0.42,
+2.3
+]
+],
+"equipment": [
+{
+"type": "pullupBar",
+"at": [
+0,
+2.3
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+25.4,
+25.1
+],
+"legs": [
+178,
+184,
+140
+]
+},
+{
+"torso": 0,
+"arms": [
+115.5,
+355.2
+],
+"legs": [
+176,
+186,
+140
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": [
+"upper back",
+"biceps"
+]
+},
+"Pull-up, assisted": {
+"from": "0017",
+"view": "side",
+"anchor": [
+"nearWrist",
+[
+0.05,
+2.3
+]
+],
+"equipment": [
+{
+"type": "pullupBar",
+"at": [
+0.05,
+2.3
+]
+},
+{
+"type": "lever",
+"from": [
+-0.8,
+1.05
+],
+"on": [
+"nearKnee"
+]
+}
+],
+"poses": [
+{
+"torso": -4,
+"arms": [
+4,
+4
+],
+"legs": [
+180,
+268,
+260
+]
+},
+{
+"torso": -12,
+"arms": [
+118.1,
+345.0
+],
+"legs": [
+180,
+268,
+260
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": [
+"upper back",
+"biceps"
+]
+},
+"Pull-up, weighted": {
+"from": "0841",
+"view": "front",
+"anchor": [
+"nearWrist",
+[
+0.42,
+2.3
+]
+],
+"equipment": [
+{
+"type": "pullupBar",
+"at": [
+0,
+2.3
+]
+},
+{
+"type": "hanging",
+"on": [
+"hip"
+],
+"chain": 0.5,
+"r": 0.075
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+25.4,
+25.1
+],
+"legs": [
+168,
+182,
+140
+]
+},
+{
+"torso": 0,
+"arms": [
+115.5,
+355.2
+],
+"legs": [
+168,
+182,
+140
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": [
+"upper back",
+"biceps"
+]
+},
+"Chin-up": {
+"from": "1326",
+"view": "side",
+"anchor": [
+"nearWrist",
+[
+0.05,
+2.3
+]
+],
+"equipment": [
+{
+"type": "pullupBar",
+"at": [
+0.05,
+2.3
+]
+}
+],
+"poses": [
+{
+"torso": -4,
+"arms": [
+4,
+4
+],
+"legs": [
+182,
+196,
+150
+]
+},
+{
+"torso": -12,
+"arms": [
+118.1,
+345.0
+],
+"legs": [
+176,
+200,
+150
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": [
+"biceps"
+]
+},
+"Lat pulldown, close grip": {
+"from": "0818",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.58
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.4
+],
+"length": 0.55,
+"angle": 90
+},
+{
+"type": "pad",
+"at": [
+0.36,
+0.71
+],
+"w": 0.18,
+"h": 0.08,
+"angle": 90
+},
+{
+"type": "cable",
+"from": [
+0.12,
+2.4
+]
+},
+{
+"type": "bar"
+}
+],
+"poses": [
+{
+"torso": -6,
+"arms": [
+6,
+2
+],
+"legs": [
+88,
+192,
+95
+]
+},
+{
+"torso": -18,
+"arms": [
+160,
+14
+],
+"legs": [
+88,
+192,
+95
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": [
+"upper back",
+"biceps"
+]
+},
+"Lat pulldown, cable": {
+"from": "0198",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.58
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.4
+],
+"length": 0.55,
+"angle": 90
+},
+{
+"type": "pad",
+"at": [
+0.36,
+0.71
+],
+"w": 0.18,
+"h": 0.08,
+"angle": 90
+},
+{
+"type": "cable",
+"from": [
+0.12,
+2.4
+]
+},
+{
+"type": "bar"
+}
+],
+"poses": [
+{
+"torso": -6,
+"arms": [
+6,
+2
+],
+"legs": [
+88,
+192,
+95
+]
+},
+{
+"torso": -18,
+"arms": [
+160,
+14
+],
+"legs": [
+88,
+192,
+95
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": [
+"upper back",
+"biceps"
+]
+},
+"Bent-over row, barbell": {
+"from": "0027",
+"view": "side",
+"equipment": [
+{
+"type": "barbell",
+"r": 0.15
+}
+],
+"poses": [
+{
+"torso": 72,
+"head": 60,
+"arms": [
+180,
+180
+],
+"legs": [
+160,
+192,
+95
+]
+},
+{
+"torso": 72,
+"head": 60,
+"arms": [
+285,
+178
+],
+"legs": [
+160,
+192,
+95
+]
+}
+],
+"muscles": [
+"upper back"
+],
+"secondary": [
+"lats",
+"biceps"
+]
+},
+"One-arm row, dumbbell": {
+"from": "0292",
+"view": "side",
+"equipment": [
+{
+"type": "dumbbell",
+"on": [
+"nearHand"
+]
+}
+],
+"poses": [
+{
+"torso": 72,
+"head": 60,
+"arms": {
+"near": [
+180,
+180
+],
+"far": [
+150,
+115
+]
+},
+"legs": [
+160,
+192,
+95
+]
+},
+{
+"torso": 72,
+"head": 60,
+"arms": {
+"near": [
+285,
+178
+],
+"far": [
+150,
+115
+]
+},
+"legs": [
+160,
+192,
+95
+]
+}
+],
+"muscles": [
+"upper back"
+],
+"secondary": [
+"lats",
+"biceps"
+]
+},
+"Seated row, cable": {
+"from": "0861",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.5
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.1,
+0.32
+],
+"length": 0.7,
+"angle": 90
+},
+{
+"type": "pad",
+"at": [
+0.94,
+0.54
+],
+"w": 0.34,
+"h": 0.06,
+"angle": 18
+},
+{
+"type": "cable",
+"from": [
+1.25,
+0.85
+]
+},
+{
+"type": "handle"
+}
+],
+"poses": [
+{
+"torso": 18,
+"head": 12,
+"arms": [
+92,
+92
+],
+"legs": [
+76,
+112,
+20
+]
+},
+{
+"torso": -6,
+"arms": [
+212,
+96
+],
+"legs": [
+76,
+112,
+20
+]
+}
+],
+"muscles": [
+"upper back"
+],
+"secondary": [
+"lats",
+"biceps"
+]
+},
+"Row, machine": {
+"from": "1350",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.58
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.4
+],
+"length": 0.5,
+"angle": 90
+},
+{
+"type": "pad",
+"at": [
+0.24,
+1.0
+],
+"w": 0.36,
+"h": 0.08,
+"angle": 0
+},
+{
+"type": "box",
+"at": [
+0.3,
+0
+],
+"w": 0.06,
+"h": 0.82
+},
+{
+"type": "lever",
+"from": [
+1.15,
+0.15
+]
+}
+],
+"poses": [
+{
+"torso": 8,
+"head": 5,
+"arms": [
+85,
+88
+],
+"legs": [
+92,
+185,
+95
+]
+},
+{
+"torso": 2,
+"arms": [
+215,
+92
+],
+"legs": [
+92,
+185,
+95
+]
+}
+],
+"muscles": [
+"upper back"
+],
+"secondary": [
+"lats",
+"biceps"
+]
+},
+"T-bar row": {
+"from": "3200",
+"view": "side",
+"equipment": [
+{
+"type": "lever",
+"from": [
+-0.95,
+0.05
+]
+},
+{
+"type": "handle"
+}
+],
+"poses": [
+{
+"torso": 72,
+"head": 60,
+"arms": [
+180,
+180
+],
+"legs": [
+160,
+192,
+95
+]
+},
+{
+"torso": 72,
+"head": 60,
+"arms": [
+285,
+178
+],
+"legs": [
+160,
+192,
+95
+]
+}
+],
+"muscles": [
+"upper back"
+],
+"secondary": [
+"lats",
+"biceps"
+]
+},
+"Pullover, dumbbell": {
+"from": "0375",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.25,
+0.63
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.45
+],
+"length": 1.2,
+"angle": 90
+},
+{
+"type": "dumbbell",
+"on": [
+"nearHand"
+]
+}
+],
+"poses": [
+{
+"torso": 270,
+"arms": [
+6,
+2
+],
+"legs": [
+105,
+180,
+95
+]
+},
+{
+"torso": 270,
+"arms": [
+258,
+250
+],
+"legs": [
+105,
+180,
+95
+]
+}
+],
+"muscles": [
+"lats"
+],
+"secondary": []
+},
+"Back extension": {
+"from": "0489",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.05,
+0.98
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.55,
+0.85
+],
+"length": 1.0,
+"angle": 90
+},
+{
+"type": "roller",
+"at": "nearAnkle",
+"r": 0.06
+}
+],
+"poses": [
+{
+"torso": 88,
+"head": 92,
+"arms": [
+248,
+112
+],
+"legs": [
+270,
+270,
+185
+]
+},
+{
+"torso": 168,
+"head": 175,
+"arms": [
+328,
+192
+],
+"legs": [
+270,
+270,
+185
+]
+}
+],
+"muscles": [
+"spine"
+],
+"secondary": [
+"glutes"
+]
+},
+"Shrug, dumbbell": {
+"from": "0406",
+"view": "front",
+"anchor": [
+"hip",
+[
+0,
+0.97
+]
+],
+"equipment": [
+{
+"type": "dumbbell",
+"axis": 0
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+176,
+178
+],
+"legs": [
+180,
+180,
+120
+]
+},
+{
+"torso": 0,
+"arms": [
+176,
+178
+],
+"legs": [
+180,
+180,
+120
+],
+"shorten": {
+"torso": 1.18,
+"neck": 0.1
+}
+}
+],
+"muscles": [
+"traps"
+],
+"secondary": []
+},
+"Back squat, barbell": {
+"from": "0043",
+"view": "side",
+"equipment": [
+{
+"type": "barbell",
+"on": [
+"nearWrist"
+],
+"r": 0.16
+}
+],
+"poses": [
+{
+"torso": 5,
+"arms": [
+215,
+15,
+15
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 38,
+"arms": [
+235,
+30,
+30
+],
+"legs": [
+95,
+210,
+95
+],
+"head": 20
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Back squat, Smith": {
+"from": "0770",
+"view": "side",
+"equipment": [
+{
+"type": "rails",
+"at": [
+-0.04,
+0
+]
+},
+{
+"type": "barbell",
+"on": [
+"nearWrist"
+],
+"r": 0.16
+}
+],
+"poses": [
+{
+"torso": 5,
+"arms": [
+215,
+15,
+15
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 38,
+"arms": [
+235,
+30,
+30
+],
+"legs": [
+95,
+210,
+95
+],
+"head": 20
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Front squat, barbell": {
+"from": "0042",
+"view": "side",
+"equipment": [
+{
+"type": "barbell",
+"on": [
+"nearWrist"
+],
+"r": 0.16
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+88,
+290,
+330
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 18,
+"arms": [
+92,
+292,
+330
+],
+"legs": [
+100,
+215,
+95
+],
+"head": 5
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Goblet squat": {
+"from": "1760",
+"view": "side",
+"equipment": [
+{
+"type": "dumbbell",
+"on": [
+"nearWrist"
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+165,
+20,
+20
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 22,
+"arms": [
+175,
+40,
+40
+],
+"legs": [
+100,
+215,
+95
+],
+"head": 5
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Leg press": {
+"from": "0739",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.45
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.28,
+0.5
+],
+"length": 0.7,
+"angle": 300
+},
+{
+"type": "bench",
+"at": [
+0.05,
+0.33
+],
+"length": 0.4,
+"angle": 75
+},
+{
+"type": "pad",
+"at": "nearAnkle",
+"w": 0.5,
+"h": 0.06,
+"angle": 135
+}
+],
+"poses": [
+{
+"torso": 300,
+"arms": [
+120,
+60
+],
+"legs": [
+15,
+150,
+50
+],
+"head": 300
+},
+{
+"torso": 300,
+"arms": [
+120,
+60
+],
+"legs": [
+47,
+47,
+330
+],
+"head": 300
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Hack squat, machine": {
+"from": "0743",
+"view": "side",
+"anchor": [
+"nearAnkle",
+[
+0.25,
+0.2
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.134,
+1.055
+],
+"length": 1.25,
+"angle": 346
+},
+{
+"type": "box",
+"at": [
+0.3,
+0
+],
+"w": 0.5,
+"h": 0.11
+}
+],
+"poses": [
+{
+"torso": 346,
+"arms": [
+160,
+20
+],
+"legs": [
+168,
+175,
+95
+]
+},
+{
+"torso": 346,
+"arms": [
+165,
+25
+],
+"legs": [
+96.2,
+210,
+95
+]
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Romanian deadlift, barbell": {
+"from": "0085",
+"view": "side",
+"equipment": [
+{
+"type": "barbell",
+"r": 0.17
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+180,
+180
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 78,
+"arms": [
+180,
+180
+],
+"legs": [
+162,
+186,
+95
+],
+"head": 60
+}
+],
+"muscles": [
+"hamstrings"
+],
+"secondary": [
+"glutes",
+"spine"
+]
+},
+"Romanian deadlift, dumbbell": {
+"from": "1459",
+"view": "side",
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+180,
+180
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 78,
+"arms": [
+180,
+180
+],
+"legs": [
+162,
+186,
+95
+],
+"head": 60
+}
+],
+"muscles": [
+"hamstrings"
+],
+"secondary": [
+"glutes",
+"spine"
+]
+},
+"Walking lunge, dumbbell": {
+"from": "0336",
+"view": "side",
+"anchor": [
+"farToe",
+[
+0,
+0.03
+]
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+180,
+180
+],
+"legs": {
+"near": [
+180,
+180,
+95
+],
+"far": [
+180,
+180,
+95
+]
+}
+},
+{
+"torso": 2,
+"arms": [
+180,
+180
+],
+"legs": {
+"near": [
+90,
+180.0,
+95
+],
+"far": [
+185,
+285,
+175
+]
+}
+}
+],
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Bulgarian split squat": {
+"from": "0410",
+"view": "side",
+"anchor": [
+"nearAnkle",
+[
+0.35,
+0.09
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.6,
+0.4
+],
+"length": 0.5
+},
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 1,
+"arms": [
+180,
+180
+],
+"legs": {
+"near": [
+182.1,
+172.0,
+95
+],
+"far": [
+221.1,
+256.0,
+255
+]
+}
+},
+{
+"torso": 4,
+"arms": [
+180,
+180
+],
+"legs": {
+"near": [
+123.9,
+166.5,
+95
+],
+"far": [
+167.0,
+297.0,
+255
+]
+}
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": [
+"glutes"
+]
+},
+"Leg extension": {
+"from": "0585",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.62
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.05,
+0.435
+],
+"length": 0.55
+},
+{
+"type": "bench",
+"at": [
+-0.2,
+0.85
+],
+"length": 0.6,
+"angle": 15
+},
+{
+"type": "lever",
+"from": [
+0.44,
+0.62
+],
+"on": [
+"nearAnkle"
+]
+}
+],
+"poses": [
+{
+"torso": 345,
+"arms": [
+175,
+175
+],
+"legs": [
+90,
+185,
+100
+]
+},
+{
+"torso": 345,
+"arms": [
+175,
+175
+],
+"legs": [
+90,
+95,
+30
+]
+}
+],
+"muscles": [
+"quads"
+],
+"secondary": []
+},
+"Lying leg curl": {
+"from": "0586",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.6
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.25,
+0.415
+],
+"length": 1.1
+},
+{
+"type": "lever",
+"from": [
+-0.44,
+0.52
+],
+"on": [
+"nearAnkle"
+]
+}
+],
+"poses": [
+{
+"torso": 90,
+"arms": [
+100,
+160,
+160
+],
+"legs": [
+270,
+270,
+180
+],
+"head": 95
+},
+{
+"torso": 90,
+"arms": [
+100,
+160,
+160
+],
+"legs": [
+270,
+15,
+280
+],
+"head": 95
+}
+],
+"muscles": [
+"hamstrings"
+],
+"secondary": []
+},
+"Seated leg curl": {
+"from": "0599",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.62
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0.05,
+0.435
+],
+"length": 0.55
+},
+{
+"type": "bench",
+"at": [
+-0.2,
+0.85
+],
+"length": 0.6,
+"angle": 15
+},
+{
+"type": "lever",
+"from": [
+0.44,
+0.62
+],
+"on": [
+"nearAnkle"
+]
+}
+],
+"poses": [
+{
+"torso": 345,
+"arms": [
+150,
+120
+],
+"legs": [
+90,
+92,
+20
+]
+},
+{
+"torso": 345,
+"arms": [
+150,
+120
+],
+"legs": [
+90,
+205,
+120
+]
+}
+],
+"muscles": [
+"hamstrings"
+],
+"secondary": []
+},
+"Hip thrust, barbell": {
+"from": "3562",
+"view": "side",
+"anchor": [
+"nearAnkle",
+[
+0.45,
+0.09
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.6,
+0.355
+],
+"length": 0.6
+},
+{
+"type": "barbell",
+"on": [
+"hip"
+],
+"r": 0.2
+}
+],
+"poses": [
+{
+"torso": 302.6,
+"arms": [
+150,
+60,
+60
+],
+"legs": [
+51.5,
+159.9,
+95
+],
+"head": 300
+},
+{
+"torso": 265.4,
+"arms": [
+120,
+60,
+60
+],
+"legs": [
+93.0,
+183.7,
+95
+],
+"head": 275
+}
+],
+"muscles": [
+"glutes"
+],
+"secondary": [
+"hamstrings"
+]
+},
+"Standing calf raise": {
+"from": "0605",
+"view": "side",
+"anchor": [
+"nearToe",
+[
+0.15,
+0.17
+]
+],
+"equipment": [
+{
+"type": "box",
+"at": [
+0.22,
+0
+],
+"w": 0.36,
+"h": 0.12
+},
+{
+"type": "lever",
+"from": [
+-0.75,
+1.75
+],
+"on": [
+"shoulder"
+]
+},
+{
+"type": "pad",
+"w": 0.26,
+"h": 0.1,
+"angle": 90
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+135.1,
+338.5,
+20
+],
+"legs": [
+180,
+180,
+62
+],
+"props": [
+{},
+{},
+{
+"at": [
+-0.0,
+1.67
+]
+}
+]
+},
+{
+"torso": 0,
+"arms": [
+135.1,
+338.5,
+20
+],
+"legs": [
+180,
+180,
+145
+],
+"props": [
+{},
+{},
+{
+"at": [
+0.052,
+1.889
+]
+}
+]
+}
+],
+"muscles": [
+"calves"
+],
+"secondary": []
+},
+"Seated calf raise": {
+"from": "0594",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.56
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.15,
+0.375
+],
+"length": 0.6,
+"angle": 90
+},
+{
+"type": "box",
+"at": [
+0.62,
+0
+],
+"w": 0.3,
+"h": 0.12
+},
+{
+"type": "lever",
+"from": [
+1.05,
+0.62
+],
+"on": [
+"nearKnee"
+]
+},
+{
+"type": "pad",
+"w": 0.3,
+"h": 0.1,
+"angle": 90
+}
+],
+"poses": [
+{
+"torso": 8,
+"head": 15,
+"legs": [
+92.4,
+182.6,
+70
+],
+"arms": [
+150.5,
+106.8,
+95
+],
+"props": [
+{},
+{},
+{},
+{
+"at": [
+0.38,
+0.677
+]
+}
+]
+},
+{
+"torso": 8,
+"head": 15,
+"legs": [
+67.9,
+171.6,
+140
+],
+"arms": [
+153.2,
+61.7,
+95
+],
+"props": [
+{},
+{},
+{},
+{
+"at": [
+0.348,
+0.861
+]
+}
+]
+}
+],
+"muscles": [
+"calves"
+],
+"secondary": []
+},
+"Hip abduction, machine": {
+"from": "0597",
+"view": "front",
+"anchor": [
+"hip",
+[
+0,
+0.62
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0,
+0.515
+],
+"length": 0.5
+},
+{
+"type": "lever",
+"from": [
+0,
+0.2
+],
+"on": [
+"nearKnee",
+"farKnee"
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+165,
+175
+],
+"legs": [
+178,
+180,
+120
+],
+"shorten": {
+"thigh": 0.3
+}
+},
+{
+"torso": 0,
+"arms": [
+165,
+175
+],
+"legs": [
+125,
+180,
+120
+],
+"shorten": {
+"thigh": 0.3
+}
+}
+],
+"muscles": [
+"abductors"
+],
+"secondary": []
+},
+"Overhead press, barbell": {
+"from": "pulse-0002",
+"view": "side",
+"equipment": [
+{
+"type": "barbell",
+"r": 0.12
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+140,
+15
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 0,
+"arms": [
+20,
+4
+],
+"legs": [
+180,
+180,
+95
+],
+"head": -12
+},
+{
+"torso": 0,
+"arms": [
+4,
+2
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"muscles": [
+"delts"
+],
+"secondary": [
+"triceps"
+]
+},
+"Shoulder press, dumbbell": {
+"from": "0405",
+"view": "front",
+"anchor": [
+"hip",
+[
+0,
+0.56
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+0,
+0.4
+],
+"length": 0.5,
+"angle": 90
+},
+{
+"type": "dumbbell",
+"axis": 90
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+100,
+8
+],
+"legs": [
+172,
+180,
+120
+],
+"shorten": {
+"thigh": 0.15
+}
+},
+{
+"torso": 0,
+"arms": [
+12,
+4
+],
+"legs": [
+172,
+180,
+120
+],
+"shorten": {
+"thigh": 0.15
+}
+}
+],
+"muscles": [
+"delts"
+],
+"secondary": [
+"triceps"
+]
+},
+"Shoulder press, machine": {
+"from": "0603",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.52
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.36
+],
+"length": 0.55,
+"angle": 90
+},
+{
+"type": "bench",
+"at": [
+-0.2,
+0.8
+],
+"length": 0.66,
+"angle": 2
+},
+{
+"type": "lever",
+"from": [
+0.55,
+0.78
+],
+"on": [
+"nearHand"
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+148,
+15
+],
+"legs": [
+92,
+180,
+95
+]
+},
+{
+"torso": 0,
+"arms": [
+8,
+6
+],
+"legs": [
+92,
+180,
+95
+]
+}
+],
+"muscles": [
+"delts"
+],
+"secondary": [
+"triceps"
+]
+},
+"Lateral raise, dumbbell": {
+"from": "0334",
+"view": "front",
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+172,
+175
+],
+"legs": [
+180,
+180,
+120
+]
+},
+{
+"torso": 0,
+"arms": [
+95,
+100
+],
+"legs": [
+180,
+180,
+120
+]
+}
+],
+"anchor": [
+"hip",
+[
+0,
+0.97
+]
+],
+"muscles": [
+"delts"
+],
+"secondary": []
+},
+"Lateral raise, cable": {
+"from": "0178",
+"view": "front",
+"equipment": [
+{
+"type": "cable",
+"from": [
+-0.75,
+0.12
+],
+"on": [
+"nearHand"
+]
+},
+{
+"type": "cable",
+"from": [
+0.75,
+0.12
+],
+"on": [
+"farHand"
+]
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+188,
+190
+],
+"legs": [
+180,
+180,
+120
+]
+},
+{
+"torso": 0,
+"arms": [
+95,
+100
+],
+"legs": [
+180,
+180,
+120
+]
+}
+],
+"anchor": [
+"hip",
+[
+0,
+0.97
+]
+],
+"muscles": [
+"delts"
+],
+"secondary": []
+},
+"Reverse fly, dumbbell": {
+"from": "0383",
+"view": "side",
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 72,
+"head": 70,
+"legs": [
+165,
+192,
+95
+],
+"arms": [
+180,
+175
+]
+},
+{
+"torso": 72,
+"head": 70,
+"legs": [
+165,
+192,
+95
+],
+"arms": [
+175,
+170
+],
+"shorten": {
+"upperArm": 0.25,
+"forearm": 0.25,
+"hand": 0.4
+}
+}
+],
+"muscles": [
+"delts"
+],
+"secondary": [
+"upper back"
+]
+},
+"Face pull, cable": {
+"from": "0233",
+"view": "side",
+"equipment": [
+{
+"type": "cable",
+"from": [
+1.0,
+1.45
+],
+"on": [
+"nearHand"
+]
+},
+{
+"type": "handle"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+95,
+92
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 0,
+"arms": [
+95,
+30
+],
+"legs": [
+180,
+180,
+95
+],
+"shorten": {
+"upperArm": 0.35
+}
+}
+],
+"muscles": [
+"delts"
+],
+"secondary": [
+"upper back"
+]
+},
+"Upright row, cable": {
+"from": "0246",
+"view": "front",
+"anchor": [
+"hip",
+[
+0,
+0.97
+]
+],
+"equipment": [
+{
+"type": "cable",
+"from": [
+0,
+0.12
+],
+"on": [
+"nearHand",
+"farHand"
+]
+},
+{
+"type": "bar",
+"half": 0.3
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+188,
+182
+],
+"legs": [
+180,
+180,
+120
+]
+},
+{
+"torso": 0,
+"arms": [
+122,
+300
+],
+"legs": [
+180,
+180,
+120
+]
+}
+],
+"muscles": [
+"delts"
+],
+"secondary": [
+"traps"
+]
+},
+"Bicep curl, barbell": {
+"from": "0031",
+"equipment": [
+{
+"type": "barbell",
+"r": 0.15
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+178,
+172
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": -3,
+"arms": [
+172,
+22
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"view": "side",
+"muscles": [
+"biceps"
+],
+"secondary": []
+},
+"Bicep curl, dumbbell": {
+"from": "0294",
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+178,
+172
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": -3,
+"arms": [
+172,
+22
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"view": "side",
+"muscles": [
+"biceps"
+],
+"secondary": []
+},
+"Hammer curl, dumbbell": {
+"from": "0313",
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+178,
+172
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": -3,
+"arms": [
+172,
+22
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"view": "side",
+"muscles": [
+"biceps"
+],
+"secondary": [
+"forearms"
+]
+},
+"Preacher curl": {
+"from": "0592",
+"anchor": [
+"hip",
+[
+0,
+0.52
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.15,
+0.36
+],
+"length": 0.7,
+"angle": 90
+},
+{
+"type": "rails",
+"at": [
+0.159,
+0
+],
+"h": 0.628
+},
+{
+"type": "pad",
+"at": [
+0.209,
+0.778
+],
+"w": 0.4,
+"h": 0.12,
+"angle": 135.0
+},
+{
+"type": "lever",
+"from": [
+0.347,
+0.71
+],
+"on": [
+"nearWrist"
+]
+}
+],
+"poses": [
+{
+"torso": 15,
+"arms": [
+135,
+150
+],
+"legs": [
+92,
+180,
+95
+],
+"head": 20
+},
+{
+"torso": 15,
+"arms": [
+135,
+15
+],
+"legs": [
+92,
+180,
+95
+],
+"head": 15
+}
+],
+"view": "side",
+"muscles": [
+"biceps"
+],
+"secondary": []
+},
+"Bicep curl, cable": {
+"from": "0868",
+"equipment": [
+{
+"type": "cable",
+"from": [
+0.62,
+0.12
+],
+"on": [
+"nearHand"
+]
+},
+{
+"type": "bar"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+178,
+168
+],
+"legs": [
+180,
+185,
+95
+]
+},
+{
+"torso": -4,
+"arms": [
+172,
+25
+],
+"legs": [
+180,
+185,
+95
+]
+}
+],
+"view": "side",
+"muscles": [
+"biceps"
+],
+"secondary": []
+},
+"Triceps pushdown, cable": {
+"from": "0201",
+"view": "side",
+"equipment": [
+{
+"type": "cable",
+"from": [
+0.45,
+2.15
+]
+},
+{
+"type": "handle"
+}
+],
+"poses": [
+{
+"torso": 8,
+"arms": [
+178,
+40
+],
+"legs": [
+180,
+180,
+95
+]
+},
+{
+"torso": 8,
+"arms": [
+182,
+178
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"muscles": [
+"triceps"
+],
+"secondary": []
+},
+"Overhead triceps extension, cable": {
+"from": "0194",
+"view": "side",
+"equipment": [
+{
+"type": "cable",
+"from": [
+-0.6,
+2.05
+]
+},
+{
+"type": "handle"
+}
+],
+"poses": [
+{
+"torso": 22,
+"head": 10,
+"arms": [
+35,
+255
+],
+"legs": {
+"near": [
+160,
+190,
+95
+],
+"far": [
+195,
+185,
+95
+]
+}
+},
+{
+"torso": 22,
+"head": 10,
+"arms": [
+38,
+38
+],
+"legs": {
+"near": [
+160,
+190,
+95
+],
+"far": [
+195,
+185,
+95
+]
+}
+}
+],
+"muscles": [
+"triceps"
+],
+"secondary": []
+},
+"Skull crusher, EZ bar": {
+"from": "0060",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.55
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.25,
+0.36
+],
+"length": 1.2,
+"angle": 90
+},
+{
+"type": "barbell",
+"r": 0.15
+}
+],
+"poses": [
+{
+"torso": 270,
+"head": 270,
+"arms": [
+0,
+0
+],
+"legs": [
+95,
+180,
+95
+]
+},
+{
+"torso": 270,
+"head": 270,
+"arms": [
+352,
+238
+],
+"legs": [
+95,
+180,
+95
+]
+}
+],
+"muscles": [
+"triceps"
+],
+"secondary": []
+},
+"Close-grip bench press": {
+"from": "0030",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.25,
+0.6
+]
+],
+"equipment": [
+{
+"type": "bench",
+"at": [
+-0.05,
+0.45
+],
+"length": 1.2,
+"angle": 90
+},
+{
+"type": "barbell"
+}
+],
+"poses": [
+{
+"torso": 270,
+"head": 270,
+"arms": [
+2,
+2
+],
+"legs": [
+95,
+180,
+95
+]
+},
+{
+"torso": 270,
+"head": 270,
+"arms": [
+160,
+5
+],
+"legs": [
+95,
+180,
+95
+]
+}
+],
+"muscles": [
+"triceps"
+],
+"secondary": [
+"pectorals",
+"delts"
+]
+},
+"Plank (seconds as reps)": {
+"from": "pulse-0003",
+"view": "side",
+"anchor": [
+"nearToe",
+[
+-0.65,
+0.02
+]
+],
+"contact": [
+"nearElbow",
+0.06
+],
+"poses": [
+{
+"torso": 90,
+"head": 90,
+"arms": [
+180,
+90,
+90
+],
+"legs": [
+270,
+270,
+185
+]
+}
+],
+"muscles": [
+"abs"
+],
+"secondary": []
+},
+"Cable crunch": {
+"from": "0175",
+"view": "side",
+"poses": [
+{
+"torso": 5,
+"head": 10,
+"arms": [
+35,
+260,
+5
+],
+"legs": [
+180,
+270,
+250
+]
+},
+{
+"torso": 80,
+"head": 100,
+"arms": [
+110,
+335,
+80
+],
+"legs": [
+170,
+270,
+250
+]
+}
+],
+"anchor": [
+"nearKnee",
+[
+0.0,
+0.08
+]
+],
+"equipment": [
+{
+"type": "rope",
+"from": [
+-0.4,
+2.0
+],
+"on": [
+"nearHand"
+]
+}
+],
+"muscles": [
+"abs"
+],
+"secondary": []
+},
+"Hanging leg raise": {
+"from": "0472",
+"view": "side",
+"poses": [
+{
+"torso": -4,
+"head": -4,
+"arms": [
+356,
+356
+],
+"legs": [
+180,
+180,
+150
+]
+},
+{
+"torso": -12,
+"head": -12,
+"arms": [
+10,
+10
+],
+"legs": [
+90,
+90,
+60
+]
+}
+],
+"anchor": [
+"nearWrist",
+[
+0.0,
+2.35
+]
+],
+"equipment": [
+{
+"type": "pullupBar",
+"at": [
+0.0,
+2.35
+]
+}
+],
+"muscles": [
+"abs"
+],
+"secondary": []
+},
+"Ab wheel rollout": {
+"from": "0857",
+"view": "side",
+"poses": [
+{
+"torso": 68.7,
+"head": 78.7,
+"arms": [
+180.0,
+180.0,
+180.0
+],
+"legs": [
+150,
+270,
+250
+]
+},
+{
+"torso": 78,
+"head": 88,
+"arms": [
+109.1,
+109.1,
+109.1
+],
+"legs": [
+258,
+270,
+250
+]
+}
+],
+"anchor": [
+"nearKnee",
+[
+0.0,
+0.08
+]
+],
+"equipment": [
+{
+"type": "roller",
+"at": "nearWrist",
+"r": 0.1
+}
+],
+"muscles": [
+"abs"
+],
+"secondary": []
+},
+"Russian twist": {
+"from": "0687",
+"view": "front",
+"poses": [
+{
+"torso": 0,
+"head": 0,
+"shorten": {
+"thigh": 0.55,
+"shin": 0.5,
+"upperArm": 0.8,
+"forearm": 0.8
+},
+"arms": {
+"near": [
+180.7,
+303.4
+],
+"far": [
+180.7,
+303.4
+]
+},
+"legs": {
+"near": [
+30,
+150,
+120
+],
+"far": [
+30,
+150,
+120
+]
+}
+},
+{
+"torso": 6,
+"head": 6,
+"shorten": {
+"thigh": 0.55,
+"shin": 0.5,
+"upperArm": 0.8,
+"forearm": 0.8
+},
+"arms": {
+"near": [
+180.9,
+126.7
+],
+"far": [
+231.3,
+231.5
+]
+},
+"legs": {
+"near": [
+30,
+150,
+120
+],
+"far": [
+30,
+150,
+120
+]
+}
+},
+{
+"torso": 0,
+"head": 0,
+"shorten": {
+"thigh": 0.55,
+"shin": 0.5,
+"upperArm": 0.8,
+"forearm": 0.8
+},
+"arms": {
+"near": [
+180.7,
+303.4
+],
+"far": [
+180.7,
+303.4
+]
+},
+"legs": {
+"near": [
+30,
+150,
+120
+],
+"far": [
+30,
+150,
+120
+]
+}
+},
+{
+"torso": -6,
+"head": -6,
+"shorten": {
+"thigh": 0.55,
+"shin": 0.5,
+"upperArm": 0.8,
+"forearm": 0.8
+},
+"arms": {
+"near": [
+231.3,
+231.5
+],
+"far": [
+180.9,
+126.69999999999999
+]
+},
+"legs": {
+"near": [
+30,
+150,
+120
+],
+"far": [
+30,
+150,
+120
+]
+}
+}
+],
+"anchor": [
+"hip",
+[
+0.0,
+0.11
+]
+],
+"muscles": [
+"abs"
+],
+"secondary": []
+},
+"Kettlebell swing": {
+"from": "0549",
+"view": "side",
+"equipment": [
+{
+"type": "kettlebell",
+"on": [
+"nearHand"
+]
+}
+],
+"poses": [
+{
+"torso": 70,
+"arms": [
+205,
+205
+],
+"legs": [
+150,
+195,
+95
+],
+"head": 50
+},
+{
+"torso": -3,
+"arms": [
+88,
+88
+],
+"legs": [
+180,
+180,
+95
+]
+}
+],
+"muscles": [
+"glutes"
+],
+"secondary": [
+"hamstrings"
+]
+},
+"Farmer's carry": {
+"from": "2133",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+0.92
+]
+],
+"equipment": [
+{
+"type": "dumbbell"
+}
+],
+"poses": [
+{
+"torso": 0,
+"arms": [
+180,
+180
+],
+"legs": {
+"near": [
+160,
+185,
+95
+],
+"far": [
+200,
+195,
+130
+]
+}
+},
+{
+"torso": 0,
+"arms": [
+180,
+180
+],
+"legs": {
+"near": [
+200,
+195,
+130
+],
+"far": [
+160,
+185,
+95
+]
+}
+}
+],
+"muscles": [
+"forearms"
+],
+"secondary": [
+"traps"
+]
+},
+"Rowing machine": {
+"from": "pulse-0011",
+"view": "side",
+"anchor": [
+"nearAnkle",
+[
+0,
+0.37
+]
+],
+"equipment": [
+{
+"type": "rower",
+"at": [
+0.02,
+0.24
+],
+"rail": 0.3
+},
+{
+"type": "cable",
+"from": [
+0.38,
+0.42
+]
+},
+{
+"type": "handle"
+}
+],
+"poses": [
+{
+"torso": 28,
+"head": 20,
+"arms": [
+104,
+100
+],
+"legs": [
+55,
+160,
+25
+]
+},
+{
+"torso": 12,
+"head": 8,
+"arms": [
+110,
+104
+],
+"legs": [
+82,
+120,
+30
+]
+},
+{
+"torso": -18,
+"head": -2,
+"arms": [
+200,
+78
+],
+"legs": [
+100,
+100,
+20
+]
+}
+],
+"muscles": [],
+"secondary": []
+},
+"Exercise bike": {
+"from": "2138",
+"view": "side",
+"anchor": [
+"hip",
+[
+0.0,
+0.98
+]
+],
+"equipment": [
+{
+"type": "box",
+"at": [
+0.25,
+0
+],
+"w": 0.95,
+"h": 0.06
+},
+{
+"type": "box",
+"at": [
+-0.04,
+0
+],
+"w": 0.05,
+"h": 0.78
+},
+{
+"type": "pad",
+"at": [
+-0.02,
+0.82
+],
+"w": 0.26,
+"h": 0.07,
+"angle": 90
+},
+{
+"type": "pad",
+"at": [
+0.465,
+0.695
+],
+"w": 0.828,
+"h": 0.07,
+"angle": 28.113
+},
+{
+"type": "lever",
+"from": [
+0.27,
+0.33
+],
+"on": [
+"nearAnkle",
+"farAnkle"
+]
+},
+{
+"type": "handle",
+"on": [
+"nearHand"
+]
+}
+],
+"poses": [
+{
+"torso": 28,
+"head": 13,
+"legs": {
+"near": [
+100.7,
+202.2,
+108.0
+],
+"far": [
+154.7,
+169.0,
+108.0
+]
+},
+"arms": [
+154.1,
+115.9,
+90
+]
+},
+{
+"torso": 28,
+"head": 13,
+"legs": {
+"near": [
+120.7,
+171.8,
+120.0
+],
+"far": [
+130.9,
+212.7,
+96.0
+]
+},
+"arms": [
+154.1,
+115.9,
+90
+]
+},
+{
+"torso": 28,
+"head": 13,
+"legs": {
+"near": [
+154.7,
+169.0,
+108.0
+],
+"far": [
+100.7,
+202.2,
+108.0
+]
+},
+"arms": [
+154.1,
+115.9,
+90
+]
+},
+{
+"torso": 28,
+"head": 13,
+"legs": {
+"near": [
+130.9,
+212.7,
+96.0
+],
+"far": [
+120.7,
+171.8,
+120.0
+]
+},
+"arms": [
+154.1,
+115.9,
+90
+]
+}
+],
+"muscles": [],
+"secondary": []
+},
+"Treadmill": {
+"from": "pulse-0004",
+"view": "side",
+"anchor": [
+"hip",
+[
+0,
+1.04
+]
+],
+"equipment": [
+{
+"type": "box",
+"at": [
+0.05,
+0
+],
+"w": 1.5,
+"h": 0.12
+},
+{
+"type": "rails",
+"at": [
+0.75,
+0
+],
+"h": 1.25
+},
+{
+"type": "pad",
+"at": [
+0.62,
+1.0
+],
+"w": 0.28,
+"h": 0.05,
+"angle": 90
+}
+],
+"poses": [
+{
+"torso": 8,
+"arms": {
+"near": [
+212,
+125
+],
+"far": [
+150,
+55
+]
+},
+"legs": {
+"near": [
+155.4,
+180.4,
+100
+],
+"far": [
+175.1,
+256.3,
+205
+]
+}
+},
+{
+"torso": 8,
+"arms": {
+"far": [
+212,
+125
+],
+"near": [
+150,
+55
+]
+},
+"legs": {
+"near": [
+181.8,
+229.3,
+165
+],
+"far": [
+102.7,
+200.3,
+120
+]
+}
+},
+{
+"torso": 8,
+"arms": {
+"far": [
+212,
+125
+],
+"near": [
+150,
+55
+]
+},
+"legs": {
+"near": [
+175.1,
+256.3,
+205
+],
+"far": [
+155.4,
+180.4,
+100
+]
+}
+},
+{
+"torso": 8,
+"arms": {
+"near": [
+212,
+125
+],
+"far": [
+150,
+55
+]
+},
+"legs": {
+"near": [
+102.7,
+200.3,
+120
+],
+"far": [
+181.8,
+229.3,
+165
+]
+}
+}
+],
+"muscles": [],
+"secondary": []
+}
+}
