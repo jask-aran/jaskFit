@@ -177,6 +177,8 @@ export function fmtDur(ms: number) {
 export const fmtSet = (s: WorkoutSet) => s.kind === "cardio"
   ? `${fmtNum(Math.round(s.durationSec / 6) / 10)} min${s.distanceM ? ` · ${fmtNum(s.distanceM / 1000)} km` : ""}`
   : s.loadKg ? `${fmtNum(s.loadKg)} kg × ${s.reps}` : `${s.reps} reps`;
+// In a table that already says kg: just the numbers.
+export const fmtPair = (s: WorkoutSet) => fmtSet(s).replace(" kg × ", " × ");
 export function defaultName(at: number) {
   const h = new Date(at).getHours();
   return h < 5 ? "Night workout" : h < 12 ? "Morning workout" : h < 17 ? "Afternoon workout" : h < 21 ? "Evening workout" : "Night workout";

@@ -19,7 +19,8 @@ export type Sheet =
   | { name: "recipe"; recipeId?: string }
   | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "settingsPart"; part: SettingsPart }
   | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string }
-  | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string } | { name: "exercisePage"; exercise: string };
+  | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string } | { name: "exercisePage"; exercise: string }
+  | { name: "movement"; exercise: string } | { name: "newExercise"; workoutId?: string; exercise?: string; of?: string };
 
 type Context = { today: string; date: string; sheets: Sheet[] };
 export type AppEvent =

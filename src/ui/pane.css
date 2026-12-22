@@ -1,0 +1,28 @@
+/* The card every screen's content sits on, cut into sections by hairlines that run edge to edge, with rows inside.
+   Used by the Workouts tab and every workout screen (design boards: Train, TrainActive, TrainPicker, TrainMovement). */
+.pg-t[data-stack] { flex-direction: column; align-items: flex-start; gap: var(--space-2xs); }
+.pg-t[data-stack] .lbl { max-width: 100%; }
+.full .pg-date:has([data-stack]) { flex: 1; min-width: 0; }
+.pn-tab { min-height: calc(100% - var(--size-5xl)); }
+.full-pane:has(> .pn-sec, > .wo-list) { padding-block: 0 var(--space-3xl) !important; }
+.wo .full-pane { overflow-x: hidden; }
+.pn-sec { margin-inline: calc(-1 * var(--gutter)); padding: var(--space-xl) var(--gutter); border-bottom: var(--hairline) solid var(--line); }
+.pn-sec:last-child { border-bottom: 0; }
+.pn-h { display: flex; justify-content: space-between; gap: var(--space-lg); }
+.pn-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); width: 100%; min-height: var(--size-touch); padding-block: var(--space-sm); border: 0; border-bottom: var(--hairline) solid var(--line); background: none; color: var(--fg); font: inherit; font-size: var(--text-row); text-align: left; cursor: pointer; -webkit-touch-callout: none; }
+.pn-sec > .pn-row:last-child, .pn-sec > :last-child .pn-row { border-bottom: 0; }
+.pn-row > svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; color: var(--muted); }
+.pn-row b { font-weight: var(--weight-lift); } .pn-row em { font-style: normal; color: var(--c-good); font-weight: var(--weight-rest); font-size: var(--text-caption); }
+.pn-row .mono { font-size: var(--text-caption); color: var(--muted); }
+.pn-quiet { color: var(--fg-rest); }
+.pn-lead { display: inline-flex; align-items: center; gap: var(--space-md); } .pn-lead svg { width: var(--icon-sm); height: var(--icon-sm); }
+.pn-two { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; flex: 1; } .pn-two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-one { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pn-one > span { color: var(--fg-rest); font-size: var(--text-caption); }
+.pn-meta { flex: none; color: var(--muted); font-size: var(--text-caption); }
+.pn-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); margin-top: var(--space-md); } .pn-tiles[data-four] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.xp-recs .pn-tiles { margin-top: 0; }
+.pn-tile { display: flex; flex-direction: column; gap: var(--space-2xs); padding: var(--space-md); border-radius: var(--radius-field); background: var(--fill-faint); min-width: 0; }
+.pn-tile b { font-size: var(--text-body); font-weight: var(--weight-lift); } .pn-tile .mono:not(b) { font-size: var(--text-label); color: var(--muted); white-space: nowrap; }
+.pn-ib { display: inline-grid; place-items: center; width: var(--control-lg); height: var(--control-lg); flex: none; border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); }
+.pn-ib svg { width: var(--icon-sm); height: var(--icon-sm); } .pn-ib[data-small] { width: var(--control-xs); height: var(--control-xs); }
+.pn-ib[data-pressed] { transform: scale(var(--press)); }

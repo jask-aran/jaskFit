@@ -7,7 +7,23 @@ import { LIBRARY, sameName, type Equip, type ExerciseDef, type Part } from "./ex
 export type Pattern = "push" | "pull" | "legs" | "hinge" | "core" | "carry" | "cardio";
 export type Tracks = "load" | "bodyweight" | "assisted" | "reps" | "time" | "distance";
 export type Variant = { id: string; name: string; label: string; equipment: Equip; tracks: Tracks; unilateral?: true; source: "official" | "custom" };
-export type Movement = { id: string; name: string; region: Part; pattern?: Pattern; variants: Variant[]; source: "official" | "custom" };
+export type Movement = { id: string; name: string; region: Part; pattern?: Pattern; variants: Variant[]; muscles?: string[]; source: "official" | "custom" };
+// The muscles a movement works, the main one first, from its name; then its body part. The first rule that matches wins.
+const MUSCLE_RULES: [RegExp, string[]][] = [
+  [/incline.*(press|bench)/i, ["Upper chest", "Front delts", "Triceps"]], [/close-grip bench/i, ["Triceps", "Chest", "Front delts"]],
+  [/bench press|chest press|push-up|decline/i, ["Chest", "Front delts", "Triceps"]], [/^dip/i, ["Chest", "Triceps", "Front delts"]], [/chest fly|crossover|pec deck/i, ["Chest"]],
+  [/pulldown|pull-up/i, ["Lats", "Upper back", "Biceps"]], [/chin-up/i, ["Lats", "Biceps"]], [/pullover/i, ["Lats"]],
+  [/upright row/i, ["Side delts", "Traps"]], [/face pull|reverse fly/i, ["Rear delts", "Upper back"]], [/rowing machine/i, []], [/row/i, ["Upper back", "Lats", "Biceps"]], [/shrug/i, ["Traps"]],
+  [/romanian/i, ["Hamstrings", "Glutes", "Lower back"]], [/deadlift/i, ["Glutes", "Hamstrings", "Lower back"]], [/back extension/i, ["Lower back", "Glutes"]], [/hip thrust|kettlebell swing/i, ["Glutes", "Hamstrings"]],
+  [/leg extension/i, ["Quads"]], [/leg curl/i, ["Hamstrings"]], [/calf/i, ["Calves"]], [/abduction/i, ["Glutes"]], [/squat|leg press|lunge/i, ["Quads", "Glutes"]],
+  [/lateral raise/i, ["Side delts"]], [/overhead press|shoulder press/i, ["Front delts", "Side delts", "Triceps"]], [/triceps|skull|pushdown/i, ["Triceps"]],
+  [/hammer curl/i, ["Biceps", "Forearms"]], [/curl/i, ["Biceps"]], [/carry/i, ["Forearms", "Traps"]], [/twist/i, ["Obliques", "Abs"]],
+];
+const PART_MUSCLES: Partial<Record<Part, string[]>> = { chest: ["Chest"], back: ["Upper back"], legs: ["Quads"], shoulders: ["Side delts"], arms: ["Biceps"], core: ["Abs"] };
+export const musclesOf = (m: Pick<Movement, "name" | "region" | "muscles">): string[] => m.muscles ?? MUSCLE_RULES.find(([re]) => re.test(m.name))?.[1] ?? PART_MUSCLES[m.region] ?? [];
+// What to pick from for each body part.
+export const MUSCLES: Partial<Record<Part, string[]>> = { chest: ["Chest", "Upper chest", "Front delts", "Triceps"], back: ["Lats", "Upper back", "Rear delts", "Biceps", "Traps", "Lower back", "Forearms"],
+  legs: ["Quads", "Hamstrings", "Glutes", "Calves"], shoulders: ["Front delts", "Side delts", "Rear delts", "Triceps"], arms: ["Biceps", "Triceps", "Forearms"], core: ["Abs", "Obliques", "Lower back"] };
 export type Catalog = { movements: Movement[]; variant: (name: string) => { movement: Movement; variant: Variant } };
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -50,7 +66,8 @@ export function readPublished(value: unknown): Published | undefined {
   });
   return { version: v.version, exercises };
 }
-type Def = ExerciseDef & { replaces?: string[]; mine?: true };
+type Extra = { tracks?: Tracks; unilateral?: true; muscles?: string[] };
+type Def = ExerciseDef & Extra & { replaces?: string[]; mine?: true };
 export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
   const movements = new Map<string, Movement>();
   const byName = new Map<string, { movement: Movement; variant: Variant }>();
@@ -58,9 +75,9 @@ export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
   for (const def of library) {
     const { base, label } = split(def.name);
     const id = slug(base);
-    const m = movements.get(id) ?? { id, name: base, region: def.part, pattern: patternOf(def.name, def.part), variants: [], source: def.mine ? "custom" as const : "official" as const };
+    const m = movements.get(id) ?? { id, name: base, region: def.part, pattern: patternOf(def.name, def.part), variants: [], ...(def.muscles?.length ? { muscles: def.muscles } : {}), source: def.mine ? "custom" as const : "official" as const };
     const v: Variant = { id: `${id}.${slug(label || def.equip)}`, name: def.name, label: label || equipName(def.equip), equipment: def.equip,
-      tracks: tracksOf(def), ...(/one-arm|single arm|single-arm|bulgarian/i.test(def.name) ? { unilateral: true as const } : {}), source: def.mine ? "custom" : "official" };
+      tracks: def.tracks ?? tracksOf(def), ...(def.unilateral || /one-arm|single arm|single-arm|bulgarian/i.test(def.name) ? { unilateral: true as const } : {}), source: def.mine ? "custom" : "official" };
     m.variants.push(v); movements.set(id, m); byName.set(key(def.name), { movement: m, variant: v });
     for (const old of def.replaces ?? []) if (!byName.has(key(old))) byName.set(key(old), { movement: m, variant: v });
   }
@@ -85,9 +102,9 @@ export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
 const equipName = (e: Equip) => ({ barbell: "Barbell", dumbbell: "Dumbbell", machine: "Machine", cable: "Cable", body: "Bodyweight", kettlebell: "Kettlebell", other: "Other" })[e];
 export const CATALOG = buildCatalog();
 // The library, then what the published catalog adds, then your own exercises: the first name wins.
-export function withExtras(published: Published | undefined, custom: readonly ExerciseDef[]) {
+export function withExtras(published: Published | undefined, custom: readonly (ExerciseDef & Extra)[]) {
   const seen = new Set(LIBRARY.map(e => e.name.trim().toLowerCase())), all: Def[] = [...LIBRARY];
-  const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), mine: true as const }));
+  const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), ...(e.tracks ? { tracks: e.tracks } : {}), ...(e.unilateral ? { unilateral: e.unilateral } : {}), ...(e.muscles ? { muscles: e.muscles } : {}), mine: true as const }));
   for (const e of [...(published?.exercises ?? []), ...mine]) { const k = e.name.trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); all.push(e); } }
   return buildCatalog(all);
 }

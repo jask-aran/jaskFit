@@ -1,10 +1,11 @@
-import { Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell } from "lucide-solid";
+import { ChevronUp, Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell } from "lucide-solid";
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { send, open, view, sheets } from "../ctx";
 import { Show, createSignal, onCleanup } from "solid-js";
 import { current } from "../workout/start";
-import { rest } from "../workout/plan";
+import { planOf, rest } from "../workout/plan";
+import { nextSet } from "../sheets/Workout";
 import { activeDuration } from "../domain/workout";
 import { fmtClock } from "../domain/training";
 
@@ -45,8 +46,9 @@ function ActiveBar() {
   const t = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(t));
   const restLeft = () => { const r = rest(), w = current(); return r && w && r.workoutId === w.id ? Math.max(0, r.until - now()) : 0; };
   return <Show when={current()}>{(w) => <button class="wo-bar" data-paused={w().status === "paused" ? "" : undefined} onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Back to ${w().name}`}>
-    <i class="wo-bar-dot" /><span class="wo-bar-n">{w().name}</span>
+    <i class="wo-bar-dot" /><span class="wo-bar-n"><span><b>{w().name}</b><span class="mono">{fmtClock(activeDuration(w(), now()))}</span></span>
+      <small>{(n => n ? `${n.move} · set ${n.set}` : w().status === "paused" ? "Paused" : "All sets done")(nextSet(w(), planOf(w().id)))}</small></span>
     <Show when={restLeft() > 0}><span class="wo-bar-rest mono">Rest {fmtClock(restLeft())}</span></Show>
-    <span class="mono">{fmtClock(activeDuration(w(), now()))}</span>
+    <ChevronUp />
   </button>}</Show>;
 }

@@ -209,7 +209,9 @@ export function readCustomExercise(value: unknown): CustomExercise {
   const v = record(value, "custom exercise");
   if (!PARTS_.includes(v.part as never) || !EQUIP_.includes(v.equip as never)) throw new Error("Invalid custom exercise");
   return { id: identifier(v.id), name: text(v.name, "exercise name"), part: v.part as CustomExercise["part"], equip: v.equip as CustomExercise["equip"],
-    ...(v.cardio === true ? { cardio: true as const } : {}), createdAt: timestamp(v.createdAt), ...(v.submittedAt === undefined ? {} : { submittedAt: timestamp(v.submittedAt) }) };
+    ...(v.cardio === true ? { cardio: true as const } : {}), createdAt: timestamp(v.createdAt), ...(v.submittedAt === undefined ? {} : { submittedAt: timestamp(v.submittedAt) }),
+    ...(v.tracks === "load" || v.tracks === "bodyweight" || v.tracks === "assisted" ? { tracks: v.tracks } : {}), ...(v.unilateral === true ? { unilateral: true as const } : {}),
+    ...(Array.isArray(v.muscles) && v.muscles.length ? { muscles: v.muscles.filter((m): m is string => typeof m === "string") } : {}) };
 }
 // exercises is optional so older backups and older stores still read.
 export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[]; presets: Preset[]; exercises?: CustomExercise[] };

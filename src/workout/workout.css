@@ -1,197 +1,106 @@
-/* Workouts: the tab, a workout and Add exercise. Tokens only, laid on the same grammar as the meal screens
-   (food.css): rows are .frow, sections .fsec, the add row .fadd. */
-button.frow { width: 100%; text-align: left; }
-button.frow:disabled { opacity: var(--opacity-disabled); }
+/* Workouts: the tab, a workout and its exercise screens, on the shared card (ui/pane.css). Tokens only. Gold is
+   training; green is only ever what's live or done, and records. */
+@import "../ui/pane.css";
+.wo-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-sm); margin-top: var(--space-md); }
+.wo-week > span { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); font-size: var(--text-label); color: var(--muted); }
+.wo-week i { width: 100%; height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); } .wo-week i[data-on] { background: var(--c-train); }
+.pn-row .wo-pr { color: var(--c-good); } .pn-row .wo-var { color: var(--c-train); font-size: var(--text-caption); }
+.wo-spark { width: 100%; height: var(--icon-lg); overflow: visible; }
+.wo-spark polyline { fill: none; stroke: var(--c-train); stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.wo-mv { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-4xl) var(--size-5xl); }
+.wo-mv-n { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; } .pn-row .wo-mv-n b { color: var(--fg); font-weight: var(--weight-rest); } .pn-row .wo-mv-n em { font-size: var(--text-label); }
 
-.wo-start { padding-block: var(--space-lg) var(--space-xs); }
-.wo-live { margin-top: var(--space-lg); }
-.wo-dot { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-round); background: var(--live-wash); color: var(--live); display: grid; place-items: center; flex: none; position: relative; }
-.wo-dot:not([data-paused])::after { content: ""; width: var(--icon-dot); height: var(--icon-dot); border-radius: var(--radius-round); background: var(--live); }
-.wo-clock { font-family: var(--font-data); font-size: var(--text-body); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
+/* A workout: header, progress, then a section per exercise. */
+.wo .pg-r { gap: var(--space-sm); }
+.wo-finish { height: var(--control-lg); padding-inline: var(--space-lg); border-radius: var(--radius-round); background: var(--c-good); color: var(--on-fg); font-size: var(--text-row); font-weight: var(--weight-strong); }
+.wo-finish[data-pressed] { transform: scale(var(--press)); opacity: 1; }
+.wo-progress { flex: none; padding-block: var(--space-md) var(--space-xs); }
+.wo-progress i, .wo-under i { display: block; flex: 1; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-faint); overflow: hidden; }
+.wo-progress b, .wo-under b { display: block; height: 100%; border-radius: var(--radius-track); background: var(--c-good); transition: width var(--duration-gentle) linear; }
+.wo-ex { margin-inline: calc(-1 * var(--gutter)); padding: var(--space-lg) var(--gutter) var(--space-md); border-bottom: var(--hairline) solid var(--line); }
+.wo-exh { display: flex; align-items: center; gap: var(--space-sm); }
+.wo-grip { display: inline-grid; place-items: center; width: var(--icon-lg); height: var(--control-lg); margin-inline-start: calc(-1 * var(--space-xs)); flex: none; color: var(--fg-faint); touch-action: none; cursor: grab; } .wo-grip svg { width: var(--icon-xs); height: var(--icon-xs); }
+.wo-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); text-align: left; color: var(--fg); }
+.wo-name b { font-size: var(--text-row); font-weight: var(--weight-strong); } .wo-name > span { font-size: var(--text-caption); color: var(--c-train); } .wo-name em { font-style: normal; color: var(--c-good); }
+.wo-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-count { display: none; font-size: var(--text-caption); color: var(--muted); }
+.wo-restchip { display: inline-flex; align-items: center; gap: var(--space-xs); height: var(--control-xs); padding-inline: var(--space-md); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
+.wo-restchip svg { width: var(--icon-xs); height: var(--icon-xs); } .wo-restchip[data-on] { color: var(--c-good); }
 
-.wo-pp { width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-round); background: var(--raise); display: grid; place-items: center; color: var(--fg); flex: none; }
-.wo-pp[data-pressed] { transform: scale(var(--press)); opacity: 1; }
-
-/* The exercise menu's mark is drawn at --icon-lg, the size the layout contract aligns to the gutter. */
-.wo-ex .fsec .lbl { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
-.wo-name { font-size: var(--text-body); color: var(--fg); font-weight: var(--weight-strong); text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-best { flex: none; font-size: var(--text-caption); color: var(--live); background: var(--live-wash); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); text-transform: none; letter-spacing: normal; }
-
-/* Strong's spacing: short fields on a roomy row pitch, kg and reps wider than last time. */
-.wo-sets { display: grid; grid-template-columns: var(--control-lg) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr) var(--control-lg); column-gap: var(--space-md); align-items: center; }
+.wo-sets { display: grid; grid-template-columns: var(--control-sm) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--control-lg); column-gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
 .wo-hd { display: contents; }
+.wo-hd > span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); padding-bottom: var(--space-xs); } .wo-hd > span:nth-child(3), .wo-hd > span:nth-child(4) { text-align: right; white-space: nowrap; }
 /* A row spans the table on the table's own columns, so it can slide as one when swiped away. */
-.wo-row { --dx: 0px; position: relative; isolation: isolate; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding-block: var(--space-sm); touch-action: pan-y; }
-/* The row is one solid strip edge to edge (::before, the page colour) that slides as a piece; a done set tints it. */
+.wo-row { --dx: 0px; position: relative; isolation: isolate; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: var(--size-touch); touch-action: pan-y; }
+/* The row is one solid strip edge to edge (::before, the card's colour) that slides as a piece; a done set tints it. */
 .wo-row::before, .wo-band { content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter)); transform: translateX(var(--dx)); pointer-events: none; }
-.wo-row::before { z-index: -1; background: var(--bg); }
-.wo-band { z-index: -1; background: var(--live-wash); opacity: 0; transition: opacity var(--duration-follow); }
-.wo-row[data-done] .wo-band { opacity: var(--opacity-faint); }
+.wo-row::before { z-index: -1; background: var(--card); }
+.wo-band { z-index: -1; background: color-mix(in oklch, var(--c-good), transparent 86%); opacity: 0; transition: opacity var(--duration-follow); }
+.wo-row[data-done] .wo-band { opacity: 1; }
 .wo-row > :not(.wo-del, .wo-band) { transform: translateX(var(--dx)); }
 .wo-row[data-settling]::before, .wo-row[data-settling] > :not(.wo-del) { transition: transform var(--duration-quick) var(--ease-arrive), opacity var(--duration-follow); }
-/* Behind the strip, revealed as it slides: a full-height red panel with a white bin at the edge. */
-.wo-del { position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -2; display: none; align-items: center; justify-content: flex-end; padding-inline-end: var(--gutter); background: var(--destructive); color: var(--fg); }
-.wo-row[data-swiping] .wo-del { display: flex; }
-.wo-hd > span { white-space: nowrap; font-family: var(--font-label); font-size: var(--text-caption); font-weight: var(--weight-strong); letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg); text-align: center; padding-bottom: var(--space-sm); }
-.wo-hd > span:nth-child(2) { text-align: left; }
-
-.wo-n { height: var(--control-sm); width: 100%; border-radius: var(--radius-field); font-size: var(--text-row); font-weight: var(--weight-lift); color: var(--fg); font-variant-numeric: tabular-nums; }
-.wo-n[data-warm] { color: var(--warn); }
+/* Behind the strip, revealed as it slides; the button is the red band itself. */
+.wo-del { position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -2; display: none; align-items: center; justify-content: flex-end; padding-inline-end: var(--gutter); border: 0; background: var(--destructive); color: var(--fg); font-size: var(--text-row); font-weight: var(--weight-strong); }
+.wo-row[data-swiping] .wo-del, .wo-row[data-open] .wo-del { display: flex; }
 .wo-row .fdrop { display: block; }
-.wo-prev { font-size: var(--text-row); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wo-in { width: 100%; height: var(--control-sm); border: 0; outline: 0; border-radius: var(--radius-field); background: var(--raise); color: var(--fg); text-align: center; font-size: var(--text-body); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.wo-n { height: var(--control-lg); width: 100%; text-align: left; font-family: var(--font-data); font-size: var(--text-row); color: var(--fg); touch-action: none; }
+.wo-n[data-warm] { color: var(--muted); } .wo-n[data-type] { color: var(--c-warn); }
+.wo-prev { font-family: var(--font-data); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The numbers read as text until you tap one. */
+.wo-in { width: 100%; height: var(--control-lg); padding: 0; border: 0; border-bottom: var(--hairline) solid transparent; outline: 0; background: none; color: var(--fg-quiet); text-align: right; font-size: var(--text-row); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 .wo-in::-webkit-outer-spin-button, .wo-in::-webkit-inner-spin-button { appearance: none; margin: 0; }
-.wo-in::placeholder { color: var(--faint); }
-.wo-in:focus { box-shadow: inset 0 0 0 var(--stroke) var(--line-strong); }
-.wo-tick { height: var(--control-sm); width: 100%; border-radius: var(--radius-field); background: var(--raise); color: var(--faint); display: grid; place-items: center; transition: background-color var(--duration-follow), color var(--duration-follow); }
-.wo-row[data-done] .wo-tick { background: var(--live); color: var(--on-fg); }
-.wo-row[data-done] .wo-in { background: transparent; }
-
+.wo-in::placeholder { color: var(--fg-faint); } .wo-in:placeholder-shown { border-bottom-color: var(--line-strong); }
+.wo-in:focus { color: var(--fg); border-bottom-color: var(--fg); } .wo-row[data-done] .wo-in { color: var(--fg); border-bottom-color: transparent; }
+.wo-tick { justify-self: end; width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--muted); display: grid; place-items: center; transition: background-color var(--duration-follow), color var(--duration-follow); } .wo-tick svg { width: var(--icon-sm); height: var(--icon-sm); }
+.wo-row[data-done] .wo-tick { background: var(--c-good); color: var(--on-fg); }
 .wo-tick[data-pressed], .wo-n[data-pressed] { transform: scale(var(--press)); opacity: 1; }
-.wo-addset { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); width: 100%; height: var(--control-lg); margin-top: var(--space-xs); border-radius: var(--radius-field); color: var(--fg-quiet); font-size: var(--text-row); font-weight: var(--weight-strong); letter-spacing: 0.08em; text-transform: uppercase; }
-.wo-addset[data-pressed] { background: var(--fill); opacity: 1; }
-.wo-addex { padding-block: var(--space-2xl) 0; }
+.wo-under { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-md); min-height: var(--icon-lg); color: var(--c-good); font-size: var(--text-label); }
+.wo-addset, .wo-more { min-height: var(--control-lg); padding: 0; text-align: left; color: var(--fg-rest); font-size: var(--text-caption); }
+.wo-list > .pn-row:last-child { border-bottom: 0; }
 
+/* Rest, at the foot of the workout. */
+.wo .foot:has(.wo-rest) { padding-block: var(--space-xs) calc(var(--space-md) + var(--safe-b)); }
+.wo-rest { display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-3xl); padding-inline: var(--space-lg); margin-inline: calc(-1 * var(--space-lg)); border-radius: var(--radius-card); background: var(--raise); } .wo-rest > svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; color: var(--c-good); }
+.wo-rest-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wo-rest-t b { font-size: var(--text-body); font-weight: var(--weight-strong); } .wo-rest-t small { font-size: var(--text-caption); color: var(--fg-rest); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-rest > button { min-height: var(--control-sm); padding-inline: var(--space-md); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-caption); } .wo-rest > .wo-rest-skip { background: none; color: var(--fg-rest); }
 
-/* Finish: a thin accent pill in the header, not a frosted slab. */
-.wo-finish { height: var(--control-lg); padding-inline: var(--space-lg); margin-inline: var(--space-xs); border-radius: var(--radius-round); background: var(--live); color: var(--on-fg); font-size: var(--text-row); font-weight: var(--weight-strong); }
-.wo-finish[data-pressed] { transform: scale(var(--press)); opacity: 1; }
-/* The exercise's name is a heading in the body face, not the section label's. */
-.wo-name { font-family: var(--font-sans); }
-
-.wo-card { display: grid; gap: var(--space-2xs); width: 100%; text-align: left; padding: var(--space-lg); margin-bottom: var(--space-sm); border-radius: var(--radius-card); background: var(--fill-faint); }
-@media (hover: hover) { .wo-card:hover { background: var(--fill); } }
-.wo-card { cursor: pointer; -webkit-touch-callout: none; }
-.wo-card[data-pressed] { background: var(--fill); opacity: 1; }
-.wo-card-h { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-xs); }
-.wo-card-m { margin-left: auto; flex: none; font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
-.wo-card-h b { font-size: var(--text-body); font-weight: var(--weight-strong); color: var(--fg); }
-
-.wo-card-l { display: flex; justify-content: space-between; gap: var(--space-md); font-size: var(--text-row); color: var(--fg-quiet); }
-.wo-card-l span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-card-l span:last-child { flex: none; color: var(--fg); font-variant-numeric: tabular-nums; }
-
-.wo-ex + .wo-ex { margin-top: var(--space-2xl); }
-
-/* The clock lives in the bar, left of the actions. Under it: date and name on the left, the three stats on the right,
-   their numbers on the name's line and their labels on the date's. */
-.wo-barclock { flex: 1; text-align: center; font-family: var(--font-data); font-size: var(--text-title); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
-.wo-barclock[data-paused] { color: var(--warn); }
-.wo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); padding-top: var(--space-xs); }
-.wo-title { min-width: 0; }
-.wo-when { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.wo-head h1 { margin-top: var(--space-xs); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-stats { display: flex; gap: var(--space-xl); flex: none; padding-bottom: var(--space-2xs); }
-.wo-stats > div { display: flex; flex-direction: column-reverse; align-items: center; gap: var(--space-xs); }
-.wo-stats b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
-.wo-stats span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-
-/* Rest: one slim pill, the countdown centred between -15 and +15, Skip quiet at the end; the elapsed part fills in. */
-.wo-rest { position: relative; display: flex; align-items: center; gap: var(--space-xs); height: var(--control-lg); margin-top: var(--space-lg); padding-inline: var(--space-xs); border-radius: var(--radius-round); background: var(--raise); overflow: hidden; }
-.wo-rest-bar { position: absolute; inset: 0; transform: scaleX(var(--p)); transform-origin: left; background: var(--fill); transition: transform var(--duration-gentle) linear; pointer-events: none; }
-.wo-rest > b { position: relative; flex: 1; text-align: center; font-family: var(--font-data); font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
-.wo-rest > button { position: relative; height: var(--control-sm); min-width: var(--size-3xl); border-radius: var(--radius-round); font-size: var(--text-row); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; color: var(--fg); }
-.wo-rest > .wo-rest-skip { color: var(--muted); }
-.wo-rest > button[data-pressed] { background: var(--fill-faint); opacity: 1; }
-
-/* Alignment: the set number and its head sit on the gutter, as does Add exercise's mark. */
-.wo-n, .wo-hd > span:first-child { text-align: left; }
-
-
-/* Exercise page: records as big numbers over small labels (as the workout head), a line of your best per session,
-   rep records as a table. */
-button.wo-name { text-align: left; color: var(--fg); }
-@media (hover: hover) { button.wo-name:hover { text-decoration: underline; text-underline-offset: var(--space-2xs); } }
-.xp-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-xl); padding-block: var(--space-sm) var(--space-xl); }
-.xp-big { display: flex; flex-direction: column; gap: var(--space-xs); }
-.xp-big > div { display: flex; align-items: baseline; gap: var(--space-xs); }
-.xp-big b { font-size: var(--text-figure); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; }
-.xp-big small { font-size: var(--text-title); color: var(--muted); }
-.xp-k, .xp-side span, .xp-tile > span { font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.xp-gain { align-self: flex-start; font-size: var(--text-caption); color: var(--live); background: var(--live-wash); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); }
-.xp-side { display: flex; flex-direction: column; gap: var(--space-lg); text-align: right; }
-.xp-side > div { display: flex; flex-direction: column; gap: var(--space-2xs); }
-.xp-side b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
-.xp-reps { display: flex; gap: var(--space-sm); overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-xl); scrollbar-width: none; }
-.xp-tile { flex: none; display: flex; flex-direction: column; gap: var(--space-xs); min-width: var(--size-5xl); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: var(--fill-faint); }
-.xp-tile b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
-.xp-tile small { margin-left: var(--space-2xs); font-size: var(--text-caption); color: var(--muted); font-weight: var(--weight-rest); }
-.xp-day { display: grid; gap: var(--space-sm); padding: var(--space-lg); margin-bottom: var(--space-sm); border-radius: var(--radius-card); background: var(--fill-faint); cursor: pointer; }
-.xp-day[data-pressed] { background: var(--fill); opacity: 1; }
-@media (hover: hover) { .xp-day:hover { background: var(--fill); } }
-.xp-day-h { display: flex; align-items: center; gap: var(--space-md); }
-.xp-day-h b { font-size: var(--text-body); font-weight: var(--weight-strong); }
-.xp-day-sum { margin-left: auto; font-variant-numeric: tabular-nums; font-size: var(--text-caption); color: var(--muted); }
-.xp-runs { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); }
-.xp-run { font-size: var(--text-row); color: var(--fg); font-variant-numeric: tabular-nums; }
-.xp-run small { margin-left: var(--space-xs); color: var(--live); font-weight: var(--weight-strong); }
-.xp-run[data-warm] { color: var(--muted); }
-.xp-chart { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-md); margin-bottom: var(--space-xl); }
-.xp-chart svg { display: block; width: 100%; height: var(--size-5xl); overflow: visible; }
-.xp-axis { display: flex; flex-direction: column; justify-content: space-between; font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-.xp-dates { grid-column: 2; display: flex; justify-content: space-between; margin-top: var(--space-xs); font-size: var(--text-caption); color: var(--muted); }
-.xp-chart polygon { stroke: none; }
-.xp-chart stop { stop-color: var(--live); stop-opacity: var(--opacity-faint); }
-.xp-chart stop[offset="1"] { stop-opacity: 0; }
-.xp-chart polyline { fill: none; stroke: var(--live); stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-
-/* Workouts tab: the way into Exercises and your PRs, as two tiles under Start. */
-.wo-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); padding-top: var(--space-lg); }
-.wo-tile { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "k k" "n u"; align-items: baseline; column-gap: var(--space-xs); row-gap: var(--space-2xs); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-card); background: var(--fill-faint); cursor: pointer; }
-.wo-tile[data-pressed] { background: var(--fill); opacity: 1; }
-@media (hover: hover) { .wo-tile:hover { background: var(--fill); } }
-.wo-tile span { grid-area: k; font-family: var(--font-label); font-size: var(--text-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.wo-tile b { grid-area: n; font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1; }
-.wo-tile small { grid-area: u; font-size: var(--text-caption); color: var(--muted); }
-.wo-lift { gap: var(--space-lg); }
-.wo-spark { flex: none; width: var(--size-4xl); height: var(--size-field); overflow: visible; }
-.wo-spark polyline { fill: none; stroke: var(--live); stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.wo-lift-v { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); min-width: var(--size-4xl); }
-.wo-lift-v b { font-size: var(--text-body); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
-.wo-lift-v b small { margin-left: var(--space-2xs); font-size: var(--text-caption); color: var(--muted); font-weight: var(--weight-rest); }
-.wo-lift-v span { font-size: var(--text-caption); color: var(--live); font-variant-numeric: tabular-nums; }
-
-/* Rest you set per exercise: a chip beside the exercise's menu, quiet until it's on. */
-.wo-restchip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding-inline: var(--space-sm); border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--muted-foreground); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
-.wo-restchip[data-on] { border-color: var(--live); color: var(--live); }
-
-/* A swiped-open row shows Delete; the button is the red band itself. */
-.wo-del { border: 0; font: inherit; cursor: pointer; }
-.wo-row[data-open] .wo-del { display: flex; }
-
-/* Hold the grip to lift an exercise. Its sets fold away while dragging, so every exercise is one line. */
-.wo-grip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 32px; margin-inline-start: -6px; color: var(--muted-foreground); touch-action: none; cursor: grab; }
-.flist[data-lifting] .wo-sets, .flist[data-lifting] .wo-addset, .flist[data-lifting] .wo-addex { display: none; }
-.flist[data-lifting] .wo-ex { transition: transform var(--duration-quick) var(--ease-arrive); }
-.wo-ex[data-held] { position: relative; z-index: 2; transition: none; background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); border-radius: var(--radius-surface); }
-.wo-ex[data-shift="-1"] { transform: translateY(-100%); }
-.wo-ex[data-shift="1"] { transform: translateY(100%); }
+/* Hold the grip to lift an exercise: each folds to one card while you drag. */
+.wo-list[data-lifting] { padding-top: var(--space-lg); } .wo-list[data-lifting] :is(.wo-sets, .wo-addset, .wo-restchip, .pn-ib, .pn-row) { display: none; } .wo-list[data-lifting] .wo-count { display: block; }
+.wo-list[data-lifting] .wo-ex { --slot: calc(100% + var(--space-md)); margin: 0 calc(-1 * var(--space-lg)) var(--space-md); padding: var(--space-md) var(--space-lg); border: var(--hairline) solid transparent; border-radius: var(--radius-card); background: var(--fill-faint); transition: transform var(--duration-quick) var(--ease-arrive); }
+.wo-list .wo-ex[data-held] { position: relative; z-index: 2; transition: none; background: var(--raise-strong); border-color: var(--c-good); box-shadow: 0 var(--space-md) var(--space-3xl) var(--bg); }
+.wo-ex[data-shift="-1"] { transform: translateY(calc(-1 * var(--slot))); } .wo-ex[data-shift="1"] { transform: translateY(var(--slot)); }
+/* Hold a set number to drag the set within its exercise. */
+.wo-row[data-held] { z-index: 2; box-shadow: 0 var(--space-xs) var(--space-xl) var(--bg); }
+.wo-row[data-shift="-1"] { transform: translateY(-100%); transition: transform var(--duration-quick) var(--ease-arrive); } .wo-row[data-shift="1"] { transform: translateY(100%); transition: transform var(--duration-quick) var(--ease-arrive); }
 
 /* The workout in progress, under the nav on every tab. Green means live. */
-.wo-bar { display: flex; align-items: center; gap: var(--space-sm); position: fixed; inset-inline: var(--gutter); bottom: calc(var(--space-sm) + var(--safe-b)); z-index: var(--layer-dock); height: var(--control-sm); padding: 0 var(--space-lg); border-radius: var(--radius-round); border: 1px solid var(--live); background: linear-gradient(var(--live-wash), var(--live-wash)), var(--card); color: var(--fg); font: inherit; font-size: var(--text-caption); pointer-events: auto; }
+.wo-bar { display: flex; align-items: center; gap: var(--space-lg); position: fixed; inset-inline: var(--space-lg); bottom: calc(var(--space-md) + var(--safe-b)); z-index: var(--layer-dock); height: var(--size-3xl); padding: 0 var(--space-lg); border-radius: var(--radius-card); border: var(--hairline) solid color-mix(in oklch, var(--c-good), transparent 50%); background: var(--raise); color: var(--fg); text-align: left; pointer-events: auto; }
+.wo-bar > svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; color: var(--fg-rest); }
 /* The nav moves up to make room for it. */
-.dk-layer:has(> .wo-bar) .jf-pillbar { bottom: calc(var(--space-sm) + var(--control-sm) + var(--space-sm) + var(--safe-b)); }
-.wo-bar[data-paused] { border-color: var(--border); background: var(--card); }
-.wo-bar-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); flex: none; }
-.wo-bar[data-paused] .wo-bar-dot { background: var(--muted-foreground); }
-.wo-bar-n { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-bar-rest { color: var(--live); }
-.wo-variants { padding-inline-start: var(--space-xl); border-inline-start: 2px solid var(--border); margin-inline-start: var(--space-sm); }
-.wo-n[data-type="drop"], .wo-n[data-type="failure"] { color: #e49e22; }
-/* Hold a set number to drag the set within its exercise. */
-.wo-n { touch-action: none; }
-.wo-row[data-held] { z-index: 2; background: var(--bg); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
-.wo-row[data-shift="-1"] { transform: translateY(-100%); transition: transform var(--duration-quick) var(--ease-arrive); }
-.wo-row[data-shift="1"] { transform: translateY(100%); transition: transform var(--duration-quick) var(--ease-arrive); }
-/* New exercise: a name, what it works and with what. */
-.wo-new { display: grid; gap: var(--space-sm); padding: var(--space-lg); margin-block-end: var(--space-md); border: 1px solid var(--border); border-radius: var(--radius-surface); background: var(--fill-faint); }
-.wo-new-name { display: grid; gap: var(--space-2xs); font-size: var(--text-caption); color: var(--muted-foreground); }
-.wo-new-name input { font: inherit; font-size: var(--text-body); color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-control, 10px); padding: var(--space-sm) var(--space-md); }
-.wo-new-h { font-size: var(--text-caption); color: var(--muted-foreground); margin-block-start: var(--space-xs); }
-.wo-chips { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
-.wo-chips button { font: inherit; font-size: var(--text-caption); color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-round); padding: var(--space-2xs) var(--space-md); }
-.wo-chips button[aria-pressed="true"] { background: var(--fill-strong); border-color: var(--fg); }
-.wo-new-act { display: flex; justify-content: flex-end; gap: var(--space-sm); }
-.wo-new-act button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-round); padding: var(--space-xs) var(--space-lg); }
-.wo-new-act button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-.wo-new-act button:disabled { opacity: 0.4; }
+.dk-layer:has(> .wo-bar) .jf-pillbar { bottom: calc(var(--space-md) + var(--size-3xl) + var(--space-md) + var(--safe-b)); }
+.wo-bar-dot { width: var(--space-md); height: var(--space-md); border-radius: var(--radius-round); background: var(--c-good); box-shadow: 0 0 0 var(--space-xs) color-mix(in oklch, var(--c-good), transparent 82%); flex: none; }
+.wo-bar[data-paused] { border-color: var(--line); } .wo-bar[data-paused] .wo-bar-dot { background: var(--muted); box-shadow: none; }
+.wo-bar-n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wo-bar-n > span { display: flex; align-items: baseline; gap: var(--space-md); } .wo-bar-n b { font-size: var(--text-row); font-weight: var(--weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-bar-n .mono, .wo-bar-n small { font-size: var(--text-caption); color: var(--fg-rest); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo-bar-rest { flex: none; padding: var(--space-2xs) var(--space-md); border: var(--hairline) solid currentColor; border-radius: var(--radius-round); color: var(--c-good); font-size: var(--text-caption); }
+
+/* Add exercise. */
+.wo-find { flex: none; display: flex; flex-direction: column; gap: var(--space-md); padding-block: var(--space-md); }
+.wo-find > label { display: flex; align-items: center; gap: var(--space-md); height: var(--size-touch); padding-inline: var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--muted); } .wo-find > label svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
+.wo-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; font-size: var(--text-row); }
+.wo-filters { display: flex; gap: var(--space-sm); overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; } .wo-filters, .full .wo-filters * { touch-action: pan-x pan-y; }
+.wo-filters button { flex: none; height: var(--control-sm); padding-inline: var(--space-lg); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); font-size: var(--text-caption); } .wo-filters button[aria-pressed="true"] { background: var(--fg); color: var(--on-fg); }
+.wo-variants { margin: 0 0 var(--space-sm) var(--space-lg); padding-inline-start: var(--space-lg); border-inline-start: var(--hairline) solid var(--line-strong); }
+.wo-variants > button:not(.wo-more) { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: var(--size-touch); text-align: left; color: var(--fg); font-size: var(--text-row); } .wo-variants .mono { font-size: var(--text-label); color: var(--muted); } .wo-variants .pn-meta { font-size: var(--text-caption); }
+.wo-box { width: var(--icon-sm); height: var(--icon-sm); flex: none; border-radius: var(--radius-inset); border: var(--stroke) solid var(--fg-faint); } .wo-box[data-on] { background: var(--c-train); border-color: var(--c-train); }
+.pn-row > .wo-on { color: var(--c-train); }
+.wo-foot { display: flex; gap: var(--space-md); } .wo-foot > :last-child { flex: 1; }
+
+/* Chips you pick from, gold when picked. */
+.wo-chips, .wo-tags { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
+.wo-chips button, .wo-tags span { display: inline-flex; align-items: center; min-height: var(--control-sm); padding-inline: var(--space-lg); border: var(--hairline) solid transparent; border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); font-size: var(--text-caption); }
+.wo-chips button[aria-pressed="true"], .wo-tags [data-main] { background: color-mix(in oklch, var(--c-train), transparent 84%); border-color: var(--c-train); color: var(--fg); }
+.wo-field { width: 100%; height: var(--size-touch); margin-top: var(--space-md); padding-inline: var(--space-lg); border: 0; outline: 0; border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font: inherit; font-size: var(--text-row); }
+.wo-field:focus { box-shadow: inset 0 0 0 var(--hairline) var(--line-strong); }
+.xp-hero { display: flex; flex-direction: column; gap: var(--space-lg); } .xp-hero > div:nth-child(2) { display: flex; flex-direction: column; gap: var(--space-xs); }
+.tr-svg .s-dot { fill: var(--c-train); }

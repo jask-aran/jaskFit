@@ -1,21 +1,25 @@
 import { Button } from "@/components/ui/controls";
-import { Row } from "@/components/ui/row";
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
-import { Play, Pause } from "lucide-solid";
+import { For, Show, createMemo } from "solid-js";
+import { ChevronRight, Plus, Search } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { deletePreset, putPreset, state } from "../store/store";
-import { activeDuration, workouts } from "../domain/workout";
+import { activeGoal } from "../store/derived";
+import { workouts } from "../domain/workout";
 import { addDays, dateKey } from "../domain/calendar";
-import { best, blockName, exerciseOrder, presetFrom, rowsFor, fmtClock, fmtDur, fmtNum, fmtSet, volume, working } from "../domain/training";
+import { parseKey } from "../domain/calc";
+import { fmtDur, fmtNum, presetFrom, working } from "../domain/training";
 import { uid } from "../domain/id";
-import { LIBRARY, sameName } from "../domain/exercises";
+import { sameName } from "../domain/exercises";
 import { open, today } from "../ctx";
 import { Page, reportSaveError, toast } from "../ui/kit";
-import { DropMenu, Section, holdable } from "../ui/food";
+import { DropMenu, holdable } from "../ui/food";
+import { Spark } from "../ui/Spark";
 import { planOf } from "../workout/plan";
-import { begin, current } from "../workout/start";
-import type { Preset, Workout } from "../domain/types";
+import { twoPart } from "../workout/names";
+import { begin } from "../workout/start";
+import type { Workout } from "../domain/types";
 import { byDay, doneExercises, prCount, sessions } from "../domain/progress";
+import "../ui/goal.css";
 import "../workout/workout.css";
 
 const day = (at: number) => {
@@ -23,105 +27,57 @@ const day = (at: number) => {
   return k === t ? "Today" : k === addDays(t, -1) ? "Yesterday"
     : new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", ...(k.slice(0, 4) !== t.slice(0, 4) ? { year: "numeric" } : {}) });
 };
-export const summary = (w: Workout) => {
-  const ex = [...new Set(exerciseOrder(w, planOf(w.id)).map(blockName))].filter(n => w.sets.some(s => sameName(s.exercise, n)));
-  const v = volume(w);
-  return [`${working(w).length} set${working(w).length === 1 ? "" : "s"}`, v ? `${fmtNum(Math.round(v))} kg` : "", ex.length ? ex.slice(0, 3).join(", ") + (ex.length > 3 ? ` +${ex.length - 3}` : "") : ""].filter(Boolean).join(" · ");
-};
-
-// History, as Strong lays it out: each exercise as "sets × name" with its best set, then time and volume.
-const lines = (w: Workout) => exerciseOrder(w, planOf(w.id)).map(key => {
-  const ids = new Set(rowsFor(w, planOf(w.id), key).map(r => r.id)), name = blockName(key);
-  const sets = working(w).filter(s => ids.has(s.id)), top = best(sets), last = sets.at(-1);
-  return { name, n: sets.length, best: top ? fmtSet(top) : last ? fmtSet(last) : "" };
-}).filter(l => l.n);
-
-const presetLine = (p: Preset) => {
-  const n = p.exercises.length;
-  return `${n} exercise${n === 1 ? "" : "s"} · ` + p.exercises.slice(0, 3).map(e => e.name).join(", ") + (n > 3 ? ` +${n - 3}` : "");
-};
-// Near the bottom of the screen a held row's menu opens above it.
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const save = (w: Workout) => {
   const same = state.presets.find(p => sameName(p.name, w.name));
   putPreset(presetFrom(w, planOf(w.id), same?.id ?? uid())).then(() => toast(same ? `Updated ${w.name}` : `Saved ${w.name}`)).catch(reportSaveError);
 };
 
-// Workouts tab: the workout you're in (or a way to start one), past workouts to do again, and the history.
+// Workouts tab: this week, the workouts you start from, your recent lifts, then every past workout. The one in
+// progress is the bar under the nav. Hold a saved or past workout for its menu.
 export default function Workouts() {
-  const [now, setNow] = createSignal(Date.now());
-  const tick = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(tick));
   const done = createMemo(() => workouts(state.events).filter((w): w is Extract<Workout, { status: "completed" }> => w.status === "completed").sort((a, b) => b.at - a.at));
-  // Do it again: your most recent workout of each name that has sets, up to four.
+  const lastOf = (name: string) => done().find(w => sameName(w.name, name));
+  // Do it again: your most recent workout of each name that has sets and isn't saved, up to four.
   const repeats = createMemo(() => {
     const seen: string[] = [];
     return done().filter(w => w.sets.length && !state.presets.some(p => sameName(p.name, w.name)) && !seen.some(n => sameName(n, w.name)) && seen.push(w.name)).slice(0, 4);
   });
   const prMap = createMemo(() => new Map(done().map(w => [w.id, prCount(state.events, w)])));
   const lifts = createMemo(() => doneExercises(state.events));
-  const monthPRs = createMemo(() => { const from = Date.now() - 30 * 86400e3; return done().filter(w => w.at >= from).reduce((n, w) => n + (prMap().get(w.id) ?? 0), 0); });
-  return <Page title="Workouts">
-    <Show when={current()} fallback={<div class="wo-start"><Button variant="secondary" size="lg" class="block" onClick={() => begin()}><Play />Start a workout</Button></div>}>
-      {(w) => <div class="flist"><Row element="button" class="frow jf-row wo-live" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Open ${w().name}`}
-        lead={<span class="wo-dot" data-paused={w().status === "paused" ? "" : undefined}>{w().status === "paused" ? <Pause size={14} /> : null}</span>}
-        label={w().name} detail={`${w().status === "paused" ? "Paused" : "In progress"} · ${summary(w()) || "No sets yet"}`}
-        end={<b class="wo-clock">{fmtClock(activeDuration(w(), now()))}</b>} /></div>}
-    </Show>
-    <div class="wo-tiles">
-      <div class="wo-tile" role="button" tabindex="0" aria-label="Exercises" onClick={() => open({ name: "exercise" })}>
-        <span>Exercises</span><b>{lifts().length || LIBRARY.length}</b><small>{lifts().length ? "done" : "to try"}</small>
-      </div>
-      <div class="wo-tile" role="button" tabindex="0" aria-label="Records" onClick={() => open({ name: "exercise" })}>
-        <span>PRs</span><b>{monthPRs()}</b><small>last 30 days</small>
-      </div>
-    </div>
-    <Show when={state.presets.length}>
-      <div class="fpad"><Section>Saved workouts</Section></div>
-      <div class="flist"><For each={[...state.presets].sort((a, b) => a.name.localeCompare(b.name))}>{(p) => {
-        return <DropMenu label={`${p.name} actions`} align="right" block
+  const week = createMemo(() => { const t = today(), first = addDays(t, -((parseKey(t).getDay() + 6) % 7)); return ["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const k = addDays(first, i); return { d, n: done().filter(w => dateKey(w.at) === k).length }; }); });
+  const planned = () => activeGoal(today())?.sessionsPerWeek;
+  const exercises = (w: Workout) => new Set(w.sets.map(s => s.exercise.toLowerCase())).size;
+  const last = (at?: number) => at === undefined ? "" : ` · last ${day(at).replace("Today", "today").replace("Yesterday", "yesterday")}`;
+  return <Page title="Workouts" sub={`${week().reduce((n, x) => n + x.n, 0)} this week${planned() ? ` · plan ${planned()}` : ""}`} class="wo wo-tab"
+    right={<Button variant="ghost" size="icon" aria-label="Exercises" onClick={() => open({ name: "exercise" })}><Search /></Button>}>
+    <div class="full-pane pn-tab">
+      <section class="pn-sec"><span class="lbl">This week</span>
+        <div class="wo-week"><For each={week()}>{(x) => <span><i data-on={x.n ? "" : undefined} /><span class="mono">{x.d}</span></span>}</For></div></section>
+      <section class="pn-sec"><span class="lbl">Start</span>
+        <For each={[...state.presets].sort((a, b) => a.name.localeCompare(b.name))}>{(p) => <DropMenu label={`${p.name} actions`} align="right" block
           items={() => [{ label: "Start", run: () => { haptic("confirm"); begin(p); } }, { label: "Delete", danger: true, run: () => deletePreset(p.id).catch(reportSaveError) }]}
-          trigger={(open) => <Row class="frow jf-row" role="button" tabindex="0" aria-label={`Start ${p.name}`}
-            {...holdable(open, () => { haptic("confirm"); begin(p); })} label={p.name} detail={presetLine(p)} />} />;
-      }}</For></div>
-    </Show>
-    <Show when={repeats().length}>
-      <div class="fpad"><Section>Do again</Section></div>
-      <div class="flist"><For each={repeats()}>{(w) => <Row element="button" class="frow jf-row" onClick={() => { haptic("confirm"); begin(w); }} aria-label={`Start ${w.name} again`}
-        label={w.name} detail={summary(w)} meta={day(w.at)} />}</For></div>
-    </Show>
-    <Show when={lifts().length}>
-      <div class="fpad"><Section>Recent exercises</Section></div>
-      <div class="flist"><For each={lifts().slice(0, 5)}>{(x) => {
-        // Best each day (est. 1RM, or distance for cardio), oldest first: the spark line and the change since the first day.
-        const pts = createMemo(() => byDay(sessions(state.events, x.name)).map(s => s.e1rm ?? s.km).filter((v): v is number => v !== undefined));
-        const unit = () => sessions(state.events, x.name).some(s => s.e1rm) ? "kg" : "km";
-        const delta = () => { const p = pts(); return p.length > 1 ? Math.max(...p) - p[0] : 0; };
-        return <Row class="frow jf-row wo-lift" role="button" tabindex="0" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}
-          label={x.name} detail={`${day(x.at)} · ${pts().length} ${pts().length === 1 ? "day" : "days"}`}
-          end={<><Show when={pts().length > 1}><Spark values={pts()} /></Show>
-            <div class="wo-lift-v"><b>{pts().length ? fmtNum(Math.round(Math.max(...pts()) * 10) / 10) : "–"}<small>{unit()}</small></b>
-              <Show when={delta() >= 0.5}><span>+{fmtNum(Math.round(delta()))}</span></Show></div></>} />;
-      }}</For></div>
-    </Show>
-    <div class="fpad"><Section>{done().length ? `History · ${done().length}` : "History"}</Section></div>
-    <div class="flist" style={{ "padding-bottom": "calc(var(--size-5xl) + var(--safe-b))" }}>
-      <For each={done()} fallback={<div class="af2-empty">Your finished workouts show up here.</div>}>{(w) => {
-        const saved = () => state.presets.some(p => sameName(p.name, w.name));
-        return <DropMenu label={`${w.name} actions`} align="right" block
-          items={() => [{ label: saved() ? "Update saved workout" : "Save as workout", run: () => save(w) }, { label: "Do again", run: () => { haptic("confirm"); begin(w); } }]}
-          trigger={(openMenu) =>
-        <div class="wo-card" role="button" tabindex="0" aria-label={w.name} {...holdable(openMenu, () => open({ name: "workout", workoutId: w.id }))}>
-          <div class="wo-card-h"><b>{w.name}</b><Show when={prMap().get(w.id)}>{(n) => <span class="wo-best">{n()} PR{n() === 1 ? "" : "s"}</span>}</Show>
-            <span class="wo-card-m">{[day(w.at), fmtDur(w.activeMs), volume(w) ? `${fmtNum(Math.round(volume(w)))} kg` : ""].filter(Boolean).join(" · ")}</span></div>
-          <For each={lines(w)}>{(l) => <div class="wo-card-l"><span>{l.n} × {l.name}</span><span>{l.best}</span></div>}</For>
-        </div>} />;
-      }}</For>
+          trigger={(menu) => <div class="pn-row" role="button" tabindex="0" aria-label={`Start ${p.name}`} {...holdable(menu, () => { haptic("confirm"); begin(p); })}>
+            <span class="pn-two"><b>{p.name}</b><span class="mono">{count(p.exercises.length, "exercise")}{last(lastOf(p.name)?.at)}</span></span><ChevronRight /></div>} />}</For>
+        <For each={repeats()}>{(w) => <button class="pn-row" onClick={() => { haptic("confirm"); begin(w); }} aria-label={`Start ${w.name} again`}>
+          <span class="pn-two"><b>{w.name}</b><span class="mono">{count(exercises(w), "exercise")}{last(w.at)}</span></span><ChevronRight /></button>}</For>
+        <button class="pn-row pn-quiet" onClick={() => begin()}><span class="pn-lead"><Plus />Empty workout</span></button></section>
+      <Show when={lifts().length}><section class="pn-sec"><span class="lbl">Recent exercises</span>
+        <For each={lifts().slice(0, 5)}>{(x) => {
+          // Best each day (est. 1RM, or distance for cardio), oldest first: the line and the change since the first day.
+          const pts = createMemo(() => byDay(sessions(state.events, x.name)).map(s => s.e1rm ?? s.km).filter((v): v is number => v !== undefined));
+          const delta = () => { const p = pts(); return p.length > 1 ? Math.max(...p) - p[0] : 0; };
+          return <button class="pn-row wo-mv" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}>
+            <span class="pn-two"><b>{twoPart(x.name).move}</b><span class="wo-var">{twoPart(x.name).variant}</span></span>
+            <span class="wo-mv-s"><Show when={pts().length > 1}><Spark values={pts()} /></Show></span>
+            <span class="wo-mv-n mono"><b>{pts().length ? fmtNum(Math.max(...pts())) : "—"}</b><Show when={delta() >= 0.5}><em>+{fmtNum(Math.round(delta()))}</em></Show></span></button>;
+        }}</For></section></Show>
+      <section class="pn-sec"><span class="lbl">History</span>
+        <For each={done()} fallback={<div class="pn-row pn-quiet">No workouts yet</div>}>{(w) => <DropMenu label={`${w.name} actions`} align="right" block
+          items={() => [{ label: state.presets.some(p => sameName(p.name, w.name)) ? "Update saved workout" : "Save as workout", run: () => save(w) }, { label: "Do again", run: () => { haptic("confirm"); begin(w); } }]}
+          trigger={(menu) => <div class="pn-row" role="button" tabindex="0" aria-label={w.name} {...holdable(menu, () => open({ name: "workout", workoutId: w.id }))}>
+            <span class="pn-two"><b>{w.name}</b><span class="mono">{day(w.at)} · {fmtDur(w.activeMs)} · {count(working(w).length, "set")}</span></span>
+            <Show when={prMap().get(w.id)}>{(n) => <span class="mono wo-pr">{count(n(), "PR")}</span>}</Show></div>} />}</For></section>
     </div>
   </Page>;
-}
-
-// A small line of an exercise's best per day: just the shape, no axes.
-function Spark(p: { values: number[] }) {
-  const W = 64, H = 24;
-  const pts = () => { const lo = Math.min(...p.values), hi = Math.max(...p.values); return p.values.map((v, i) => `${(i / (p.values.length - 1)) * W},${hi > lo ? H - 2 - ((v - lo) / (hi - lo)) * (H - 4) : H / 2}`).join(" "); };
-  return <svg class="wo-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" preserveAspectRatio="none"><polyline points={pts()} /></svg>;
 }

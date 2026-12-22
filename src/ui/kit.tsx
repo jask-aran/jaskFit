@@ -26,13 +26,14 @@ export function SheetHeader(p: { onBack: () => void; close?: boolean; down?: boo
   </header>;
 }
 // Full-screen pushed sheet: navigation and a heading above its content.
-export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean; pane?: boolean }) {
+export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean; pane?: boolean; sub?: string; down?: boolean; under?: JSX.Element; label?: string; class?: string }) {
   // pane: the tabs' look, with the title in the header and the content on an inset card.
-  if (p.pane) return <div class="full" role="dialog" aria-label={p.title}>
+  if (p.pane) return <div class={`full ${p.class ?? ""}`} role="dialog" aria-label={p.label ?? p.title}>
     <header class="pg-head">
-      <div class="pg-date"><Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label={p.close ? "Close" : "Back"} onClick={p.onBack}>{p.close ? <X /> : <ChevronLeft />}</Button><div class="pg-t"><b>{p.title}</b></div></div>
+      <div class="pg-date"><Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label={p.close || p.down ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />}</Button><div class="pg-t" data-stack={p.sub ? "" : undefined}><b>{p.title}</b><Show when={p.sub}><span class="lbl">{p.sub}</span></Show></div></div>
       <div class="pg-r">{p.action}</div>
     </header>
+    {p.under}
     <div class="body full-pane">{p.children}</div>
     <Show when={p.foot}><div class="foot">{p.foot}</div></Show>
   </div>;

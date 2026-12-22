@@ -97,7 +97,8 @@ export type Preset = { id: string; name: string; exercises: PresetExercise[] };
 // An exercise you added that the built-in list doesn't have. Saved in the log (root/exercises, beside presets), used
 // at once, and sent for review to join the shared catalog (services/catalogSync.ts). submittedAt marks it sent.
 export type CustomExercise = { id: string; name: string; part: "chest" | "back" | "legs" | "shoulders" | "arms" | "core" | "cardio" | "other";
-  equip: "barbell" | "dumbbell" | "machine" | "cable" | "body" | "kettlebell" | "other"; cardio?: true; createdAt: number; submittedAt?: number };
+  equip: "barbell" | "dumbbell" | "machine" | "cable" | "body" | "kettlebell" | "other"; cardio?: true; createdAt: number; submittedAt?: number;
+  tracks?: "load" | "bodyweight" | "assisted"; unilateral?: true; muscles?: string[] };
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Profile = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number };
