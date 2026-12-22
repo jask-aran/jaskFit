@@ -592,6 +592,25 @@ async function verifyReload() {
   return "Reloaded the same IndexedDB photo and diary, and visited every view";
 }
 
+// A food comes out of a meal without opening it: held, on the meal's page or on the food log. Undo puts it back.
+async function removeFoods() {
+  const { until, byLabel, type, click, button, sheet, top, home, events } = fixture, wait = ms => new Promise(r => setTimeout(r, ms));
+  await home(); window.__app.send({ type: "VIEW", view: "day" }); window.__app.send({ type: "DATE", date: "2026-01-14" }); await wait(300);
+  const add = async (name, kcal) => { click(button("Add food")); await sheet("Add food"); click(button("Custom ingredient")); await sheet("Custom ingredient"); type("Name", name); type("Energy kcal", String(kcal)); click(button("Add once · " + kcal)); await sheet("Snack"); };
+  click(byLabel("Add to Snack")); await sheet("Snack"); await add("Hold one", 110); await add("Hold two", 220);
+  const names = () => events("meal").find(m => m.items.some(i => /^Hold /.test(i.name)))?.items.map(i => i.name).sort().join() ?? "none";
+  const remove = async (row) => { row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    click(await until(() => [...document.querySelectorAll("[role^=menuitem]")].find(m => m.textContent.trim() === "Remove"), "Remove in its menu")); };
+  const undo = async (name) => click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes("Removed " + name))?.querySelector("button"), "Undo for " + name));
+  await remove([...top().querySelectorAll(".kt-row")].find(r => r.textContent.includes("Hold one")));
+  await until(() => names() === "Hold two", "the food removed on the meal's page");
+  await undo("Hold one"); await until(() => names() === "Hold one,Hold two", "the food back in the meal, now " + names());
+  click(byLabel("Back")); await home();
+  await remove(await until(() => [...document.querySelectorAll(".dl-row")].find(r => fixture.visible(r) && r.textContent.includes("Hold two")), "the food on the log"));
+  await until(() => names() === "Hold one", "the food removed from the log");
+  return "A food is removed from a meal's page or the food log by holding it, and Undo brings it back";
+}
+
 // The layout contract (src/ui/layout.css): nothing visible on any view or sheet sits outside the gutter. Ink is text
 // (clipped to its box), drawn shapes, fields and anything with a fill or a border; fixed overlays (dock, toasts) and
 // anything marked data-bleed are exempt.
@@ -804,6 +823,7 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(finishTraining));
   console.log(await evaluate(verifyReload));
   console.log(await evaluate(workoutTab));
+  console.log(await evaluate(removeFoods));
   console.log(await evaluate(verifyGutters));
   console.log(await evaluate(verifyHeads));
   console.log(await evaluate(verifyPlus));

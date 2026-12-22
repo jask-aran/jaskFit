@@ -5,12 +5,13 @@ import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
 import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
 import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { Page } from "../ui/kit";
+import { Page, reportSaveError } from "../ui/kit";
 import { Button } from "@/components/ui/controls";
 import type { Meal, Cook } from "../domain/types";
 import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
-import { Ring } from "../ui/food";
+import { DropMenu, Ring, holdable } from "../ui/food";
+import { takeOut } from "../sheets/takeOut";
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
@@ -62,7 +63,7 @@ export default function Day() {
       <div class="bd-mrow"><span class="lbl">{m.n}</span><span class="mono">{Math.round(m.v)}{m.t ? `/${Math.round(m.t)}` : ""}g</span></div>
       <div class="bd-bar"><i style={{ transform: `scaleX(${m.t ? Math.min(1, m.v / m.t) : 0})`, background: m.col }} /></div></div>}</For></div>
     {/* The day, a quiet line per meal with its hours and its two ways to add, then under it each food item with
-        a ring of where its energy comes from, its name and its kcal. Meals sit in a row by their time. */}
+        a ring of where its energy comes from, its name and its kcal. Hold a food for its menu. */}
     <div class="dayscroll">
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
         <div class="dl-head">
@@ -71,9 +72,12 @@ export default function Day() {
             <button aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus aria-hidden="true" /></button></span></div>
         <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(i) => i.kind === "meal"
-            ? <For each={i.m.items}>{(e) => <button class="dl-row jf-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
+            ? <For each={i.m.items}>{(e) => <DropMenu label={`${e.name} actions`} align="right" block items={() => [
+                { label: "How much", run: () => { open({ name: "meal", mealId: i.m.id }); open({ name: "amount", entry: e, target: "meal", editing: true }); } },
+                { label: "Remove", danger: true, run: () => { takeOut(i.m, e).catch(reportSaveError); } }]}
+                trigger={(menu) => <button class="dl-row jf-row" {...holdable(menu, () => open({ name: "meal", mealId: i.m.id }))}>
                 <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={isDish(e) || e.unit}><span class="dl-q">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
-                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>}</For>
+                <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>} />}</For>
             : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n"><span class="dl-title">{i.c.name} → fridge</span></span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
         </div></Show>
       </div>; }}</For>

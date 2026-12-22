@@ -1,7 +1,7 @@
 import { For, Show, type JSX } from "solid-js";
 import { Plus, Search, X } from "lucide-solid";
 import { E, unit } from "../ctx";
-import { Ring } from "./food";
+import { DropMenu, Ring, holdable, type MenuItem } from "./food";
 import "./goal.css";
 import "./trends.css";
 import "../workout/workout.css";
@@ -11,12 +11,16 @@ import "./kitchen.css";
 type PCF = { p: number; c: number; f: number };
 
 /** A food, dish or pot on a line: its name over a mono line, its energy, then its ring (or a ring button). */
-export function PaneRow(p: { name: string; sub?: string; warn?: boolean; kcal: number; side?: string; m: PCF; label?: string; onClick?: () => void; end?: JSX.Element; under?: JSX.Element }) {
-  return <div class="pn-row kt-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label} onClick={() => p.onClick?.()}
+type PaneRowProps = { name: string; sub?: string; warn?: boolean; kcal: number; side?: string; m: PCF; label?: string; onClick?: () => void; end?: JSX.Element; under?: JSX.Element };
+export function PaneRow(p: PaneRowProps & { held?: ReturnType<typeof holdable> }) {
+  return <div class="pn-row kt-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label} {...(p.held ?? { onClick: () => p.onClick?.() })}
     onKeyDown={(e) => { if (p.onClick && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); p.onClick(); } }}>
     <span class="pn-two"><b>{p.name}</b><Show when={p.sub}><span class="mono" data-warn={p.warn ? "" : undefined}>{p.sub}</span></Show>{p.under}</span>
     <span class="kt-k"><span>{E(p.kcal)}</span><Show when={p.side}><span class="mono">{p.side}</span></Show></span>{p.end ?? <Ring m={p.m} />}</div>;
 }
+/** The same row, with a menu when it's held. */
+export const HoldRow = (p: PaneRowProps & { menu: () => MenuItem[] }) =>
+  <DropMenu label={`${p.name} actions`} align="right" block items={p.menu} trigger={(show) => <PaneRow {...p} held={holdable(show, () => p.onClick?.())} />} />;
 /** The quiet row that adds one more to its section. */
 export const AddRow = (p: { children: string; onClick: () => void }) =>
   <button class="pn-row pn-quiet" onClick={() => p.onClick()}><span class="pn-lead"><Plus />{p.children}</span></button>;

@@ -10,13 +10,14 @@ import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, reportSaveError } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
-import { Discs, Figure, PaneRow } from "../ui/kitchen";
+import { Discs, Figure, HoldRow, PaneRow } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
+import { takeOut } from "./takeOut";
 import type { Entry, Meal as MealT } from "../domain/types";
 
 // A meal (canvas 3 · Meal): Breakfast, Lunch, Snack or Dinner of a day. What's in it, each food with its amount and
-// energy; tap one to change how much. It saves as you go: Add food writes straight in, so there is nothing to commit.
+// energy; tap one to change how much, hold it for its menu. It saves as you go: Add food writes straight in, so there is nothing to commit.
 // Under it, what you often have at this meal, one tap each.
 export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number }) {
   const { addItems, mealAt, setMealAt, currentMeal } = useEditors().meal;
@@ -94,8 +95,9 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
     <section class="pn-sec"><Figure n={E(tot().kcal)} /><Discs m={tot()} /></section>
     <Show when={items().length}><section class="pn-sec"><span class="lbl">Food · {items().length}</span>
-      <For each={items()}>{(e) => <PaneRow name={e.name} sub={[amountText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-        onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For></section></Show>
+      <For each={items()}>{(e) => <HoldRow name={e.name} sub={[amountText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+        onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }}
+        menu={() => [{ label: "How much", run: () => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); } }, { label: "Remove", danger: true, run: () => { const m = meal(); if (m) takeOut(m, e).catch(reportSaveError); } }]} />}</For></section></Show>
     <Show when={yesterday().length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={yesterday().length > 1}><Button variant="ghost" size="sm" onClick={addAll}>Add all</Button></Show></div>
       <For each={yesterday()}>{offer}</For></section></Show>
     <Show when={often().length}><section class="pn-sec"><span class="lbl">Often at {mealAt().band.toLowerCase()}</span><For each={often()}>{offer}</For></section></Show>
