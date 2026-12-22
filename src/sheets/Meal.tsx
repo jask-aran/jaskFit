@@ -6,6 +6,7 @@ import { BANDS, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTotal, mealTi
 import { copy, macrosOf, zero } from "../domain/entry";
 import { amountText } from "../domain/amount";
 import { sourceKey, usualAt } from "../domain/quick";
+import { isEstimate } from "../domain/estimate";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, reportSaveError } from "../ui/kit";
@@ -39,7 +40,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
   const yesterday = createMemo(() => {
     const day = addDays(mealAt().day, -1), inMeal = new Set(items().map(sourceKey));
     return state.events.flatMap(ev => ev.kind === "meal" && dateKey(ev.at) === day && bandOf(ev.at).name === mealAt().band ? ev.items : [])
-      .filter(e => !inMeal.has(sourceKey(e)));
+      .filter(e => !isEstimate(e) && !inMeal.has(sourceKey(e)));
   });
   const addAll = async () => {
     try {
@@ -85,13 +86,13 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     ...(meal() ? [{ label: "Delete", danger: true, run: del }] : []),
   ];
 
-  const from = (e: Entry) => ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
+  const from = (e: Entry) => isEstimate(e) ? "Estimate" : ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
   // One you could add: a tap opens How much, its ring adds it as it was.
   const offer = (e: Entry) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={e.name}
     onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })} end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />;
   const add = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "meal", scan }); };
   return <Full title={mealAt().band} sub={dayLabel()} onBack={close} pane class="wo kt"
-    foot={<div class="wo-foot"><Btn small onClick={() => add(true)}><ScanBarcode size={18} />Scan</Btn><Btn onClick={() => add()}>Add food</Btn></div>}
+    foot={<div class="wo-foot"><Btn small onClick={() => add(true)}><ScanBarcode size={18} />Scan</Btn><Btn small onClick={() => { if (!busy()) open({ name: "estimate" }); }}>Estimate</Btn><Btn onClick={() => add()}>Add food</Btn></div>}
     action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
     <section class="pn-sec"><Makeup kcal={tot().kcal} m={tot()} /></section>
     <Show when={items().length}><section class="pn-sec"><span class="lbl">Food · {items().length}</span>

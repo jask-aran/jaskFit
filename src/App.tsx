@@ -24,6 +24,7 @@ import Scan from "./sheets/Scan";
 import Cook from "./sheets/Cook";
 import {  Reconcile, Weigh } from "./sheets/Small";
 import { EatCook } from "./sheets/Pot";
+import Estimate from "./sheets/Estimate";
 import Meal from "./sheets/Meal";
 import Goals from "./sheets/Goals";
 import Settings, { SettingsPage, SettingsPartPage } from "./sheets/Settings";
@@ -52,6 +53,7 @@ function renderSheet(s: Sheet) {
     case "scan": return <Scan {...s} />;
     case "meal": return <Meal {...s} />;
     case "cook": return <Cook {...s} />;
+    case "estimate": return <Estimate />;
     case "eatCook": return <EatCook {...s} />;
     case "reconcile": return <Reconcile {...s} />;
     case "weigh": return <Weigh />;

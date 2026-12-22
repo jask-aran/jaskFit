@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/controls";
 import { ChevronRight, Minus, Plus } from "lucide-solid";
-import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 import { state, saveGoal, saveSettings } from "../store/store";
 import { energyOn, weightTrend, expenditure, strength, trendOn, diary, activeGoal } from "../store/derived";
@@ -12,7 +12,8 @@ import { energyPerKg } from "../domain/expenditure";
 import { KCAL_PER_KG } from "../domain/energy";
 import type { StrengthTarget } from "../domain/types";
 import { profileOn } from "../domain/profile";
-import { HOLD_PCT, STALE_DAYS, adjustMacro, asWeightGoal, endOn, goalSource, moveMacroBoundary, openGoal, projectGoal, signedPace, withPace } from "../machines/goal";
+import { SplitBar } from "../ui/SplitBar";
+import { HOLD_PCT, STALE_DAYS, adjustMacro, asWeightGoal, endOn, goalSource, openGoal, projectGoal, signedPace, withPace } from "../machines/goal";
 import { back, close, open, replace, E, unit, toU, fromU } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
@@ -75,29 +76,6 @@ export default function Goals() {
   const g = () => gramsFromSplit(budget(), form.split);
   const presetName = () => Object.entries(PRESETS).find(([, v]) => v.p === form.split.p && v.c === form.split.c && v.f === form.split.f)?.[0] ?? "Custom";
   const bump = (k: "p" | "c" | "f", change: number) => setForm("split", s => adjustMacro(s, k, change));
-  // Dragging a boundary on the split bar moves the macros either side of it.
-  let bar!: HTMLDivElement;
-  let endDrag: (() => void) | undefined;
-  onCleanup(() => endDrag?.());
-  const drag = (which: 0 | 1) => (e: PointerEvent) => {
-    e.preventDefault();
-    endDrag?.();
-    const move = (ev: PointerEvent) => {
-      const r = bar.getBoundingClientRect();
-      if (!r.width) return;
-      const x = (ev.clientX - r.left) / r.width * 100;
-      setForm("split", s => moveMacroBoundary(s, which, x));
-    };
-    const up = () => {
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", up);
-    };
-    endDrag = up;
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
-  };
   const pickAim = (k: keyof typeof AIMS) => { const a = AIMS[k]; setLift(undefined); setForm("split", { ...PRESETS[a.split] }); setPace(a.pacePct); };
   // Each preset covers a stretch of the bar, so it stays lit while you tune around it.
   const aimOn = (): keyof typeof AIMS => pace() <= -HOLD_PCT ? "lose" : pace() < HOLD_PCT ? "recomp" : pace() <= 0.5 ? "lean" : "fast";
@@ -212,11 +190,7 @@ export default function Goals() {
         <Show when={low()}><span class="goal-warn">Under the {E(minKcal())} {unit()} minimum</span></Show>
         <div class="gl2-h"><span class="lbl">Split</span><span class="mono">{(g().p / preview().kg).toFixed(1)} g protein per kg</span></div>
         <Seg class="gl2-pre jf-fill" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setForm("split", { ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n }))} />
-        <div class="gl2-mac gl2-mac-h"><For each={[{ k: "p", n: "Protein", col: "var(--p)" }, { k: "c", n: "Carbs", col: "var(--c)" }, { k: "f", n: "Fat", col: "var(--f)" }] as const}>{(x) => <div class="lbl" style={{ color: x.col }}>{x.n} <span class="mono">{form.split[x.k]}%</span></div>}</For></div>
-        <div class="gl2-bar" ref={bar}>
-          <i style={{ width: `${form.split.p}%`, background: "var(--p)" }} /><i style={{ width: `${form.split.c}%`, background: "var(--c)" }} /><i style={{ width: `${form.split.f}%`, background: "var(--f)" }} />
-          <b style={{ left: `${form.split.p}%` }} onPointerDown={drag(0)} aria-label="Protein and carbs boundary" /><b style={{ left: `${form.split.p + form.split.c}%` }} onPointerDown={drag(1)} aria-label="Carbs and fat boundary" />
-        </div>
+        <SplitBar split={form.split} onChange={(s) => setForm("split", s)} />
         <div class="gl2-mac"><For each={[{ k: "p", n: "Protein" }, { k: "c", n: "Carbs" }, { k: "f", n: "Fat" }] as const}>{(x) => <div class="gl2-g">
           <span class="mono gl2-v">{g()[x.k]} g</span>
           <span class="gl2-pct"><button aria-label={`Less ${x.n}`} onClick={() => bump(x.k, -5)}><Minus size={12} /></button><button aria-label={`More ${x.n}`} onClick={() => bump(x.k, 5)}><Plus size={12} /></button></span></div>}</For></div>

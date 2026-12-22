@@ -397,7 +397,7 @@ async function mixedMeal() {
   return `Ate ${eaten} g from the fridge, an ingredient and a recipe serving in one Dinner, then kept it as a recipe`;
 }
 async function cookForMeal() {
-  const { assert, byLabel, type, click, button, sheet, top, home, events, until, open , itemRow, lunchToday } = fixture;
+  const { assert, byLabel, type, click, button, sheet, top, home, events, until, open, itemRow, lunchToday, log } = fixture;
   open({ name: "meal", at: lunchToday() });
   await sheet("Lunch");
   click(byLabel("More"));
@@ -420,6 +420,16 @@ async function cookForMeal() {
   const cook = events("cook").find(c => c.name === "Meal prep");
   assert(cook && await until(() => itemRow("Meal prep"), "portion in Lunch"), "Lost the portion in the meal");
   assert(events("meal").flatMap(m => m.items).filter(i => i.src.id === cook.id).length === 1 && events("meal").flatMap(m => m.items).find(i => i.src.id === cook.id).amt === 75, "Portion missing or duplicated");
+  // A guess off a menu: typed in kJ, into the open meal, with no food saved; Undo takes it back.
+  const foods = Object.keys(log().foods).length, guesses = () => events("meal").flatMap(m => m.items).filter(i => i.name === "Estimated lunch");
+  click(button("Estimate")); await sheet("Estimate");
+  for (const k of "3200") click(await until(() => byLabel(k) ?? button(k), "Estimate key " + k));
+  const guess = await until(() => button("Add about 765 kcal"), "3200 kJ as 765 kcal"); click(guess); guess.click();
+  await sheet("Lunch");
+  assert(guesses().length === 1 && guesses()[0].src.kind === "quick" && Math.round(guesses()[0].per.kcal) === 765, "The guess was recorded as " + JSON.stringify(guesses()));
+  assert(Object.keys(log().foods).length === foods, "A guess saved a food");
+  const toastOf = await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(x => x.textContent.includes("Estimated lunch added")), "Estimate toast");
+  click([...toastOf.querySelectorAll("button")].find(b => b.textContent.trim() === "Undo")); await until(() => !guesses().length, "Undo of the guess");
   window.__app.send({ type: "CLOSE" });
   await home();
   click(byLabel("Kitchen"));
@@ -705,7 +715,7 @@ async function verifyGutters() {
   top().querySelector(".fgroup-x").closest("[role=button]").click(); await settle(); check("add: oil opened");
   top().querySelectorAll(".kt-row b")[1].click(); await settle(); check("amount");
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
-  for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }],
+  for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["estimate", { name: "estimate" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }],
     ...JSON.parse(localStorage.getItem("cal.v1")).root ? Object.values(JSON.parse(localStorage.getItem("cal.v1")).root).flatMap(d => d.events ?? []).filter(e => e.kind === "workout" && e.sets?.some(x => x.kind === "strength")).slice(0, 1)
       .flatMap(w => [["workout", { name: "workout", workoutId: w.id }], ["exercise", { name: "exercise", workoutId: w.id }]]) : []]) {
     open(s); await settle(); check(name);

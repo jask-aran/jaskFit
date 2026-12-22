@@ -3,6 +3,7 @@ import { haptic } from "@/components/ui/haptics";
 import { state, addToMeal, changeMealItems, removeFromMeal } from "../store/store";
 import { macrosOf, cloneEntry } from "../domain/entry";
 import { ALL, currentUnit, fmt, otherReading, round2, setUnit, stepOf, typeKey, unitChoices, unitLabel } from "../domain/amount";
+import { isEstimate } from "../domain/estimate";
 import { cookRemaining } from "../domain/fridge";
 import type { Entry, Unit } from "../domain/types";
 import { back, backToEditor, close, logTime } from "../ctx";
@@ -50,7 +51,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     const src = e().src;
     if (src.kind === "recipe") { const r = state.recipes.find(x => x.id === src.id); return r?.serves ? `Recipe · serves ${r.serves}` : "Recipe"; }
     if (src.kind === "cook") { const c = state.events.find(x => x.id === src.id); return c ? `Cooked ${new Date(c.at).toLocaleDateString("en-AU", { weekday: "long" })}` : "From the fridge"; }
-    if (src.kind === "quick") return "Quick add";
+    if (src.kind === "quick") return isEstimate(e()) ? "Estimate" : "Quick add";
     const f = state.foods.find(x => x.id === src.id);
     return f?.unconfirmed ? [f.brand, "Unconfirmed"].filter(Boolean).join(" · ") : f?.brand ? f.brand : f?.id.startsWith("gen-") ? "Common food" : f?.barcode ? "Scanned" : undefined;
   };

@@ -14,6 +14,7 @@ export type Sheet =
   | { name: "amount"; entry: Entry; target: "meal" | "cook" | "log"; editing?: boolean }
   | { name: "meal"; mealId: string }
   | { name: "meal"; at?: number; items?: Entry[] }
+  | { name: "estimate" }
   | { name: "cook"; cookId: string }
   | { name: "cook"; recipeId?: string; forMeal?: boolean }
   | { name: "eatCook"; cookId: string; target?: Target }

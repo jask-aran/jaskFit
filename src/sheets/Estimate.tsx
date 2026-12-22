@@ -1,0 +1,67 @@
+import { For, Show, createMemo, createSignal } from "solid-js";
+import { haptic } from "@/components/ui/haptics";
+import { Hamburger } from "lucide-solid";
+import { createStore } from "solid-js/store";
+import { BURGER, HANDS, LIKE, byBurgers, byHands, byMenu, byWeight, type Hands, type Split } from "../domain/estimate";
+import { typeKey } from "../domain/amount";
+import { KJ } from "../domain/calc";
+import { macrosOf } from "../domain/entry";
+import { E, back, unit } from "../ctx";
+import { Full, Seg, toast } from "../ui/kit";
+import { Btn } from "../ui/food";
+import { Keypad, Makeup, PaneName } from "../ui/kitchen";
+import { SplitBar } from "../ui/SplitBar";
+import { createSheetSubmission } from "./submit";
+import { useEditors } from "./editors";
+import { takeBack } from "./mealDraft";
+
+type By = "menu" | "weight" | "hands" | "burgers";
+const SHOWN = 6;
+// The way you guessed last time is the way you'll likely guess next; menus here are in kJ until you say otherwise.
+const [by, setBy] = createSignal<By>("menu"), [kj, setKj] = createSignal(true);
+
+// A guess, straight into the meal, from whatever you do know: the energy on the menu, about what it weighed, what was on
+// the plate in hands, or how many cheeseburgers it felt like. Nothing to look up, and nothing kept but the entry.
+export default function Estimate() {
+  const { meal: { addItems, mealAt } } = useEditors();
+  const { busy, submit } = createSheetSubmission();
+  const [name, setName] = createSignal(""), [like, setLike] = createSignal(LIKE.findIndex(x => x.name === "Pasta"));
+  const [sizes, setSizes] = createStore({ menu: 0, weight: 350, burgers: 2 }), [hands, setHands] = createStore<Hands>({ palm: 1, cup: 1, thumb: 1, fist: 1 });
+  // The split follows what it was like until you move it yourself.
+  const [own, setOwn] = createSignal<Split>();
+  const split = () => own() ?? (by() === "burgers" ? BURGER.split : LIKE[like()].split);
+  // The menu's figure has to be typed, so its keys are up until it is.
+  const [pad, setPad] = createSignal(by() === "menu"), [txt, setTxt] = createSignal<string>();
+  const sized = () => by() === "hands" ? "burgers" : by() as Exclude<By, "hands">, size = () => sizes[sized()];
+  const setSize = (v: number) => setSizes(sized(), v);
+  const label = () => by() === "menu" ? kj() ? "kJ" : "kcal" : by() === "weight" ? "g" : size() === 1 ? "cheeseburger" : "cheeseburgers";
+  const step = (dir: 1 | -1) => { haptic("select"); setTxt(undefined); const s = { menu: kj() ? 100 : 50, weight: 50, burgers: 0.5 }[sized()]; setSize(Math.max(s, (dir > 0 ? Math.floor(size() / s + 1e-9) + 1 : Math.ceil(size() / s - 1e-9) - 1) * s)); };
+  const key = (k: string) => { haptic("select"); const v = typeKey(txt() ?? "", k); setTxt(v); setSize(Number(v || 0)); };
+  const pickBy = (v: By) => { setBy(v); setTxt(undefined); setOwn(undefined); setPad(v === "menu" && !sizes.menu); };
+  const called = () => name().trim() || `Estimated ${mealAt().band.toLowerCase()}`;
+  const entry = createMemo(() => { switch (by()) {
+    case "menu": return byMenu(called(), sizes.menu / (kj() ? KJ : 1), split());
+    case "weight": return byWeight(called(), sizes.weight, LIKE[like()].per, split());
+    case "hands": return byHands(called(), hands);
+    case "burgers": return byBurgers(called(), sizes.burgers, split());
+  } });
+  const m = () => macrosOf(entry()), ok = () => !busy() && m().kcal > 0;
+  const add = () => { if (!ok()) return; const e = entry(); return submit(() => addItems([e]), (meal) => { back(); toast(`${e.name} added to ${mealAt().band}`, () => takeBack(meal.id, [e])); }); };
+
+  return <Full title="Estimate" sub={`To ${mealAt().band}`} onBack={back} pane class="wo kt pt es"
+    foot={<><Show when={pad()}><Keypad label="Amount keys" onKey={key} onNext={() => setPad(false)} nextLabel="Done" /></Show>
+      <div class="wo-foot"><Btn onClick={add} disabled={!ok()}>{m().kcal ? `Add about ${E(m().kcal)} ${unit()}` : "Add"}</Btn></div></>}>
+    <section class="pn-sec"><Seg class="jf-fill" label="Estimate by" value={by()} onChange={pickBy} options={[{ v: "menu", label: "Menu" }, { v: "weight", label: "Weight" }, { v: "hands", label: "Hands" }, { v: "burgers", label: "Burgers" }]} />
+      <Show when={by() !== "hands"} fallback={<div class="es-hands"><For each={HANDS}>{(x) => <div class="es-hand"><span class="pn-two"><b>{x.name}</b><span>{x.of}</span></span>
+          <button class="amt-pm" aria-label={`Fewer ${x.name.toLowerCase()}`} disabled={!hands[x.k]} onClick={() => { haptic("select"); setHands(x.k, v => Math.max(0, v - 0.5)); }}>−</button><b class="es-n" aria-label={x.name}>{hands[x.k]}</b>
+          <button class="amt-pm" aria-label={`More ${x.name.toLowerCase()}`} onClick={() => { haptic("select"); setHands(x.k, v => v + 0.5); }}>+</button></div>}</For></div>}>
+        <div class="pt-amt"><button class="amt-pm" aria-label="Less of it" onClick={() => step(-1)}>−</button>
+          <button class="pt-n" aria-label={`Amount: ${size()} ${label()}`} aria-pressed={pad()} onClick={() => { haptic("select"); setTxt(undefined); setPad(!pad()); }}><b>{txt() || size()}</b><span>{label()}</span></button>
+          <button class="amt-pm" aria-label="More of it" onClick={() => step(1)}>+</button></div></Show>
+      <Show when={by() === "menu"}><div class="amt-units" role="radiogroup" aria-label="Energy unit"><For each={[true, false]}>{(v) => <button role="radio" aria-checked={kj() === v} onClick={() => { haptic("select"); setKj(v); }}>{v ? "kJ" : "kcal"}</button>}</For></div></Show>
+      <Show when={by() === "burgers"}><div class="es-burgers" aria-hidden="true"><For each={Array.from({ length: Math.max(SHOWN, Math.min(12, Math.ceil(size()))) })}>{(_, i) => <button tabIndex={-1} onClick={() => { haptic("select"); setTxt(undefined); setSize(i() + 1); }}><Hamburger /><span style={{ width: `${Math.max(0, Math.min(1, size() - i())) * 100}%` }}><Hamburger /></span></button>}</For></div></Show></section>
+    <section class="pn-sec"><PaneName label="Name" value={name()} placeholder={called()} onInput={setName} /><Makeup kcal={m().kcal} m={m()} /></section>
+    <Show when={by() === "menu" || by() === "weight"}><section class="pn-sec"><span class="lbl">Most like</span><div class="es-like" role="radiogroup" aria-label="Most like"><For each={LIKE}>{(x, i) => <button role="radio" aria-checked={like() === i()} onClick={() => { haptic("select"); setLike(i()); setOwn(undefined); }}>{x.name}</button>}</For></div></section></Show>
+    <Show when={by() !== "hands"}><section class="pn-sec"><span class="lbl">Split</span><SplitBar split={split()} onChange={setOwn} /></section></Show>
+  </Full>;
+}
