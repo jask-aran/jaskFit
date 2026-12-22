@@ -4,7 +4,7 @@ import { Buffer } from "node:buffer";
 // OpenRouter reads it too; the phone compares the two. Every photo is kept in a private bucket with what the phone saw, what the model said and
 // what the person saved, to tune the reading with. Each part arrives when it can and fills in the same row.
 //   POST /v1/labels  multipart: meta (JSON: id, install, app, barcode, words, phone, sure, ask, final), photo (JPEG)
-// Without the OPENROUTER_KEY secret the photo is still kept and the answer is just { label: null }.
+// Unless LABEL_LIVE is "on" and the OPENROUTER_KEY secret is set, the photo is still kept and the answer is just { label: null }.
 export const MODEL = "deepseek/deepseek-v4.1-flash";
 const num = { type: ["number", "null"] };
 const SCHEMA = { type: "object", additionalProperties: false, required: ["per", "kj", "kcal", "protein", "carbs", "fat", "serving", "serving_unit"],
@@ -53,7 +53,7 @@ export async function addLabel(request, env, allow, now) {
   const mine = await env.DB.prepare("SELECT install FROM label_scans WHERE id = ?").bind(id).first();
   if (mine && mine.install !== install) return [400, { error: "bad request" }];
   const day = new Date(now).toISOString().slice(0, 10), path = jpeg ? `${day}/${id}.jpg` : null;
-  const ask = meta.ask === true && jpeg && env.OPENROUTER_KEY && await allow("asked", 500);
+  const ask = meta.ask === true && jpeg && env.LABEL_LIVE === "on" && env.OPENROUTER_KEY && await allow("asked", 500);
   const [, got] = await Promise.all([jpeg && env.LABELS.put(path, jpeg, { httpMetadata: { contentType: "image/jpeg" } }),
     ask ? askModel(env.OPENROUTER_KEY, jpeg, env.LABEL_MODEL || MODEL).catch(e => { console.error("label model", String(e)); return { error: String(e).slice(0, 300) }; }) : undefined]);
   const text = (v, max) => typeof v === "string" ? v.slice(0, max) : null;

@@ -13,6 +13,8 @@
   // Label photos go in a bucket of their own that nothing serves.
   "r2_buckets": [{ "binding": "B", "bucket_name": "calorie-tracker-updates" }, { "binding": "LABELS", "bucket_name": "jaskfit-labels" }],
   // LABEL_MODEL picks another OpenRouter model; the key is a secret: npx wrangler secret put OPENROUTER_KEY
+  // LABEL_LIVE "on": the model answers scans as they happen. Off while the phone's own reading is measured and tuned.
+  "vars": { "LABEL_LIVE": "off" },
   "compatibility_flags": ["nodejs_compat"],
   // Each connection: 30 requests a minute.
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "4390", "simple": { "limit": 30, "period": 60 } }],

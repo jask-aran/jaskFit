@@ -20,7 +20,8 @@ files from the update bucket. Deploy with `npx wrangler deploy` from this folder
 
 - `POST /v1/labels` (`labels.js`) takes a photo of a nutrition label, has a vision model on OpenRouter read it, and answers
   with the figures. The phone compares them with its own reading. `LABEL_MODEL` in `wrangler.jsonc` picks the model; the
-  key is the secret `OPENROUTER_KEY`. Without it photos are still kept and nothing is asked. At most 500 are asked a day.
+  key is the secret `OPENROUTER_KEY`. It's asked only while `LABEL_LIVE` is `on` (off for now, while the
+  phone's own reading is tuned); photos are kept either way. At most 500 are asked a day.
 - For tuning, `label_scans` keeps what the phone saw (`words`), its reading (`phone`), the model's (`model_read`) and the
   food as saved (`final`). Photos are in the private bucket `jaskfit-labels`. Sending is on by default and has a switch in
   the app: Settings, Data and backup, Send label photos.

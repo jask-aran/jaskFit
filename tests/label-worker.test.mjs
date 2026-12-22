@@ -23,7 +23,8 @@ test("a photo is kept without a key, asks the model with one, and what was saved
   let asked = 0; t.mock.method(globalThis, "fetch", async (url, o) => { asked++; const b = JSON.parse(o.body); assert.match(b.messages[0].content[1].image_url.url, /^data:image\/jpeg;base64,\/9gBAg==$/); return Response.json({ choices: [{ message: { content: "```json\n" + JSON.stringify(said) + "\n```" } }], usage: { cost: 0.0002 } }); });
   const e = env(); let r = await send(e, { ask: true, sure: false, words: [["Energy", 0]] }, jpeg);
   assert.equal(r.status, 202); assert.deepEqual(await r.json(), { label: null }); assert.equal(asked, 0); assert.equal(e.photos.size, 1);
-  e.OPENROUTER_KEY = "k"; r = await send(e, { ask: true }, jpeg); assert.equal((await r.json()).label.kcal, 423); assert.equal(asked, 1);
+  e.OPENROUTER_KEY = "k"; assert.equal((await (await send(e, { ask: true }, jpeg)).json()).label, null); assert.equal(asked, 0, "a key alone doesn't switch it on");
+  e.LABEL_LIVE = "on"; r = await send(e, { ask: true }, jpeg); assert.equal((await r.json()).label.kcal, 423); assert.equal(asked, 1);
   assert.equal((await send(e, { ask: false }, jpeg)).status, 202); assert.equal(asked, 1);
   await send(e, { final: { name: "Crispbread" }, barcode: "9310072004075" });
   const row = e.db.prepare("SELECT * FROM label_scans").get(); assert.equal(JSON.parse(row.final).name, "Crispbread"); assert.equal(JSON.parse(row.words)[0][0], "Energy"); assert.equal(row.cost, 0.0002); assert.equal(row.sure, 0);
@@ -31,7 +32,7 @@ test("a photo is kept without a key, asks the model with one, and what was saved
 });
 test("a model that fails costs the figures, not the photo; junk and floods are refused", async t => {
   t.mock.method(globalThis, "fetch", async () => new Response("no credit", { status: 402 })); t.mock.method(console, "error", () => {});
-  const e = env({ OPENROUTER_KEY: "k" }), r = await send(e, { ask: true }, jpeg); assert.equal(r.status, 202); assert.deepEqual(await r.json(), { label: null }); assert.match(e.db.prepare("SELECT model_read AS m FROM label_scans").get().m, /402/);
+  const e = env({ OPENROUTER_KEY: "k", LABEL_LIVE: "on" }), r = await send(e, { ask: true }, jpeg); assert.equal(r.status, 202); assert.deepEqual(await r.json(), { label: null }); assert.match(e.db.prepare("SELECT model_read AS m FROM label_scans").get().m, /402/);
   assert.equal((await send(e, {}, new Uint8Array([1, 2, 3]))).status, 400); assert.equal((await send(e, { id: "../x" }, jpeg)).status, 400);
   e.db.exec("UPDATE usage SET n = 400 WHERE who = 'labels:a'"); assert.equal((await send(e, {}, jpeg)).status, 429);
 });
