@@ -13,8 +13,8 @@ export default function Trends() {
   const [view, setView] = createSignal<View>("home");
   const ranges = () => <Seg class="jf-fill" label="Range" value={range()} onChange={(v) => setRange(v as Range)} options={(["1M", "3M", "6M", "1Y"] as Range[]).map(v => ({ v, label: v }))} />;
   return <Page title={TITLES[view()]} onBack={view() === "home" ? undefined : () => setView("home")}>
-    <div class="tr">
-      <Show when={view() !== "habits"}>{ranges()}</Show>
+    <div class="tr" data-bleed>
+      <Show when={view() !== "habits" && view() !== "home"}>{ranges()}</Show>
       <Switch>
         <Match when={view() === "home"}><Home go={setView} /></Match>
         <Match when={view() === "weight"}><WeightView /></Match>

@@ -26,8 +26,10 @@ export function phase(g: GoalPeriod): Phase {
   // An intake goal from before phases: how far its budget sat from the burn it started with.
   const gap = g.kcal - (g.baseline?.maintenance ?? g.kcal); return gap < -150 ? "lose" : gap > 150 ? "gain" : "maintain";
 }
-export const dayOf = (k: string, year = false) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(year || k.slice(0, 4) !== today().slice(0, 4) ? { year: "numeric" } : {}) });
-export const goalName = (g: GoalPeriod) => g.targetKg !== undefined ? `${g.targetKg} kg by ${dayOf(g.targetDate!)}` : phase(g) === "maintain" ? "Maintain" : `Eat ${E(g.kcal)} a day`;
+export const dayOf = (k: string, year = false) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(year || (k.slice(0, 4) !== today().slice(0, 4) && !(k > today() && daysBetween(today(), k) < 365)) ? { year: "numeric" } : {}) });
+export const goalName = (g: GoalPeriod) => g.targetKg !== undefined ? `${g.targetKg} kg by ${dayOf(g.targetDate!)}` : `Eat ${E(g.kcal)} a day`;
+/** How long your goals go back: weeks, then months, then years. */
+export const howLong = (days: number) => { const [n, u] = days < 60 ? [Math.max(1, Math.round(days / 7)), "week"] : days < 330 ? [Math.round(days / 30.44), "month"] : [Math.round(days / 365.25), "year"]; return `${n} ${u}${n === 1 ? "" : "s"}`; };
 export const spanDates = (s: Span) => `${dayOf(s.g.from)} to ${s.status === "active" ? "today" : dayOf(s.to)}`;
 
 export function reviewOf({ g, to }: Pick<Span, "g" | "to">) {
@@ -37,7 +39,9 @@ export function reviewOf({ g, to }: Pick<Span, "g" | "to">) {
     sessions: (a, b) => workouts(state.events).filter(w => w.status === "completed" && dateKey(w.at) >= a && dateKey(w.at) <= b).length });
   const line = strengthLine(g.strength, phase(g), daysBetween(g.from, to) / 30.44), kg = startKg(g);
   return { ...r, startKg: kg, index: r.strength.change === undefined ? undefined : 100 + r.strength.change, line, weeks: (daysBetween(g.from, to) + 1) / 7,
-    planKg: g.targetKg !== undefined && kg !== undefined ? pathKg(g, kg, to) : undefined, budgets: [d.budget(g, g.from), d.budget(g, to)] as const };
+    planKg: g.targetKg !== undefined && kg !== undefined ? pathKg(g, kg, to) : undefined, budgets: [d.budget(g, g.from), d.budget(g, to)] as const,
+    // How many times its budget moved.
+    moves: Array.from({ length: Math.max(0, daysBetween(g.from, to)) }, (_, i) => addDays(g.from, i)).filter(x => d.budget(g, x) !== d.budget(g, addDays(x, 1))).length };
 }
 export type GoalReview = ReturnType<typeof reviewOf>;
 

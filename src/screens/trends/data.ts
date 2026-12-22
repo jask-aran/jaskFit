@@ -1,9 +1,10 @@
 import { createMemo, createSignal } from "solid-js";
 import { diary, energyOn, expenditure, strength, trendOn, weightTrend, budgetDays, goalEnd, activeGoal } from "../../store/derived";
 import { state } from "../../store/store";
-import { addDays, daysBetween, goals, weighIns, dailyWeights, dateKey } from "../../domain/calc";
+import { addDays, daysBetween, goals, weighIns, dailyWeights, dateKey, weekStart } from "../../domain/calc";
 import { pathKg, phaseOf } from "../../domain/periods";
-import { habitDays } from "../../domain/trends";
+import { delta, habitDays, outlook } from "../../domain/trends";
+import { KCAL_PER_KG } from "../../domain/energy";
 import { today } from "../../ctx";
 import type { GoalPeriod, Macros } from "../../domain/types";
 
@@ -56,23 +57,21 @@ export const goalPath = createMemo(() => {
   return { pts, end, target: targetKg };
 });
 export const projection = createMemo(() => {
-  const ws = weightTrend().filter(w => w.date <= today()), g = goalPath();
-  if (ws.length < 14 || !g) return undefined;
-  const a = ws.filter(w => daysBetween(w.date, today()) <= 21)[0], b = ws.at(-1)!;
-  const perDay = (b.trend - a.trend) / Math.max(1, daysBetween(a.date, b.date));
-  if (!perDay || (g.target - b.trend) / perDay < 0) return { pts: [{ date: b.date, kg: b.trend }], perDay };
-  const days = Math.min(365, Math.ceil((g.target - b.trend) / perDay));
-  return { pts: [{ date: b.date, kg: b.trend }, { date: addDays(b.date, days), kg: g.target }], perDay, reach: addDays(b.date, days) };
+  const ws = weightTrend().filter(w => w.date <= today()), g = goalPath(), b = ws.at(-1), d = delta(ws, today(), 28);
+  if (ws.length < 14 || !g || !b || !d) return undefined;
+  const span = Math.max(1, daysBetween(d.since, b.date)), t = today(), on = energyOn(), x = expenditure(), eaten: number[] = [];
+  for (let k = 27; k >= 0; k--) { const day = addDays(t, -k), i = on.intake(day), burn = x.on(day)?.kcal; if (burn !== undefined && (i.status === "complete" || i.status === "inferred")) eaten.push(i.kcal - burn); }
+  const { mid, spread } = outlook(d.kg / span * 7, eaten.length >= 7 ? eaten.reduce((n, v) => n + v, 0) / eaten.length * 7 / KCAL_PER_KG : undefined);
+  const perDay = mid / 7, days = perDay ? (g.target - b.trend) / perDay : -1, reach = days >= 0 && days <= 365 ? addDays(b.date, Math.ceil(days)) : undefined;
+  // On the goal's date: the likely weight and its range, for the line, the band and the figures beside them.
+  const to = g.end > t ? g.end : reach, n = to ? daysBetween(b.date, to) : 0, at = (k: number) => b.trend + (mid + k * spread) / 7 * n, ends = [at(-1), at(1)].sort((p, q) => p - q);
+  return { pts: [{ date: b.date, kg: b.trend }, ...(to && n > 0 ? [{ date: to, kg: at(0) }] : [])], perDay, reach, ...(to && n > 0 ? { end: { date: to, kg: at(0), lo: ends[0], hi: ends[1] } } : {}) };
 });
-// The chart's time axis: the range up to today on the left, then what's ahead (the goal's date or where your pace
-// lands, whichever is later) squeezed into the last fifth. With nothing ahead, today is the right edge.
-export const ahead = createMemo(() => {
-  const g = goalPath(), t = today(), p = projection();
-  if (!g || (g.end <= t && !p?.reach)) return undefined;
-  return [g.end, p?.reach ?? ""].sort().at(-1)!;
-});
+// The chart's time axis: the range up to today, then what's ahead (the goal's date, or where your pace lands once that's
+// passed) at the same scale, up to just under half the width. With nothing ahead, today is the right edge.
+export const ahead = createMemo(() => { const g = goalPath(); return !g ? undefined : g.end > today() ? g.end : projection()?.reach; });
 export function timeScale(width: number) {
-  const f = from(), t = today(), end = ahead(), now = end ? width * 0.8 : width, past = Math.max(1, daysBetween(f, t));
+  const f = from(), t = today(), end = ahead(), past = Math.max(1, daysBetween(f, t)), now = end ? width * Math.max(0.56, past / (past + daysBetween(t, end))) : width;
   return { now, x: (d: string) => d <= t || !end ? daysBetween(f, d) / past * now : now + daysBetween(t, d) / Math.max(1, daysBetween(t, end)) * (width - now) };
 }
 // Where the trend sits against the goal's path today: the gap in kg, and whether that's on plan (within 0.15), ahead or behind.
@@ -86,7 +85,10 @@ export const standing = createMemo(() => {
 export const stage = createMemo(() => {
   const ws = weightTrend(), t = today(), since = firstDay() ? daysBetween(firstDay()!, t) : 0;
   const burn = energyOn()(t), lately = addDays(t, -27), trained = state.events.some(e => e.kind === "workout" && e.status === "completed" && dateKey(e.at) >= lately);
-  return { any: !!firstDay(), early: ws.length < 7 || since < 14, days: since, learning: burn.matchedDays < 7 || burn.confidence < 0.2, trained, strength: strength().length > 1 };
+  // How far along each line is: weigh-ins, days of eating in the last four weeks, and weeks trained.
+  let fed = 0; for (let k = 0; k < 28; k++) { const s = energyOn().intake(addDays(t, -k)).status; if (s === "complete" || s === "inferred") fed++; }
+  const trainedWeeks = new Set(state.events.flatMap(e => e.kind === "workout" && e.status === "completed" ? [weekStart(dateKey(e.at))] : [])).size;
+  return { weighIns: ws.length, fed, trainedWeeks, any: !!firstDay(), early: ws.length < 7 || since < 14, days: since, learning: burn.matchedDays < 7 || burn.confidence < 0.2, trained, strength: strength().length > 1 };
 });
 // Habits over the last year, from the first day anything was logged.
 export const yearHabits = createMemo(() => { const first = state.events.reduce((d, e) => "at" in e && dateKey(e.at) < d ? dateKey(e.at) : d, today()), year = addDays(today(), -364); return habitDays(state.events, energyOn().intake, first > year ? first : year, today()); });

@@ -1,7 +1,7 @@
 /* Trends: one colour per meaning. Blue weight, pink energy, gold training, macros purple/green/amber,
    green and amber for status, grey dashed for a plan. */
 .tr { display: flex; flex-direction: column; gap: var(--space-lg); padding-bottom: var(--space-4xl); }
-.tr-card { background: var(--card); border-radius: var(--radius-surface); padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md); text-align: left; color: var(--fg); border: 0; font: inherit; width: 100%; }
+.tr-card { background: var(--card); border-radius: var(--radius-card); padding: var(--space-xl) var(--gutter); display: flex; flex-direction: column; gap: var(--space-md); text-align: left; color: var(--fg); border: 0; font: inherit; width: 100%; }
 .tr-card[data-plan] { background: transparent; border: 1px dashed var(--border); }
 button.tr-card { cursor: pointer; }
 .tr-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); }
@@ -15,12 +15,12 @@ button.tr-card { cursor: pointer; }
 .tr-svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: pan-y; user-select: none; }
 .tr-svg .g { stroke: var(--border); stroke-width: 1; }
 .tr-svg .ax { fill: var(--muted-foreground); font: 10px var(--font-data); }
-.tr-svg .lane { fill: var(--muted-foreground); font: 10px var(--font-data); text-transform: uppercase; letter-spacing: 0.04em; }
+.tr-svg .lane { fill: var(--fg-strong); font: 10px var(--font-data); }
 .tr-svg .w-dot { fill: var(--c-weight); fill-opacity: 0.45; } .tr-svg .w-line { fill: none; stroke: var(--c-weight); stroke-width: 2; stroke-linejoin: round; }
 .tr-svg .plan { fill: none; stroke: var(--c-plan); stroke-width: 1.4; stroke-dasharray: 4 4; }
 .tr-svg .proj { fill: none; stroke: var(--c-weight); stroke-width: 1.4; stroke-dasharray: 3 3; opacity: 0.8; }
-.tr-svg .e-bar { fill: var(--c-energy); fill-opacity: 0.55; } .tr-svg .e-budget { fill: none; stroke: var(--c-energy); stroke-width: 1.6; }
-.tr-svg .e-avg { fill: none; stroke: var(--fg); stroke-width: 1.4; opacity: 0.8; } .tr-svg .e-burn { fill: none; stroke: var(--c-burn); stroke-width: 1.6; stroke-dasharray: 2 3; }
+.tr-svg .e-bar { fill: var(--c-energy); fill-opacity: 0.45; } .tr-svg .e-budget { fill: none; stroke: var(--fg-strong); stroke-width: 1.8; stroke-dasharray: 6 4; }
+.tr-svg .e-avg { fill: none; stroke: var(--c-energy); stroke-width: 2; stroke-linejoin: round; } .tr-svg .e-burn { fill: none; stroke: var(--c-burn); stroke-width: 1.6; stroke-dasharray: 2 3; }
 .tr-svg .e-band { fill: var(--c-energy); fill-opacity: 0.16; } .tr-svg .e-line { fill: none; stroke: var(--c-burn); stroke-width: 2; }
 .tr-svg .s-line { fill: none; stroke: var(--c-train); stroke-width: 2; } .tr-svg .s-band { fill: var(--c-train); fill-opacity: 0.16; }
 .tr-svg .s-target { fill: var(--c-plan); fill-opacity: 0.12; } .tr-svg .pr { fill: var(--c-good); }
@@ -34,7 +34,7 @@ button.tr-card { cursor: pointer; }
 .tr-status { min-height: 1.4em; } .tr-tone[data-tone="good"] { color: var(--c-good); } .tr-tone[data-tone="warn"] { color: var(--c-warn); }
 .tr-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); text-align: left; color: inherit; }
 .tr-facts > span { display: flex; flex-direction: column; gap: var(--space-2xs); } .tr-facts b { font-size: var(--text-row); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
-.tr-svg .today { stroke: var(--c-plan); stroke-opacity: 0.5; stroke-dasharray: 2 4; } .tr-svg .w-dot[data-end] { fill-opacity: 1; }
+.tr-svg .today { stroke: var(--fg-faint); } .tr-svg .w-dot[data-end] { fill-opacity: 1; }
 .tr-list { display: flex; flex-direction: column; }
 .tr-list > * { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-sm) 0; border-bottom: 1px solid var(--border); background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; text-align: left; }
 
@@ -52,9 +52,9 @@ button.tr-card { cursor: pointer; }
 
 /* Home: the month's change, today's energy as a strip, and each card's own small drawing. */
 .tr-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); } .tr-top > span { display: flex; flex-direction: column; gap: var(--space-xs); } .tr-top > span:last-child { align-items: flex-end; }
-.tr-top b { font-size: var(--text-hero); font-weight: var(--weight-strong); line-height: 1.1; color: var(--c-weight); font-variant-numeric: tabular-nums; }
+.tr-top b { color: var(--c-weight); }
 .tr-pill { flex: none; padding: var(--space-2xs) var(--space-md); border: var(--hairline) solid currentColor; border-radius: var(--radius-round); font-size: var(--text-caption); white-space: nowrap; } .tr-pill[data-tone="good"] { color: var(--c-good); } .tr-pill[data-tone="warn"] { color: var(--c-warn); }
-.tr-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-surface); background: var(--card); } .tr-strip > * { display: flex; flex-direction: column; gap: var(--space-2xs); text-align: left; color: var(--fg); } .tr-strip b { font-size: var(--text-body); font-weight: var(--weight-lift); } .tr-strip small { font-size: var(--text-caption); color: var(--muted); }
+.tr-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); padding: var(--space-lg) var(--gutter); border-radius: var(--radius-card); background: var(--card); } .tr-strip > * { display: flex; flex-direction: column; gap: var(--space-2xs); text-align: left; color: var(--fg); } .tr-strip b { font-size: var(--text-body); font-weight: var(--weight-lift); } .tr-strip small { font-size: var(--text-caption); color: var(--muted); }
 .tr-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); } .tr-cells > span { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; } .tr-cells b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; } .tr-cells small { font-size: var(--text-label); color: var(--muted); min-height: 1.3em; }
 .tr-key i[data-dash] { width: var(--icon-sm); height: 0; border-top: var(--stroke) dashed currentColor; border-radius: 0; }
 .tr-head { align-items: center; } .tr-head > button { display: inline-flex; align-items: center; gap: var(--space-md); min-height: var(--control-sm); color: var(--fg-strong); } .tr-head > button > i { width: var(--icon-dot); height: var(--icon-dot); border-radius: var(--radius-round); } .tr-head .lbl { color: var(--fg-strong); } .tr-head svg, .tr-more svg { width: var(--icon-xs); height: var(--icon-xs); color: var(--muted); }
@@ -68,3 +68,17 @@ button.tr-mac { width: 100%; color: var(--fg); text-align: left; } .tr-mac small
 .tr-sub { padding-top: var(--space-md); border-top: var(--hairline) solid var(--line); align-items: center; } .tr-more { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--control-sm); color: var(--fg-rest); font-size: var(--text-caption); }
 .tr-div { display: grid; grid-template-columns: var(--measure-2xs, 7rem) 1fr var(--size-3xl); align-items: center; gap: var(--space-md); font-size: var(--text-row); } .tr-div > :last-child { text-align: right; } .tr-div i { position: relative; height: var(--space-md); } .tr-div i::after { content: ""; position: absolute; left: 50%; inset-block: calc(-1 * var(--space-2xs)); border-left: var(--hairline) solid var(--fg-faint); } .tr-div b { position: absolute; inset-block: 0; border-radius: var(--radius-track); }
 .tr-names { font-size: var(--text-row); color: var(--fg-rest); line-height: 1.4; }
+
+/* Where your weight is likely to be: the projection's range, the target it's heading for, and today's end of each line. */
+.tr-svg .w-cone { fill: var(--c-weight); fill-opacity: 0.16; } .tr-svg .w-ring { fill: var(--card); stroke: var(--c-weight); stroke-width: 2; } .tr-svg .t-end { stroke: var(--card); stroke-width: 2; }
+.tr-key i[data-line] { width: var(--icon-xs); height: var(--stroke); border-radius: var(--radius-track); } .tr-key i[data-bar] { width: var(--space-sm); border-radius: var(--radius-track); } .tr-key i[data-band] { width: var(--icon-xs); background: var(--c-weight); opacity: 0.3; }
+.tr-go { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); } .tr-go button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2xs); min-height: var(--control-lg); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-caption); white-space: nowrap; } .tr-go svg { width: var(--icon-xs); height: var(--icon-xs); color: var(--muted); }
+.tr-by { align-self: center; } .tr-by b { font-size: var(--text-body); font-weight: var(--weight-rest); } .tr-mono[data-tone="good"] { color: var(--c-good); } .tr-mono[data-tone="warn"] { color: var(--c-warn); } .tr-week .mono { text-align: center; line-height: 1.5; } .tr-week .mono b { color: var(--fg-strong); font-weight: var(--weight-rest); }
+
+/* Trends' cards sit as close to the screen's edges as every other tab's card, and what's on them lines up with it. */
+.tr { margin-inline: var(--space-xs); gap: var(--space-sm); } .tr > :not(.tr-card, .tr-strip, .tr-grid) { margin-inline: calc(var(--gutter) - var(--space-xs)); } .tr > .tr-top { margin-top: var(--space-md); } .tr > .tr-top, .tr > .jf-fill { margin-bottom: var(--space-md); }
+.tr-card .jf-fill > *, .tr > .jf-fill > * { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
+button.tr-pill { min-height: var(--control-sm); color: var(--fg); background: var(--fill-faint); border-color: var(--line-strong); } .tr-pill:not([data-tone], button) { color: var(--fg-rest); } button.tr-big { color: var(--c-weight); text-align: left; }
+.tr-div.tr-mono, .tr-div.tr-mono .tr-row > span { font-size: var(--text-label); }
+/* Before there's enough for the chart: how far along each line is. */
+.tr-start { display: grid; width: 100%; grid-template-columns: 1fr auto; gap: var(--space-sm) var(--space-md); align-items: center; min-height: var(--size-touch); padding-block: var(--space-md); border-bottom: var(--hairline) solid var(--line); color: var(--fg); font-size: var(--text-row); text-align: left; } .tr-start:last-child { border-bottom: 0; } .tr-start > .tr-prog { grid-column: 1 / -1; }

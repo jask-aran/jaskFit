@@ -3,9 +3,9 @@ import { ChevronLeft, ChevronRight } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { haptic } from "@/components/ui/haptics";
 import { activeGoal, expenditure } from "../store/derived";
-import { PHASE, STATUS, dayOf, goalName, goalSpans, lastGoal, liftChanges, maintainFromToday, phase, reviewOf, spanDates, stopGoal, type GoalReview } from "../store/goalPeriods";
+import { PHASE, STATUS, dayOf, goalName, howLong, goalSpans, lastGoal, liftChanges, maintainFromToday, phase, reviewOf, spanDates, stopGoal, type GoalReview } from "../store/goalPeriods";
 import { addDays, daysBetween } from "../domain/calc";
-import { remindDays, type Span } from "../domain/periods";
+import { easeToBurn, remindDays, type Span } from "../domain/periods";
 import { twoPart } from "../workout/names";
 import { E, back, close, open, replace, today, toU, unit } from "../ctx";
 import { Full, toast } from "../ui/kit";
@@ -28,9 +28,10 @@ const vsBudget = (r: GoalReview) => r.eating.avgKcal !== undefined ? `${signed(t
 /** Every goal on one timeline, then each as a row. */
 export function PastGoals() {
   const from = () => goalSpans()[0]?.g.from ?? today(), pick = (s: Span) => open({ name: "goalReview", goalId: s.g.id });
-  return <Full title="Past goals" sub={`${goalSpans().length} ${goalSpans().length === 1 ? "goal" : "goals"} · since ${dayOf(from(), true)}`} onBack={back} pane class="wo">
+  return <Full title="Past goals" sub={`${goalSpans().length} ${goalSpans().length === 1 ? "goal" : "goals"} · ${howLong(daysBetween(from(), today()))}`} onBack={back} pane class="wo">
     <Show when={goalSpans().length} fallback={<section class="pn-sec"><span class="lbl">No goals yet</span></section>}>
-      <Show when={daysBetween(from(), today()) > 6}><section class="pn-sec"><GoalTimeline spans={goalSpans()} from={from()} to={today()} bands strength onPick={pick} /></section></Show>
+      <Show when={daysBetween(from(), today()) > 6}><section class="pn-sec"><GoalTimeline spans={goalSpans()} from={from()} to={today()} bands strength onPick={pick} />
+        <div class="tr-key"><span><i data-line style={{ background: "var(--c-weight)" }} />Weight trend</span><span><i data-bar style={{ background: "var(--c-energy)" }} />Weekly vs budget</span><span><i data-line style={{ background: "var(--c-train)" }} />Strength index</span><span><i data-dash style={{ color: "var(--c-plan)" }} />Plan and target</span></div></section></Show>
       <section class="pn-sec"><For each={[...goalSpans()].reverse()}>{(s) => <button class="pn-row" onClick={() => pick(s)}>
         <span class="pn-two"><b>{goalName(s.g)}</b><span class="mono">{PHASE[phase(s.g)]} · {spanDates(s)}</span></span>
         <span class="wo-mv-n mono"><b>{kgChange(reviewOf(s))}</b><span data-now={s.status === "active" ? "" : undefined}>{STATUS[s.status]}</span></span></button>}</For></section>
@@ -39,7 +40,7 @@ export function PastGoals() {
 }
 
 const WHY: Record<Span["status"], (s: Span) => string> = {
-  active: () => "Still running", reached: s => `Held at ${s.g.targetKg} kg for a week`, finished: s => `Its last day was ${dayOf(s.to)}`, stopped: s => `You ended it on ${dayOf(s.to)}`, replaced: () => "A new goal started",
+  active: s => s.g.targetKg !== undefined ? `At ${s.g.targetKg} kg held 7 days, or ${dayOf(s.g.targetDate!)}` : s.g.until ? `On ${dayOf(s.g.until)}` : "", reached: s => `Held at ${s.g.targetKg} kg for a week`, finished: s => `Its last day was ${dayOf(s.to)}`, stopped: s => `You ended it on ${dayOf(s.to)}`, replaced: () => "A new goal started",
 };
 /** One goal, reviewed: weight and eating over its days, the numbers, and what each lift did. */
 export function GoalReviewPage(p: { goalId: string }) {
@@ -60,11 +61,11 @@ export function GoalReviewPage(p: { goalId: string }) {
         <Tile l={`Within ${E(150)}`} v={r().eating.loggedDays ? `${Math.round(r().eating.withinDays / r().eating.loggedDays * 100)}%` : "—"} s="of logged days" />
         <Tile l="Sessions" v={r().training.perWeek.toFixed(1)} s={`per week${r().training.target ? ` · plan ${r().training.target}` : ""}`} />
         {strengthTile(r())}
-        <Tile l="Budget" v={r().budgets[0] === r().budgets[1] ? E(r().budgets[0]) : `${E(r().budgets[0])} → ${E(r().budgets[1])}`} s={unit()} />
+        <Tile l="Budget" v={r().budgets[0] === r().budgets[1] ? E(r().budgets[0]) : `${E(r().budgets[0])} → ${E(r().budgets[1])}`} s={r().moves ? `${r().moves} ${r().moves === 1 ? "change" : "changes"}` : unit()} />
       </div></section>
       <Show when={lifts().length}><section class="pn-sec"><span class="lbl goal-gold">Lifts · best estimated max</span>
-        <For each={lifts()}>{(l) => <button class="pn-row" onClick={() => open({ name: "exercisePage", exercise: l.name })}><span class="pn-one"><b>{twoPart(l.name).move}</b> <span>· {twoPart(l.name).variant}</span></span><span class="mono goal-v">{signed(l.kg)} kg · {signed(l.pct, 0)}%</span></button>}</For></section></Show>
-      <Show when={q().status !== "active"}><section class="pn-sec"><span class="lbl">{STATUS[q().status]}</span><div class="goal-why">{WHY[q().status](q())}</div></section></Show>
+        <For each={lifts()}>{(l) => <button class="pn-row" onClick={() => open({ name: "exercisePage", exercise: l.name })}><span class="pn-one"><b>{twoPart(l.name).move}</b> <span>· {twoPart(l.name).variant}</span></span><span class="mono goal-v" data-down={l.pct <= -0.5 ? "" : undefined}>{signed(l.kg)} kg · {signed(l.pct, 0)}%</span></button>}</For></section></Show>
+      <Show when={WHY[q().status](q())}><section class="pn-sec"><span class="lbl">{q().status === "active" ? "Ends" : STATUS[q().status]}</span><div class="goal-why">{WHY[q().status](q())}</div></section></Show>
     </Full>; }}</Show>;
 }
 
@@ -78,10 +79,10 @@ export function EndGoal() {
   // A goal that started today has nothing to keep: what comes next takes its place.
   const end = () => submit(async () => { if (g.from < today()) await stopGoal(); if (after() === "maintain") await maintainFromToday(); }, () => {
     haptic("confirm"); if (after() === "new") replace({ name: "goals" }); else { close(); toast("Goal ended, maintaining from today"); } });
-  return <Full title="End goal" sub={`${goalName(g)} · week ${Math.max(1, Math.ceil(r.weeks))}${total ? ` of ${Math.max(1, Math.ceil(daysBetween(g.from, total) / 7))}` : ""}`} onBack={back} close pane class="wo"
-    foot={<Button variant="primary" size="lg" class="block" disabled={busy()} onClick={end}>End goal today</Button>}>
+  return <Full title="End goal" sub={`${goalName(g)} · week ${Math.max(1, Math.ceil(r.weeks))}${total ? ` of ${Math.max(1, Math.ceil(daysBetween(g.from, total) / 7))}` : ""}`} onBack={back} close pane class="wo">
     <section class="pn-sec"><div class="pn-tiles"><Tile l="Weight" v={r.outcome.endKg !== undefined ? `${r.outcome.endKg.toFixed(1)} kg` : "—"} s={done !== undefined && whole ? `${Math.max(0, done * Math.sign(whole)).toFixed(1)} of ${Math.abs(whole).toFixed(1)} kg` : undefined} />{strengthTile(r)}</div></section>
     <section class="pn-sec"><span class="lbl">After today</span><Choice label="After today" value={after()} pick={setAfter} options={[["maintain", "Maintain from today"], ["new", "Start a new goal"]]} /></section>
+    <section class="pn-sec"><Button variant="primary" size="lg" class="block" disabled={busy()} onClick={end}>End goal today</Button></section>
   </Full>;
 }
 
@@ -96,7 +97,9 @@ export function GoalOver() {
   return <Show when={lastGoal()}>{(s) => {
     const r = createMemo(() => reviewOf(s())), g = () => s().g, off = () => { const l = later(); return l?.goalId === g().id && l.until > today(); };
     const since = () => Math.max(0, daysBetween(s().to, today())), early = () => g().targetDate ? daysBetween(s().to, g().targetDate!) : 0;
-    const burn = () => expenditure().liveOn(today())?.kcal, title = () => { const kg = r().outcome.endKg, what = PHASE[phase(g())]; return kg === undefined ? `${what} finished` : `${what} finished at ${kg.toFixed(1)} kg`; };
+    const burn = () => expenditure().liveOn(today())?.kcal, title = () => { const kg = r().outcome.endKg, what = PHASE[phase(g())]; return kg === undefined ? `${what} finished` : `${what} finished at ${+kg.toFixed(1)} kg`; };
+    // The budget walks from the goal's last one to your burn, at most 150 a week: where it starts, next week, where it ends.
+    const easing = () => { const a = r().budgets[1], b = burn()!, week = easeToBurn(a, b, 7); return Math.abs(b - a) < 25 ? [b] : Math.abs(b - week) < 25 ? [a, b] : [a, week, b]; };
     const go = async () => {
       if (next() === "new") return open({ name: "goals" });
       if (next() === "maintain") { setBusy(true); try { await maintainFromToday(); toast("Maintaining from today"); } catch (e) { toast("Couldn't save: " + (e as Error).message); } finally { setBusy(false); } return; }
@@ -111,8 +114,8 @@ export function GoalOver() {
           <Tile l="Pace" v={perWeek(r()) !== undefined ? signed(perWeek(r())!, 2) : "—"} s={`kg/wk${planWeek(r()) !== undefined ? ` · plan ${signed(planWeek(r())!, 2)}` : ""}`} />{strengthTile(r())}
           <Tile l="Logged" v={`${Math.round(r().eating.loggedDays / r().eating.days * 100)}%`} s={r().eating.loggedDays ? `${vsBudget(r())} ${unit()}/day vs budget` : undefined} /></div>
         <button class="goal-link-row" onClick={() => open({ name: "goalReview", goalId: g().id })}>Review <ChevronRight /></button>
-        <Show when={burn()}><div class="tr-row"><span>Budget</span><span class="mono">{E(r().budgets[1])} → {E(burn()!)}</span></div></Show>
-        <span class="lbl">What next</span>
+        <div class="goal-part"><span class="lbl">Between goals</span><Show when={burn()}><div class="tr-row"><span>Budget</span><span class="mono">{easing().map(E).join(" → ")}</span></div></Show><div class="tr-row"><span class="pn-quiet">Strength</span><span class="tr-mono">hold</span></div></div>
+        <span class="lbl goal-part">What next</span>
         <Choice label="What next" value={next()} pick={setNext} options={[["new", "Set a new goal"], ["maintain", "Maintain for now"], ["later", "Remind me later"]]} />
         <Button variant="primary" size="lg" class="block" disabled={busy()} onClick={go}>Continue</Button>
       </section></Show>; }}</Show>;

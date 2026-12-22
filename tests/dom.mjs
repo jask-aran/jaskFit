@@ -609,7 +609,7 @@ async function verifyGutters() {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) { const t = walker.currentNode; if (!t.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(t); ink.push([t.parentElement, r.getBoundingClientRect(), JSON.stringify(t.textContent.trim().slice(0, 24)), true]); }
     // The card a screen sits on is inset by its own margin; what's on it still has to keep the gutter.
-    const card = el => el.matches(".bd-pane, .analysis-pane, .full-pane");
+    const card = el => el.matches(".bd-pane, .analysis-pane, .full-pane, .tr-card, .tr-strip");
     for (const el of root.querySelectorAll("svg, input, textarea, select, button, [class]")) {
       if ((el.closest("svg") && el.tagName !== "svg") || card(el)) continue;
       const cs = getComputedStyle(el), r = el.getBoundingClientRect();

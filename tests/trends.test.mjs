@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { byWeekday, goalWeeks, logVsScale, longest, macroDays, weekly } from "../src/domain/trends.ts";
+import { byWeekday, goalWeeks, logVsScale, longest, macroDays, weekly, outlook } from "../src/domain/trends.ts";
 import { signed } from "../src/ui/charts.ts";
 
 test("a change that rounds to nothing has no direction", () => assert.deepEqual([0.04, -0.04, 0.06, -1].map(v => signed(v)), ["±0.0", "±0.0", "+0.1", "−1.0"]));
+test("the outlook averages the scale and your eating, and widens when they disagree", () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`), o = outlook(-0.4, -0.2);
+  near(o.mid, -0.3); near(o.spread, 0.18); near(outlook(-0.4, -0.4).spread, 0.08); near(outlook(-0.4).mid, -0.4);
+});
 test("goal weeks count down what's left, losing or gaining, and up again after a bad week", () => {
   const kg = { "2027-01-08": 79, "2027-01-15": 79.5, "2027-01-18": 78 };
   assert.deepEqual(goalWeeks(d => kg[d], "2027-01-01", 80, 76, "2027-01-18"), [{ date: "2027-01-01", left: 4 }, { date: "2027-01-08", left: 3 }, { date: "2027-01-15", left: 3.5 }, { date: "2027-01-18", left: 2 }]);

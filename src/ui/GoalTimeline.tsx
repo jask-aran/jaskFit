@@ -26,8 +26,8 @@ export default function GoalTimeline(p: { spans: Span[]; from: string; to: strin
     <For each={[w().hi, w().lo]}>{(v) => <><line class="g" x1={0} x2={R} y1={w().y(v)} y2={w().y(v)} /><text class="ax" x={R + 6} y={w().y(v) + 3}>{v}</text></>}</For>
     <For each={plans()}>{(q) => <path class="plan" d={line(q.map(d => [at(d.date), w().y(d.kg)] as Pt))} />}</For>
     <path class="w-line" d={line(s().trend.map(d => d.kg === undefined ? undefined : [at(d.date), w().y(d.kg)] as Pt))} />
-    <text class="lane" x={0} y={T2 - 10}>Week against budget · {unit()}</text>
-    <For each={[e().r, 0, -e().r]}>{(v) => <><line class={v ? "g" : "plan"} x1={0} x2={R} y1={e().y(v)} y2={e().y(v)} /><Show when={v}><text class="ax" x={R + 6} y={e().y(v) + 3}>{v > 0 ? "+" : "−"}{fmtK(toU(Math.abs(v)))}</text></Show></>}</For>
+    <text class="lane" x={0} y={T2 - 10}>{p.bands ? "Eaten" : "Weekly average"} vs budget · {unit()}/day</text>
+    <For each={[e().r, 0, -e().r]}>{(v) => <><line class={v ? "g" : "plan"} x1={0} x2={R} y1={e().y(v)} y2={e().y(v)} /><text class="ax" x={R + 6} y={e().y(v) + 3}>{v ? `${v > 0 ? "+" : "−"}${fmtK(toU(Math.abs(v)))}` : "budget"}</text></>}</For>
     <For each={s().weeks}>{(q, k) => <Show when={q.v !== undefined}><rect class="e-bar" x={(k() + 0.2) * step()} width={step() * 0.6} y={e().y(Math.max(0, q.v!))} height={Math.max(1, Math.abs(e().y(q.v!) - e().y(0)))} /></Show>}</For>
     <Show when={p.strength}>
       <text class="lane" x={0} y={T3 - 10}>Strength index</text>

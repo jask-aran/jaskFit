@@ -32,14 +32,14 @@ const Key = (p: { items: [string, string][] }) => <div class="tr-key"><For each=
 // ---- Weight & goal: weigh-ins, trend, the goal's path and the projection, the changes, and the budget's history.
 export function WeightView() {
   const H = 200, scale = createMemo(() => timeScale(W - P)), x = () => scale().x;
-  const s = createMemo(() => { const vs = rows().flatMap(d => [d.kg, d.trend]).filter((v): v is number => v !== undefined); const g = goalPath()?.target; if (g !== undefined) vs.push(g);
+  const s = createMemo(() => { const vs = rows().flatMap(d => [d.kg, d.trend]).filter((v): v is number => v !== undefined); const g = goalPath()?.target; if (g !== undefined) vs.push(g); const o = projection()?.end; if (o) vs.push(o.lo, o.hi);
     const n = nice(Math.min(...vs), Math.max(...vs), 0.5, 0.2); return { ...n, y: linear(n.lo, n.hi, H - 18, 8) }; });
   const deltas = () => [["7 days", 7], ["14 days", 14], ["30 days", 30], ["90 days", 90], ["1 year", 364]].map(([l, n]) => ({ l, d: delta(weightTrend(), today(), n as number) }));
   const changes = createMemo(() => { const b = budgetDays(); return b.filter((d, i) => i && d.kcal !== b[i - 1].kcal).slice(-6).reverse(); });
   const month = () => delta(weightTrend(), today(), 28), weighed = () => rows().filter(d => d.kg !== undefined);
   const planWeek = () => { const p = goalPath()?.pts, t = today(), i = p?.findIndex(q => q.date > t) ?? -1; return p && i > 0 ? (p[i].kg - p[i - 1].kg) / Math.max(1, daysBetween(p[i - 1].date, p[i].date)) * 7 : undefined; };
-  // Where the last three weeks' pace is on the goal's date.
-  const atEnd = () => { const p = projection(), g = goalPath(); if (!p || !g || g.end <= today()) return undefined; return p.pts[0].kg + p.perDay * daysBetween(p.pts[0].date, g.end); };
+  // The likely weight on the goal's date, while that's still ahead.
+  const atEnd = () => { const g = goalPath(); return g && g.end > today() ? projection()?.end : undefined; };
   const closer = createMemo(() => {
     const c = current(), target = c?.g.targetKg; if (!c || target === undefined || c.startKg === undefined || Math.abs(c.startKg - target) < 0.3) return undefined;
     const pts = goalWeeks(trendOn(), c.g.from, c.startKg, target, today()); if (pts.length < 2) return undefined;
@@ -62,6 +62,7 @@ export function WeightView() {
         <Show when={goalPath()}>{(g) => <path class="plan" d={line(g().pts.filter(q => q.date >= from()).map(q => [x()(q.date), s().y(q.kg)] as Pt))} />}</Show>
         <For each={rows().filter(d => d.kg !== undefined)}>{(d) => <circle class="w-dot" cx={x()(d.date)} cy={s().y(d.kg!)} r={2} />}</For>
         <Show when={weightTrend().length >= 7}><path class="w-line" d={line(rows().map(d => d.trend === undefined ? undefined : [x()(d.date), s().y(d.trend)] as Pt))} /></Show>
+        <Show when={projection()?.end}>{(o) => <path class="w-cone" d={area([[scale().now, s().y(projection()!.pts[0].kg)], [x()(o().date), s().y(o().hi)]], [[scale().now, s().y(projection()!.pts[0].kg)], [x()(o().date), s().y(o().lo)]])} />}</Show>
         <Show when={projection() && projection()!.pts.length > 1}><path class="proj" d={line(projection()!.pts.map(q => [x()(q.date), s().y(q.kg)] as Pt))} /></Show>
         <Show when={ahead()}><line class="today" x1={scale().now} x2={scale().now} y1={2} y2={H - 14} /></Show>
         <text class="ax" x={0} y={H - 2}>{fmtD(from())}</text><text class="ax" x={scale().now} y={H - 2} text-anchor={ahead() ? "middle" : "end"}>Today</text><Show when={ahead()}><text class="ax" x={W} y={H - 2} text-anchor="end">{fmtD(ahead()!)}</text></Show>
@@ -70,7 +71,7 @@ export function WeightView() {
     <div class="tr-grid">
       <Tile l="Last 4 weeks" v={month() && !stage().early ? `${signed(month()!.kg / 4, 2)} kg/wk` : "—"} s={planWeek() !== undefined ? `plan ${signed(planWeek()!, 2)}` : undefined} />
       <Show when={standing()}>{(q) => <Tile l="Vs plan" v={q().state === "on" ? "On plan" : `${q().gap.toFixed(1)} kg ${q().state}`} />}</Show>
-      <Show when={goalPath() && projection() && atEnd() !== undefined}><Tile l={`Projected, ${fmtD(goalPath()!.end)}`} v={`${atEnd()!.toFixed(1)} kg`} s={`goal ${goalPath()!.target}`} /></Show>
+      <Show when={atEnd()}><Tile l={`Projected, ${fmtD(goalPath()!.end)}`} v={`${atEnd()!.kg.toFixed(1)} kg`} s={`${atEnd()!.lo.toFixed(1)}–${atEnd()!.hi.toFixed(1)}`} /></Show>
       <Tile l="Weigh-ins" v={`${weighed().length}/${rows().length} days`} s={weighed().length ? `average ${(weighed().reduce((n, d) => n + d.kg!, 0) / weighed().length).toFixed(1)} kg` : undefined} />
     </div>
     <Show when={closer()}>{(c) => <section class="tr-card" aria-label="Progress week by week">

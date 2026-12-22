@@ -86,3 +86,7 @@ export function byWeekday(days: readonly HabitDay[], key: keyof Omit<HabitDay, "
   for (const d of days) { const k = (new Date(d.date + "T12:00").getDay() + 6) % 7; all[k]++; if (d[key]) hit[k]++; }
   return all.map((n, i) => n ? hit[i] / n : 0);
 }
+
+// Where your weight is heading, in kg a week: the pace the scale shows and the pace your eating predicts, averaged. The
+// spread covers both, so it's wide when they disagree; with too little logged it's the scale's pace alone.
+export const outlook = (scale: number, eating?: number) => eating === undefined ? { mid: scale, spread: 0.08 } : { mid: (scale + eating) / 2, spread: Math.abs(scale - eating) / 2 + 0.08 };
