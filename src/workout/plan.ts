@@ -49,7 +49,9 @@ export { rest };
 let timer: ReturnType<typeof setTimeout> | undefined;
 const arm = (r?: Rest) => {
   clearTimeout(timer);
-  if (r && r.until > Date.now()) timer = setTimeout(() => { if (rest() === r) { setRest(undefined); haptic("confirm"); toast("Rest's up"); } }, r.until - Date.now());
+  if (r && r.until > Date.now()) timer = setTimeout(() => { if (rest() !== r) return; setRest(undefined);
+    // In the background, or asleep past the end, the phone's notification has already said so.
+    if (document.hidden || Date.now() - r.until > 2000) return; haptic("confirm"); toast("Rest's up"); }, r.until - Date.now());
 };
 export function setRest(r?: Rest) { setRestSig(r); write(REST, r ?? null); arm(r); }
 arm(rest());

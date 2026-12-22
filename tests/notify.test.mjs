@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetNotice, plannedNudges, workoutCard, WORKOUT_ID } from "../src/domain/notify.ts";
+import { budgetNotice, liveCard, plannedNudges, workoutCard, WORKOUT_ID } from "../src/domain/notify.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 
 const day = (h, m = 0, d = 22) => new Date(2026, 11, d, h, m).getTime();
@@ -32,4 +32,10 @@ test("the workout notification shows what's next and the rest", () => {
 });
 test("no dated notification can share the workout's id, in any year", () => {
   for (const y of [2026, 2027, 2029, 2030]) for (const p of plannedNudges([], DEFAULT_SETTINGS, new Date(y, 0, 1, 1).getTime())) assert.ok(p.id > 100000 && p.id !== WORKOUT_ID);
+});
+test("the live workout says the set to do with its load, counts from when it really started, and holds the clock while paused", () => {
+  const w = { id: "w", kind: "workout", name: "Push", at: day(17), status: "running", since: day(17, 20), activeMs: 600000, sets: [] }, next = { move: "Bench press", set: "2", of: 3, load: "60 × 8" };
+  const c = liveCard(w, next, 1, 9, { until: 5, total: 90 });
+  assert.equal(c.title, "Bench press"); assert.equal(c.text, "Set 2 of 3 · 60 × 8"); assert.equal(c.next, "Bench press · Set 2 of 3 · 60 × 8"); assert.equal(c.since, day(17, 10)); assert.equal(c.restUntil, 5);
+  assert.equal(liveCard({ ...w, status: "paused" }, next, 1, 9).since, 0); assert.equal(liveCard(w, undefined, 9, 9).title, "All sets done"); assert.equal(liveCard(w, undefined, 0, 0).text, "No exercises yet");
 });

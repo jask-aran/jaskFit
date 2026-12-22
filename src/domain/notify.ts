@@ -49,6 +49,15 @@ export function budgetNotice(days: readonly { date: string; kcal: number; reason
 
 // The ongoing workout notification: name and start, what's next, and the rest if one is running.
 export const WORKOUT_ID = 1;   // the dated ids above are all over 100,000
+/** What the phone's live notification shows (native: LiveWorkout.java). Times are when, not how long: Android runs the clocks. */
+export type LiveCard = { name: string; title: string; text: string; next: string; done: number; all: number; since: number; restUntil: number; restTotal: number };
+export function liveCard(w: Workout, next: { move: string; set: string; of: number; load: string } | undefined, done: number, all: number, rest?: { until: number; total: number }): LiveCard {
+  const set = next && (next.set === "W" ? "Warm-up" : `Set ${next.set} of ${next.of}`), paused = w.status === "paused";
+  return { name: w.name, title: paused ? "Paused" : next ? next.move : all ? "All sets done" : w.name,
+    text: next ? [paused ? next.move : "", set, next.load].filter(Boolean).join(" · ") : all ? `${done} of ${all} sets` : "No exercises yet",
+    next: next ? [next.move, set, next.load].filter(Boolean).join(" · ") : "Last set done", done, all,
+    since: w.status === "running" ? w.since - w.activeMs : 0, restUntil: rest?.until ?? 0, restTotal: rest?.total ?? 0 };
+}
 export function workoutCard(w: Workout, next: { exercise: string; set: number } | undefined, restUntil: number | undefined, now: number) {
   const started = new Date(w.status === "running" ? w.since - w.activeMs : w.at).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" });
   const parts = [w.status === "paused" ? "Paused" : `Started ${started}`, next ? `${next.exercise}, set ${next.set}` : undefined,

@@ -510,7 +510,7 @@ async function workoutTab() {
   const { assert, until, byLabel, type, click, button, top, home, events } = fixture;
   await home();
   click(byLabel("Workouts"));
-  click(await until(() => [...document.querySelectorAll("button")].find(b => fixture.visible(b) && b.textContent.trim() === "Empty workout"), "Empty workout"));
+  click(await until(() => [...document.querySelectorAll("button")].find(b => fixture.visible(b) && ["Empty", "Start workout"].includes(b.textContent.trim())), "the start of an empty workout"));
   const id = await until(() => events("workout").find(w => w.status !== "completed")?.id, "a running workout");
   await until(() => top() !== document && button("Add exercise"), "the workout screen");
   click(button("Add exercise"));
@@ -527,11 +527,10 @@ async function workoutTab() {
   await until(() => w().sets.length === 1, "the ticked set in the log");
   const set = w().sets[0];
   assert(set.exercise === "Bench press, barbell" && set.loadKg === 60 && set.reps === 8, "Wrong set: " + JSON.stringify(set));
-  assert(!top().querySelector("[role=timer]"), "A rest started without one being set");
+  assert(!byLabel("Skip rest"), "A rest started without one being set");
   click(byLabel("Start a rest"));
   click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Rest 1:00"), "Rest 1:00"));
-  await until(() => top().querySelector("[role=timer]"), "rest timer");
-  click(button("Skip"));
+  click(await until(() => byLabel("Skip rest"), "the rest in the header"));
   click(button("Add exercise"));
   await until(() => byLabel("Search exercises"), "Add exercise again");
   type("Search exercises", "bench barbell");
@@ -557,7 +556,7 @@ async function workoutTab() {
   const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
   await until(() => top() !== document && [...top().querySelectorAll(".wo-name")].filter(n => n.textContent.startsWith("Bench pressBarbell")).length === 1, "the bench block from the saved workout");
   assert(byLabel("Set 1 weight in kg")?.value === "60" || byLabel("Set 1 weight in kg")?.placeholder === "60", "The saved numbers should fill the first set");
-  click(button("Discard workout"));
+  click(button("Discard"));
   await until(() => !events("workout").some(x => x.id === again), "the started workout discarded");
   await home();
   click(await until(() => byLabel("Exercises"), "the Exercises button"));
@@ -623,7 +622,9 @@ async function verifyGutters() {
       if (left < g - 0.5 || right > W - g + 0.5) bad.push(`${where}: ${what} at ${Math.round(left)}–${Math.round(W - right)} from the edges (gutter ${g})`);
     }
   };
-  const settle = () => new Promise(r => setTimeout(r, 450));
+  // Then until the top screen has stopped sliding (one that opens after a save starts late), for a second at most.
+  const settle = async () => { await new Promise(r => setTimeout(r, 450));
+    for (let last, i = 0; i < 20; i++) { const x = (top() === document ? document.body : top().firstElementChild ?? document.body).getBoundingClientRect().left; if (x === last) break; last = x; await new Promise(r => setTimeout(r, 50)); } };
   const send = e => window.__app.send(e);
   for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle(); check(view);

@@ -4,7 +4,7 @@
 .wo-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-sm); margin-top: var(--space-md); }
 .wo-week > span { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); font-size: var(--text-label); color: var(--muted); }
 .wo-week i { width: 100%; height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); } .wo-week i[data-on] { background: var(--c-train); }
-.pn-row .wo-pr { color: var(--c-good); } .pn-row .wo-var { color: var(--c-train); font-size: var(--text-caption); }
+.pn-row .wo-pr { color: var(--c-good); } .pn-row .wo-var { color: var(--muted); font-size: var(--text-caption); }
 .wo-spark { width: 100%; height: var(--icon-lg); overflow: visible; }
 .wo-spark polyline { fill: none; stroke: var(--c-train); stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .wo-mv { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-4xl) var(--size-5xl); }
@@ -12,7 +12,19 @@
 
 /* A workout: header, progress, then a section per exercise. */
 .wo .pg-r { gap: var(--space-sm); }
-.wo-finish { height: var(--control-lg); padding-inline: var(--space-lg); border-radius: var(--radius-round); background: var(--c-good); color: var(--on-fg); font-size: var(--text-row); font-weight: var(--weight-strong); }
+.wo-finish { height: var(--pill-size); padding-inline: var(--space-xl); border-radius: var(--radius-round); background: var(--c-good); color: var(--on-fg); font-size: var(--text-row); font-weight: var(--weight-strong); }
+.wo-finish[data-off] { background: var(--frost-fill); color: var(--fg-rest); font-weight: var(--weight-lift); }
+/* The live workout's controls float over the card, where a thumb is; they go while a number is being typed. */
+.wo-live > .foot { position: absolute; inset-inline: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: var(--space-md); padding: 0 var(--space-lg) calc(var(--space-lg) + var(--safe-b)) !important; pointer-events: none; } .wo-live > .foot > * { pointer-events: auto; }
+.wo-live:has(.wo-in:focus) > .foot { display: none; }
+.wo-live > .full-pane:has(> .wo-list) { padding-bottom: calc(var(--size-5xl) + var(--size-5xl) + var(--safe-b)) !important; }
+.wo-act { display: flex; align-items: center; gap: var(--space-sm); }
+.wo-act-add { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-sm); height: var(--pill-size); border-radius: var(--radius-round); font-size: var(--text-row); font-weight: var(--weight-lift); white-space: nowrap; } .wo-act-add svg { width: var(--icon-sm); height: var(--icon-sm); } .wo-act-add[data-pressed] { transform: scale(var(--press)); opacity: 1; }
+/* What to do next leads the tab: the one large thing on it. */
+.wo-lead { padding-block: var(--space-2xl); } .wo-lead h2 { margin: var(--space-sm) 0 0; font-size: var(--text-title); font-weight: var(--weight-strong); line-height: 1.15; }
+.wo-lead p { margin: var(--space-sm) 0 0; color: var(--fg-rest); font-size: var(--text-row); line-height: var(--leading-row); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wo-lead .wo-foot { margin-top: var(--space-xl); }
+.pn-h:has(> .wo-plan) { align-items: center; } .wo-plan { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--size-touch); margin-block: calc(-1 * var(--space-lg)); color: var(--fg-rest); font-size: var(--text-caption); } .wo-plan svg { width: var(--icon-xs); height: var(--icon-xs); }
 .wo-finish[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .wo-progress { flex: none; padding-block: var(--space-md) var(--space-xs); }
 .wo-progress i, .wo-under i { display: block; flex: 1; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-faint); overflow: hidden; }
@@ -25,7 +37,7 @@
 .wo-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wo-count { display: none; font-size: var(--text-caption); color: var(--muted); }
 .wo-restchip { display: inline-flex; align-items: center; gap: var(--space-xs); height: var(--control-xs); padding-inline: var(--space-md); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
-.wo-restchip svg { width: var(--icon-xs); height: var(--icon-xs); } .wo-restchip[data-on] { color: var(--c-good); }
+.wo-restchip svg { width: var(--icon-xs); height: var(--icon-xs); } .wo-restchip[data-on] { color: var(--fg); }
 
 .wo-sets { display: grid; grid-template-columns: var(--control-sm) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--control-lg); column-gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
 .wo-hd { display: contents; }
@@ -54,15 +66,14 @@
 .wo-tick { justify-self: end; width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--muted); display: grid; place-items: center; transition: background-color var(--duration-follow), color var(--duration-follow); } .wo-tick svg { width: var(--icon-sm); height: var(--icon-sm); }
 .wo-row[data-done] .wo-tick { background: var(--c-good); color: var(--on-fg); }
 .wo-tick[data-pressed], .wo-n[data-pressed] { transform: scale(var(--press)); opacity: 1; }
-.wo-under { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-md); min-height: var(--icon-lg); color: var(--c-good); font-size: var(--text-label); }
+.wo-under { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-md); min-height: var(--icon-lg); color: var(--fg-rest); font-size: var(--text-label); }
 .wo-addset, .wo-more { min-height: var(--control-lg); padding: 0; text-align: left; color: var(--fg-rest); font-size: var(--text-caption); }
 .wo-list > .pn-row:last-child { border-bottom: 0; }
 
-/* Rest, at the foot of the workout. */
-.wo .foot:has(.wo-rest) { padding-block: var(--space-xs) calc(var(--space-md) + var(--safe-b)); }
-.wo-rest { display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-3xl); padding-inline: var(--space-lg); margin-inline: calc(-1 * var(--space-lg)); border-radius: var(--radius-card); background: var(--raise); } .wo-rest > svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; color: var(--c-good); }
-.wo-rest-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wo-rest-t b { font-size: var(--text-body); font-weight: var(--weight-strong); } .wo-rest-t small { font-size: var(--text-caption); color: var(--fg-rest); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-rest > button { min-height: var(--control-sm); padding-inline: var(--space-md); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-caption); } .wo-rest > .wo-rest-skip { background: none; color: var(--fg-rest); }
+/* A rest takes over the header, and the timer at the foot. It's neutral: green is for what's done. */
+.wo-by, .wo-act-rest { font-size: var(--text-caption); color: var(--fg); border-radius: var(--radius-round); } .wo-by { height: var(--control-lg); padding-inline: var(--space-md); background: var(--fill-faint); } .wo-by[data-pressed], .wo-act-rest[data-pressed] { transform: scale(var(--press)); opacity: 1; }
+.wo-act-rest { display: flex; align-items: center; gap: var(--space-sm); height: var(--pill-size); padding-inline: var(--space-lg); font-variant-numeric: tabular-nums; } .wo-act-rest svg { width: var(--icon-sm); height: var(--icon-sm); }
+.wo-progress[data-rest] b, .wo-under b { background: var(--fg); }
 
 /* Hold the grip to lift an exercise: each folds to one card while you drag. */
 .wo-list[data-lifting] { padding-top: var(--space-lg); } .wo-list[data-lifting] :is(.wo-sets, .wo-addset, .wo-restchip, .pn-ib, .pn-row) { display: none; } .wo-list[data-lifting] .wo-count { display: block; }
@@ -78,12 +89,12 @@
 .wo-bar { grid-column: 1 / -1; width: 0; min-width: 100%; display: flex; align-items: center; height: var(--pill-size); padding: var(--pill-pad); border-radius: var(--radius-round); color: var(--fg); animation: wo-bar-in var(--duration-gentle) var(--ease-arrive); }
 @keyframes wo-bar-in { from { opacity: 0; transform: translateY(var(--space-lg)); } } @media (prefers-reduced-motion: reduce) { .wo-bar { animation: none; } }
 .wo-bar-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); height: 100%; border-radius: var(--radius-round); text-align: left; color: inherit; }
-.wo-bar-ring { position: relative; display: grid; place-items: center; flex: none; height: 100%; aspect-ratio: 1; } .wo-bar-ring > * { grid-area: 1 / 1; } .wo-bar-ring svg { width: 100%; height: 100%; } .wo-bar-ring > svg:not(:first-child) { width: var(--icon-sm); height: var(--icon-sm); color: var(--c-good); }
+.wo-bar-ring { position: relative; display: grid; place-items: center; flex: none; height: 100%; aspect-ratio: 1; } .wo-bar-ring > * { grid-area: 1 / 1; } .wo-bar-ring svg { width: 100%; height: 100%; } .wo-bar-ring > svg:not(:first-child) { width: var(--icon-sm); height: var(--icon-sm); }
 .wo-bar-ring .mono { font-size: var(--text-caption); font-weight: var(--weight-lift); }
 .wo-bar-ring circle { fill: none; stroke: var(--fill-strong); stroke-width: 3; } .wo-bar-ring circle[data-part] { stroke: var(--c-good); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset var(--duration-quick) linear; }
-.wo-bar[data-rest] .wo-bar-ring circle[data-part] { transition: stroke-dashoffset 1s linear; } .wo-bar[data-paused] circle[data-part] { stroke: var(--muted); } .wo-bar-ring circle[data-part][stroke-dashoffset^="94.2"] { opacity: 0; }
+.wo-bar[data-rest] .wo-bar-ring circle[data-part] { stroke: var(--fg); transition: stroke-dashoffset 1s linear; } .wo-bar[data-paused] circle[data-part] { stroke: var(--muted); } .wo-bar-ring circle[data-part][stroke-dashoffset^="94.2"] { opacity: 0; }
 .wo-bar-n { flex: 1; min-width: 0; display: flex; flex-direction: column; } .wo-bar-n > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.wo-bar-n b { font-size: var(--text-row); font-weight: var(--weight-lift); } .wo-bar-n small { font-size: var(--text-caption); color: var(--fg-rest); } .wo-bar[data-rest] .wo-bar-n b { color: var(--c-good); }
+.wo-bar-n b { font-size: var(--text-row); font-weight: var(--weight-lift); } .wo-bar-n small { font-size: var(--text-caption); color: var(--fg-rest); } .wo-bar[data-rest] .wo-bar-n b { color: var(--fg); }
 .wo-bar-act { display: grid; place-items: center; flex: none; height: 100%; aspect-ratio: 1; border-radius: var(--radius-round); background: var(--fill); color: var(--fg); } .wo-bar-act svg { width: var(--icon-sm); height: var(--icon-sm); } .wo-bar[data-paused] .wo-bar-act { background: var(--c-good); color: var(--on-fg); }
 .wo-bar-go[data-pressed] { opacity: var(--opacity-rest); } .wo-bar-act[data-pressed] { transform: scale(var(--press)); }
 /* Pages leave room for the dock, and for this with it. */
