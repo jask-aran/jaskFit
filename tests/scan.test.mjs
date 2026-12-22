@@ -252,3 +252,11 @@ test("camera releases bitmaps on failures and rejects an empty JPEG", async t =>
   assert.equal(await decodeBarcode(photo), code);
   assert.equal(closed, 3);
 });
+
+test("one photo can hold the barcode and the label, and another go keeps the product", async t => {
+  const read = []; let fail = true;
+  const a = scan(t, { decode: async () => code, read: async (_, c) => { read.push(c); if (fail) throw new Error("blurry"); return { kind: "figures", label: {}, sure: true }; } });
+  a.send({ type: "PHOTO", photo }); await a.until("failed"); assert.deepEqual(read, [code]);
+  a.send({ type: "AGAIN" }); assert.equal(a.state().value, "notFound"); assert.equal(a.state().context.code, code); assert.equal(a.state().context.photo, undefined);
+  fail = false; a.send({ type: "PHOTO", photo }); await a.until("read"); assert.deepEqual(read, [code, code]);
+});

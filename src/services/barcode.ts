@@ -91,3 +91,15 @@ export async function shrink(file: Blob, max = 1400): Promise<Blob> {
     });
   } finally { bmp.close(); }
 }
+
+/** A straightened piece of a photo: turned by -tilt about its corner, then cut to the box (domain/labelText.ts, tableIn). */
+export async function cropTurned(file: Blob, t: { x: number; y: number; w: number; h: number; tilt: number }): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas"), k = Math.min(2, 1200 / Math.max(t.w, t.h)), g = canvas.getContext("2d");
+    canvas.width = Math.max(1, Math.round(t.w * k)); canvas.height = Math.max(1, Math.round(t.h * k));
+    if (!g) throw new Error("Could not process the photo");
+    g.scale(k, k); g.translate(-t.x, -t.y); g.rotate(-t.tilt); g.drawImage(bmp, 0, 0);
+    return await new Promise<Blob>((done, fail) => canvas.toBlob(b => b ? done(b) : fail(new Error("Could not encode the photo")), "image/jpeg", 0.9));
+  } finally { bmp.close(); }
+}

@@ -14,13 +14,15 @@ type Num = { v: number; unit: "" | "g" | "mg" | "kj" | "kcal" | "%"; x: number; 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1] ?? 0; };
 
 /** The words turned upright, whichever way the label was held. */
-function upright(words: readonly Word[]): W[] {
+const upright = (words: readonly Word[]) => turned(words).all;
+function turned(words: readonly Word[]): { all: W[]; tilt: number } {
   const raw = words.map(([t, x0, y0, x1, y1, x2, y2, x3, y3]) => ({ t, x: (x0 + x1 + x2 + x3) / 4, y: (y0 + y1 + y2 + y3) / 4, w: Math.hypot(x1 - x0, y1 - y0), h: Math.hypot(x3 - x0, y3 - y0), a: Math.atan2(y1 - y0, x1 - x0) }));
   // Long words say best which way the lines run. Averaged as directions, so 179° and -179° agree.
   const long = raw.filter(w => w.t.length > 3), use = long.length ? long : raw;
   const s = use.reduce((n, w) => n + Math.sin(w.a) * w.w, 0), c = use.reduce((n, w) => n + Math.cos(w.a) * w.w, 0), tilt = Math.atan2(s, c), sin = Math.sin(-tilt), cos = Math.cos(-tilt);
-  return raw.map(w => { const x = w.x * cos - w.y * sin, y = w.x * sin + w.y * cos; let a = w.a - tilt; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
+  const all = raw.map(w => { const x = w.x * cos - w.y * sin, y = w.x * sin + w.y * cos; let a = w.a - tilt; while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI;
     return { t: w.t, x, y, l: x - w.w / 2, r: x + w.w / 2, h: w.h, a: Math.abs(a) > 0.5 ? 0 : a }; });
+  return { all, tilt };
 }
 
 /** The words to the right on the same line, nearest first: enough for a heading or "Serving size: 30 g". */
@@ -187,6 +189,36 @@ function inline(all: W[]): { kcal: number; p: number; c: number; f: number; unit
     for (const p of P.vs) for (const c of C.vs) for (const f of F.vs) { const off = miss(e.vs[0].v, p.v, c.v, f.v), k = off + p.cost + c.cost + f.cost + (before ? 0 : 0.1) + e.i / 1e4; if (k < low) { low = k; best = { kcal: e.vs[0].v, p: p.v, c: c.v, f: f.v, unit: before?.q.unit ?? "g", miss: off, headed: !!before }; } }
   }
   return best;
+}
+
+/** Whether a label's own figures agree: its macros make about its energy. */
+export const labelAgrees = (l: Label) => l.kcal !== undefined && l.p !== undefined && l.c !== undefined && l.f !== undefined &&
+  (l.perUnit === "serving" || l.p + l.c + l.f <= 103) && miss(l.kcal, l.p, l.c, l.f) < 0.12;
+
+const per100 = (l: Label) => { const k = l.perUnit === "serving" ? (l.serving ? 100 / l.serving : undefined) : 100 / (l.perAmt || 100); return k && [l.kcal, l.p, l.c, l.f].map(v => v === undefined ? undefined : v * k); };
+/** Whether two readings of one label say the same. */
+export function sameLabel(a: Label, b: Label) {
+  const x = per100(a), y = per100(b);
+  return !!x && !!y && x.every((v, i) => v !== undefined && y[i] !== undefined && Math.abs(v - y[i]!) <= Math.max(i ? 0.3 : 3, Math.abs(v) * 0.03));
+}
+/** One answer from the phone's reading and the model's. Two that match are sure. Two that each add up but differ mean one
+    took the wrong column or product: the model's is shown, to be checked. Alone, a reading is sure if it adds up. */
+export function bestLabel(phone: LabelRead | undefined, model: Label | undefined): LabelRead | undefined {
+  if (!model) return phone;
+  const adds = labelAgrees(model), count = (l: Label) => [l.kcal, l.p, l.c, l.f].filter(v => v !== undefined).length;
+  if (!phone) return { label: model, sure: adds };
+  if (sameLabel(phone.label, model)) return { label: { ...model, ...phone.label, serving: model.serving ?? phone.label.serving }, sure: adds };
+  if (adds) return { label: model, sure: !phone.sure };
+  return phone.sure || count(phone.label) >= count(model) ? { ...phone, sure: false } : { label: model, sure: false };
+}
+
+/** Where the table is once the photo is turned by -tilt about its corner, to show it straight. */
+export type Table = { x: number; y: number; w: number; h: number; tilt: number };
+export function tableIn(words: readonly Word[]): Table | undefined {
+  const { all, tilt } = turned(words), rows = rowsOf(all); if (rows.length < 4) return undefined;
+  const h = median(rows.map(r => r.w.h)), left = median(rows.map(r => r.w.l)), mine = rows.filter(r => Math.abs(r.w.l - left) < h * 8), top = Math.min(...mine.map(r => r.w.y)) - h * 5, end = Math.max(...mine.map(r => r.w.y)) + h * 2;
+  const l = Math.min(...mine.map(r => r.w.l)) - h, right = Math.max(...all.filter(w => w.y > top && w.y < end && w.l > l && w.l < left + h * 32 && /\d/.test(w.t)).map(w => w.r), left + h * 8) + h;
+  return { x: l, y: top, w: right - l, h: end - top, tilt };
 }
 
 export function readLabelText(words: readonly Word[]): LabelRead | undefined {

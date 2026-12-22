@@ -11,6 +11,7 @@ import { createSettingField, openProfile, type NumericSetting } from "../machine
 import type { SettingsPart } from "../machines/app";
 import { goals, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace } from "../ctx";
+import { labelsOn, setLabelsOn } from "../services/labelScans";
 import { BUNDLE, applyUpdate, checkWeb, webUpdate } from "../services/updates";
 import { appUpdate, canUpdateApp, installApp, updateApp } from "../services/apkUpdates";
 import { listBackups, restoreBackup, type Backup } from "../services/backups";
@@ -197,10 +198,12 @@ function Exercises() {
 }
 
 function Data() {
+  const [send, setSend] = createSignal(labelsOn());
   const [backups, setBackups] = createSignal<Backup[]>([]);
   listBackups().then(setBackups);
   return <>
     <Note><span>{storeStatus().note ?? (storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Copy it now and then to keep it safe.")}</span></Note>
+    <Row label="Send label photos" end={<Switch label="Send label photos" checked={send()} onChange={(v) => { setLabelsOn(v); setSend(v); }} />} />
     <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
       <Button variant="secondary" onClick={copyData}>Copy all data</Button>
       <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Import</Button><input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) importData(f); e.currentTarget.value = ""; }} />

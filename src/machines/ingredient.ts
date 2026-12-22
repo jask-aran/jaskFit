@@ -9,7 +9,7 @@ import { messageOf } from "../services/host";
 export const CHECK = "Check these against the label.";
 
 type Quick = { name: string } & Partial<Macros>;
-type Draft = { name: string; barcode?: string } & Label;
+type Draft = { name: string; barcode?: string; photo?: Blob; scan?: string } & Label;
 const blank = (name: string, barcode?: string): Draft => ({ name, barcode, perUnit: "g", perAmt: 100, servingUnit: "g" });
 type Mode =
   | { kind: "search"; note?: string }
@@ -22,10 +22,12 @@ type Services = {
   active: () => boolean;
   byCode: (code: string) => Food | undefined;
   lookup: (code: string, signal: AbortSignal) => Promise<Food | null>;
-  read: (photo: Blob) => Promise<ScanRead>;
+  read: (photo: Blob, barcode?: string) => Promise<ScanRead>;
   save: (food: Food) => Promise<Food>;
   // Typed in or corrected here, against a barcode nobody knew.
   share?: (food: Food) => void;
+  // The food as saved from a photo of a label.
+  scanned?: (scan: string | undefined, food: Food) => void;
   add: (food: Food) => void;
   unitScale: () => number;
 };
@@ -99,15 +101,15 @@ export function createIngredientFlow(services: Services) {
     const data: Draft = m.kind === "manual" ? m.data : blank(name);
     const job = start({ kind: "reading", data });
     try {
-      const result = await services.read(photo);
+      const result = await services.read(photo, data.barcode);
       if (!job.active()) return;
       if (result.kind === "figures") {
-        const { label, sure } = result;
-        set({ kind: "manual", data: { ...data, ...label, kcal: label.kcal === undefined ? undefined : Math.round(label.kcal * services.unitScale()) }, note: sure ? undefined : CHECK });
+        const { label, sure, photo: shown, scan } = result;
+        set({ kind: "manual", data: { ...data, photo: shown, scan, serving: undefined, ...label, kcal: label.kcal === undefined ? undefined : Math.round(label.kcal * services.unitScale()) }, note: sure ? undefined : CHECK });
         return;
       }
       if (result.kind !== "label" && result.kind !== "product") {
-        set({ kind: "manual", data, note: "Couldn't read a label in that photo. Type the numbers, or try again." });
+        set({ kind: "manual", data: { ...data, scan: result.kind === "unknown" ? result.scan : undefined }, note: "Couldn't read a label in that photo. Type the numbers, or try again." });
         return;
       }
       const { per100, servings } = result.food;
@@ -133,6 +135,7 @@ export function createIngredientFlow(services: Services) {
     try {
       const saved = await services.save(food);
       if (saved.barcode) services.share?.(saved);
+      services.scanned?.(d.scan, saved);
       if (!job.active()) return;
       search();
       services.add(saved);

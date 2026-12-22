@@ -10,7 +10,10 @@
   "routes": [{ "pattern": "jaskfit-catalog.jask-aran.com", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "jaskfit-catalog", "database_id": "8d7c9d23-da9e-4f7f-8f54-59442885133e" }],
   // The update bucket: this Worker writes only jaskfit/foods.json and jaskfit/foods/.
-  "r2_buckets": [{ "binding": "B", "bucket_name": "calorie-tracker-updates" }],
+  // Label photos go in a bucket of their own that nothing serves.
+  "r2_buckets": [{ "binding": "B", "bucket_name": "calorie-tracker-updates" }, { "binding": "LABELS", "bucket_name": "jaskfit-labels" }],
+  // LABEL_MODEL picks another OpenRouter model; the key is a secret: npx wrangler secret put OPENROUTER_KEY
+  "compatibility_flags": ["nodejs_compat"],
   // Each connection: 30 requests a minute.
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "4390", "simple": { "limit": 30, "period": 60 } }],
   // The food list, once a day (3 am in Melbourne, 2 in winter).

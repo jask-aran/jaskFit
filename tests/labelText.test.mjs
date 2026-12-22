@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { readLabelText } from "../src/domain/labelText.ts";
+import { bestLabel, labelAgrees, readLabelText, tableIn } from "../src/domain/labelText.ts";
 import { createIngredientFlow, CHECK } from "../src/machines/ingredient.ts";
 
 // What the phone's text reader saw in real photos of packs (words and corners only).
@@ -32,4 +32,19 @@ test("figures from a photo fill the form in the energy unit shown, keeping the b
   f.edit({ name: "Milk" }); await f.save();
   assert.equal(saved[0].base, "ml"); assert.equal(Math.round(saved[0].per.kcal), 100); assert.deepEqual(shared, saved);
   const g = flow(false); await g.label(new Blob(), "x"); assert.equal(g.note(), CHECK);
+});
+test("the table is found in a photo however it's turned, and a model's figures have to add up too", () => {
+  const { words } = labels[0], up = tableIn(words), over = tableIn(words.map(([t, ...c]) => [t, ...c.map(v => -v)]));
+  assert(up.w > 100 && up.h > 100); assert.equal(Math.round(over.w), Math.round(up.w)); assert.equal(Math.round(over.h), Math.round(up.h)); assert.equal(tableIn([]), undefined);
+  const l = { kcal: 349, p: 12.8, c: 65.4, f: 1.3, perUnit: "g", perAmt: 100, servingUnit: "g" };
+  assert(labelAgrees(l)); assert(!labelAgrees({ ...l, kcal: 1460 })); assert(!labelAgrees({ ...l, f: undefined })); assert(!labelAgrees({ ...l, c: 654 }));
+});
+test("two readings that match are sure; two that each add up but differ are checked", () => {
+  const hundred = { kcal: 423, p: 12, c: 61.3, f: 11.3, perUnit: "g", perAmt: 100, servingUnit: "g" }, serve = { ...hundred, kcal: 101, p: 2.9, c: 14.6, f: 2.7 }, sure = label => ({ label, sure: true });
+  assert.equal(bestLabel(sure(hundred), { ...hundred, serving: 23.8 }).sure, true); assert.equal(bestLabel(sure(hundred), { ...hundred, serving: 23.8 }).label.serving, 23.8);
+  assert.deepEqual(bestLabel(sure(serve), hundred), { label: hundred, sure: false }, "the phone took the serving column");
+  assert.deepEqual(bestLabel({ label: serve, sure: false }, hundred), { label: hundred, sure: true });
+  assert.equal(bestLabel(undefined, hundred).sure, true); assert.deepEqual(bestLabel(sure(hundred), undefined), sure(hundred));
+  assert.equal(bestLabel(sure(hundred), { ...hundred, p: undefined, c: 1 }).sure, false);
+  assert.equal(bestLabel(sure({ ...hundred, kcal: 400, p: 10, c: 60, f: 13.3 }), { ...hundred, perUnit: "serving", perAmt: undefined, serving: 25, kcal: 100, p: 2.5, c: 15, f: 3.3 }).sure, true, "per serving, but the same food");
 });

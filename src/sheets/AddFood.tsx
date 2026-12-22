@@ -15,6 +15,8 @@ import { groupCommon, sameMacros, matches, queryOf, searchCommon, type CommonRow
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, open, unit } from "../ctx";
 import { lookupProduct } from "../services/products";
+import { scanSaved } from "../services/labelScans";
+import { LabelPhoto } from "../ui/LabelPhoto";
 import { shareFood } from "../services/foodShare";
 import { readFoodPhoto } from "../services/labelReader";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
@@ -114,8 +116,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const flow = createIngredientFlow({
     active, add: (f) => { setScanning(false); openAmount(foodRow(f)); }, save: saveScannedFood, unitScale: k,
     byCode: code => state.foods.find(f => f.barcode === code),
-    lookup: lookupProduct, share: shareFood,
-    read: readFoodPhoto,
+    lookup: lookupProduct, share: shareFood, scanned: scanSaved,
+    read: (photo, barcode) => readFoodPhoto(photo, [], barcode),
   });
   onCleanup(flow.cancel);
   const { busy, note, draft, quick: quickD, edit: set, editQuick: setQ2, scan: onCode, canSave: ok, save } = flow;
@@ -154,7 +156,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   return <Full title={title()} label={forMeal ? "Add food" : "Add ingredient"} sub={forMeal ? undefined : `To ${cookDraft.name.trim() || (cookDraft.recipeId ? "the recipe" : "a new recipe")}`} onBack={() => { if (!flow.back()) back(); }} pane class="wo kt"
     action={<Show when={forMeal}><DropMenu label="Meal" items={() => BANDS.map(b => ({ label: b.name, on: b.name === mealAt().band, run: () => setMealAt({ day: mealAt().day, band: b.name }) }))}
       trigger={(o) => <Chip menu onClick={o} label={`Meal: ${mealAt().band}`}>{mealAt().band}</Chip>} /></Show>}
-    under={<><Show when={(scanning() || draft()) && !quickD()}><div class="af2-cam">
+    under={<><Show when={!quickD() && draft()?.photo}>{(shot) => <LabelPhoto photo={shot()}><div class="af-shutter"><PillButton label="Take it again" icon={<Camera />} button={{ onClick: () => set({ photo: undefined }) }} /></div></LabelPhoto>}</Show>
+      <Show when={(scanning() || draft()) && !quickD() && !draft()?.photo}><div class="af2-cam">
         <LiveCam class="af-cam" ref={(h) => (cam = h)} onCode={onCode} fallback={<div class="af-cam-off"><Camera size={22} /><span>Camera unavailable. The shutter takes a photo instead.</span></div>}>
           <Show when={busy()}><div class="af-busy"><Spinner /><span>{busy()}</span></div></Show>
           <div class="af-shutter"><PillButton label="Photo of the nutrition label" icon={<Camera />} button={{ onClick: shoot }} /></div>

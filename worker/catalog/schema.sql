@@ -69,3 +69,17 @@ CREATE TABLE IF NOT EXISTS products (
 ) WITHOUT ROWID;
 -- How much each phone, and everyone, sent each day.
 CREATE TABLE IF NOT EXISTS usage (day INTEGER NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who)) WITHOUT ROWID;
+-- Photos of labels, to tune the reading with. The photo itself is in the private bucket jaskfit-labels.
+CREATE TABLE IF NOT EXISTS label_scans (
+  id         TEXT PRIMARY KEY,
+  install    TEXT NOT NULL,
+  app        TEXT,
+  barcode    TEXT,
+  photo      TEXT,          -- its path in the bucket
+  words      TEXT,          -- what the phone's text reader saw: [[text, corners…]…]
+  phone      TEXT,          -- the figures the phone made of them
+  sure       INTEGER,       -- 1: the phone's own figures agreed with each other
+  model      TEXT, model_read TEXT, model_ms INTEGER, cost REAL,
+  final      TEXT,          -- the food as saved: the right answer, once someone has checked it
+  at         INTEGER NOT NULL
+) WITHOUT ROWID;

@@ -1,9 +1,11 @@
+import { addLabel } from "./labels.js";
 import { choose, plausible, readFood } from "./foods.js";
 
 // jaskFit catalog Worker. It collects what people add, for everyone's benefit:
 //   POST /v1/submissions  { install, app, items: [exercise] }  custom exercises, for review in chat
 //   POST /v1/foods        { install, app, items: [food] }      foods typed in against a barcode
-// Both answer 202 with the ids that were kept and the ones that can't be, so a phone never resends either.
+//   POST /v1/labels       photos of nutrition labels (labels.js)
+// The first two answer 202 with the ids that were kept and the ones that can't be, so a phone never resends either.
 // Nothing can be read back: phones get the results as files in the update bucket (exercises.json after review,
 // foods.json once a day from the cron below), so a scan never waits on this Worker.
 const PARTS = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"];
@@ -87,6 +89,11 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url), add = { "/v1/submissions": addExercises, "/v1/foods": addFoods }[pathname];
     if (request.method === "OPTIONS") return reply(204);
+    const count = async (who, n = 1) => (await env.DB.prepare("INSERT INTO usage (day, who, n) VALUES (?, ?, ?) ON CONFLICT (day, who) DO UPDATE SET n = n + excluded.n RETURNING n").bind(Math.floor(Date.now() / DAY), who, n).first()).n;
+    if (pathname === "/v1/labels" && request.method === "POST") {
+      if (env.LIMIT && !(await env.LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "" })).success) return reply(429, { error: "slow down" });
+      return reply(...await addLabel(request, env, async (who, limit) => await count(who) <= limit, Date.now()));
+    }
     if (!add) return reply(404, { error: "not found" });
     if (request.method !== "POST") return reply(405, { error: "POST only" });
     if (env.LIMIT && !(await env.LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "" })).success) return reply(429, { error: "slow down" });

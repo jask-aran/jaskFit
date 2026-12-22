@@ -19,7 +19,7 @@ export type Sheet =
   | { name: "reconcile"; cookId: string }
   | { name: "recipe"; recipeId?: string }
   | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "settingsPart"; part: SettingsPart }
-  | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean } }
+  | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob }; scan?: string }
   | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string; planned?: string } | { name: "training" } | { name: "exercisePage"; exercise: string }
   | { name: "pastGoals" } | { name: "goalReview"; goalId: string } | { name: "endGoal" }
   | { name: "movement"; exercise: string } | { name: "newExercise"; workoutId?: string; exercise?: string; of?: string };

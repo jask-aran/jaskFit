@@ -5,10 +5,12 @@ import { For, Show, createSignal, Index } from "solid-js";
 import { Trash2 } from "lucide-solid";
 import { state, putFood, deleteFood } from "../store/store";
 import { uid, KJ } from "../domain/calc";
-import { back, unit } from "../ctx";
+import { back, replace, unit } from "../ctx";
 import type { Target } from "../machines/app";
 import { createSheetSubmission } from "./submit";
 import { usePicker } from "./pick";
+import { scanSaved } from "../services/labelScans";
+import { LabelPhoto } from "../ui/LabelPhoto";
 import { corrected, shareFood } from "../services/foodShare";
 import { createStore } from "solid-js/store";
 import { Full, NumInput, toast } from "../ui/kit";
@@ -20,7 +22,7 @@ import { CHECK } from "../machines/ingredient";
 import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
-export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean } }) {
+export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob }; scan?: string }) {
   const { pickFood } = usePicker();
   const { busy, submit } = createSheetSubmission();
   const orig = p.foodId ? state.foods.find((f) => f.id === p.foodId) : undefined;
@@ -40,22 +42,24 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { ...m, kcal: m.kcal / k }, units: [...saved().units, ...servs().filter((s) => s.label && s.amt > 0)] };
     return submit(() => putFood(food, orig ?? "absent"), () => {
       if (corrected(orig, food)) shareFood(food);
+      scanSaved(p.scan, food);
       if (p.then) return pickFood(food, p.then);
-      back();
+      // From a photo into the kitchen: the camera again, for the next one.
+      if (p.read) replace({ name: "scan", target: "library" }); else back();
       toast("Saved to your ingredients");
     });
   };
   const del = () => {
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
-  return <Full title={orig ? "Ingredient" : "New ingredient"} pane class="wo kt" onBack={back} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
+  return <Full title={orig ? "Ingredient" : "New ingredient"} pane class="wo kt" onBack={back} under={p.read?.photo ? <LabelPhoto photo={p.read.photo} /> : undefined} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
     foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save" : p.then ? "Save and add" : "Save"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
     <section class="pn-sec"><PaneName label="Name" value={name()} onInput={setName} />
+    <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />{CHECK}</div></Show>
     <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />
     <Show when={ok() && l.p !== undefined && l.c !== undefined && l.f !== undefined && Math.abs((l.p * 4 + l.c * 4 + l.f * 9) - (l.kcal! / k)) > Math.max(25, (l.kcal! / k) * 0.15)}>
       <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(l.p! * 4 + l.c! * 4 + l.f! * 9)} kcal, the label says {Math.round(l.kcal! / k)}. Worth a second look.</div>
-    </Show>
-    <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />{CHECK}</div></Show></section>
+    </Show></section>
     <section class="pn-sec"><div class="lf-form">
       <Field inline label="Brand"><Input class="lf-text" value={brand()} placeholder="optional" onInput={(e) => setBrand(e.currentTarget.value)} aria-label="Brand" /></Field>
       <Field inline label="Barcode"><Input class="lf-text" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></Field>

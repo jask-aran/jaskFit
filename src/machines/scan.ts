@@ -11,7 +11,7 @@ type Context = {
   read?: Read;
   error?: string;
 };
-type ScanEvent = { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "RETRY" };
+type ScanEvent = { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "RETRY" } | { type: "AGAIN" };
 type Services = {
   decode: (photo: Blob) => Promise<string | null>;
   local: (code: string) => Food | undefined;
@@ -68,6 +68,8 @@ export function scanMachine(services: Services) {
           onDone: [
             { guard: ({ event }) => !!event.output, target: "adding",
               actions: assign({ food: ({ event }) => event.output ?? undefined }) },
+            // One photo can hold the barcode and the label.
+            { guard: ({ context }) => !!context.photo, target: "reading" },
             { target: "notFound" },
           ],
           onError: { target: "failed", actions: assign({ error: ({ event }) => messageOf(event.error) }) },
@@ -96,7 +98,13 @@ export function scanMachine(services: Services) {
           onError: { target: "failed", actions: assign(({ event }) => ({ ...empty, error: messageOf(event.error) })) },
         },
       },
-      failed: {},
+      failed: {
+        // Back to the camera for another go at the same product.
+        on: { AGAIN: [
+          { guard: ({ context }) => !!context.code, target: "notFound", actions: assign(({ context }) => ({ ...empty, code: context.code })) },
+          { target: "waiting", actions: assign(empty) },
+        ] },
+      },
       done: { type: "final" },
     },
   });

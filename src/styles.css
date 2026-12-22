@@ -116,6 +116,7 @@ html, body { font-size: var(--text-body); }
 .scan-cam { margin: 0 var(--space-lg) calc(var(--space-lg) + var(--safe-b)); flex: 1; min-height: var(--measure-md); max-height: 62vh; border-radius: var(--radius-sheet); box-shadow: var(--frost-highlight); }
 .scan-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--duration-gentle); }
 .scan-ctl { position: absolute; left: var(--space-lg); right: var(--space-lg); bottom: var(--space-lg); display: flex; align-items: center; justify-content: space-between; }
+.scan-ctl[data-off] { display: none; }
 .scan-shutter { width: var(--size-3xl); height: var(--size-3xl); border-radius: var(--radius-round); border: var(--stroke) solid var(--fg-faint); display: grid; place-items: center; }
 .scan-shutter span { width: var(--size-button); height: var(--size-button); border-radius: var(--radius-round); background: var(--fg); color: var(--on-fg); display: grid; place-items: center; transition: transform var(--duration-follow); }
 .scan-shutter[data-pressed] span { transform: scale(var(--press-deep)); }
