@@ -1,4 +1,4 @@
-// How much: the units an entry can be given in, what each weighs and gives, and the facts shown under it.
+// How much: the units an entry can be given in, and what each weighs.
 // Pure; the How much screen and the add buttons read it.
 import { DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, normalAmount, perAmt, recipeYield, withUnit } from "./entry";
 import { cookRemaining } from "./fridge";
@@ -41,6 +41,12 @@ export function otherReading(e: Entry, units: Unit[]): string {
   const n = round2(e.amt / alt.amt);
   return `${n} ${plural(alt.label, n)}`;
 }
+// What a number pad's key does to what's typed so far: six characters at most, one point, no leading zeros.
+export function typeKey(typed: string, k: string) {
+  if (k === "⌫") return typed.slice(0, -1);
+  if (k === ".") return !typed.includes(".") && typed.length < 6 ? (typed || "0") + "." : typed;
+  return /^\d$/.test(k) ? (typed + k).replace(/^0+(?=\d)/, "").slice(0, 6) : typed;
+}
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-AU");
 // Abbreviations (tbsp, tsp, oz, fl oz) and labels with a qualifier never take an s.
 const plural = (w: string, n: number) => n === 1 || /s$|^%$|^g$|^ml$|,|\(|^(tbsp|tsp|oz|fl oz|lb)\b/.test(w) ? w : `${w}s`;
@@ -50,34 +56,6 @@ export function amountText(e: Entry, lib: Lib) {
   if (u.label === DISH_PCT) return `${n}%`;
   if (u.label === ALL) return ALL;
   return u.amt === 1 && e.base !== "serving" ? `${fmt(e.amt)} ${e.base}` : `${n} ${plural(u.label, n)}`;
-}
-
-// The facts under How much, each as name, grams and energy (kcal): what a unit weighs and gives, and per 100 g.
-export function facts(e: Entry, lib: Lib, own = 0): { k: string; g: number | undefined; kcal: number }[] {
-  const per1 = (g: number) => macrosOf({ ...e, amt: g }).kcal;
-  const rows: { k: string; g: number | undefined; kcal: number }[] = [];
-  const c = cookOf(e, lib);
-  if (c) {
-    const p = portionG(c, lib.recipes), left = cookRemaining(c, lib.events) + own;
-    if (p) rows.push({ k: `1 ${PORTION}`, g: p, kcal: per1(p) });
-    rows.push({ k: "Left in the pot", g: left, kcal: per1(left) });
-  } else if (e.src.kind === "recipe") {
-    const r = lib.recipes.find(x => x.id === (e.src as { id: string }).id);
-    if (r) {
-      const y = recipeYield(r);
-      if (r.serves) rows.push({ k: `1 ${SERVING}`, g: y / r.serves, kcal: per1(y / r.serves) });
-      rows.push({ k: "Whole recipe", g: y, kcal: per1(y) });
-    }
-  } else {
-    for (const u of entryUnits(e, lib.foods, lib.recipes).filter(u => u.label !== baseLabel(e.base)).slice(0, 2))
-      rows.push({ k: `1 ${u.label}`, g: e.base === "serving" ? undefined : u.amt, kcal: per1(u.amt) });
-    if (e.base === "serving") rows.push({ k: "1 serving", g: undefined, kcal: e.per.kcal });
-  }
-  if (e.base !== "serving") {
-    const g = c || e.src.kind === "recipe" ? 100 : normalAmount(e.per.kcal / perAmt(e.base), entryUnits(e, lib.foods, lib.recipes).filter(u => u.label !== baseLabel(e.base)));
-    rows.push({ k: `Per ${g} ${e.base}`, g, kcal: e.per.kcal * g / perAmt(e.base) });
-  }
-  return rows;
 }
 
 // A pot goes in as one portion when it has portions, else what you last had of it, else a quarter; never more than is left.

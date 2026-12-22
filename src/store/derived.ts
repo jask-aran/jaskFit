@@ -86,4 +86,9 @@ export const budgetDays = createMemo(() => {
   const x = expenditure();
   return dailyBudgets(g, x.liveOn, trendOn(), d => profileOn(state.settings, d), now());
 });
+/** A day's macro targets, and what it has besides these grams. */
+export function dayMacros(day: string, less: { p: number; c: number; f: number } = { p: 0, c: 0, f: 0 }) {
+  const d = diary().day(day);
+  return { of: d.target, before: { p: d.total.p - less.p, c: d.total.c - less.c, f: d.total.f - less.f } };
+}
 export const diary = createMemo(() => createDiary(state.events, profiles(), energyOn(), periodBudget));

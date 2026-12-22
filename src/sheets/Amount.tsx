@@ -1,23 +1,25 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
-import { SelectTrigger } from "@/components/ui/controls";
 import { haptic } from "@/components/ui/haptics";
 import { state, addToMeal, changeMealItems, removeFromMeal } from "../store/store";
 import { macrosOf, cloneEntry } from "../domain/entry";
-import { ALL, currentUnit, facts, fmt, otherReading, round2, setUnit, stepOf, unitChoices, unitLabel } from "../domain/amount";
+import { ALL, currentUnit, fmt, otherReading, round2, setUnit, stepOf, typeKey, unitChoices, unitLabel } from "../domain/amount";
 import { cookRemaining } from "../domain/fridge";
 import type { Entry, Unit } from "../domain/types";
-import { back, backToEditor, close, E, unit, logTime } from "../ctx";
+import { back, backToEditor, close, E, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, reportSaveError, toast } from "../ui/kit";
-import { Btn, DropMenu } from "../ui/food";
-import { Discs, Figure } from "../ui/kitchen";
+import { Btn } from "../ui/food";
+import { Figure, Keypad, Macros } from "../ui/kitchen";
 import { mealAtTime, takeBack } from "./mealDraft";
+import { dayMacros } from "../store/derived";
 import { useEditors } from "./editors";
 
 export type AmountTarget = "meal" | "cook" | "log";
 
-// How much (canvas 2 · How much): a big amount between − and +, its unit as a menu under it, then the grams, then the energy, the macros and a few facts about the food. Add more goes back to Add food for the next thing;
-// Add & done goes back to what you are building. Opened on an item already in the list, it saves or removes it.
+// How much: what it comes to on top (energy, and the macros against the day's targets), then the amount between − and +
+// with its units as chips, then a number pad, so an amount is typed without the phone's keyboard. The first key replaces
+// what's there. Add more goes back to Add food for the next thing; Add & done goes back to what you are building.
+// Opened on an item already in the list, it saves or removes it.
 export default function Amount(p: { entry: Entry; target: AmountTarget; editing?: boolean }) {
   const { kitchen: { draft, setDraft }, meal: { addItems, currentMeal, mealAt } } = useEditors();
   const { busy, submit } = createSheetSubmission();
@@ -30,8 +32,9 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
   const n = () => round2(e().amt / u().amt);
   const [txt, setTxt] = createSignal(String(n()));
   const setN = (v: number) => { const x = Math.max(0, v); setE({ ...e(), amt: x * u().amt }); setTxt(String(round2(x))); };
-  const step = (dir: 1 | -1) => { haptic("select"); const s = stepOf(e(), u(), units()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
+  const step = (dir: 1 | -1) => { setTyping(false); haptic("select"); const s = stepOf(e(), u(), units()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
   const pick = (x: Unit) => {
+    haptic("select"); setTyping(false);
     if (x.label === ALL) { setE({ ...e(), amt: x.amt, unit: undefined, unitAmt: undefined }); setTxt(String(round2(x.amt))); return; }
     // Changing the unit never changes the amount, only how it reads (220 g is 2 medium).
     setE(setUnit(e(), x)); setTxt(String(round2(e().amt / x.amt)));
@@ -52,7 +55,10 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     const f = state.foods.find(x => x.id === src.id);
     return f?.unconfirmed ? [f.brand, "Unconfirmed"].filter(Boolean).join(" · ") : f?.brand ? f.brand : f?.id.startsWith("gen-") ? "Common food" : f?.barcode ? "Scanned" : undefined;
   };
-  const rows = () => facts(e(), lib(), own).map(r => ({ k: r.k, g: r.g === undefined ? "—" : `${fmt(r.g)} ${e().base === "ml" ? "ml" : "g"}`, kcal: E(r.kcal) }));
+  // Against the day it goes into, less what this entry already gives it. An ingredient has no day.
+  const day = () => p.target === "cook" ? {} : dayMacros(p.target === "meal" ? mealAt().day : mealAtTime(logTime()).day, p.editing ? macrosOf(p.entry) : undefined);
+  const chips = createMemo(() => { const base = (x: Unit) => x.amt === 1 && e().base !== "serving"; return [...units().filter(x => !base(x)), ...units().filter(base)]; });
+  const weighs = (x: Unit) => e().base === "serving" || x.amt === 1 || /\d ?(g|ml)\b/.test(x.label) ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`;
   const valid = () => !busy() && Number.isFinite(e().amt) && e().amt > 0 && (left() === undefined || e().amt <= left()! + 1e-6);
   const where = () => p.target === "cook" ? (draft.name.trim() || (draft.recipeId ? "Recipe" : "New recipe")) : p.target === "meal" ? mealAt().band : mealAtTime(logTime()).band;
 
@@ -89,6 +95,9 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     return submit(() => removeFromMeal(id, [entry.id], [entry]), () => { back(); toast(`Removed ${entry.name}`); });
   };
 
+  const enter = (v: string) => { setTxt(v); const x = Number(v); if (Number.isFinite(x)) setE({ ...e(), amt: Math.max(0, x) * u().amt }); };
+  const [typing, setTyping] = createSignal(false);
+  const key = (k: string) => { haptic("select"); enter(typeKey(typing() ? txt() : "", k)); setTyping(true); };
   // The number shrinks to fit between − and +, however many digits.
   let numEl: HTMLInputElement | undefined;
   const [room, setRoom] = createSignal(0);
@@ -99,34 +108,28 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     return Math.min(1, (w - unitW - gap) / fullPx); };
   onMount(() => { const mid = numEl?.closest(".amt-mid"); if (!mid) return; const ro = new ResizeObserver(() => setRoom(mid.clientWidth)); ro.observe(mid); onCleanup(() => ro.disconnect()); });
 
-  return <Full title={e().name} label={`How much ${e().name}`} sub={[p.editing ? where() : `To ${where()}`, sub()].filter(Boolean).join(" · ")} onBack={back} pane class="wo kt"
+  return <Full title={e().name} label={`How much ${e().name}`} sub={[p.editing ? where() : `To ${where()}`, sub()].filter(Boolean).join(" · ")} onBack={back} pane class="wo kt kt-how"
     foot={<div class="wo-foot"><Show when={p.editing} fallback={<>
         <Btn small onClick={() => add(false)} disabled={!valid()}>Add &amp; done</Btn>
         <Btn onClick={() => add(true)} disabled={!valid()}>Add more</Btn></>}>
         <Btn small onClick={remove} disabled={busy()}>Remove</Btn>
         <Btn onClick={save} disabled={!valid()}>Save</Btn>
       </Show></div>}>
+    <section class="pn-sec"><Figure n={E(m().kcal)} /><Macros m={m()} {...day()} /></section>
     <section class="pn-sec kt-amt">
-    <div class="amt-row">
-      <button class="amt-pm" aria-label="Less" onClick={() => step(-1)}>−</button>
-      <div class="amt-mid">
-        <div class="amt-num">
-          <input ref={numEl} inputmode="decimal" aria-label="Amount" value={txt()} style={{ width: `${ems()}em`, "--fit": fit() }}
-            onFocus={(ev) => ev.currentTarget.select()}
-            onInput={(ev) => { const v = ev.currentTarget.value.replace(",", "."); setTxt(v); const x = Number(v); if (v !== "" && Number.isFinite(x)) setE({ ...e(), amt: Math.max(0, x) * u().amt }); }}
-            onBlur={() => setTxt(String(n()))} />
-        </div>
+      <div class="amt-row">
+        <button class="amt-pm" aria-label="Less" onClick={() => step(-1)}>−</button>
+        <div class="amt-mid"><div class="amt-num">
+          <input ref={numEl} inputmode="none" aria-label="Amount" value={txt()} style={{ width: `${ems()}em`, "--fit": fit() }}
+            onFocus={() => setTyping(false)}
+            onInput={(ev) => { setTyping(true); const v = ev.currentTarget.value.replace(",", "."); if (v === "") setTxt(v); else enter(v); }}
+            onBlur={() => { setTxt(String(n())); setTyping(false); }} />
+        </div><div class="amt-g">{under()}</div></div>
+        <button class="amt-pm" aria-label="More" onClick={() => step(1)}>+</button>
       </div>
-      <button class="amt-pm" aria-label="More" onClick={() => step(1)}>+</button>
-    </div>
-    <div class="amt-sub">
-      <DropMenu label="Unit" align="center" items={() => [...units().filter(x => x.amt !== 1 || e().base === "serving"), ...units().filter(x => x.amt === 1 && e().base !== "serving")].map(x => ({ label: unitLabel(x), on: x.label === u().label,
-            detail: <><span>{e().base === "serving" && x.amt !== 1 ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`}</span><span>{E(macrosOf({ ...e(), amt: x.amt }).kcal)} {unit()}</span></>, run: () => pick(x) }))}
-            trigger={(open, isOpen) => <SelectTrigger look="title" class="amt-unit" value={unitLabel(u())} aria-label={`Unit: ${unitLabel(u())}`} aria-expanded={isOpen} onClick={open} />} />
-      <div class="amt-g">{under()}</div>
-    </div>
+      <div class="amt-units" role="radiogroup" aria-label="Unit"><For each={chips()}>{(x) =>
+        <button role="radio" aria-checked={x.label === u().label} aria-label={`Unit: ${unitLabel(x)}`} onClick={() => pick(x)}>{unitLabel(x)}<Show when={weighs(x)}><span class="mono">{weighs(x)}</span></Show></button>}</For></div>
     </section>
-    <section class="pn-sec"><Figure n={E(m().kcal)} /><Discs m={m()} /></section>
-    <Show when={rows().length}><section class="pn-sec"><For each={rows()}>{(r) => <div class="kt-fact"><span>{r.k}</span><span class="mono">{r.g}</span><span>{r.kcal} <small class="mono">{unit()}</small></span></div>}</For></section></Show>
+    <Keypad label="Amount keys" onKey={key} />
   </Full>;
 }

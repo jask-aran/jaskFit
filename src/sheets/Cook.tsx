@@ -9,7 +9,7 @@ import { back, close, open, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, Switch } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Discs, Figure, PaneName, PaneRow, Parts } from "../ui/kitchen";
+import { AddRow, Figure, Keypad, Macros, PaneName, PaneRow, Parts } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import { canFinishCook, createCookFlow, createCookPlan } from "../machines/cook";
@@ -84,7 +84,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     <Step step={step()} cook={<>
       <section class="pn-sec"><PaneName label="Cook name" value={draft.name} onInput={(v) => setDraft("name", v)} />
         <Figure n={E(tot().kcal)}><Show when={draft.ingredients.length}><span class="kt-side mono"><b>{E(tot().kcal / serves())}</b>a portion</span></Show></Figure>
-        <Discs m={tot()} /></section>
+        <Macros m={tot()} /></section>
       <section class="pn-sec"><span class="lbl">{opened && changed() ? "Ingredients · as you made it" : `Ingredients · ${draft.ingredients.length}`}</span>
         <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
           onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
@@ -96,11 +96,9 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
         <Show when={existing && eaten() > 0}><div class="fline"><span>Already gone</span><span class="quiet">{fmt(eaten())} g</span></div></Show></section>
     </>} weigh={<>
       <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(draft.cookedG ?? 0)}</b><span>g</span></div></div>
-      <div class="keypad" role="group" aria-label="Cooked weight">
-        <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => key(k)}>{k === "." ? "·" : k}</button>}</For>
-      </div>
+      <Keypad label="Cooked weight" onKey={key} />
     </>} portions={<>
-      <section class="pn-sec"><Figure n={E(tot().kcal)}><span class="kt-side mono"><b>{fmt(draft.cookedG ?? 0)} g</b>{serves()} × {fmt(portion())} g</span></Figure><Discs m={tot()} /></section>
+      <section class="pn-sec"><Figure n={E(tot().kcal)}><span class="kt-side mono"><b>{fmt(draft.cookedG ?? 0)} g</b>{serves()} × {fmt(portion())} g</span></Figure><Macros m={tot()} /></section>
       <section class="pn-sec"><span class="lbl">Portions · {serves()}</span>
         <Parts n={serves()} on={(i) => i >= eatN()} />
         <div class="kt-split">

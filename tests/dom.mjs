@@ -289,9 +289,9 @@ async function recipes() {
   type("Search", "oats raw");
   click(await until(() => top().querySelector('[role=button][aria-label="Oats, raw"]'), "Oats, raw in common foods"));
   await sheet("How much Oats, raw");
-  click(top().querySelector('[aria-label^="Unit:"]'));
-  click(menus().find(m => m.textContent.trim().startsWith("g")));
-  type("Amount", "100");
+  click(byLabel("Unit: g"));
+  for (const k of ["1", "0", "0"]) click(byLabel(k));
+  assert(byLabel("Amount").value === "100", "The keys typed " + byLabel("Amount").value);
   click(button("Add & done"));
   await sheet("New recipe");
   type("Cooked weight", "400");
@@ -349,8 +349,7 @@ async function unitConversions() {
   assert(byLabel("Amount").value === "1", "Expected one serving");
   type("Amount", "0.75");
   for (const [unit, n] of [["g", "150"], ["%", "37.5"], ["serving", "0.75"]]) {
-    click(top().querySelector('[aria-label^="Unit:"]'));
-    click(menus().find(m => m.querySelector(".ui-label").textContent.trim() === unit));
+    click(byLabel("Unit: " + unit));
     assert(byLabel("Amount").value === n, "Unit switch changed the amount, expected " + n + ", got " + byLabel("Amount").value);
   }
   window.__app.send({ type: "CLOSE" });
@@ -421,8 +420,8 @@ async function cookForMeal() {
   window.__app.send({ type: "CLOSE" });
   await home();
   click(byLabel("Kitchen"));
-  const row = await until(() => fixture.shown('.page [role=button][aria-label="Meal prep"]'), "Cooked pot in the fridge");
-  assert(row.innerText.includes("225 / 300 g"), "Fridge did not take the portion: " + row.innerText.replace(/\n/g, " · ") + " in " + row.closest(".tab-slot")?.outerHTML.slice(0, 80));
+  const row = await until(() => fixture.shown('.kn-pot button[aria-label="Meal prep"]'), "Cooked pot in the fridge");
+  assert(/3\s*left/.test(row.innerText), "Fridge did not take the portion: " + row.innerText.replace(/\n/g, " · ") + " in " + row.closest(".tab-slot")?.outerHTML.slice(0, 80));
   click(row);
   await sheet("Meal prep");
   const discard = button("Threw it out");
@@ -580,7 +579,7 @@ async function verifyReload() {
   assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
   assert(Object.keys(log().recipes).length === 3, "Missing recipe: Porridge, the kept Dinner and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
-    ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
+    ["Ingredients", "foods"], ["Back", "fridge"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
     // Week and Month sit behind the Day tab's calendar button; from there it's a switch between the two.
     const tab = (name === "Week" ? byLabel("Week and month") : null) ?? byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
       ?? [...document.querySelectorAll("button[role=radio]")].find(b => fixture.visible(b) && b.textContent.trim() === name);
@@ -725,7 +724,7 @@ async function verifyHeads() {
     for (const [k, x, y] of [["title top", r.title.t, first.title.t], ["title height", r.title.h, first.title.h], ["font", r.font, first.font], ["head", r.head, first.head], ["content", r.content, first.content]]) if (x !== y) bad.push(`${v}: ${k} ${x} vs ${name} ${y}`);
   }
   for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
-  for (const view of ["week", "month", "fridge", "recipes", "foods"]) {
+  for (const view of ["week", "month"]) {
     if (!headerSegs[view] || headerSegs[view].top !== headerSegs.week.top || headerSegs[view].right !== headerSegs.week.right || Math.abs(headerSegs[view].centerOffset) > 1) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs week ${JSON.stringify(headerSegs.week)}`);
   }
   assert(!bad.length, "Headers differ:\n" + bad.join("\n"));

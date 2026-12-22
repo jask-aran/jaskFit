@@ -9,7 +9,7 @@ import { createSheetSubmission } from "./submit";
 import { Full, Seg, toast } from "../ui/kit";
 import { useEditors } from "./editors";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Discs, Figure, PaneName, PaneRow } from "../ui/kitchen";
+import { AddRow, Macros, Figure, PaneName, PaneRow } from "../ui/kitchen";
 import { mealAtTime } from "./mealDraft";
 import type { Recipe as R } from "../domain/types";
 
@@ -72,7 +72,7 @@ export default function Recipe(p: { recipeId?: string }) {
     foot={<div class="wo-foot"><Show when={existing() && !dirty()} fallback={<Btn onClick={save} disabled={!ok()}>Save</Btn>}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show></div>}>
     <section class="pn-sec"><PaneName label="Recipe name" value={draft.name} onInput={(v) => setDraft("name", v)} />
       <Figure n={E(shown().kcal)}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Figure>
-      <Discs m={shown()} /></section>
+      <Macros m={shown()} /></section>
     <section class="pn-sec"><span class="lbl">Ingredients · {draft.ingredients.length}</span>
       <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>

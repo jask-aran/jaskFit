@@ -1,78 +1,90 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
+import { ChevronRight, Plus, ScanBarcode } from "lucide-solid";
 import { matches, queryOf } from "../domain/foodSearch";
-import { state, addToMeal } from "../store/store";
-import { fridge, byRecent, ofGrams, cookPer100, add, zero } from "../domain/calc";
+import { state } from "../store/store";
+import { fridge, byRecent } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf, recipeYield, sumOf } from "../domain/entry";
-import { portionG, potEntry, potServes, amountText } from "../domain/amount";
+import { fmt, portionG, potEntry, potServes } from "../domain/amount";
 import { open, send, E, unit, logTime } from "../ctx";
-import { Page, Seg, toast, reportSaveError } from "../ui/kit";
+import { Page } from "../ui/kit";
 import { RingPlus } from "../ui/food";
-import { AddRow, Discs, Figure, Find, PaneRow, Parts } from "../ui/kitchen";
+import { Find, HoldRow, Parts } from "../ui/kitchen";
 import { eatPortion } from "../sheets/oneTap";
-import type { Food } from "../domain/types";
+import { mealAtTime } from "../sheets/mealDraft";
+import type { Entry, Food } from "../domain/types";
 
 type KPage = "fridge" | "recipes" | "foods";
-// Kitchen: what's in the fridge, your recipes and your ingredients, one tab each, on the card every tab uses.
+const VIEW = { fridge: "Kitchen", recipes: "Recipes", foods: "Ingredients" };
+const SOME = 3;
+// Kitchen: one page with what's in the fridge, your recipes and your ingredients, the last used of each first, and one
+// search over all three. A section's name opens the whole of it.
 export default function Kitchen(props: { page: KPage }) {
   const [q, setQ] = createSignal("");
   const has = (s: string) => matches(s, queryOf(q()));
-  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-  const pots = createMemo(() => fridge(state.events));
-  const inFridge = createMemo(() => pots().reduce((t, it) => add(t, ofGrams(cookPer100(it.cook), it.left)), zero()));
+  const on = (k: KPage) => props.page === "fridge" || props.page === k;
+  const go = (view: KPage) => { setQ(""); send({ type: "VIEW", view }); };
+  const some = <T,>(all: T[]) => props.page === "fridge" && !q() ? all.slice(0, SOME) : all;
+  const pots = createMemo(() => fridge(state.events).filter(it => has(it.cook.name)));
   const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short" });
   const cooked = (rid: string) => state.events.filter((e) => e.kind === "cook" && e.recipeId === rid).length;
-  // The ring on a pot eats a portion: into the meal of the hour, with Undo.
-  const eat = (cookId: string) => { const c = pots().find(x => x.cook.id === cookId)?.cook; if (c) void eatPortion(c, logTime()); };
   const recipes = createMemo(() => state.recipes.filter(r => has(r.name)).sort(byRecent(state.events)));
-  const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort((a, b) => a.name.localeCompare(b.name)));
-  // What you've used lately comes first, once the list is long enough to scroll.
-  const recent = createMemo(() => { if (q() || foods().length <= 8) return []; const used = new Set(state.events.flatMap(e => e.kind === "meal" ? e.items : e.kind === "cook" ? e.ingredients : []).map(i => i.src.kind === "food" ? i.src.id : "")); return foods().filter(f => used.has(f.id)).sort(byRecent(state.events)).slice(0, 4); });
-  const portions = () => pots().reduce((n, it) => { const g = portionG(it.cook, state.recipes); return n + (g ? Math.floor(it.left / g + 1e-6) : 0); }, 0);
-  const find = (label: string) => <Find label={label} value={q()} onInput={setQ} />;
+  // The whole list reads by name; the few on the front are the last used.
+  const foods = createMemo(() => { const l = state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)); return props.page === "foods" || q() ? l.sort((a, b) => a.name.localeCompare(b.name)) : l.sort(byRecent(state.events)); });
+  const log = (e: Entry) => open({ name: "amount", entry: e, target: "log" });
+  const eatInto = () => `Add to ${mealAtTime(logTime()).band}`;
   const foodRow = (f: Food) => {
     const e = () => fromFood(f);
     const per = () => f.base === "serving" ? (f.units[0] ? `per ${f.units[0].label}` : "per serving") : `per ${e().amt} ${f.base}`;
-    return <PaneRow name={f.name} sub={[f.brand ?? (f.id.startsWith("gen-") ? "Common food" : f.barcode ? "Scanned" : ""), per()].filter(Boolean).join(" · ")}
-      kcal={macrosOf(e()).kcal} m={macrosOf(e())} label={f.name} onClick={() => open({ name: "food", foodId: f.id })} />;
+    return <HoldRow name={f.name} sub={[f.brand ?? (f.id.startsWith("gen-") ? "Common food" : f.barcode ? "Scanned" : ""), per()].filter(Boolean).join(" · ")}
+      kcal={macrosOf(e()).kcal} m={macrosOf(e())} label={f.name} onClick={() => open({ name: "food", foodId: f.id })}
+      menu={() => [{ label: eatInto(), run: () => log(fromFood(f)) }, { label: "Edit", run: () => open({ name: "food", foodId: f.id }) }]} />;
   };
 
-  return <Page title="Kitchen" class="kt" right={<Seg label="Kitchen" value={props.page} onChange={(v) => { setQ(""); send({ type: "VIEW", view: v }); }}
-      options={[{ v: "fridge", label: "Fridge" }, { v: "recipes", label: "Recipes" }, { v: "foods", label: "Ingredients" }]} />}>
+  const Act = (a: { label: string; onClick: () => void; children: JSX.Element }) => <button aria-label={a.label} onClick={() => a.onClick()}>{a.children}</button>;
+  // The ways to add to each: beside its name on the front, in the header on its own list.
+  const acts: Record<KPage, () => JSX.Element> = {
+    fridge: () => <Act label="Cook something" onClick={() => open({ name: "cook" })}><Plus /></Act>,
+    recipes: () => <Act label="New recipe" onClick={() => open({ name: "recipe" })}><Plus /></Act>,
+    foods: () => <><Act label="Scan into kitchen" onClick={() => open({ name: "scan", target: "library" })}><ScanBarcode /></Act><Act label="Custom ingredient" onClick={() => open({ name: "food" })}><Plus /></Act></>,
+  };
+  const Head = (h: { view: KPage; label: string; n: number }) => <Show when={props.page === "fridge"}><div class="kn-head">
+    <Show when={h.view !== "fridge" && !q() && h.n > 0} fallback={<span class="kn-name"><b>{h.label}</b><span class="mono">{h.n || ""}</span></span>}>
+      <button class="kn-name" aria-label={h.label} onClick={() => go(h.view)}><b>{h.label}</b><span class="mono">{h.n}</span><ChevronRight aria-hidden="true" /></button></Show>
+    <span class="kn-acts">{acts[h.view]()}</span></div></Show>;
+  // While searching, a section with nothing in it stays out of the way.
+  const show = (k: KPage, n: number) => on(k) && (!q() || n > 0);
 
+  return <Page title={VIEW[props.page]} class="kt" sub={props.page === "fridge" ? undefined : String(props.page === "recipes" ? state.recipes.length : state.foods.length)}
+    right={<Show when={props.page !== "fridge"}><span class="kn-acts">{acts[props.page]()}</span></Show>} onBack={props.page === "fridge" ? undefined : () => go("fridge")}>
     <div class="full-pane pn-tab">
-    <Show when={props.page === "fridge"}>
-      <section class="pn-sec"><span class="lbl">In the fridge</span>
-        <Figure n={E(inFridge().kcal)}><Show when={portions()}><span class="kt-side mono"><b>{portions()}</b>portion{portions() === 1 ? "" : "s"}</span></Show></Figure>
-        <Discs m={inFridge()} /></section>
-      <section class="pn-sec"><span class="lbl">Pots</span>
-        <For each={pots()}>{(it) => {
-          const pg = () => portionG(it.cook, state.recipes), n = () => potServes(it.cook, state.recipes) ?? 0;
-          const m = () => ofGrams(cookPer100(it.cook), it.left);
-          return <PaneRow name={it.cook.name} warn={it.ageDays >= 4} label={it.cook.name} kcal={m().kcal} m={m()}
-            sub={`${it.ageDays >= 4 ? `${it.ageDays} days` : day(it.cook.at)} · ${Math.round(it.left).toLocaleString("en-AU")} / ${it.cook.cookedG.toLocaleString("en-AU")} g`}
-            side={pg() ? `${Math.floor(it.left / pg()! + 1e-6)} of ${n()}` : `${Math.round(it.left / it.cook.cookedG * 100)}%`}
-            under={<Parts n={n() || 1} on={(i) => (i + 0.5) / (n() || 1) < it.left / it.cook.cookedG} />} onClick={() => open({ name: "eatCook", cookId: it.cook.id })}
-            end={<RingPlus m={m()} label={`Eat a portion of ${it.cook.name}`} onClick={() => eat(it.cook.id)} />} />;
-        }}</For>
-        <AddRow onClick={() => open({ name: "cook" })}>Cook something</AddRow></section>
-    </Show>
+    <section class="pn-sec kn-find"><Find label={props.page === "recipes" ? "Search recipes" : props.page === "foods" ? "Search ingredients" : "Search kitchen"} value={q()} onInput={setQ} /></section>
 
-    <Show when={props.page === "recipes"}>
-      <section class="pn-sec">{find("Search recipes")}</section>
-      <section class="pn-sec"><span class="lbl">Recipes · {recipes().length}</span>
-        <For each={recipes()} fallback={<Show when={q()}><div class="pn-row pn-quiet">No recipe by that name</div></Show>}>{(r) =>
-          <PaneRow name={r.name} sub={[r.serves ? `Serves ${r.serves}` : `${Math.round(recipeYield(r)).toLocaleString("en-AU")} g`, cooked(r.id) ? `cooked ${cooked(r.id)}×` : ""].filter(Boolean).join(" · ")}
-            kcal={macrosOf(fromRecipe(r)).kcal} m={sumOf(r.ingredients)} label={r.name} onClick={() => open({ name: "recipe", recipeId: r.id })} />}</For>
-        <AddRow onClick={() => open({ name: "recipe" })}>New recipe</AddRow></section>
-    </Show>
+    <Show when={show("fridge", pots().length) && props.page === "fridge"}><section class="pn-sec">
+      <Head view="fridge" label="Fridge" n={pots().length} />
+      <Show when={pots().length} fallback={<button class="pn-row pn-quiet" onClick={() => open({ name: "cook" })}>Cook something</button>}>
+        <div class="kn-pots"><For each={pots()}>{(it) => {
+          const pg = () => portionG(it.cook, state.recipes), n = () => potServes(it.cook, state.recipes) ?? 0, left = () => pg() ? Math.floor(it.left / pg()! + 1e-6) : 0;
+          const one = () => macrosOf(potEntry(it.cook, { foods: state.foods, recipes: state.recipes, events: state.events }));
+          return <div class="kn-pot"><button class="kn-open" aria-label={it.cook.name} onClick={() => open({ name: "eatCook", cookId: it.cook.id })}>
+              <b>{it.cook.name}</b><span class="mono"><span data-warn={it.ageDays >= 4 ? "" : undefined}>{it.ageDays >= 4 ? `${it.ageDays} days` : day(it.cook.at)}</span> · {E(one().kcal)} {unit()}</span>
+              <Parts n={n() || 1} on={(i) => (i + 0.5) / (n() || 1) < it.left / it.cook.cookedG} />
+              <span class="kn-left">{left() || fmt(it.left)}<small class="mono">{left() ? "left" : "g left"}</small></span></button>
+            <RingPlus m={one()} label={`Eat a portion of ${it.cook.name}`} onClick={() => void eatPortion(it.cook, logTime())} /></div>;
+        }}</For></div></Show></section></Show>
 
-    <Show when={props.page === "foods"}>
-      <section class="pn-sec">{find("Search ingredients")}
-        <div class="kt-two" style={{ "margin-top": "var(--space-md)" }}><button onClick={() => open({ name: "scan", target: "library" })}>Scan food</button><button onClick={() => open({ name: "food", name0: q().trim() || undefined })}>Custom ingredient</button></div></section>
-      <Show when={recent().length}><section class="pn-sec"><span class="lbl">Recent</span><For each={recent()}>{foodRow}</For></section></Show>
-      <section class="pn-sec"><span class="lbl">Ingredients · {foods().length}</span>
-        <For each={foods()} fallback={<div class="pn-row pn-quiet">{q() ? "Nothing by that name" : "No ingredients yet"}</div>}>{foodRow}</For></section>
-    </Show>
+    <Show when={show("recipes", recipes().length)}><section class="pn-sec">
+      <Head view="recipes" label="Recipes" n={recipes().length} />
+      <For each={some(recipes())} fallback={<button class="pn-row pn-quiet" onClick={() => open({ name: "recipe" })}>New recipe</button>}>{(r) =>
+        <HoldRow name={r.name} sub={[r.serves ? `Serves ${r.serves}` : `${fmt(recipeYield(r))} g`, cooked(r.id) ? `cooked ${cooked(r.id)}×` : ""].filter(Boolean).join(" · ")}
+          kcal={macrosOf(fromRecipe(r)).kcal} m={sumOf(r.ingredients)} label={r.name} onClick={() => open({ name: "recipe", recipeId: r.id })}
+          menu={() => [{ label: "Cook it", run: () => open({ name: "cook", recipeId: r.id }) }, { label: eatInto(), run: () => log(fromRecipe(r)) }]} />}</For></section></Show>
+
+    <Show when={show("foods", foods().length)}><section class="pn-sec">
+      <Head view="foods" label="Ingredients" n={foods().length} />
+      <For each={some(foods())} fallback={<button class="pn-row pn-quiet" onClick={() => open({ name: "scan", target: "library" })}>Scan food</button>}>{foodRow}</For></section></Show>
+
+    <Show when={q() && !(on("fridge") && props.page === "fridge" && pots().length) && !(on("recipes") && recipes().length) && !(on("foods") && foods().length)}>
+      <section class="pn-sec"><button class="pn-row pn-quiet" onClick={() => open({ name: "food", name0: q().trim() })}><span class="pn-lead"><Plus />Custom ingredient</span></button></section></Show>
     </div>
   </Page>;
 }

@@ -10,7 +10,8 @@ import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, reportSaveError } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
-import { Discs, Figure, HoldRow, PaneRow } from "../ui/kitchen";
+import { Figure, HoldRow, Macros, PaneRow } from "../ui/kitchen";
+import { dayMacros } from "../store/derived";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import { takeOut } from "./takeOut";
@@ -93,7 +94,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
   return <Full title={mealAt().band} sub={dayLabel()} onBack={close} pane class="wo kt"
     foot={<div class="wo-foot"><Btn small onClick={() => add(true)}><ScanBarcode size={18} />Scan</Btn><Btn onClick={() => add()}>Add food</Btn></div>}
     action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
-    <section class="pn-sec"><Figure n={E(tot().kcal)} /><Discs m={tot()} /></section>
+    <section class="pn-sec"><Figure n={E(tot().kcal)} /><Macros m={tot()} {...dayMacros(mealAt().day, tot())} /></section>
     <Show when={items().length}><section class="pn-sec"><span class="lbl">Food · {items().length}</span>
       <For each={items()}>{(e) => <HoldRow name={e.name} sub={[amountText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }}

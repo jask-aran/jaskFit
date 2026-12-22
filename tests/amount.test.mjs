@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fromFood, fromRecipe, normalAmount } from "../src/domain/entry.ts";
-import { amountText, facts, otherReading, potEntry, unitChoices, currentUnit, stepOf } from "../src/domain/amount.ts";
+import { amountText, otherReading, potEntry, unitChoices, currentUnit, stepOf, typeKey } from "../src/domain/amount.ts";
 import { at } from "./fixtures.mjs";
 import { readFile } from "node:fs/promises";
 import { readFood } from "../src/domain/codec.ts";
@@ -23,7 +23,6 @@ test("a food goes in by weight at its normal amount, reads in its units too, and
   const pot = { ...e, amt: 170, unit: "pot", unitAmt: 170 };
   assert.equal(amountText(pot, lib()), "1 pot");
   assert.equal(otherReading(pot, unitChoices(pot, lib())), "170 g");
-  assert.deepEqual(facts(e, lib()).map(r => [r.k, r.g, Math.round(r.kcal)]), [["1 pot", 170, 99], ["1 tbsp", 20, 12], ["Per 100 g", 100, 58]]);
 });
 
 test("the normal amount is the round number of grams nearest a typical portion's energy", () => {
@@ -35,7 +34,6 @@ test("the normal amount is the round number of grams nearest a typical portion's
   const lib1 = { foods: [oil], recipes: [], events: [] };
   const e = fromFood(oil);
   assert.equal(e.amt, 10);
-  assert.equal(facts(e, lib1).at(-1).k, "Per 10 g");
   assert.equal(stepOf(e, { label: "g", amt: 1 }, unitChoices(e, lib1)), 1);
   assert.equal(otherReading(e, unitChoices(e, lib1)), "0.71 tbsp");
 });
@@ -49,14 +47,12 @@ test("a pot goes in a portion at a time, never more than is left, and its menu o
   const after = potEntry(pot, lib([pot, ate]));
   assert.equal(after.amt, 300);
   assert.deepEqual(unitChoices(after, lib([pot, ate])).map(u => [u.label, u.amt]), [["portion", 400], ["all of it", 300], ["g", 1]]);
-  assert.equal(facts(after, lib([pot, ate]))[1].g, 300);
 });
 
-test("a recipe's facts give a serving, the whole and per 100 g", () => {
+test("a recipe goes in as one serving", () => {
   const r = { id: "r", name: "Oats", ingredients: [{ ...fromFood(yog), amt: 400, unit: undefined, unitAmt: undefined }], yieldG: 800, serves: 4 };
   const e = fromRecipe(r);
   assert.equal(amountText(e, lib([], [r])), "1 serving");
-  assert.deepEqual(facts(e, lib([], [r])).map(r => [r.k, r.g]), [["1 serving", 200], ["Whole recipe", 800], ["Per 100 g", 100]]);
 });
 
 test("every food in the shipped database is valid to save, including the zero-weight tablet row", async t => {
@@ -134,4 +130,14 @@ test("typing letter by letter finds what a fresh search finds, forwards and back
     const fresh = searchCommon([...db], q);
     assert.deepEqual(searchCommon(db, q), { foods: fresh.foods, exact: fresh.exact }, q);
   }
+});
+
+test("the number pad types six characters at most, with one point and no leading zeros", () => {
+  const type = keys => [...keys].reduce(typeKey, "");
+  assert.equal(type("137"), "137");
+  assert.equal(type(".5"), "0.5");
+  assert.equal(type("007"), "7");
+  assert.equal(type("1.2.5x"), "1.25");
+  assert.equal(type("12345678"), "123456");
+  assert.equal(type("12⌫⌫⌫"), "");
 });

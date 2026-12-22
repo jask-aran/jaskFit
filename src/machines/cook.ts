@@ -1,4 +1,5 @@
 import { batch, createSignal } from "solid-js";
+import { typeKey } from "../domain/amount";
 import { uid } from "../domain/id";
 import { grams, type CookPlan } from "../domain/fridge";
 import type { MealAt } from "../domain/meals";
@@ -81,10 +82,7 @@ export function createCookFlow(draft: Draft, controls: Controls) {
   function key(k: string) {
     const s = stage();
     if (controls.busy() || s.step !== "weigh") return;
-    const typed = s.pad;
-    if (k === "⌫") setStage({ ...s, pad: typed.slice(0, -1) });
-    else if (k === "." && !typed.includes(".") && typed.length < 6) setStage({ ...s, pad: (typed || "0") + "." });
-    else if (/^\d$/.test(k)) setStage({ ...s, pad: (typed + k).replace(/^0+(?=\d)/, "").slice(0, 6) });
+    setStage({ ...s, pad: typeKey(s.pad, k) });
   }
   const weight = (skip: boolean) => skip ? raw() : pad() === "" ? draft.cookedG : Number(pad());
   const canAdvance = (skip: boolean) => !controls.busy() && step() === "weigh" &&
