@@ -102,15 +102,15 @@ async function meals() {
   await sheet("Lunch");
   click(button("Add food"));
   await sheet("Add food");
-  click(button("Quick add"));
+  click(button("Custom ingredient"));
+  await sheet("Custom ingredient");
   type("Name", "Lunch fixture");
   type("Energy kcal", "520");
-  click(button("Add 520"));
-  await until(() => events("meal").length === 1, "Quick add saved straight into Lunch");
-  click(byLabel("Back"));
+  click(button("Add once · 520"));
+  await until(() => events("meal").length === 1, "Added once, straight into Lunch");
   await sheet("Lunch");
   const initial = events("meal")[0];
-  assert(initial.items[0].per.kcal === 520, "Quick add calories lost");
+  assert(initial.items[0].per.kcal === 520, "Add once calories lost");
   click(await until(() => itemRow("Lunch fixture"), "Lunch fixture in the meal"));
   await sheet("How much Lunch fixture");
   type("Amount", "0");
@@ -653,7 +653,7 @@ async function verifyPlus() {
   const send = e => window.__app.send(e), rows = async () => { click(byLabel("Add")); await until(() => menus().length, "the plus menu"); return menus().map(m => m.querySelector(".ui-label").textContent.trim()); };
   const shut = async () => { click(byLabel("Add")); await until(() => !menus().length, "the menu to close"); await wait(200); };
   await home();
-  const first = { workouts: /^(Start |Empty workout|Add exercise)/, trends: /^Weigh in$/, fridge: /^Cook something$/, recipes: /^New recipe$/, foods: /^Scan a label$/, day: /^Add to / };
+  const first = { workouts: /^(Start |Empty workout|Add exercise)/, trends: /^Weigh in$/, fridge: /^Cook something$/, recipes: /^New recipe$/, foods: /^Scan into kitchen$/, day: /^Add to / };
   for (const [view, want] of Object.entries(first)) {
     send({ type: "VIEW", view }); await wait(300);
     const got = await rows();

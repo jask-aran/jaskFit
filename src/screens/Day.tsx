@@ -1,6 +1,6 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo } from "solid-js";
-import { CalendarDays, Plus, TrendingUp } from "lucide-solid";
+import { CalendarDays, Plus, ScanBarcode, TrendingUp } from "lucide-solid";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
 import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
@@ -65,11 +65,13 @@ export default function Day() {
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
         <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
         <div class="dl-items">
-          <For each={b().items} fallback={<button class="dl-empty" aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus size={22} aria-hidden="true" /></button>}>{(i) => i.kind === "meal"
+          <For each={b().items}>{(i) => i.kind === "meal"
             ? <For each={i.m.items}>{(e) => <button class="dl-row jf-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
                 <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={isDish(e) || e.unit}><span class="dl-q">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
                 <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>}</For>
             : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n"><span class="dl-title">{i.c.name} → fridge</span></span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
+          <div class="dl-add"><button class="dl-empty" aria-label={`Scan into ${name}`} onClick={() => { open({ name: "meal", at: atBand(name) }); open({ name: "add", target: "meal", scan: true }); }}><ScanBarcode size={20} aria-hidden="true" /></button>
+            <button class="dl-empty" aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus size={22} aria-hidden="true" /></button></div>
         </div>
       </div>; }}</For>
     </div>

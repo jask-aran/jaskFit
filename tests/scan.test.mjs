@@ -5,6 +5,7 @@ import { scanMachine } from "../src/machines/scan.ts";
 import { offProduct, offLookup } from "../src/services/off.ts";
 import { scanResult } from "../src/services/ai.ts";
 import { barcodeLatch, shrink, decodeBarcode } from "../src/services/barcode.ts";
+import { tidy } from "../src/domain/label.ts";
 import { fromFood, macrosOf } from "../src/domain/entry.ts";
 import { food, localStore, macros } from "./fixtures.mjs";
 
@@ -201,4 +202,17 @@ test("one photo can hold the barcode and the label, and another go keeps the pro
   a.send({ type: "PHOTO", photo }); await a.until("failed"); assert.deepEqual(read, [code]);
   a.send({ type: "AGAIN" }); assert.equal(a.state().value, "notFound"); assert.equal(a.state().context.code, code); assert.equal(a.state().context.photo, undefined);
   fail = false; a.send({ type: "PHOTO", photo }); await a.until("read"); assert.deepEqual(read, [code, code]);
+});
+
+test("figures worked out by division are shown as a label prints them, typed ones as typed", () => {
+  const f = offProduct({ status: 1, product: { product_name: "Smoothie", product_quantity_unit: "ml", serving_quantity: 425, nutriments: { "energy-kcal_100g": 68.24, proteins_100g: 7.06, carbohydrates_100g: 6.305882352941176, fat_100g: 1.5058823529411764 } } }, code, "new");
+  assert.deepEqual(f.per, { kcal: 68, p: 7.1, c: 6.3, f: 1.5 });
+  assert.equal(tidy(6.305882352941176), 6.3); assert.equal(tidy(0.25), 0.25); assert.equal(tidy(7.06), 7.06);
+});
+
+test("a barcode already known to be new goes straight to its label, and keeps the barcode", async () => {
+  let asked;
+  const a = createActor(scanMachine({ decode: async () => null, local: () => undefined, web: async () => assert.fail("looked up again"), read: async (_, c) => { asked = c; return { kind: "unknown", note: "" }; }, pick: async () => {} })).start();
+  a.send({ type: "LABEL", code }); assert.equal(a.getSnapshot().value, "notFound");
+  a.send({ type: "PHOTO", photo }); await waitFor(a, s => s.value === "read"); assert.equal(asked, code); a.stop();
 });

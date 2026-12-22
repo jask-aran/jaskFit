@@ -11,7 +11,7 @@ type Context = {
   read?: Read;
   error?: string;
 };
-type ScanEvent = { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "RETRY" } | { type: "AGAIN" };
+type ScanEvent = { type: "PHOTO"; photo: Blob } | { type: "CODE"; code: string } | { type: "LABEL"; code: string } | { type: "RETRY" } | { type: "AGAIN" };
 type Services = {
   decode: (photo: Blob) => Promise<string | null>;
   local: (code: string) => Food | undefined;
@@ -44,6 +44,8 @@ export function scanMachine(services: Services) {
   }).createMachine({
     id: "scan", initial: "waiting", context: {},
     on: {
+      // A barcode already known to be new: straight to the photo of its label.
+      LABEL: { target: ".notFound", actions: assign(({ event }) => ({ ...empty, code: event.code })) },
       RETRY: { target: ".waiting", actions: assign(empty) },
       CODE: { target: ".lookup", guard: ({ event }) => !!event.code.trim(),
         actions: assign(({ event }) => ({ ...empty, code: event.code.trim() })) },
@@ -91,7 +93,7 @@ export function scanMachine(services: Services) {
       read: { always: { guard: ({ context }) => !!context.food, target: "adding" } },
       adding: {
         // The write may already be durable. Never start a second add here.
-        on: { PHOTO: {}, CODE: {}, RETRY: {} },
+        on: { PHOTO: {}, CODE: {}, LABEL: {}, RETRY: {} },
         invoke: {
           src: "pick", input: ({ context }) => required(context.food),
           onDone: "done",

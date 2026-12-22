@@ -68,7 +68,7 @@ export default function Kitchen(props: { page: KPage }) {
 
     <Show when={props.page === "foods"}>
       <section class="pn-sec">{find("Search ingredients")}
-        <div class="kt-two" style={{ "margin-top": "var(--space-md)" }}><button onClick={() => open({ name: "scan", target: "library" })}>Scan a label</button><button onClick={() => open({ name: "food", name0: q().trim() || undefined })}>New ingredient</button></div></section>
+        <div class="kt-two" style={{ "margin-top": "var(--space-md)" }}><button onClick={() => open({ name: "scan", target: "library" })}>Scan food</button><button onClick={() => open({ name: "food", name0: q().trim() || undefined })}>Custom ingredient</button></div></section>
       <Show when={recent().length}><section class="pn-sec"><span class="lbl">Recent</span><For each={recent()}>{foodRow}</For></section></Show>
       <section class="pn-sec"><span class="lbl">Ingredients · {foods().length}</span>
         <For each={foods()} fallback={<div class="pn-row pn-quiet">{q() ? "Nothing by that name" : "No ingredients yet"}</div>}>{foodRow}</For></section>

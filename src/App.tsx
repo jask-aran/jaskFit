@@ -32,7 +32,7 @@ import Amount from "./sheets/Amount";
 import { Toast, Spinner, toast } from "./ui/kit";
 import type { Sheet } from "./machines/app";
 
-// Android Back does what the top screen's own back button does (so a screen with a step inside it, like Quick add,
+// Android Back does what the top screen's own back button does (so a screen with a step inside it
 // steps back first); with no screen open it closes the plus menu, then returns to Home, then leaves the app.
 // A swipe back on a screen takes this same way.
 const backFrom = (top: Element | undefined) => {

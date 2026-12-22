@@ -1,4 +1,4 @@
-import { saveScannedFood } from "../store/store";
+import { saveScannedFood, state } from "../store/store";
 import { logTime, backToEditor, replace } from "../ctx";
 import { useEditors } from "./editors";
 import { toast } from "../ui/kit";
@@ -24,13 +24,10 @@ export function usePicker() {
   }
   async function pickFood(food: Food, target: Target) {
     if (!active()) return;
+    // Into the kitchen: one you have opens; a new one opens filled in, and is kept once you save it.
+    if (target === "library") return replace(state.foods.some(f => f.id === food.id) ? { name: "food", foodId: food.id } : { name: "food", found: food });
     const saved = await saveScannedFood(food);
     if (!active()) return;
-    if (target === "library") {
-      replace({ name: "food", foodId: saved.id });
-      toast(`Saved ${saved.name} to your ingredients`);
-      return;
-    }
     // How much, the same as picking it from a list.
     replace({ name: "amount", entry: fromFood(saved), target });
   }

@@ -118,7 +118,6 @@ html, body { font-size: var(--text-body); }
 .scan-ctl { position: absolute; left: var(--space-lg); right: var(--space-lg); bottom: var(--space-lg); display: flex; align-items: center; justify-content: space-between; }
 /* A barcode is small and in the middle; a label's table fills the frame. */
 .scan-table .tl, .scan-table .bl { left: 6%; } .scan-table .tr, .scan-table .br { right: 6%; } .scan-table .tl, .scan-table .tr { top: 8%; } .scan-table .bl, .scan-table .br { bottom: 22%; }
-.scan-ctl[data-off] { display: none; }
 .scan-shutter { width: var(--size-3xl); height: var(--size-3xl); border-radius: var(--radius-round); border: var(--stroke) solid var(--fg-faint); display: grid; place-items: center; }
 .scan-shutter span { width: var(--size-button); height: var(--size-button); border-radius: var(--radius-round); background: var(--fg); color: var(--on-fg); display: grid; place-items: center; transition: transform var(--duration-follow); }
 .scan-shutter[data-pressed] span { transform: scale(var(--press-deep)); }
@@ -226,8 +225,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd .dl { gap: var(--space-md); padding: var(--space-sm) 0; }
 .bd .dl-band { padding-top: var(--space-sm); } .bd .dl-band .mono { font-size: var(--text-caption); color: var(--muted); line-height: var(--leading-row); } .bd .dl-band span:last-child { font-size: var(--text-caption); color: var(--fg-quiet); margin-top: var(--space-2xs); }
 .bd .dl-items { gap: var(--space-2xs); }
-.bd .dl-row { padding-block: var(--space-sm); border-radius: var(--radius-control); width: auto; gap: var(--space-md); align-items: flex-start; }
-.bd .dl-row > .mring { margin-top: calc((var(--text-row) * var(--leading-row) - var(--macro-ring)) / 2); }
+.bd .dl-row { padding-block: var(--space-sm); border-radius: var(--radius-control); width: auto; gap: var(--space-md); }
 .bd .dl-row[data-pressed] { background: var(--fill-faint); opacity: 1; }
 
 .bd .dl-n { font-size: var(--text-row); } .bd .dl-k { font-size: var(--text-caption); color: var(--muted); line-height: calc(var(--text-row) * var(--leading-row)); min-width: 4ch; text-align: right; white-space: nowrap; }
@@ -276,7 +274,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .rc-pick button { flex: 1; padding: var(--space-md) 0; border-radius: var(--radius-control); background: var(--fill-faint); font-size: var(--text-row); display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); }
 .rc-pick button[aria-pressed="true"] { background: var(--fill-strong); }
 .rc-pick small { font-size: var(--text-label); color: var(--muted); }
-.bd .dl-empty { align-self: flex-end; display: flex; align-items: center; justify-content: center; width: var(--size-touch); height: var(--size-touch); padding: 0; }
+.dl-add { display: flex; justify-content: flex-end; margin-inline-end: calc((var(--macro-ring) - var(--size-touch)) / 2); }
+.bd .dl-empty { display: flex; align-items: center; justify-content: center; width: var(--size-touch); height: var(--size-touch); padding: 0; }
 /* Weigh-in (sheets/Small.tsx), as the board: the number, one line of goal · trend · weekly change, then − / +. */
 /* Week (screens/Calendar.tsx): seven day rows; the bar's filled length is kcal against target, split by macro. */
 .wk-list { padding: var(--space-md) 0 0; }

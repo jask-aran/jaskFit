@@ -1,4 +1,5 @@
 import type { Base, Food, Unit } from "./types";
+import { tidy } from "./label";
 
 // The shared barcode list, as the catalog Worker writes it: [barcode, name, brand, base, kcal, p, c, f, units, confirmed].
 export type ProductRow = [string, string, string | null, Base, number, number, number, number, Unit[], 0 | 1];
@@ -15,5 +16,5 @@ export function readProducts(v: unknown): Products | undefined {
 }
 export function productFood(r: ProductRow, barcode: string, id: string): Food {
   const units = r[8].flatMap(u => u && typeof u.label === "string" && u.label.trim() && amount(u.amt) && u.amt > 0 ? [{ label: u.label, amt: u.amt }] : []);
-  return { id, name: r[1], brand: r[2] ?? undefined, barcode, base: r[3], per: { kcal: r[4], p: r[5], c: r[6], f: r[7] }, units, ...(r[9] ? {} : { unconfirmed: true as const }) };
+  return { id, name: r[1], brand: r[2] ?? undefined, barcode, base: r[3], per: { kcal: Math.round(r[4]), p: tidy(r[5]), c: tidy(r[6]), f: tidy(r[7]) }, units, ...(r[9] ? {} : { unconfirmed: true as const }) };
 }

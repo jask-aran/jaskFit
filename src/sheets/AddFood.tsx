@@ -4,18 +4,18 @@ import { progressive } from "../ui/progressive";
 import { ScanBarcode, ChevronDown } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { state, saveScannedFood } from "../store/store";
-import { fridge, byRecent, uid, KJ, BANDS } from "../domain/calc";
-import { fromFood, fromRecipe, macrosOf, perLabel, quickAdd } from "../domain/entry";
+import { fridge, byRecent, BANDS } from "../domain/calc";
+import { fromFood, fromRecipe, macrosOf } from "../domain/entry";
 import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
 import { loadFoodDb } from "../services/foods";
 import { groupCommon, sameMacros, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
-import type { Entry, Food, Macros, Recipe } from "../domain/types";
-import { back, open, unit } from "../ctx";
-import { Macros as LabelMacros } from "../ui/LabelForm";
+import type { Entry, Food, Recipe } from "../domain/types";
+import { back, open } from "../ctx";
 import { Full, Seg, toast, reportSaveError } from "../ui/kit";
 import { Btn, Chip, DropMenu, Ring, RingPlus } from "../ui/food";
-import { Find, PaneName, PaneRow } from "../ui/kitchen";
+import { BarcodeCam } from "../ui/BarcodeCam";
+import { Find, PaneRow } from "../ui/kitchen";
 import { takeBack } from "./mealDraft";
 import { useEditors } from "./editors";
 
@@ -24,11 +24,12 @@ type Pick = { key: string; name: string; label?: string; sub?: string; entry: ()
 
 // Add food (canvas 1 · Add food): one screen for a food into a meal (target "meal") or an ingredient into a recipe or a
 // cook ("cook"). Search, then a list in sections; each row shows its usual amount and energy. Tap a row for How much;
-// tap its ring to add it at that amount, which ticks the row and offers Undo. The scan button in the search field opens
-// Scan, the one place barcodes and labels are read.
-export default function AddFood(p: { target: "meal" | "cook" }) {
+// tap its ring to add it at that amount, which ticks the row and offers Undo. Scan, at the bottom, opens the
+// barcode camera (ui/BarcodeCam.tsx); Custom ingredient is for what isn't here.
+export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) {
   const forMeal = p.target === "meal";
   const [q, setQ] = createSignal("");
+  const [scanning, setScanning] = createSignal(!!p.scan);
   const [tab, setTab] = createSignal<Tab>("all");
   const { active, meal: { mealAt, setMealAt, captureMeal, addItems }, kitchen: { draft: cookDraft, setDraft } } = useEditors();
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
@@ -98,19 +99,11 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     await saveGeneric(x.food);
     if (active()) open({ name: "amount", entry: x.entry(), target: p.target });
   };
+  // What a barcode turned up is kept, as any scanned food is, and opens How much.
+  const scanned = async (f: Food) => { const saved = await saveScannedFood(f); if (!active()) return; setScanning(false); open({ name: "amount", entry: foodRow(saved).entry(), target: p.target }); };
+  // What no list has, or a barcode nobody knows: its own screen.
+  const custom = (barcode?: string) => { setScanning(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
   const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
-
-  // Quick add: a name and its energy, for what has no label.
-  const k = () => unit() === "kJ" ? KJ : 1;
-  const [quickD, setQuick] = createSignal<{ name: string } & Partial<Macros>>();
-  const setQ2 = (c: Partial<Macros> & { name?: string }) => setQuick(d => d && { ...d, ...c });
-  const canQuick = () => { const d = quickD(); return !!d?.kcal && [d.kcal, d.p ?? 0, d.c ?? 0, d.f ?? 0].every(n => Number.isFinite(n) && n >= 0); };
-  const addQuick = () => {
-    const d = quickD();
-    if (!d || !canQuick()) return;
-    put(quickAdd(d.name.trim(), { kcal: (d.kcal ?? 0) / k(), p: d.p ?? 0, c: d.c ?? 0, f: d.f ?? 0 })).catch(reportSaveError);
-    setQuick(undefined); setQ("");
-  };
 
   const row = (x: Pick) => { const m = () => macrosOf(x.entry()); return <PaneRow name={x.name} sub={x.sub} kcal={m().kcal} m={m()} onClick={() => openAmount(x)} label={x.label ?? x.name}
     end={<RingPlus m={m()} label={`Add ${x.label ?? x.name}`} done={done(x)} onClick={() => quickPut(x)} />} />; };
@@ -126,21 +119,17 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
     ? [{ v: "all" as Tab, label: "All" }, { v: "fridge" as Tab, label: "Fridge" }, { v: "recipes" as Tab, label: "Recipes" }, { v: "foods" as Tab, label: "Ingredients" }]
     : [{ v: "all" as Tab, label: "All" }, { v: "foods" as Tab, label: "Ingredients" }, { v: "recipes" as Tab, label: "Recipes" }];
   const nothing = () => !pots().length && !recipes().length && !foods().length && !generic().length && !inList().length;
-  const title = () => quickD() ? "Quick add" : forMeal ? "Add food" : "Add ingredient";
+  const title = () => forMeal ? "Add food" : "Add ingredient";
 
-  const searching = () => !quickD();
-
-  return <Full title={title()} label={forMeal ? "Add food" : "Add ingredient"} sub={forMeal ? undefined : `To ${cookDraft.name.trim() || (cookDraft.recipeId ? "the recipe" : "a new recipe")}`} onBack={() => { if (quickD()) setQuick(undefined); else back(); }} pane class="wo kt"
+  return <Full title={title()} label={forMeal ? "Add food" : "Add ingredient"} sub={forMeal ? undefined : `To ${cookDraft.name.trim() || (cookDraft.recipeId ? "the recipe" : "a new recipe")}`} onBack={back} pane class="wo kt"
     action={<Show when={forMeal}><DropMenu label="Meal" items={() => BANDS.map(b => ({ label: b.name, on: b.name === mealAt().band, run: () => setMealAt({ day: mealAt().day, band: b.name }) }))}
       trigger={(o) => <Chip menu onClick={o} label={`Meal: ${mealAt().band}`}>{mealAt().band}</Chip>} /></Show>}
-    under={<Show when={searching()}><div class="kt-find">
-        <Find label="Search" value={q()} onInput={setQ} end={<button aria-label="Scan a barcode or label" onClick={() => open({ name: "scan", target: p.target })}><ScanBarcode /></button>} />
-        <Seg class="kt-fill" label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show>}
-    foot={quickD() ? <div class="wo-foot"><Btn disabled={!canQuick()} onClick={addQuick}>Add {quickD()!.kcal ? `${Math.round(quickD()!.kcal!)} ${unit()}` : ""}</Btn></div> : undefined}>
-    <Show when={quickD()}><section class="pn-sec">
-      <PaneName label="Name" placeholder="Quick add" value={quickD()!.name} onInput={(v) => setQ2({ name: v })} />
-      <div class="lf-form"><LabelMacros value={quickD()!} energy={unit()} onInput={setQ2} /></div></section></Show>
-    <Show when={searching()}>
+    under={<div class="kt-find">
+        <Show when={scanning()}><BarcodeCam onFood={(f) => scanned(f).catch(reportSaveError)} onUnknown={custom} /></Show>
+        <Find label="Search" value={q()} onInput={setQ} />
+        <Seg class="kt-fill" label="Show" value={tab()} onChange={setTab} options={tabs()} /></div>}
+    foot={<div class="wo-foot"><Btn small onClick={() => setScanning(!scanning())}>{scanning() ? "Stop" : <><ScanBarcode size={18} />Scan</>}</Btn><Btn small onClick={() => custom()}>Custom ingredient</Btn></div>}>
+    <>
       <Show when={tab() === "all"}>
         {sec(`In the recipe · ${inList().length}`, inList())}
         {sec("In the fridge", pots(), ql() ? undefined : 3)}
@@ -151,8 +140,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       <Show when={tab() === "fridge"}>{sec(`Pots · ${pots().length}`, pots())}</Show>
       <Show when={tab() === "recipes"}>{sec(`Recipes · ${recipes().length}`, recipes())}</Show>
       <Show when={tab() === "foods"}>{sec(`Ingredients · ${foods().length}`, foods())}{commonSec(commonLabel())}</Show>
-      <section class="pn-sec"><Show when={nothing()}><div class="pn-row pn-quiet">{ql() ? `Nothing called “${q().trim()}”` : "Nothing saved yet"}</div></Show>
-        <div class="kt-two"><button onClick={() => setQuick({ name: q().trim() })}>Quick add</button><button onClick={() => open({ name: "food", name0: q().trim() || undefined, then: p.target })}>New ingredient</button></div></section>
-    </Show>
+      <Show when={nothing()}><section class="pn-sec"><div class="pn-row pn-quiet">{ql() ? `Nothing called “${q().trim()}”` : "Nothing saved yet"}</div></section></Show>
+    </>
   </Full>;
 }

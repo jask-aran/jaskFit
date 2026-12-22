@@ -8,6 +8,8 @@ export type Label = Partial<Macros> & { perAmt?: number; perUnit: LabelUnit; ser
 export const SERVING = /^serving\b/i;
 export const servingLabel = (amt: number, unit: "g" | "ml") => `serving (${amt} ${unit})`;
 
+/** A gram figure worked out by dividing (6.305882…) to one place; one somebody typed stays as it is. */
+export const tidy = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? n : Math.round(n * 10) / 10;
 const ok = (n?: number): n is number => n !== undefined && Number.isFinite(n) && n > 0;
 
 // What the figures are per once saved, and the serving as a unit. kcal stays in the caller's unit (kcal or kJ).

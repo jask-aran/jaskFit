@@ -4,8 +4,7 @@ import type { Label, LabelUnit } from "../domain/label";
 import { DropMenu } from "./food";
 
 // The one way to type in food: rows with the label on the left and the number on the right — what the
-// figures are per (any amount of g or ml, or a serving), energy and macros, and how big a serving is. New food,
-// a scanned barcode that was not found, and Quick add (macros only) all use it.
+// figures are per (any amount of g or ml, or a serving), energy and macros, and how big a serving is. Custom ingredient uses it.
 
 // One figure: Conduit's inline Field — its label on the left (in its macro colour), a boxed number on the right with
 // its unit inside, as Settings has; a unit you can change is a menu in the unit's place.

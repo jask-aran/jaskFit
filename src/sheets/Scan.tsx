@@ -34,7 +34,7 @@ async function webLookup(code: string, signal: AbortSignal): Promise<Food | null
   return g ? toFood(g, code) : null;
 }
 
-export default function Scan(p: { target?: Target }) {
+export default function Scan(p: { target?: Target; label?: { barcode?: string; name0?: string } }) {
   let scan: string | undefined;
   const { active, pickFood, pickEntries } = usePicker();
   const { submit } = createSheetSubmission();
@@ -47,7 +47,7 @@ export default function Scan(p: { target?: Target }) {
       const r = await readFoodPhoto(photo, state.foods.map(({ id, name }) => ({ id, name })), code);
       scan = r.kind === "figures" || r.kind === "unknown" ? r.scan : undefined;
       if (!active()) throw new Error("Scan closed");
-      if (r.kind === "unknown" && !r.note) throw new Error("No nutrition label found in that photo.");
+      if (r.kind === "unknown" && !r.note) throw new Error(r.seen ? "Couldn't make out the figures. Try again from a little further back." : "No nutrition label found in that photo.");
       if (r.kind === "product" && r.libraryId) {
         const found = state.foods.find(f => f.id === r.libraryId && (!code || code === f.barcode));
         if (found) return found;
@@ -56,6 +56,8 @@ export default function Scan(p: { target?: Target }) {
     },
     async pick(f) { if (active()) await pickFood(f, target()); },
   })).start();
+  // label: opened from Custom ingredient, for the photo of a label; what it reads goes back into that screen.
+  if (p.label?.barcode) actor.send({ type: "LABEL", code: p.label.barcode });
   const [s, setS] = createSignal(actor.getSnapshot());
   const sub = actor.subscribe(setS);
   onCleanup(() => { sub.unsubscribe(); actor.stop(); });
@@ -104,31 +106,33 @@ export default function Scan(p: { target?: Target }) {
   const busy = () => !!status();
 
   const plate = () => items().reduce((a, it) => { const m = ofGrams(it.per100, it.g); return { kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
-  const found = () => st() !== "waiting";
-  const typeIn = (read?: { label: Label; sure: boolean; photo?: Blob }) => replace({ name: "food", barcode: ctx().code, then: target() === "library" ? undefined : target(), read, scan });
+  const ready = () => st() === "waiting" || (!!p.label && st() === "notFound"), found = () => !ready();
+  const typeIn = (read?: { label: Label; sure: boolean; photo?: Blob }) => { if (p.label) back(); if (read || !p.label) replace({ name: "food", name0: p.label?.name0, barcode: ctx().code ?? p.label?.barcode, then: target() === "library" ? undefined : target(), read, scan }); };
+  // A barcode nobody knows: typed in, or photographed from there.
+  createEffect(() => { if (st() === "notFound" && !p.label) typeIn(); });
   // A label read on the phone opens as a new ingredient, to check and name.
   createEffect(() => { const r = ctx().read; if (st() === "read" && r?.kind === "figures") typeIn({ label: r.label, sure: r.sure, photo: r.photo }); });
   // The camera is the card: barcodes are read straight from the picture, the shutter is for labels and plates. What it
   // finds comes up on a card under it.
-  return <Full title={target() === "library" ? "Scan a label" : target() === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${found() ? "" : "scan-wait"}`}
-    under={<div class="scan-room" data-bleed><LiveCam class={`scan-cam ${st() === "notFound" ? "scan-table" : ""}`} ref={(h) => (cam = h)} onCode={onCode}>
-      <Show when={url() && st() !== "waiting"}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: busy() ? 0.55 : 1 }} /></Show>
-      <div class="scan-ctl" data-off={url() && st() !== "waiting" ? "" : undefined}>
+  return <Full title={p.label ? "Scan the label" : target() === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${found() ? "" : "scan-wait"}`}
+    under={<div class="scan-room" data-bleed><LiveCam class={`scan-cam ${p.label ? "scan-table" : ""}`} ref={(h) => (cam = h)} onCode={onCode}>
+      <Show when={url() && !ready()}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: busy() ? 0.55 : 1 }} /></Show>
+    </LiveCam>
+      <Show when={ready()}><div class="scan-ctl">
         <PhotoInput label="Choose from library" capture={false} onPhoto={photo}><ImagePlus /></PhotoInput>
         <button class="scan-shutter" aria-label="Take a photo" onClick={shoot}><span><Camera size={22} /></span></button>
-        <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) photo(f); e.currentTarget.value = ""; }} />
         <span style={{ width: "var(--pill-size)" }} />
-      </div>
-    </LiveCam></div>}
+      </div></Show>
+      <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) photo(f); e.currentTarget.value = ""; }} />
+    </div>}
     foot={mealItems() ? <div class="wo-foot"><Btn onClick={logPlate} disabled={!(plate().kcal > 0)}>Add {E(plate().kcal)} {unit()}</Btn></div>
-      : st() === "notFound" || st() === "failed" ? <div class="wo-foot"><Btn small onClick={() => typeIn()}>Type it in</Btn><Btn onClick={shoot}>{st() === "failed" ? "Try again" : "Photo of the label"}</Btn></div> : undefined}>
+      : st() === "failed" ? <div class="wo-foot"><Btn small onClick={() => typeIn()}>Type it in</Btn><Btn onClick={shoot}>Try again</Btn></div> : undefined}>
     <Switch>
-      <Match when={st() === "waiting"}>{null}</Match>
+      <Match when={ready()}>{null}</Match>
       <Match when={busy() || st() === "adding"}><section class="pn-sec"><div class="kt-wait"><Spinner /><span>{status() ?? `Adding ${ctx().food?.name}…`}</span></div></section></Match>
       <Match when={mealItems()}><section class="pn-sec"><span class="lbl">On the plate · estimate</span><Figure n={E(plate().kcal)} /><Discs m={plate()} /></section>
         <section class="pn-sec"><For each={items()}>{(it, i) => <div class="pn-row kt-row"><span class="pn-two"><b>{it.name}</b><span class="mono">{E(ofGrams(it.per100, it.g).kcal)} {unit()}</span></span>
           <div style={{ width: "var(--size-5xl)" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div></div>}</For></section></Match>
-      <Match when={st() === "notFound"}><section class="pn-sec"><div class="pn-two"><b>New product</b><span class="mono">{ctx().code}</span></div></section></Match>
       <Match when={st() === "read" && ctx().read?.kind === "unknown"}><section class="pn-sec"><div class="pn-two"><b>Couldn't tell what that is</b><span class="kt-note">{unknownNote()}</span></div></section></Match>
       <Match when={st() === "failed"}><section class="pn-sec"><Note tone="error"><span>{ctx().error}</span></Note></section></Match>
     </Switch>

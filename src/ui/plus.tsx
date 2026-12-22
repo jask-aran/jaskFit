@@ -26,6 +26,8 @@ export function plusItems(): MenuItem[] {
   const food = () => { const d = diary().day(to.day), left = d.target && d.target.kcal - d.total.kcal;
     return row(`Add to ${to.band}`, <Apple />, () => { open({ name: "meal", at }); open({ name: "add", target: "meal" }); },
       !isToday ? parseKey(to.day).toLocaleDateString("en-AU", { weekday: "short" }) : left && left > 0 ? `${E(left)} left` : undefined); };
+  // Straight to the barcode camera, for the same meal as Add to.
+  const scan = () => row("Scan food", <ScanBarcode />, () => { open({ name: "meal", at }); open({ name: "add", target: "meal", scan: true }); });
   // Had here at least twice lately and not in this meal yet.
   const usual = () => usualAt(lib, to, new Set((findMeal(state.events, to)?.items ?? []).map(sourceKey)), 2).slice(0, 1)
     .map(e => row(e.name, <Ring m={macrosOf(e)} plus />, () => { haptic("confirm"); void addNow(e, at); }, kcal(e)));
@@ -54,12 +56,12 @@ export function plusItems(): MenuItem[] {
 
   switch (v) {
     case "workouts": { const w = current();
-      return w ? [row("Add exercise", <Plus />, () => open({ name: "exercise", workoutId: w.id }), w.name), food()]
-        : [...(state.presets.length ? next().slice(0, 3).map(start) : repeats()), row("Empty workout", <Plus />, () => begin()), row("New exercise", <Dumbbell />, () => open({ name: "newExercise" })), food()]; }
-    case "trends": return [weigh(), ...(activeGoal(today()) ? [] : [row("Set a goal", <TargetIcon />, () => open({ name: "goals" }))]), ...dueToday(), food()];
-    case "fridge": return [cook(), ...cookAgain(), ...pot(), food()];
-    case "recipes": return [row("New recipe", <BookOpen />, () => open({ name: "recipe" })), ...cookAgain(), cook(), food()];
-    case "foods": return [row("Scan a label", <ScanBarcode />, () => open({ name: "scan", target: "library" })), row("New ingredient", <UtensilsCrossed />, () => open({ name: "food" })), food()];
-    default: return [food(), ...usual(), ...pot(), row("Scan food", <ScanBarcode />, () => { open({ name: "meal", at }); open({ name: "scan", target: "meal" }); }), ...(weighed() ? [] : [weigh()]), ...(isToday ? dueToday() : [])];
+      return w ? [row("Add exercise", <Plus />, () => open({ name: "exercise", workoutId: w.id }), w.name), food(), scan()]
+        : [...(state.presets.length ? next().slice(0, 3).map(start) : repeats()), row("Empty workout", <Plus />, () => begin()), row("New exercise", <Dumbbell />, () => open({ name: "newExercise" })), food(), scan()]; }
+    case "trends": return [weigh(), ...(activeGoal(today()) ? [] : [row("Set a goal", <TargetIcon />, () => open({ name: "goals" }))]), ...dueToday(), food(), scan()];
+    case "fridge": return [cook(), ...cookAgain(), ...pot(), food(), scan()];
+    case "recipes": return [row("New recipe", <BookOpen />, () => open({ name: "recipe" })), ...cookAgain(), cook(), food(), scan()];
+    case "foods": return [row("Scan into kitchen", <ScanBarcode />, () => open({ name: "scan", target: "library" })), row("Custom ingredient", <UtensilsCrossed />, () => open({ name: "food" })), food(), scan()];
+    default: return [food(), scan(), ...usual(), ...pot(), ...(weighed() ? [] : [weigh()]), ...(isToday ? dueToday() : [])];
   }
 }

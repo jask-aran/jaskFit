@@ -19,7 +19,8 @@ export function offProduct(value: unknown, code: string, id: string): Food | nul
     const kcal = num(n["energy-kcal_" + suffix]) ?? (kj === undefined ? undefined : kj / KJ);
     if (kcal === undefined) return;
     const nutrient = (name: string) => num(n[name + "_" + suffix]) ?? 0;
-    return { kcal, p: nutrient("proteins"), c: nutrient("carbohydrates"), f: nutrient("fat") };
+    // As a label prints them: many of theirs are a serving's figures divided out.
+    return { kcal: Math.round(kcal), p: r1(nutrient("proteins")), c: r1(nutrient("carbohydrates")), f: r1(nutrient("fat")) };
   };
   const name = label(p.product_name) || "Product " + code;
   const brand = label(p.brands).split(",")[0].trim() || undefined;

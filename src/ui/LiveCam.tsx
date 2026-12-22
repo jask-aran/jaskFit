@@ -1,21 +1,26 @@
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { barcodeReader, barcodeLatch } from "../services/barcode";
+import { hasNativeCam, openNativeCam } from "../services/nativeCam";
 
-// A live camera in the page (Conduit's Viewfinder approach): getUserMedia into a <video>, with barcodes read
+// A live camera in the page. On the phone it's the phone's own (services/nativeCam.ts), which covers this element, so
+// controls go beside it and not on it. Elsewhere it's Conduit's Viewfinder approach: getUserMedia into a <video>, with barcodes read
 // continuously from the frames so a scan completes the moment a code is in view, no shutter needed.
 // Where the camera can't open (the artifact frame, a refused permission) it shows `fallback` instead.
 export type CamHandle = { shot: () => Promise<Blob | null> };
 
 export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandle) => void; fallback?: JSX.Element; class?: string; children?: JSX.Element; front?: boolean }) {
-  let video!: HTMLVideoElement;
+  let video!: HTMLVideoElement, root!: HTMLDivElement, native: Awaited<ReturnType<typeof openNativeCam>> | undefined;
   let stream: MediaStream | null = null, timer = 0, stopped = false;
   const [live, setLive] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   function release() {
-    clearTimeout(timer);
+    clearTimeout(timer); native?.close(); native = undefined;
     stream?.getTracks().forEach(t => t.stop());
     stream = null;
     if (video) video.srcObject = null;
+  }
+  function hear(accept: ReturnType<typeof barcodeLatch>, code: string | null) {
+    if (accept(code, performance.now()) && code) { navigator.vibrate?.(30); p.onCode?.(code); }
   }
   function listen() {
     const reader = barcodeReader(), accept = barcodeLatch();
@@ -23,10 +28,7 @@ export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandl
       if (stopped) return;
       const code = video.videoWidth ? await reader.detect(video).catch(() => null) : null;
       if (stopped) return;
-      if (accept(code, performance.now()) && code) {
-        navigator.vibrate?.(30);
-        p.onCode?.(code);
-      }
+      hear(accept, code);
       if (!stopped) timer = window.setTimeout(tick, reader.delay());
     };
     void tick();
@@ -35,6 +37,7 @@ export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandl
   // A real photo, with the camera's own focus and processing: far sharper on small print than a frame of the video. Where
   // that can't be had, or takes too long, the frame it is.
   async function still(): Promise<Blob | null> {
+    if (native) return native.shot().catch(() => null);
     const track = stream?.getVideoTracks()[0], Capture = (window as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(o?: object): Promise<Blob>; getPhotoCapabilities(): Promise<{ imageWidth?: { max: number }; imageHeight?: { max: number } }> } }).ImageCapture;
     if (!track || !Capture || p.front) return null;
     const late = new Promise<null>(r => setTimeout(() => r(null), 4000));
@@ -50,6 +53,12 @@ export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandl
 
   onMount(async () => {
     p.ref?.({ shot: async () => await still() ?? new Promise((r) => { if (stopped || !video?.videoWidth) return r(null); const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext("2d")!.drawImage(video, 0, 0); c.toBlob((b) => r(b), "image/jpeg", 0.92); }) });
+    if (!p.front && hasNativeCam()) try {
+      const accept = barcodeLatch(), cam = await openNativeCam(root, p.onCode && (code => { if (!stopped) hear(accept, code); }));
+      if (stopped) return cam.close();
+      native = cam; setLive(true);
+      return;
+    } catch { if (stopped) return; /* the page's camera, then */ }
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("no camera");
       const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: p.front ? "user" : "environment", // Reading a label's small print from a frame needs the detail; a face doesn't.
@@ -68,7 +77,7 @@ export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandl
   });
   onCleanup(() => { stopped = true; release(); });
 
-  return <div class={`cam ${p.class ?? ""}`} data-live={live() ? "" : undefined}>
+  return <div ref={root} class={`cam ${p.class ?? ""}`} data-live={live() ? "" : undefined}>
     <Show when={!failed()} fallback={p.fallback}><video ref={video} playsinline muted autoplay aria-hidden="true" /></Show>
     <i class="c tl" /><i class="c tr" /><i class="c bl" /><i class="c br" />
     {p.children}
