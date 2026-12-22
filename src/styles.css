@@ -194,10 +194,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 
 /* The day list (screens/Day.tsx), as on the design board. */
 .dayscroll { padding: 0 0 calc(var(--dock-room) + var(--safe-b)); }
-.dl { display: flex; gap: var(--space-lg); padding: var(--space-lg) 0; }
-.dl-band { width: var(--size-3xl); flex: none; display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start; min-height: var(--size-touch); text-align: left; padding-top: var(--space-xs); }
-.dl-band .mono { font-size: var(--text-row); color: var(--muted); } .dl-band span:last-child { font-size: var(--text-row); color: var(--faint); margin-top: var(--space-2xs); }
 .dl-items { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* A meal: a line with its name, its hours and the two ways to add to it, always in the same place; its food under it. */
+.dl { padding-block: var(--space-sm); } .dl + .dl { border-top: var(--hairline) solid var(--line); }
+.dl-head { display: flex; align-items: center; gap: var(--space-md); }
+.dl-band { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--space-md); min-height: var(--size-touch); align-content: center; text-align: left; color: var(--fg-strong); font-size: var(--text-row); } .dl-band { padding-block: calc((var(--size-touch) - var(--text-row) * var(--leading-row)) / 2); }
+.dl-band b { font-weight: var(--weight-strong); } .dl-band .mono { font-size: var(--text-caption); color: var(--muted); } .dl-band .dl-sum { margin-inline-start: auto; color: var(--fg-rest); }
+.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); background: var(--fill-faint); }
+.dl-acts button { display: grid; place-items: center; width: var(--size-touch); height: var(--control-lg); border-radius: var(--radius-round); color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
 .dl-row { display: flex; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); text-align: left; }
 .dl-row[data-pressed] { opacity: var(--opacity-rest); }
 .dl-ring-sp { width: var(--macro-ring); flex: none; }
@@ -205,7 +209,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dl-title, .dl-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl-q { color: var(--muted); font-size: var(--text-caption); }
 .dl-k { font-size: var(--text-row); color: var(--muted); }
-.dl-empty { font-size: var(--text-row); color: var(--faint); padding: var(--space-sm) 0; }
 /* The board's sizes for the weight pill; Today appears beside the zoom when you're on another day. */
 
 /* Home, to the design board's Day screen (project/Main.dc.html): its exact sizes, spacing and colours. */
@@ -219,17 +222,16 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-pic img { width: 100%; height: 100%; object-fit: cover; }
 .bd-kg { font-size: var(--text-row); display: block; line-height: 1.35; } .bd-tr { font-size: var(--text-label); color: var(--muted); display: block; }
 .bd-mac { padding: var(--space-xl) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
-.bd-mrow { display: flex; justify-content: space-between; align-items: baseline; } .bd-mrow .mono { font-size: var(--text-caption); color: var(--muted); }
+.bd-mrow { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-xs); white-space: nowrap; } .bd-mrow .mono { font-size: var(--text-caption); color: var(--muted); } .bd-pane > .bd-mac .bd-mrow .mono { font-size: var(--text-label); }
+/* The day's two numbers and the weigh-in share a line, whatever their lengths. */
+.bd-hero .bd-kc, .bd-w { white-space: nowrap; } .bd-hero .bd-den { font-size: var(--text-caption); } .bd-hero .bd-w { flex: none; padding-inline-end: var(--space-lg); } .bd-hero .bd-w:not(:has(.bd-pic)) { padding-inline-start: var(--space-lg); }
 .bd-bar { height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); margin-top: var(--space-sm); overflow: hidden; } .bd-bar i { display: block; height: 100%; border-radius: var(--radius-track); }
 .bd .dayscroll { flex: 1; overflow-y: auto; padding: var(--space-xl) 0 calc(var(--dock-room) + var(--safe-b)); }
-.bd .dl { gap: var(--space-md); padding: var(--space-sm) 0; }
-.bd .dl-band { padding-top: var(--space-sm); } .bd .dl-band .mono { font-size: var(--text-caption); color: var(--muted); line-height: var(--leading-row); } .bd .dl-band span:last-child { font-size: var(--text-caption); color: var(--fg-quiet); margin-top: var(--space-2xs); }
 .bd .dl-items { gap: var(--space-2xs); }
 .bd .dl-row { padding-block: var(--space-sm); border-radius: var(--radius-control); width: auto; gap: var(--space-md); }
 .bd .dl-row[data-pressed] { background: var(--fill-faint); opacity: 1; }
 
 .bd .dl-n { font-size: var(--text-row); } .bd .dl-k { font-size: var(--text-caption); color: var(--muted); line-height: calc(var(--text-row) * var(--leading-row)); min-width: 4ch; text-align: right; white-space: nowrap; }
-.bd .dl-empty { font-size: var(--text-row); color: var(--faint); padding: var(--space-sm) 0; }
 
 /* ── The design board's component sheet (project/Components.dc.html), applied app-wide. Later rules win. ── */
 /* Lists: one-line rows grouped by a label and space, a hairline between. No row boxes. */
@@ -274,8 +276,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .rc-pick button { flex: 1; padding: var(--space-md) 0; border-radius: var(--radius-control); background: var(--fill-faint); font-size: var(--text-row); display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); }
 .rc-pick button[aria-pressed="true"] { background: var(--fill-strong); }
 .rc-pick small { font-size: var(--text-label); color: var(--muted); }
-.dl-add { display: flex; justify-content: flex-end; margin-inline-end: calc((var(--macro-ring) - var(--size-touch)) / 2); }
-.bd .dl-empty { display: flex; align-items: center; justify-content: center; width: var(--size-touch); height: var(--size-touch); padding: 0; }
 /* Weigh-in (sheets/Small.tsx), as the board: the number, one line of goal · trend · weekly change, then − / +. */
 /* Week (screens/Calendar.tsx): seven day rows; the bar's filled length is kcal against target, split by macro. */
 .wk-list { padding: var(--space-md) 0 0; }

@@ -1,6 +1,6 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo } from "solid-js";
-import { CalendarDays, Plus, ScanBarcode, TrendingUp } from "lucide-solid";
+import { CalendarDays, Plus, ScanBarcode } from "lucide-solid";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
 import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
@@ -52,27 +52,29 @@ export default function Day() {
         <div class="bd-kc"><span class="mono bd-big" data-over={left() < 0 && !ref().est ? "" : undefined}>{E(shownKcal()).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(ref().kcal)} {unit()}</span></div>
       </div>
       <button class="bd-w" aria-label="Weight" data-nudge={nudge() ? "" : undefined} onClick={() => open({ name: "weigh" })}>
-        <span class="bd-pic"><Show when={photoUrl()} fallback={<TrendingUp size={14} />}><img alt="" src={photoUrl()} /></Show></span>
-        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : nudge() ? "Morning weigh-in" : "Weigh in"}</span><Show when={kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
+        <Show when={photoUrl()}><span class="bd-pic"><img alt="" src={photoUrl()} /></span></Show>
+        <span><span class="mono bd-kg">{lastW() ? `${lastW()!.kg.toFixed(1)} kg` : "Weigh in"}</span><Show when={kg()}><span class="bd-tr">trend {kg()!.toFixed(1)}{Math.abs(tr()) < 0.05 ? "" : tr() < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>
     <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: ref().p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: ref().c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: ref().f, col: "var(--f)" }]}>{(m) => <div>
       <div class="bd-mrow"><span class="lbl">{m.n}</span><span class="mono">{Math.round(m.v)}{m.t ? `/${Math.round(m.t)}` : ""}g</span></div>
       <div class="bd-bar"><i style={{ transform: `scaleX(${m.t ? Math.min(1, m.v / m.t) : 0})`, background: m.col }} /></div></div>}</For></div>
-    {/* The day, as the design board has it: a row per meal (its hours and name on the left), then each food item with
+    {/* The day, a line per meal (its name, hours and ways to add to it), then under it each food item with
         a ring of where its energy comes from, its name and its kcal. Meals sit in a row by their time. */}
     <div class="dayscroll">
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
-        <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={`Add to ${name}`}><span class="mono">{RANGE[name]}</span><span>{name}</span></button>
-        <div class="dl-items">
+        <div class="dl-head">
+          <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={name}><b>{name}</b><span class="mono">{RANGE[name]}</span>
+            <Show when={b().items.flatMap(i => i.kind === "meal" ? i.m.items : []).length > 1}><span class="mono dl-sum">{E(b().total)}</span></Show></button>
+          <span class="dl-acts"><button aria-label={`Scan into ${name}`} onClick={() => { open({ name: "meal", at: atBand(name) }); open({ name: "add", target: "meal", scan: true }); }}><ScanBarcode aria-hidden="true" /></button>
+            <button aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus aria-hidden="true" /></button></span></div>
+        <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(i) => i.kind === "meal"
             ? <For each={i.m.items}>{(e) => <button class="dl-row jf-row" onClick={() => open({ name: "meal", mealId: i.m.id })}>
                 <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={isDish(e) || e.unit}><span class="dl-q">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
                 <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>}</For>
             : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n"><span class="dl-title">{i.c.name} → fridge</span></span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
-          <div class="dl-add"><button class="dl-empty" aria-label={`Scan into ${name}`} onClick={() => { open({ name: "meal", at: atBand(name) }); open({ name: "add", target: "meal", scan: true }); }}><ScanBarcode size={20} aria-hidden="true" /></button>
-            <button class="dl-empty" aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus size={22} aria-hidden="true" /></button></div>
-        </div>
+        </div></Show>
       </div>; }}</For>
     </div>
     </div>
