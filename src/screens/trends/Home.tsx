@@ -141,7 +141,7 @@ export function Home(p: { go: (v: View) => void }) {
     <GoalOver />
     <div class="tr-top">
       <span><span class="lbl">{change().l}</span><Show when={change().v} fallback={<button class="tr-big" onClick={() => open({ name: "weigh" })}>Weigh in</button>}><b class="tr-big">{change().v}</b></Show></span>
-      <span><Show when={standing()} fallback={<Show when={current()} fallback={<button class="tr-pill mono" onClick={() => open({ name: "goals" })}>Set goal</button>}>{(c) =>
+      <span><Show when={standing()} fallback={<Show when={current()} fallback={<Show when={!lastGoal()}><button class="tr-pill mono" onClick={() => open({ name: "goals" })}>Set goal</button></Show>}>{(c) =>
           <span class="tr-pill mono">{c().g.targetKg !== undefined ? `${c().g.targetKg} kg by ${fmtD(c().g.targetDate!)}` : `${c().phase === "gain" ? "Gain" : c().phase === "lose" ? "Cut" : "Maintain"}${c().g.until ? ` to ${fmtD(c().g.until!)}` : ""}`}</span>}</Show>}>{(s) =>
           <span class="tr-pill mono" data-tone={s().state === "behind" ? "warn" : "good"}>{planWord(s())}</span>}</Show>
         <span class="tr-mono">{stage().weighIns < 7 ? `${stage().weighIns} of 7 weigh-ins` : [d7()?.full && `1 wk ${signed(d7()!.kg)}`, d365()?.full && `1 yr ${signed(d365()!.kg)}`].filter(Boolean).join(" · ")}</span></span>
