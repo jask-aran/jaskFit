@@ -62,7 +62,7 @@ export function startMarkup() {
     const wide = innerWidth > 600;
     root.toggleAttribute("data-dev-frame", wide);
     if (wide) {
-      const scale = Math.max(0.1, Math.min(1, (innerHeight - 100) / 832, (innerWidth - 96) / 384));
+      const scale = Math.max(0.1, Math.min(2, (innerHeight - 100) / 832, (innerWidth - 96) / 384));
       root.style.setProperty("--dev-phone-scale", String(scale));
       root.style.setProperty("--dev-phone-half-width", `${192 * scale}px`);
     }

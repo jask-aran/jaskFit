@@ -182,6 +182,8 @@ html[data-markup-active] .jf-pilltabs { display: inline-flex; }
 .sheet, .panel, /* Add food (sheets/AddFood.tsx): the live camera on top */
 html[data-dev-frame] body { background: var(--well); overflow: hidden; display: flow-root; }
 html[data-dev-frame] #root { width: 384px; height: 832px; margin: 24px auto 0; background: var(--bg); border-radius: var(--radius-sheet); overflow: hidden; outline: var(--hairline) solid var(--fill); position: relative; transform: translateZ(0) scale(var(--dev-phone-scale, 1)); transform-origin: top center; }
+/* A phone's scrollbars float; the desktop's would take width from the layout. */
+html[data-dev-frame] #root * { scrollbar-width: none; }
 html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(50% + var(--dev-phone-half-width, 192px) + var(--space-md)); bottom: auto; top: 24px; }
 
 /* The day's diary (screens/Day.tsx), laid out like MyFitnessPal: a section per meal, a line per food item, Add food. */
