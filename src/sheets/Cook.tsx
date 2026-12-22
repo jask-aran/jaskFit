@@ -9,7 +9,7 @@ import { back, close, open, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, Switch } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Figure, Keypad, Macros, PaneName, PaneRow, Parts } from "../ui/kitchen";
+import { AddRow, Keypad, Makeup, PaneName, PaneRow, Parts } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import { canFinishCook, createCookFlow, createCookPlan } from "../machines/cook";
@@ -83,8 +83,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
       portions={<Btn onClick={finish} disabled={busy()}>{eatN() ? (serves() - eatN() ? `Eat ${eatN()}, fridge ${serves() - eatN()}` : `Eat all ${eatN()}`) : "All to the fridge"}</Btn>} /></div>}>
     <Step step={step()} cook={<>
       <section class="pn-sec"><PaneName label="Cook name" value={draft.name} onInput={(v) => setDraft("name", v)} />
-        <Figure n={E(tot().kcal)}><Show when={draft.ingredients.length}><span class="kt-side mono"><b>{E(tot().kcal / serves())}</b>a portion</span></Show></Figure>
-        <Macros m={tot()} /></section>
+        <Makeup kcal={tot().kcal} m={tot()}><Show when={draft.ingredients.length}><span class="mono">{E(tot().kcal / serves())} a portion</span></Show></Makeup></section>
       <section class="pn-sec"><span class="lbl">{opened && changed() ? "Ingredients · as you made it" : `Ingredients · ${draft.ingredients.length}`}</span>
         <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
           onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
@@ -98,7 +97,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
       <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(draft.cookedG ?? 0)}</b><span>g</span></div></div>
       <Keypad label="Cooked weight" onKey={key} />
     </>} portions={<>
-      <section class="pn-sec"><Figure n={E(tot().kcal)}><span class="kt-side mono"><b>{fmt(draft.cookedG ?? 0)} g</b>{serves()} × {fmt(portion())} g</span></Figure><Macros m={tot()} /></section>
+      <section class="pn-sec"><Makeup kcal={tot().kcal} m={tot()}><span class="mono">{fmt(draft.cookedG ?? 0)} g · {serves()} × {fmt(portion())} g</span></Makeup></section>
       <section class="pn-sec"><span class="lbl">Portions · {serves()}</span>
         <Parts n={serves()} on={(i) => i >= eatN()} />
         <div class="kt-split">

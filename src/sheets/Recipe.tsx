@@ -1,21 +1,22 @@
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
-import { state, putRecipe, deleteRecipe } from "../store/store";
+import { state, putRecipe, deleteRecipe, saveScannedFood } from "../store/store";
 import { uid } from "../domain/calc";
 import { sumOf, rawG, cloneEntry, cookPer100, macrosOf, fromRecipe, scale } from "../domain/entry";
 import { amountText } from "../domain/amount";
 import { sameJson } from "../domain/parse";
-import { close, open, replace, E, unit, logTime } from "../ctx";
+import { close, open, replace, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, Seg, toast } from "../ui/kit";
 import { useEditors } from "./editors";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Macros, Figure, PaneName, PaneRow } from "../ui/kitchen";
+import { AddRow, Makeup, PaneName, PaneRow } from "../ui/kitchen";
 import { mealAtTime } from "./mealDraft";
+import type { Starter } from "../domain/starters";
 import type { Recipe as R } from "../domain/types";
 
 // A recipe (canvas B2, B6, B7): a name, its ingredients raw, and what it makes (servings, and optionally the cooked
 // weight). The big number is a serving, or 100 g. You don't have to cook to make one; Cook it starts a pot from it.
-export default function Recipe(p: { recipeId?: string }) {
+export default function Recipe(p: { recipeId?: string; start?: Starter }) {
   const { draft, setDraft, resetDraft } = useEditors().kitchen;
   const { busy, submit } = createSheetSubmission();
   // A live lookup is not the version used to build this draft. Advance
@@ -28,7 +29,10 @@ export default function Recipe(p: { recipeId?: string }) {
     setYieldText(value);
     setDraft("cookedG", value === "" || invalidYield() ? undefined : Number(value));
   }
-  onMount(() => resetDraft(opened ? { kind: "recipe", recipe: opened } : { kind: "blank", serves: 1 }));
+  onMount(() => {
+    resetDraft(opened ? { kind: "recipe", recipe: opened } : { kind: "blank", serves: p.start?.serves ?? 1 });
+    if (!opened && p.start) { setDraft("name", p.start.name); setDraft("ingredients", p.start.ingredients.map(cloneEntry)); }
+  });
   const recipeId = opened?.id ?? uid();
   const [per, setPer] = createSignal<"serving" | "100g">("serving");
   const tot = createMemo(() => sumOf(draft.ingredients));
@@ -43,7 +47,11 @@ export default function Recipe(p: { recipeId?: string }) {
   const save = () => {
     if (!ok()) return;
     const old = existing(), r = next();
-    return submit(() => putRecipe(r, old ?? "absent"), () => {
+    return submit(async () => {
+      // A starter's foods come into your ingredients with it.
+      for (const f of p.start?.foods ?? []) if (r.ingredients.some(i => i.src.kind === "food" && i.src.id === f.id)) await saveScannedFood(f);
+      await putRecipe(r, old ?? "absent");
+    }, () => {
       setExisting(r);
       toast(`${r.name} saved`);
       if (!old) replace({ name: "recipe", recipeId: r.id });
@@ -71,8 +79,7 @@ export default function Recipe(p: { recipeId?: string }) {
     action={<Show when={existing()}><DropMenu label="Recipe actions" items={() => [{ label: "Cook it", run: cookIt }, { label: "Delete recipe", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
     foot={<div class="wo-foot"><Show when={existing() && !dirty()} fallback={<Btn onClick={save} disabled={!ok()}>Save</Btn>}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show></div>}>
     <section class="pn-sec"><PaneName label="Recipe name" value={draft.name} onInput={(v) => setDraft("name", v)} />
-      <Figure n={E(shown().kcal)}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Figure>
-      <Macros m={shown()} /></section>
+      <Makeup kcal={shown().kcal} m={shown()}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Makeup></section>
     <section class="pn-sec"><span class="lbl">Ingredients · {draft.ingredients.length}</span>
       <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>

@@ -610,6 +610,25 @@ async function removeFoods() {
   return "A food is removed from a meal's page or the food log by holding it, and Undo brings it back";
 }
 
+// A bare Kitchen's offers work: a staple goes into your ingredients and comes back out with Undo, and a starter recipe opens filled in, unsaved.
+async function starterKitchen() {
+  const { assert, until, byLabel, click, button, sheet, top, log } = fixture;
+  window.__app.send({ type: "VIEW", view: "fridge" });
+  const before = Object.keys(log().foods).length;
+  const chip = await until(() => fixture.shown(".kn-staples button"), "Staples"), name = chip.getAttribute("aria-label");
+  click(chip); await until(() => Object.keys(log().foods).length === before + 1, name + " saved");
+  click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes(name.replace("Add ", "") + " added"))?.querySelector("button"), "Undo for " + name));
+  await until(() => Object.keys(log().foods).length === before, name + " taken back");
+  const card = await until(() => fixture.shown('.kn-idea[aria-label="Overnight oats"]'), "Starter recipes"); click(card);
+  await sheet("New recipe");
+  assert(byLabel("Recipe name").value === "Overnight oats" && top().querySelectorAll(".kt-row").length === 4, "The starter did not open filled in");
+  assert(!Object.keys(log().recipes).length, "Opening a starter saved it");
+  click(byLabel("Close"));
+  await until(() => top() === document, "Kitchen again");
+  window.__app.send({ type: "VIEW", view: "day" }); await fixture.home();
+  return "Added a staple and undid it, and opened a starter recipe without saving it";
+}
+
 // The layout contract (src/ui/layout.css): nothing visible on any view or sheet sits outside the gutter. Ink is text
 // (clipped to its box), drawn shapes, fields and anything with a fill or a border; fixed overlays (dock, toasts) and
 // anything marked data-bleed are exempt.
@@ -816,7 +835,7 @@ async function verifyFeel() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, trainingPlan, recipes, mixedMeal, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, trainingPlan, starterKitchen, recipes, mixedMeal, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

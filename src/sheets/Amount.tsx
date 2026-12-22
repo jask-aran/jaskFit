@@ -5,18 +5,17 @@ import { macrosOf, cloneEntry } from "../domain/entry";
 import { ALL, currentUnit, fmt, otherReading, round2, setUnit, stepOf, typeKey, unitChoices, unitLabel } from "../domain/amount";
 import { cookRemaining } from "../domain/fridge";
 import type { Entry, Unit } from "../domain/types";
-import { back, backToEditor, close, E, logTime } from "../ctx";
+import { back, backToEditor, close, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, reportSaveError, toast } from "../ui/kit";
 import { Btn } from "../ui/food";
-import { Figure, Keypad, Macros } from "../ui/kitchen";
+import { Keypad, Makeup } from "../ui/kitchen";
 import { mealAtTime, takeBack } from "./mealDraft";
-import { dayMacros } from "../store/derived";
 import { useEditors } from "./editors";
 
 export type AmountTarget = "meal" | "cook" | "log";
 
-// How much: what it comes to on top (energy, and the macros against the day's targets), then the amount between − and +
+// How much: what it comes to on top (its energy and macros), then the amount between − and +
 // with its units as chips, then a number pad, so an amount is typed without the phone's keyboard. The first key replaces
 // what's there. Add more goes back to Add food for the next thing; Add & done goes back to what you are building.
 // Opened on an item already in the list, it saves or removes it.
@@ -55,8 +54,6 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     const f = state.foods.find(x => x.id === src.id);
     return f?.unconfirmed ? [f.brand, "Unconfirmed"].filter(Boolean).join(" · ") : f?.brand ? f.brand : f?.id.startsWith("gen-") ? "Common food" : f?.barcode ? "Scanned" : undefined;
   };
-  // Against the day it goes into, less what this entry already gives it. An ingredient has no day.
-  const day = () => p.target === "cook" ? {} : dayMacros(p.target === "meal" ? mealAt().day : mealAtTime(logTime()).day, p.editing ? macrosOf(p.entry) : undefined);
   const chips = createMemo(() => { const base = (x: Unit) => x.amt === 1 && e().base !== "serving"; return [...units().filter(x => !base(x)), ...units().filter(base)]; });
   const weighs = (x: Unit) => e().base === "serving" || x.amt === 1 || /\d ?(g|ml)\b/.test(x.label) ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`;
   const valid = () => !busy() && Number.isFinite(e().amt) && e().amt > 0 && (left() === undefined || e().amt <= left()! + 1e-6);
@@ -115,7 +112,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
         <Btn small onClick={remove} disabled={busy()}>Remove</Btn>
         <Btn onClick={save} disabled={!valid()}>Save</Btn>
       </Show></div>}>
-    <section class="pn-sec"><Figure n={E(m().kcal)} /><Macros m={m()} {...day()} /></section>
+    <section class="pn-sec"><Makeup kcal={m().kcal} m={m()} /></section>
     <section class="pn-sec kt-amt">
       <div class="amt-row">
         <button class="amt-pm" aria-label="Less" onClick={() => step(-1)}>−</button>

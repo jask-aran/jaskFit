@@ -1,5 +1,5 @@
 import { Btn } from "../ui/food";
-import { Figure, Macros as MacroBars } from "../ui/kitchen";
+import { Makeup } from "../ui/kitchen";
 import { Note } from "@/components/ui/state";
 import { For, Match, Show, Switch, createSignal, createMemo, createEffect, onCleanup } from "solid-js";
 import { createActor } from "xstate";
@@ -130,7 +130,7 @@ export default function Scan(p: { target?: Target; label?: { barcode?: string; n
     <Switch>
       <Match when={ready()}>{null}</Match>
       <Match when={busy() || st() === "adding"}><section class="pn-sec"><div class="kt-wait"><Spinner /><span>{status() ?? `Adding ${ctx().food?.name}…`}</span></div></section></Match>
-      <Match when={mealItems()}><section class="pn-sec"><span class="lbl">On the plate · estimate</span><Figure n={E(plate().kcal)} /><MacroBars m={plate()} /></section>
+      <Match when={mealItems()}><section class="pn-sec"><span class="lbl">On the plate · estimate</span><Makeup kcal={plate().kcal} m={plate()} /></section>
         <section class="pn-sec"><For each={items()}>{(it, i) => <div class="pn-row kt-row"><span class="pn-two"><b>{it.name}</b><span class="mono">{E(ofGrams(it.per100, it.g).kcal)} {unit()}</span></span>
           <div style={{ width: "var(--size-5xl)" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div></div>}</For></section></Match>
       <Match when={st() === "read" && ctx().read?.kind === "unknown"}><section class="pn-sec"><div class="pn-two"><b>Couldn't tell what that is</b><span class="kt-note">{unknownNote()}</span></div></section></Match>

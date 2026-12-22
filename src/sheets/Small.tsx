@@ -10,7 +10,7 @@ import { state, reconcileCook, deleteEvents, saveWeighIn } from "../store/store"
 import { macrosOf } from "../domain/entry";
 import { amountText, fmt, potEntry, potServes } from "../domain/amount";
 import { Btn, DropMenu, MoreButton, type MenuItem } from "../ui/food";
-import { Macros, Figure, PaneRow, Parts } from "../ui/kitchen";
+import { Makeup, Figure, PaneRow, Parts } from "../ui/kitchen";
 import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, bandOf, type Disposition } from "../domain/calc";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, today } from "../ctx";
@@ -49,9 +49,9 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   return <Full title={cook()?.name ?? "Pot"} sub={`In the fridge · ${age() === 0 ? "today" : `${age()} day${age() === 1 ? "" : "s"}`}`} onBack={back} pane class="wo kt"
     action={<DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}
     foot={<div class="wo-foot"><Btn onClick={eat} disabled={busy() || !(left() > 0)}>{n() ? "Eat a portion" : "Eat some"}</Btn></div>}><Show when={cook()}>
-    <section class="pn-sec"><Figure n={fmt(left())} of={`/ ${fmt(cook()!.cookedG)} g`}><span class="kt-side mono"><b>{E(ofGrams(per(), left()).kcal)}</b>{unit()}</span></Figure>
-      <Macros m={ofGrams(per(), left())} /><Parts n={parts()} on={(i) => (i + 0.5) / parts() < left() / cook()!.cookedG} />
-      </section>
+    <section class="pn-sec"><Figure n={fmt(left())} of={`/ ${fmt(cook()!.cookedG)} g`} />
+      <Parts n={parts()} on={(i) => (i + 0.5) / parts() < left() / cook()!.cookedG} /></section>
+    <section class="pn-sec"><Makeup kcal={ofGrams(per(), left()).kcal} m={ofGrams(per(), left())} /></section>
     <Show when={history().length}><section class="pn-sec"><span class="lbl">Eaten · {history().length}</span>
       <For each={history()}>{(h) => <PaneRow name={new Date(h.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} sub={`${bandOf(h.at).name} · ${amountText(h.item, lib())}`}
         kcal={macrosOf(h.item).kcal} m={macrosOf(h.item)} />}</For></section></Show>

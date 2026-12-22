@@ -29,20 +29,14 @@ export const AddRow = (p: { children: string; onClick: () => void }) =>
 export const Figure = (p: { n: string; of?: string; children?: JSX.Element }) =>
   <div class="kt-fig"><div class="goal-fig">{p.n} <small class="mono">{p.of ?? unit()}</small></div>{p.children}</div>;
 
-// Protein, carbs and fat, each its grams over a bar.
 // A small amount keeps its first decimal.
 const grams = (v: number) => v >= 10 || Math.round(v * 10) % 10 === 0 ? Math.round(v).toLocaleString("en-AU") : v.toFixed(1);
-const MACROS = [["Protein", "p", 4], ["Carbs", "c", 4], ["Fat", "f", 9]] as const;
-/** The macros as bars, as on the food log. of: the day's targets, so a bar is how much of the day this is, after what
-    the day already has (before, dimmed). Without it a bar is the macro's share of the energy. */
-export function Macros(p: { m: PCF; of?: PCF; before?: PCF }) {
-  const energy = () => MACROS.reduce((t, [, k, per]) => t + p.m[k] * per, 0);
-  const share = (k: "p" | "c" | "f", per: number) => Math.min(1, p.of ? p.m[k] / Math.max(1, p.of[k]) : energy() ? p.m[k] * per / energy() : 0);
-  const had = (k: "p" | "c" | "f", per: number) => p.of && p.before ? Math.max(0, Math.min(1 - share(k, per), p.before[k] / Math.max(1, p.of[k]))) : 0;
-  return <div class="kt-mac"><For each={MACROS}>{([name, k, per]) => <div style={{ "--tone": `var(--${k})` }}>
-    <div class="kt-mrow"><span class="lbl">{name}</span><span class="mono">{grams(p.m[k])}g</span></div>
-    <div class="kt-bar"><i data-had style={{ width: `${had(k, per) * 100}%` }} /><i style={{ width: `${share(k, per) * 100}%` }} /></div></div>}</For></div>;
-}
+const MACROS = [["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]] as const;
+/** What a food, dish or meal is made of: its energy inside a ring of where that comes from, and the grams of each macro. */
+export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => <div class="mk">
+  <div class="mk-ring"><Ring m={p.m} plus /><span><b>{E(p.kcal)}</b><small class="mono">{unit()}</small></span></div>
+  <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(p.m[k])}<small class="mono">g</small></b></div>}</For></div>
+  <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>;
 /** The number pad, at the thumb. */
 export const Keypad = (p: { label: string; onKey: (k: string) => void }) => <div class="keypad" role="group" aria-label={p.label} onMouseDown={(e) => e.preventDefault()}>
   <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => p.onKey(k)}>{k === "." ? "·" : k}</button>}</For></div>;

@@ -3,7 +3,7 @@
 .kt-fig { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); } .kt-fig > .goal-fig { min-width: 0; }
 .kt-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; }
 .kt-side b { color: var(--fg); font-size: var(--text-body); font-weight: var(--weight-lift); }
-.pn-sec > .kt-fig + .kt-mac { margin-top: var(--space-lg); } .pn-sec > .kt-fig:not(:first-child) { margin-top: var(--space-md); } .pn-sec > .kt-name + .kt-fig { margin-top: var(--space-xl); }
+.pn-sec > .kt-fig:not(:first-child) { margin-top: var(--space-md); } .pn-sec > .kt-name + .kt-fig { margin-top: var(--space-xl); }
 .kt-row { min-height: var(--size-button); } .kt-row:has(.kt-parts) { padding-block: var(--space-lg); } .kt-row:not([role=button]) { cursor: default; }
 .kt-row[data-pressed] { opacity: var(--opacity-rest); }
 .kt-row .mono[data-warn] { color: var(--c-warn); }
@@ -32,12 +32,13 @@
 .wo-find > label > button { display: grid; place-items: center; width: var(--control-lg); height: var(--control-lg); margin-inline-end: calc(-1 * var(--space-md)); border-radius: var(--radius-round); color: var(--fg-rest); } .wo-find > label > button[aria-pressed="true"] { background: var(--fill-strong); color: var(--fg); }
 .kt .fgroup { margin: 0 0 var(--space-sm) var(--space-lg); padding-inline-start: var(--space-lg); border-color: var(--line-strong); } .kt .fgroup > .pn-row:last-child { border-bottom: 0; }
 .kt-head { display: flex; align-items: center; justify-content: space-between; } .kt-head > .ui-button { margin-block: calc(-1 * var(--space-sm)); margin-inline-end: calc(-1 * var(--space-md)); }
-/* The macros as bars. What the day already has is the same colour, dimmed. */
-.kt-mac { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
-.kt-mrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-xs); white-space: nowrap; } .kt-mrow .mono { font-size: var(--text-row); color: var(--fg-strong); }
-.kt-bar { display: flex; height: var(--track-size); margin-top: var(--space-sm); border-radius: var(--radius-track); background: var(--fill-faint); overflow: hidden; }
-.kt-bar i { flex: none; background: var(--tone); transition: width var(--duration-gentle) var(--ease-arrive); } .kt-bar i[data-had] { opacity: var(--opacity-rest); }
-@media (prefers-reduced-motion: reduce) { .kt-bar i { transition: none; } }
+/* What it's made of: energy in a ring, each macro's grams beside it. */
+.mk { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-lg) var(--space-3xl); }
+.mk-ring { --ring-add: var(--measure-2xs); position: relative; display: grid; place-items: center; } .mk-ring > * { grid-area: 1 / 1; } .mk-ring > span { display: flex; flex-direction: column; align-items: center; }
+.mk-ring b { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.1; font-variant-numeric: tabular-nums; } .mk-ring small { font-size: var(--text-label); color: var(--muted); }
+.mk-of > div { display: flex; align-items: baseline; justify-content: space-between; padding-block: var(--space-sm); font-size: var(--text-row); } .mk-of b { font-size: var(--text-body); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; } .mk-of small { margin-inline-start: var(--space-2xs); font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); }
+.mk-end { grid-column: 1 / -1; color: var(--fg-rest); font-size: var(--text-caption); } .mk-end:empty { display: none; }
+.pn-sec > .kt-name + .mk { margin-top: var(--space-xl); }
 /* The Kitchen's front: a section's name, count and ways to add; pots as cards, two across. */
 .kn-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-lg); margin-bottom: var(--space-xs); }
 .kn-name { display: flex; align-items: center; gap: var(--space-md); min-height: var(--control-lg); } .kn-name b { font-size: var(--text-title); font-weight: var(--weight-strong); } .kn-name .mono { color: var(--muted); font-size: var(--text-caption); } .kn-name svg { width: var(--icon-sm); height: var(--icon-sm); color: var(--muted); margin-inline-start: calc(-1 * var(--space-sm)); }
@@ -50,6 +51,11 @@
 .kn-open > b { font-size: var(--text-row); font-weight: var(--weight-lift); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kn-open > .mono { font-size: var(--text-caption); color: var(--muted); } .kn-open [data-warn] { color: var(--c-warn); }
 .kn-open > .kt-parts { width: 100%; }
 .kn-left { display: flex; align-items: baseline; gap: var(--space-sm); min-height: var(--size-touch); padding-top: var(--space-md); font-size: var(--text-heading); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; } .kn-left small { font-size: var(--text-caption); color: var(--muted); font-weight: var(--weight-rest); }
+/* What an empty Kitchen offers. */
+.kn-cook { display: flex; align-items: center; gap: var(--space-xl); width: 100%; margin-top: var(--space-xs); padding: var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); text-align: left; } .kn-cook[data-pressed], .kn-idea[data-pressed] { background: var(--fill); opacity: 1; }
+.kn-cook > span { display: grid; place-items: center; width: var(--size-button); height: var(--size-button); border-radius: var(--radius-round); background: color-mix(in oklch, var(--f), transparent var(--tone-quiet)); color: var(--f); } .kn-cook svg { width: var(--icon-xl); height: var(--icon-xl); } .kn-cook > b { font-size: var(--text-body); font-weight: var(--weight-lift); }
+.kn-idea { display: flex; flex-direction: column; align-items: center; gap: var(--space-lg); padding: var(--space-xl) var(--space-md) var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); text-align: center; min-width: 0; } .kn-idea { width: 100%; } .kn-idea > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-row); font-weight: var(--weight-lift); } .kn-idea .mk-ring { --ring-add: var(--size-4xl); } .kn-idea .mk-ring b { font-size: var(--text-body); }
+.kn-staples { display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-lg); } .kn-staples button { display: flex; align-items: center; gap: var(--space-md); min-height: var(--control-lg); padding-inline: var(--space-lg); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); font-size: var(--text-row); } .kn-staples button[data-pressed] { background: var(--fill); opacity: 1; } .kn-staples button > svg:last-child { width: var(--icon-sm); height: var(--icon-sm); color: var(--muted); }
 /* How much: what it comes to, then the amount and its units, then the keys at the thumb. */
 .kt-how > .full-pane { display: flex; flex-direction: column; } .kt-how .keypad { flex: none; margin-top: auto; padding: 0; gap: var(--space-sm); } .kt-how .keypad button { height: var(--size-field); }
 .kt-how .kt-amt { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; border-bottom: 0; } .kt-how .amt-num input { font-size: calc(var(--text-giant) * var(--fit, 1)); } .kt-how .amt-mid { gap: var(--space-xs); }
