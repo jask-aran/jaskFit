@@ -26,3 +26,6 @@
 .pn-ib { display: inline-grid; place-items: center; width: var(--control-lg); height: var(--control-lg); flex: none; border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); }
 .pn-ib svg { width: var(--icon-sm); height: var(--icon-sm); } .pn-ib[data-small] { width: var(--control-xs); height: var(--control-xs); }
 .pn-ib[data-pressed] { transform: scale(var(--press)); }
+
+/* A long title ends in an ellipsis before the header's buttons, never under them. */
+.full > .pg-head > .pg-date { flex: 1; min-width: 0; } .full > .pg-head .pg-t { min-width: 0; } .full > .pg-head .pg-t b { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .full > .pg-head > .pg-r { flex: none; }
