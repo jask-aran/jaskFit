@@ -7,7 +7,6 @@ import { Camera, ChevronRight, X, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
 import { dateScale, line, linear } from "../ui/charts";
 import { state, reconcileCook, deleteEvents, saveWeighIn } from "../store/store";
-import { macrosOf } from "../domain/entry";
 import { amountText, fmt, potEntry, potServes } from "../domain/amount";
 import { Btn, DropMenu, MoreButton, type MenuItem } from "../ui/food";
 import { Makeup, Figure, PaneRow, Parts } from "../ui/kitchen";
@@ -22,43 +21,6 @@ import { useEditors } from "./editors";
 import { createSheetSubmission } from "./submit";
 import { createWeighIn } from "../machines/weigh";
 import type { Cook, WeighContext, WeighIn } from "../domain/types";
-
-// A pot in the fridge (canvas 6): what's left of it, what you've eaten from it, and what to do with the rest.
-// Eat a portion opens How much on the pot; the rest can be logged as eaten or thrown out in one tap.
-export function EatCook(p: { cookId: string; target?: Target }) {
-  const { busy, submit } = createSheetSubmission();
-  const cook = () => state.events.find((e): e is Cook => e.kind === "cook" && e.id === p.cookId);
-  const left = () => cook() ? cookRemaining(cook()!, state.events) : 0;
-  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-  const per = () => cook() ? cookPer100(cook()!) : { kcal: 0, p: 0, c: 0, f: 0 };
-  const n = () => cook() ? potServes(cook()!, state.recipes) : undefined;
-  const history = createMemo(() => state.events.flatMap(e => e.kind === "meal" ? e.items.filter(i => i.src.kind === "cook" && i.src.id === p.cookId).map(i => ({ at: e.at, item: i })) : []).sort((a, b) => a.at - b.at));
-  const age = () => cook() ? daysBetween(dateKey(cook()!.at), today()) : 0;
-  const finish = (kind: "ate" | "threw") => {
-    const c = cook(), l = left();
-    if (!c || !(l > 0)) return;
-    const now = Date.now(), choice: Disposition = kind === "ate" ? { kind, day: dateKey(now) } : { kind };
-    return submit(() => reconcileCook(c, l, 0, choice, now), made => {
-      close();
-      toast(kind === "threw" ? `Threw out ${fmt(l)} g ${c.name}` : `Logged the rest of ${c.name} · ${E(ofGrams(per(), l).kcal)} ${unit()}`, () => deleteEvents(made));
-    });
-  };
-  const eat = () => { const c = cook(); if (c && left() > 0) open({ name: "amount", entry: potEntry(c, lib()), target: p.target === "meal" ? "meal" : "log" }); };
-  const menu = (): MenuItem[] => [{ label: "Weigh what's left", run: () => open({ name: "reconcile", cookId: p.cookId }) }, { label: "Edit the cook", run: () => open({ name: "cook", cookId: p.cookId }) }];
-  const parts = () => n() ?? 4;
-  return <Full title={cook()?.name ?? "Pot"} sub={`In the fridge · ${age() === 0 ? "today" : `${age()} day${age() === 1 ? "" : "s"}`}`} onBack={back} pane class="wo kt"
-    action={<DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}
-    foot={<div class="wo-foot"><Btn onClick={eat} disabled={busy() || !(left() > 0)}>{n() ? "Eat a portion" : "Eat some"}</Btn></div>}><Show when={cook()}>
-    <section class="pn-sec"><Figure n={fmt(left())} of={`/ ${fmt(cook()!.cookedG)} g`} />
-      <Parts n={parts()} on={(i) => (i + 0.5) / parts() < left() / cook()!.cookedG} /></section>
-    <section class="pn-sec"><Makeup kcal={ofGrams(per(), left()).kcal} m={ofGrams(per(), left())} /></section>
-    <Show when={history().length}><section class="pn-sec"><span class="lbl">Eaten · {history().length}</span>
-      <For each={history()}>{(h) => <PaneRow name={new Date(h.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} sub={`${bandOf(h.at).name} · ${amountText(h.item, lib())}`}
-        kcal={macrosOf(h.item).kcal} m={macrosOf(h.item)} />}</For></section></Show>
-    <Show when={left() > 0}><section class="pn-sec"><span class="lbl">The rest</span>
-      <div class="kt-two"><button disabled={busy()} onClick={() => finish("ate")}>Ate it, not logged</button><button disabled={busy()} onClick={() => finish("threw")}>Threw it out</button></div></section></Show>
-  </Show></Full>;
-}
 
 // After not tracking exactly: weigh what's actually left, then say where the difference went.
 export function Reconcile(p: { cookId: string }) {

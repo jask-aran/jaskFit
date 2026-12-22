@@ -40,9 +40,17 @@ export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => <
   <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(p.m[k])}<small class="mono">g</small></b></div>}</For></div>
   <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>;
 /** The number pad, at the thumb. onNext adds a tall key that moves on to the next figure. */
-export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void }) => <div class="keypad" role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
+export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void; nextLabel?: string }) => <div class="keypad" role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
   <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button data-k={k} aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => p.onKey(k)}>{k === "." ? "·" : k}</button>}</For>
-  <Show when={p.onNext}><button data-k="next" onClick={() => p.onNext!()}>Next</button></Show></div>;
+  <Show when={p.onNext}><button data-k="next" onClick={() => p.onNext!()}>{p.nextLabel ?? "Next"}</button></Show></div>;
+/** What's left of a pot, a segment to a portion and part of one where it was part eaten. take: how much of it is about to
+    go, coloured at the end that empties. onTake: drag or tap to choose that, in portions. */
+export function HitBar(p: { n: number; left: number; take?: number; onTake?: (portions: number) => void }) {
+  const n = () => p.n > 0 && p.n <= 12 ? p.n : 1, k = () => n() / (p.n || 1), part = (v: number, i: number) => Math.max(0, Math.min(1, v * k() - i)) * 100;
+  const at = (e: PointerEvent) => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (p.n || 1); p.onTake!(Math.max(0, p.left - x)); };
+  return <div class="hb" data-pick={p.onTake ? "" : undefined} aria-hidden="true" onPointerDown={(e) => { if (p.onTake) { e.currentTarget.setPointerCapture(e.pointerId); at(e); } }} onPointerMove={(e) => { if (p.onTake && e.buttons) at(e); }}>
+    <For each={Array.from({ length: n() })}>{(_, i) => <i><b style={{ width: `${part(p.left, i())}%` }} data-take={p.take ? "" : undefined} /><b style={{ width: `${part(p.left - (p.take ?? 0), i())}%` }} /></i>}</For></div>;
+}
 /** A pot's portions, the ones still there lit. on: which of them, counting from the first. */
 export const Parts = (p: { n: number; on: (i: number) => boolean }) =>
   <div class="kt-parts" aria-hidden="true"><For each={Array.from({ length: Math.min(p.n, 12) })}>{(_, i) => <i data-on={p.on(i()) ? "" : undefined} />}</For></div>;

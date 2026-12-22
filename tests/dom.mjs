@@ -307,8 +307,7 @@ async function recipes() {
   assert(Object.keys(log().recipes).length === 1, "Duplicate recipe");
   const r = Object.values(log().recipes)[0];
   assert(r.ingredients[0].per.kcal === 379 && r.ingredients[0].amt === 100 && r.serves === 2, "Incorrect recipe");
-  click(byLabel("More"));
-  click(await until(() => button("Cook it"), "Cook it in the recipe menu"));
+  click(await until(() => button("Cook it"), "Cook it on a saved recipe"));
   await sheet("Cooking");
   assert(byLabel("Cook name").value === "Porridge", "Lost recipe on Cook it");
   click(button("Done cooking"));
@@ -424,20 +423,32 @@ async function cookForMeal() {
   window.__app.send({ type: "CLOSE" });
   await home();
   click(byLabel("Kitchen"));
-  const row = await until(() => fixture.shown('.kn-pot button[aria-label="Meal prep"]'), "Cooked pot in the fridge");
+  const row = await until(() => fixture.shown('.fr-pot button[aria-label="Meal prep"]'), "Cooked pot in the fridge");
   assert(/3\s*of 4/.test(row.innerText), "Fridge did not take the portion: " + row.innerText.replace(/\n/g, " · ") + " in " + row.closest(".tab-slot")?.outerHTML.slice(0, 80));
   click(row);
   await sheet("Meal prep");
-  const discard = button("Threw it out");
+  // The amount is stepped, typed or all of it, and Eat and Throw out both act on it.
+  const amount = () => top().querySelector(".pt-n").getAttribute("aria-label");
+  assert(amount() === "Amount: 1 portion", "A pot starts at " + amount());
+  click(byLabel("More of it")); assert(amount() === "Amount: 1.5 portions", "A step gave " + amount());
+  click(top().querySelector(".pt-n")); click(await until(() => byLabel("2"), "Pot keys")); assert(button("Eat 2 portions"), "Typing 2 gave " + amount());
+  click(button("Done")); click(byLabel("Less of it")); click(byLabel("Less of it")); assert(amount() === "Amount: 1 portion", "Stepping back gave " + amount());
+  const wasted = () => events("discard").filter(d => d.cookId === cook.id).map(d => d.g).sort((a, b) => a - b).join();
+  const discard = button("Throw out");
   click(discard);
   discard.click();
   await home();
-  const waste = events("discard").filter(d => d.cookId === cook.id);
-  assert(waste.length === 1 && waste[0].g === 225, "Double tap lost or duplicated waste");
+  assert(wasted() === "75", "Throwing out a portion once recorded " + wasted());
+  click(await until(() => { const r = fixture.shown('.fr-pot button[aria-label="Meal prep"]'); return /2\s*of 4/.test(r?.innerText ?? "") && r; }, "Two portions left"));
+  await sheet("Meal prep");
+  click(byLabel("Unit: all of it")); assert(button("Eat all"), "All of it is not what Eat would take");
+  click(button("Throw out")); await home();
+  assert(wasted() === "75,150", "The rest thrown out recorded " + wasted());
+  assert(!fixture.shown(".fr-pot"), "An empty pot stayed in the fridge");
   localStorage.setItem("fixture.meals", String(events("meal").length));
   click(byLabel("Day"));
   await until(() => fixture.shown(".dayscreen"), "Day after checking the fridge");
-  return "Cooked from a meal, ate one of four portions into it, and threw out the rest once from the fridge";
+  return "Cooked from a meal, ate one of four portions into it, then threw out one and the rest from the pot's page";
 }
 
 async function weigh() {
