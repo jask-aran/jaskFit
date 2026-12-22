@@ -1,21 +1,27 @@
-import { For, Show, createMemo, createSignal, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
+import { haptic } from "@/components/ui/haptics";
+import { Plus, ScanBarcode } from "lucide-solid";
 import { state, putRecipe, deleteRecipe, saveScannedFood } from "../store/store";
-import { uid } from "../domain/calc";
-import { sumOf, rawG, cloneEntry, cookPer100, macrosOf, fromRecipe, scale } from "../domain/entry";
-import { amountText } from "../domain/amount";
+import { byRecent, uid } from "../domain/calc";
+import { nameOf } from "../domain/recipeName";
+import { loadFoodDb } from "../services/foods";
+import { sumOf, rawG, cloneEntry, cookPer100, macrosOf, fromFood, fromRecipe, scale } from "../domain/entry";
+import { fmt } from "../domain/amount";
 import { sameJson } from "../domain/parse";
 import { close, open, replace, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { Full, Seg, toast } from "../ui/kit";
+import { Full, Seg, reportSaveError, toast } from "../ui/kit";
 import { useEditors } from "./editors";
-import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Makeup, PaneName, PaneRow } from "../ui/kitchen";
+import { Btn, DropMenu, MoreButton, Ring, Stepper } from "../ui/food";
+import { AddRow, Makeup, PaneName } from "../ui/kitchen";
 import { mealAtTime } from "./mealDraft";
-import type { Starter } from "../domain/starters";
-import type { Recipe as R } from "../domain/types";
+import IngredientList from "./IngredientList";
+import { staples, type Starter } from "../domain/starters";
+import type { Food, Recipe as R } from "../domain/types";
 
 // A recipe (canvas B2, B6, B7): a name, its ingredients raw, and what it makes (servings, and optionally the cooked
 // weight). The big number is a serving, or 100 g. You don't have to cook to make one; Cook it starts a pot from it.
+const OFFERS = 8;
 export default function Recipe(p: { recipeId?: string; start?: Starter }) {
   const { draft, setDraft, resetDraft } = useEditors().kitchen;
   const { busy, submit } = createSheetSubmission();
@@ -29,19 +35,29 @@ export default function Recipe(p: { recipeId?: string; start?: Starter }) {
     setYieldText(value);
     setDraft("cookedG", value === "" || invalidYield() ? undefined : Number(value));
   }
+  // start: a starter, or what was here when it was closed without saving.
+  const start = p.start;
   onMount(() => {
-    resetDraft(opened ? { kind: "recipe", recipe: opened } : { kind: "blank", serves: p.start?.serves ?? 1 });
-    if (!opened && p.start) { setDraft("name", p.start.name); setDraft("ingredients", p.start.ingredients.map(cloneEntry)); }
+    resetDraft(opened ? { kind: "recipe", recipe: opened } : { kind: "blank", serves: 1 });
+    if (start) { setDraft({ name: start.name, serves: start.serves, cookedG: start.yieldG }); setDraft("ingredients", start.ingredients.map(cloneEntry)); setYieldText(start.yieldG?.toString() ?? ""); }
+    before = JSON.stringify(now());
   });
+  const now = (): Starter => ({ name: draft.name, serves: draft.serves ?? 1, yieldG: draft.cookedG, ingredients: draft.ingredients.map(cloneEntry), foods: start?.foods ?? [] });
+  let before = "";
+  // Leaving with changes unsaved says so, and Undo opens it as it was.
+  const leave = () => {
+    const kept = now(), lost = JSON.stringify(kept) !== before && kept.ingredients.length > 0 && dirty();
+    close();
+    if (lost) toast(existing() ? "Changes not saved" : "Recipe not saved", () => open({ name: "recipe", recipeId: existing()?.id, start: kept }));
+  };
   const recipeId = opened?.id ?? uid();
   const [per, setPer] = createSignal<"serving" | "100g">("serving");
   const tot = createMemo(() => sumOf(draft.ingredients));
   const yieldG = () => draft.cookedG || rawG(draft.ingredients) || 0;
   const shown = () => per() === "serving" ? scale(tot(), 1 / (draft.serves || 1)) : yieldG() ? cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG }) : tot();
-  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-  const next = (): R => ({ id: recipeId, name: draft.name.trim(), ingredients: draft.ingredients.map(cloneEntry), yieldG: draft.cookedG, serves: draft.serves });
+  const next = (): R => ({ id: recipeId, name: draft.name.trim() || nameOf(draft.ingredients), ingredients: draft.ingredients.map(cloneEntry), yieldG: draft.cookedG, serves: draft.serves });
   const dirty = () => { const o = existing(); return !o || invalidYield() || !sameJson(o, next()); };
-  const ok = () => !busy() && !!draft.name.trim() && draft.ingredients.length > 0 &&
+  const ok = () => !busy() && draft.ingredients.length > 0 &&
     draft.ingredients.every(i => i.amt > 0 && Number.isFinite(i.amt)) &&
     !invalidYield();
   const save = () => {
@@ -52,7 +68,7 @@ export default function Recipe(p: { recipeId?: string; start?: Starter }) {
       for (const f of p.start?.foods ?? []) if (r.ingredients.some(i => i.src.kind === "food" && i.src.id === f.id)) await saveScannedFood(f);
       await putRecipe(r, old ?? "absent");
     }, () => {
-      setExisting(r);
+      setExisting(r); setDraft("name", r.name); before = JSON.stringify(now());
       toast(`${r.name} saved`);
       if (!old) replace({ name: "recipe", recipeId: r.id });
     });
@@ -73,21 +89,24 @@ export default function Recipe(p: { recipeId?: string; start?: Starter }) {
   };
   const cooked = () => opened ? state.events.filter((e) => e.kind === "cook" && e.recipeId === opened.id).length : 0;
   const sub = () => existing() ? [draft.serves ? `serves ${draft.serves}` : "", cooked() ? `cooked ${cooked()}×` : ""].filter(Boolean).join(" · ") : undefined;
-  const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };
+  const addIng = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "cook", scan }); };
+  // A new recipe offers what you use most, then staples: a tap puts one in at its usual amount.
+  const [db, setDb] = createSignal<Food[]>([]);
+  createEffect(() => { if (!existing() && state.foods.length < OFFERS) loadFoodDb().then(setDb).catch(() => {}); });
+  const offers = createMemo(() => { if (existing()) return []; const used = new Set(draft.ingredients.map(i => i.src.kind === "food" ? i.src.id : "")), seen = new Set<string>();
+    return [...state.foods.slice().sort(byRecent(state.events)), ...staples(db())].filter(f => !used.has(f.id) && !seen.has(f.id) && !!seen.add(f.id)).slice(0, OFFERS); });
+  const put = async (f: Food) => { haptic("confirm"); setDraft("ingredients", l => [...l, fromFood(f)]); if (!state.foods.some(x => x.id === f.id)) try { await saveScannedFood(f); } catch (error) { reportSaveError(error); } };
+  const some = () => draft.ingredients.length > 0;
 
-  return <Full title={existing() ? "Recipe" : "New recipe"} sub={sub()} onBack={close} close={!existing()} pane class="wo kt"
+  return <Full title={existing() ? "Recipe" : "New recipe"} sub={sub()} onBack={leave} close={!existing()} pane class="wo kt"
     action={<Show when={existing()}><DropMenu label="Recipe actions" items={() => [{ label: "Cook it", run: cookIt }, { label: "Delete recipe", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
-    foot={<div class="wo-foot"><Show when={existing() && !dirty()} fallback={<Btn onClick={save} disabled={!ok()}>Save</Btn>}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show></div>}>
-    <section class="pn-sec"><PaneName label="Recipe name" value={draft.name} onInput={(v) => setDraft("name", v)} />
-      <Makeup kcal={shown().kcal} m={shown()}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Makeup></section>
-    <section class="pn-sec"><span class="lbl">Ingredients · {draft.ingredients.length}</span>
-      <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-        onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
-      <AddRow onClick={addIng}>Add ingredient</AddRow></section>
-    <section class="pn-sec"><span class="lbl">Makes</span>
-      <div class="fline"><span>Serves</span><Stepper label="servings" value={draft.serves ?? 1} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
-      <label class="fline"><span>Cooked weight</span>
-        <input class="quiet" inputmode="decimal" aria-label="Cooked weight" placeholder="optional" value={yieldText()} onInput={(e) => changeYield(e.currentTarget.value)} />
-        <Show when={draft.cookedG}><span class="muted">g</span></Show></label></section>
+    foot={<div class="wo-foot"><Show when={some()} fallback={<><Btn small onClick={() => addIng(true)}><ScanBarcode size={18} />Scan</Btn><Btn onClick={() => addIng()}>Add ingredient</Btn></>}>
+      <Show when={existing() && !dirty()} fallback={<><Btn small onClick={() => addIng()}>Add ingredient</Btn><Btn onClick={save} disabled={!ok()}>Save</Btn></>}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show></Show></div>}>
+    <section class="pn-sec"><PaneName label="Recipe name" value={draft.name} placeholder={nameOf(draft.ingredients) || undefined} onInput={(v) => setDraft("name", v)} />
+      <Show when={some()}><Makeup kcal={shown().kcal} m={shown()}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Makeup>
+        <div class="pn-tiles rc-makes"><div class="pn-tile"><span class="lbl">Serves</span><Stepper label="servings" value={draft.serves ?? 1} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
+          <label class="pn-tile"><span class="lbl">Cooked weight</span><span class="rc-g"><input inputmode="decimal" aria-label="Cooked weight" placeholder={fmt(rawG(draft.ingredients) || 0)} value={yieldText()} onInput={(e) => changeYield(e.currentTarget.value)} /><small class="mono">g</small></span></label></div></Show></section>
+    <section class="pn-sec"><Show when={some()}><span class="lbl">Ingredients · {draft.ingredients.length}</span><IngredientList /><Show when={existing() && !dirty()}><AddRow onClick={() => addIng()}>Add ingredient</AddRow></Show></Show>
+      <Show when={offers().length}><div class="kn-staples"><For each={offers()}>{(f) => <button aria-label={`Put in ${f.name}`} onClick={() => put(f)}><Ring m={macrosOf(fromFood(f))} /><span>{f.name}</span><Plus aria-hidden="true" /></button>}</For></div></Show></section>
   </Full>;
 }

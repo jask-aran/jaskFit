@@ -2,14 +2,15 @@ import { For, Show, createMemo, onMount, type JSX } from "solid-js";
 import { ChevronRight } from "lucide-solid";
 import { state, putEvent, deleteEvent, saveCook } from "../store/store";
 import { cookRemaining, grams } from "../domain/calc";
-import { sumOf, macrosOf, cloneEntry } from "../domain/entry";
-import { amountText, fmt } from "../domain/amount";
+import { sumOf, cloneEntry } from "../domain/entry";
+import { fmt } from "../domain/amount";
 import { sameJson } from "../domain/parse";
 import { back, close, open, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, Switch } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Keypad, Makeup, PaneName, PaneRow, Parts } from "../ui/kitchen";
+import { AddRow, Keypad, Makeup, PaneName, Parts } from "../ui/kitchen";
+import IngredientList from "./IngredientList";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import { canFinishCook, createCookFlow, createCookPlan } from "../machines/cook";
@@ -31,7 +32,6 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     else resetDraft({ kind: "blank", serves: 4 });
   });
   const tot = createMemo(() => sumOf(draft.ingredients));
-  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
   const eaten = () => existing ? existing.cookedG - cookRemaining(existing, state.events) : 0;
   // A cook from a recipe that came out different can update the recipe.
   const changed = () => { const r = opened; return !!r && !sameJson(r.ingredients.map(i => ({ ...i, id: "" })), draft.ingredients.map(i => ({ ...cloneEntry(i), id: "" }))); };
@@ -85,8 +85,7 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
       <section class="pn-sec"><PaneName label="Cook name" value={draft.name} onInput={(v) => setDraft("name", v)} />
         <Makeup kcal={tot().kcal} m={tot()}><Show when={draft.ingredients.length}><span class="mono">{E(tot().kcal / serves())} a portion</span></Show></Makeup></section>
       <section class="pn-sec"><span class="lbl">{opened && changed() ? "Ingredients · as you made it" : `Ingredients · ${draft.ingredients.length}`}</span>
-        <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-          onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
+        <IngredientList />
         <AddRow onClick={addIng}>Add ingredient</AddRow></section>
       <section class="pn-sec"><span class="lbl">Makes</span>
         <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>

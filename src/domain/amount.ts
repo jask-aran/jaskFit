@@ -31,6 +31,14 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 // The −/+ step: a tenth of the food's normal amount in grams (1 g for oil, 10 g for rice), one serving, or half a unit.
 export const stepOf = (e: Entry, u: Unit, units: Unit[] = []) => u.label === ALL ? 1 : u.amt === 1 && e.base !== "serving" ? normalAmount(e.per.kcal / perAmt(e.base), units.filter(x => x.amt !== 1)) / 10 : u.label === baseLabel(e.base) ? 1 : 0.5;
 
+// An amount after one press of − or + in a list: a step of its unit, landing on a round one. A big weight moves by five steps.
+export function stepped(e: Entry, lib: Lib, dir: 1 | -1): number {
+  const units = unitChoices(e, lib, e.amt), u = currentUnit(e, units), n = e.amt / u.amt, one = stepOf(e, u, units);
+  if (u.label === ALL) return e.amt;
+  const s = u.amt === 1 && e.base !== "serving" && n / one >= 20 ? one * 5 : one;
+  return Math.max(one, (dir > 0 ? Math.floor(n / s + 1e-9) + 1 : Math.ceil(n / s - 1e-9) - 1) * s) * u.amt;
+}
+
 // "220 g" under a count, or the count under grams ("1.5 pots"): the other way of reading the same amount.
 export function otherReading(e: Entry, units: Unit[]): string {
   const u = currentUnit(e, units);

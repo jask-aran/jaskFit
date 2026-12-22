@@ -69,6 +69,9 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const commonLabel = () => common().exact ? "Common foods" : "Nearest";
   const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(e => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true })));
 
+  // What was in the recipe already is listed above the recents, not again in them.
+  const already = new Set(forMeal ? [] : cookDraft.ingredients.map(e => e.src.kind === "quick" ? e.id : e.src.id));
+
   // Ticks: what went in on this trip (a meal), or what's already in the recipe.
   const [added, setAdded] = createSignal<string[]>([]);
   const srcId = (e: Entry) => e.src.kind === "quick" ? e.id : e.src.id;
@@ -133,7 +136,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
       <Show when={tab() === "all"}>
         {sec(`In the recipe · ${inList().length}`, inList())}
         {sec("In the fridge", pots(), ql() ? undefined : 3)}
-        {sec(ql() ? "Yours" : forMeal ? "Recent" : "Recent ingredients", foods(), ql() ? 20 : 8)}
+        {sec(ql() ? "Yours" : forMeal ? "Recent" : "Recent ingredients", ql() ? foods() : foods().filter(x => !already.has(x.key)), ql() ? 20 : 8)}
         {sec("Recipes", recipes(), ql() ? 10 : 4)}
         {commonSec(commonLabel())}
       </Show>

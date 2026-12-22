@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nameOf } from "../src/domain/recipeName.ts";
 import { fromFood, fromRecipe, normalAmount } from "../src/domain/entry.ts";
-import { amountText, otherReading, potEntry, unitChoices, currentUnit, stepOf, typeKey } from "../src/domain/amount.ts";
+import { amountText, otherReading, potEntry, unitChoices, currentUnit, stepOf, stepped, typeKey } from "../src/domain/amount.ts";
 import { at } from "./fixtures.mjs";
 import { readFile } from "node:fs/promises";
 import { readFood } from "../src/domain/codec.ts";
@@ -140,4 +141,19 @@ test("the number pad types six characters at most, with one point and no leading
   assert.equal(type("1.2.5x"), "1.25");
   assert.equal(type("12345678"), "123456");
   assert.equal(type("12⌫⌫⌫"), "");
+});
+
+test("a press of + or - in a list lands on a round amount, by more once it's big, and never reaches zero", () => {
+  const rice = { id: "r", name: "Rice", base: "g", per: { kcal: 130, p: 3, c: 28, f: 0 }, units: [] }, l = { foods: [rice], recipes: [], events: [] };
+  const go = (amt, dir) => stepped({ ...fromFood(rice), amt }, l, dir);
+  assert.deepEqual([go(100, 1), go(100, -1), go(104, 1), go(104, -1)], [110, 90, 110, 100]);
+  assert.deepEqual([go(900, 1), go(900, -1), go(1530, 1)], [950, 850, 1550]);
+  assert.equal(go(10, -1), 10);
+});
+
+test("an unnamed recipe takes the names of its two biggest ingredients", () => {
+  const f = (name, kcal) => ({ ...fromFood({ id: name, name, base: "g", per: { kcal, p: 0, c: 0, f: 0 }, units: [] }), amt: 100 });
+  assert.equal(nameOf([f("Olive oil", 90), f("Rice, cooked", 130), f("Chicken thigh", 177)]), "Chicken thigh and rice");
+  assert.equal(nameOf([f("Oats, raw", 379)]), "Oats");
+  assert.equal(nameOf([]), "");
 });

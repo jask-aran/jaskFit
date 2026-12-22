@@ -627,6 +627,19 @@ async function starterKitchen() {
   assert(!Object.keys(log().recipes).length, "Opening a starter saved it");
   click(byLabel("Close"));
   await until(() => top() === document, "Kitchen again");
+  // A recipe of your own: a food tapped in, its amount nudged, named by what's in it, and kept by Undo when closed unsaved.
+  fixture.open({ name: "recipe" }); await sheet("New recipe");
+  const offer = await until(() => top().querySelector('.kn-staples [aria-label="Put in Banana"]'), "Foods to put in"); click(offer);
+  const row = await until(() => fixture.itemRow("Banana"), "Banana in the recipe"), had = row.getAttribute("aria-label");
+  click(byLabel("More Banana")); await until(() => fixture.itemRow("Banana").getAttribute("aria-label") !== had, "Banana's amount up");
+  const now = fixture.itemRow("Banana").getAttribute("aria-label");
+  assert(byLabel("Recipe name").placeholder === "Banana" && !button("Save").disabled, "An unnamed recipe cannot be saved");
+  click(byLabel("Close")); await until(() => top() === document, "Kitchen after leaving");
+  click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes("Recipe not saved"))?.querySelector("button"), "Undo for leaving"));
+  await sheet("New recipe");
+  assert(fixture.itemRow("Banana")?.getAttribute("aria-label") === now, "Undo did not bring the recipe back as it was");
+  assert(!Object.keys(log().recipes).length, "An unsaved recipe was stored");
+  click(byLabel("Close")); await until(() => top() === document, "Kitchen at the end");
   window.__app.send({ type: "VIEW", view: "day" }); await fixture.home();
   return "Added a staple and undid it, and opened a starter recipe without saving it";
 }

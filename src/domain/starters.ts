@@ -11,7 +11,7 @@ const FOODS = {
 } as const;
 type Key = keyof typeof FOODS;
 export const STAPLES: readonly Key[] = ["egg", "oats", "banana", "milk", "chicken", "rice", "mince", "broccoli", "yoghurt", "salmon", "bread", "peanut", "oil"];
-export type Starter = { name: string; serves: number; ingredients: Entry[]; foods: Food[] };
+export type Starter = { name: string; serves: number; ingredients: Entry[]; foods: Food[]; yieldG?: number };
 const RECIPES: readonly { name: string; serves: number; of: readonly (readonly [Key, number])[] }[] = [
   { name: "Chicken and rice", serves: 4, of: [["chicken", 600], ["rice", 800], ["broccoli", 400], ["oil", 14]] },
   { name: "Spaghetti bolognese", serves: 4, of: [["mince", 500], ["sauce", 500], ["pasta", 800], ["onion", 148], ["oil", 14]] },
