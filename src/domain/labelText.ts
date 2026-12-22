@@ -235,9 +235,14 @@ export function tableIn(words: readonly Word[]): Table | undefined {
   const { all, tilt } = turned(words), rows = rowsOf(all); if (rows.length < 4) return undefined;
   const h = median(rows.map(r => r.w.h)), left = median(rows.map(r => r.w.l)), mine = rows.filter(r => Math.abs(r.w.l - left) < h * 8), top = Math.min(...mine.map(r => r.w.y)) - h * 5, end = Math.max(...mine.map(r => r.w.y)) + h * 2;
   // As wide as its columns of figures go: numbers in the ingredients beside it don't line up down the rows.
-  const l = Math.min(...mine.map(r => r.w.l)) - h, figs = numbers(all.filter(w => w.y > top && w.y < end && w.l > left + h && w.l < left + h * 32 && /^\W*[\dOolI][\d.,OolI]*\s*(kj|kcal|cal|mg|g|%|9)?\W*$/i.test(w.t)));
-  const right = Math.max(...columnsOf(figs).filter(c => c.nums.length >= Math.max(3, mine.length * 0.45)).flatMap(c => c.nums.map(n => n.w.r)), left + h * 8) + h * 2;
-  return { x: l, y: top, w: right - l, h: end - top, tilt };
+  const l = Math.min(...mine.map(r => r.w.l)) - h, figs = numbers(all.filter(w => w.y > top && w.y < end && w.l > left + h && w.l < left + h * 45 && /^\W*[\dOolI][\d.,OolI]*\s*(kj|kcal|cal|mg|g|%|9)?\W*$/i.test(w.t)));
+  const right = Math.max(...columnsOf(figs).filter(c => c.nums.length >= Math.max(3, mine.length * 0.45)).flatMap(c => c.nums.map(n => n.w.r)), left + h * 8) + h * 1.2;
+  // Up to its title, with the servings lines between, however big they're printed. Those lines run past the names, and
+  // may run past the figures too.
+  const above = all.filter(w => w.y < top + h * 5 && w.y > top - h * 14 && w.x > l && w.x < right), title = above.filter(w => /^nutri/.test(plain(w.t))).sort((a, b) => b.y - a.y)[0];
+  const said = above.filter(w => (!title || w.y >= title.y - title.h) && /^(nutri|informat|serv|size|per|pack|average|avg|quantity|approx)/.test(plain(w.t))), lines = said.flatMap(w => { const line = [w]; for (const o of across(w, all)) { if (o.l - line.at(-1)!.r > h * 1.5 || o.r > right + h * 2) break; line.push(o); } return line; });
+  const head = Math.min(top, ...said.map(w => w.y - w.h)), wide = Math.max(right, ...lines.map(w => w.r + h * 0.6));
+  return { x: Math.min(l, ...said.map(w => w.l - h)), y: head, w: wide - Math.min(l, ...said.map(w => w.l - h)), h: end + h * 1.5 - head, tilt };
 }
 
 export function readLabelText(words: readonly Word[]): LabelRead | undefined {

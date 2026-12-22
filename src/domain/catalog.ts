@@ -103,7 +103,9 @@ const equipName = (e: Equip) => ({ barbell: "Barbell", dumbbell: "Dumbbell", mac
 export const CATALOG = buildCatalog();
 // The library, then what the published catalog adds, then your own exercises: the first name wins.
 export function withExtras(published: Published | undefined, custom: readonly (ExerciseDef & Extra)[]) {
-  const seen = new Set(LIBRARY.map(e => e.name.trim().toLowerCase())), all: Def[] = [...LIBRARY];
+  // An official exercise can also be published again, to say which typed names it stands for.
+  const low = (s: string) => s.trim().toLowerCase(), says = new Map((published?.exercises ?? []).map(e => [low(e.name), e.replaces]));
+  const seen = new Set(LIBRARY.map(e => low(e.name))), all: Def[] = LIBRARY.map(e => says.get(low(e.name)) ? { ...e, replaces: says.get(low(e.name)) } : e);
   const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), ...(e.tracks ? { tracks: e.tracks } : {}), ...(e.unilateral ? { unilateral: e.unilateral } : {}), ...(e.muscles ? { muscles: e.muscles } : {}), ...(e.gear ? { gear: e.gear } : {}), ...(e.grip ? { grip: e.grip } : {}), mine: true as const }));
   for (const e of [...(published?.exercises ?? []), ...mine]) { const k = e.name.trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); all.push(e); } }
   return buildCatalog(all);

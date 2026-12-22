@@ -3,6 +3,7 @@ import type { LogData } from "../domain/codec";
 import { DEFAULT_SETTINGS } from "../domain/types";
 import { messageOf } from "../services/host";
 import { claudeBackend, localBackend, type Backend } from "./backend";
+import { names } from "./published";
 import { decode, plan, type Changes, type Snapshot } from "./documents";
 
 type Connection = {
@@ -49,11 +50,11 @@ export function createLogSession() {
   // Preserve the identity of unchanged collections so one status change
   // never triggers another diary, search or trend calculation.
   const data = createMemo<LogData>(() => model().snapshot ?? empty);
-  const events = createMemo(() => data().events);
+  const events = createMemo(() => { const all = data().events, seen = all.map(names().event); return seen.some((e, i) => e !== all[i]) ? seen : all; });
   const foods = createMemo(() => data().foods);
   const recipes = createMemo(() => data().recipes);
-  const presets = createMemo(() => data().presets);
-  const exercises = createMemo(() => data().exercises ?? []);
+  const presets = createMemo(() => data().presets.map(names().preset));
+  const exercises = createMemo(() => (data().exercises ?? []).filter(names().own));
   const settings = createMemo(() => data().settings);
   const loaded = createMemo(() => !!model().snapshot);
   const state = Object.freeze({

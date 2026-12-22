@@ -94,10 +94,14 @@ export async function shrink(file: Blob, max = 1400): Promise<Blob> {
 
 /** A straightened piece of a photo: turned by -tilt about its corner, then cut to the box (domain/labelText.ts, tableIn).
     max: its longest side. seen: the longest side of the copy the box was found in, when this is the bigger original. */
-export async function cropTurned(file: Blob, t: { x: number; y: number; w: number; h: number; tilt: number }, max = 1200, seen?: number): Promise<Blob> {
+export async function cropTurned(file: Blob, box: { x: number; y: number; w: number; h: number; tilt: number }, max = 1200, seen?: number): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   try {
-    const canvas = document.createElement("canvas"), g = canvas.getContext("2d"), s = seen ? Math.max(1, Math.max(bmp.width, bmp.height) / seen) : 1, k = Math.min(2, max / (Math.max(t.w, t.h) * s));
+    // No further than the photo goes, or its edge would show as a black bar.
+    const s = seen ? Math.max(1, Math.max(bmp.width, bmp.height) / seen) : 1, cos = Math.cos(-box.tilt), sin = Math.sin(-box.tilt), W = bmp.width / s, H = bmp.height / s;
+    const xs = [0, W * cos, -H * sin, W * cos - H * sin], ys = [0, W * sin, H * cos, W * sin + H * cos], x = Math.max(box.x, Math.min(...xs)), y = Math.max(box.y, Math.min(...ys));
+    const t = { tilt: box.tilt, x, y, w: Math.max(1, Math.min(box.x + box.w, Math.max(...xs)) - x), h: Math.max(1, Math.min(box.y + box.h, Math.max(...ys)) - y) };
+    const canvas = document.createElement("canvas"), g = canvas.getContext("2d"), k = Math.min(2, max / (Math.max(t.w, t.h) * s));
     canvas.width = Math.max(1, Math.round(t.w * s * k)); canvas.height = Math.max(1, Math.round(t.h * s * k));
     if (!g) throw new Error("Could not process the photo");
     g.imageSmoothingQuality = "high"; g.scale(k, k); g.translate(-t.x * s, -t.y * s); g.rotate(-t.tilt); g.drawImage(bmp, 0, 0);

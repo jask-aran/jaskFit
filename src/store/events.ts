@@ -1,6 +1,7 @@
 import { readEvent } from "../domain/codec";
 import { sameJson } from "../domain/parse";
 import type { Event } from "../domain/types";
+import { names } from "./published";
 import { transact } from "./session";
 
 // Editors keep the actual version they opened. Check it against the latest
@@ -22,7 +23,7 @@ export async function putEvent(event: Event, original?: Expected<Event>) {
   const next = readEvent(event);
   const expected = original && original !== "absent" ? readEvent(original) : original;
   await transact(current => {
-    checkRevision(current.events, next.id, expected, next.kind);
+    checkRevision(current.events.map(names().event), next.id, expected, next.kind);
     return { changes: { events: [next] }, result: undefined };
   });
 }
@@ -30,7 +31,8 @@ export async function putEvent(event: Event, original?: Expected<Event>) {
 export async function deleteEvents(events: Event[]) {
   const expected = events.map(readEvent);
   await transact(current => {
-    for (const event of expected) checkRevision(current.events, event.id, event, event.kind);
+    const saved = current.events.map(names().event);
+    for (const event of expected) checkRevision(saved, event.id, event, event.kind);
     return { changes: { deleteEvents: expected.map(e => e.id) }, result: undefined };
   });
 }
