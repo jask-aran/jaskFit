@@ -1,4 +1,4 @@
-import { CookingPot, BookOpen, Apple, Dumbbell, Plus, Scale, ScanBarcode, Target as TargetIcon, UtensilsCrossed } from "lucide-solid";
+import { CookingPot, BookOpen, Apple, Dumbbell, Plus, Scale, ScanBarcode, Target as TargetIcon } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { state } from "../store/store";
 import { activeGoal, diary, weightTrend } from "../store/derived";
@@ -61,7 +61,6 @@ export function plusItems(): MenuItem[] {
     case "trends": return [weigh(), ...(activeGoal(today()) ? [] : [row("Set a goal", <TargetIcon />, () => open({ name: "goals" }))]), ...dueToday(), food(), scan()];
     case "fridge": return [cook(), ...cookAgain(), ...pot(), food(), scan()];
     case "recipes": return [row("New recipe", <BookOpen />, () => open({ name: "recipe" })), ...cookAgain(), cook(), food(), scan()];
-    case "foods": return [row("Scan into kitchen", <ScanBarcode />, () => open({ name: "scan", target: "library" })), row("Custom ingredient", <UtensilsCrossed />, () => open({ name: "food" })), food(), scan()];
     default: return [food(), scan(), ...usual(), ...pot(), ...(weighed() ? [] : [weigh()]), ...(isToday ? dueToday() : [])];
   }
 }

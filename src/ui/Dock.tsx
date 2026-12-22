@@ -24,7 +24,7 @@ const PAGES = [
 type Page = (typeof PAGES)[number]["v"];
 
 export default function Dock() {
-  const page = (): Page | "settings" => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" || v === "foods" ? "fridge" : v; };
+  const page = (): Page | "settings" => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" ? "fridge" : v; };
   // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
   return <div class="dk-layer" inert={sheets().length ? true : undefined}>
     <PillBar label="Pages">

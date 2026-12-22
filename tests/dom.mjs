@@ -421,7 +421,7 @@ async function cookForMeal() {
   await home();
   click(byLabel("Kitchen"));
   const row = await until(() => fixture.shown('.kn-pot button[aria-label="Meal prep"]'), "Cooked pot in the fridge");
-  assert(/3\s*left/.test(row.innerText), "Fridge did not take the portion: " + row.innerText.replace(/\n/g, " · ") + " in " + row.closest(".tab-slot")?.outerHTML.slice(0, 80));
+  assert(/3\s*of 4/.test(row.innerText), "Fridge did not take the portion: " + row.innerText.replace(/\n/g, " · ") + " in " + row.closest(".tab-slot")?.outerHTML.slice(0, 80));
   click(row);
   await sheet("Meal prep");
   const discard = button("Threw it out");
@@ -579,7 +579,7 @@ async function verifyReload() {
   assert(events("meal").length === Number(localStorage.getItem("fixture.meals")) && events("weigh").length === 1, "Lost or duplicated events");
   assert(Object.keys(log().recipes).length === 3, "Missing recipe: Porridge, the kept Dinner and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
-    ["Ingredients", "foods"], ["Back", "fridge"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
+    ["Recipes", "recipes"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
     // Week and Month sit behind the Day tab's calendar button; from there it's a switch between the two.
     const tab = (name === "Week" ? byLabel("Week and month") : null) ?? byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
       ?? [...document.querySelectorAll("button[role=radio]")].find(b => fixture.visible(b) && b.textContent.trim() === name);
@@ -610,15 +610,17 @@ async function removeFoods() {
   return "A food is removed from a meal's page or the food log by holding it, and Undo brings it back";
 }
 
-// A bare Kitchen's offers work: a staple goes into your ingredients and comes back out with Undo, and a starter recipe opens filled in, unsaved.
+// A bare kitchen's offers work: a staple goes into your ingredients and comes back out with Undo, and a starter recipe opens filled in, unsaved.
 async function starterKitchen() {
   const { assert, until, byLabel, click, button, sheet, top, log } = fixture;
-  window.__app.send({ type: "VIEW", view: "fridge" });
+  window.__app.send({ type: "OPEN", sheet: { name: "settingsPart", part: "foods" } }); await sheet("Ingredients");
   const before = Object.keys(log().foods).length;
   const chip = await until(() => fixture.shown(".kn-staples button"), "Staples"), name = chip.getAttribute("aria-label");
   click(chip); await until(() => Object.keys(log().foods).length === before + 1, name + " saved");
   click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes(name.replace("Add ", "") + " added"))?.querySelector("button"), "Undo for " + name));
   await until(() => Object.keys(log().foods).length === before, name + " taken back");
+  click(byLabel("Back")); await until(() => top() === document, "Ingredients closed");
+  window.__app.send({ type: "VIEW", view: "recipes" });
   const card = await until(() => fixture.shown('.kn-idea[aria-label="Overnight oats"]'), "Starter recipes"); click(card);
   await sheet("New recipe");
   assert(byLabel("Recipe name").value === "Overnight oats" && top().querySelectorAll(".kt-row").length === 4, "The starter did not open filled in");
@@ -664,7 +666,7 @@ async function verifyGutters() {
   const settle = async () => { await new Promise(r => setTimeout(r, 450));
     for (let last, i = 0; i < 20; i++) { const x = (top() === document ? document.body : top().firstElementChild ?? document.body).getBoundingClientRect().left; if (x === last) break; last = x; await new Promise(r => setTimeout(r, 50)); } };
   const send = e => window.__app.send(e);
-  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) {
+  for (const view of ["day", "week", "month", "fridge", "recipes", "trends", "workouts", "settings", "day"]) {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle(); check(view);
   }
   const sheets = [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]];
@@ -692,7 +694,7 @@ async function verifyPlus() {
   const send = e => window.__app.send(e), rows = async () => { click(byLabel("Add")); await until(() => menus().length, "the plus menu"); return menus().map(m => m.querySelector(".ui-label").textContent.trim()); };
   const shut = async () => { click(byLabel("Add")); await until(() => !menus().length, "the menu to close"); await wait(200); };
   await home();
-  const first = { workouts: /^(Start |Empty workout|Add exercise)/, trends: /^Weigh in$/, fridge: /^Cook something$/, recipes: /^New recipe$/, foods: /^Scan into kitchen$/, day: /^Add to / };
+  const first = { workouts: /^(Start |Empty workout|Add exercise)/, trends: /^Weigh in$/, fridge: /^Cook something$/, recipes: /^New recipe$/, day: /^Add to / };
   for (const [view, want] of Object.entries(first)) {
     send({ type: "VIEW", view }); await wait(300);
     const got = await rows();
@@ -716,7 +718,7 @@ async function verifyHeads() {
   const settle = () => new Promise(r => setTimeout(r, 450)), send = e => window.__app.send(e);
   const rows = {}, segs = [], headerSegs = {};
   const box = el => { const r = el.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), h: Math.round(r.height) }; };
-  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"]) {
+  for (const view of ["day", "week", "month", "fridge", "recipes", "trends", "workouts", "settings"]) {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle();
     const page = fixture.shown(".page"); page.scrollTop = 0; await settle();
     const head = page.querySelector(".pg-head"), title = head.querySelector(".pg-t b"), next = head.nextElementSibling;
@@ -743,7 +745,7 @@ async function verifyHeads() {
     for (const [k, x, y] of [["title top", r.title.t, first.title.t], ["title height", r.title.h, first.title.h], ["font", r.font, first.font], ["head", r.head, first.head], ["content", r.content, first.content]]) if (x !== y) bad.push(`${v}: ${k} ${x} vs ${name} ${y}`);
   }
   for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
-  for (const view of ["week", "month"]) {
+  for (const view of ["week", "month", "fridge", "recipes"]) {
     if (!headerSegs[view] || headerSegs[view].top !== headerSegs.week.top || headerSegs[view].right !== headerSegs.week.right || Math.abs(headerSegs[view].centerOffset) > 1) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs week ${JSON.stringify(headerSegs.week)}`);
   }
   assert(!bad.length, "Headers differ:\n" + bad.join("\n"));
@@ -813,7 +815,7 @@ async function verifyFeel() {
       if (before === after) dead.push(`${where}: ${el.getAttribute("aria-label") ?? el.textContent.trim().slice(0, 24)} (${el.className})`);
     }
   };
-  for (const view of ["day", "fridge", "recipes", "foods", "trends", "workouts", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
+  for (const view of ["day", "fridge", "recipes", "trends", "workouts", "settings", "day"]) { send({ type: "VIEW", view }); await wait(300); sweep(view); }
   for (const [name, s] of [["meal", { name: "meal", at: Date.now() }], ["add", { name: "add", target: "meal" }]]) { open(s); await settle(); sweep(name); }
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   still.remove();

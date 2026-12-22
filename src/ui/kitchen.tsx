@@ -21,6 +21,8 @@ export function PaneRow(p: PaneRowProps & { held?: ReturnType<typeof holdable> }
 /** The same row, with a menu when it's held. */
 export const HoldRow = (p: PaneRowProps & { menu: () => MenuItem[] }) =>
   <DropMenu label={`${p.name} actions`} align="right" block items={p.menu} trigger={(show) => <PaneRow {...p} held={holdable(show, () => p.onClick?.())} />} />;
+/** An icon that adds something, in a header or beside a search. */
+export const IconAct = (p: { label: string; onClick: () => void; children: JSX.Element }) => <button aria-label={p.label} onClick={() => p.onClick()}>{p.children}</button>;
 /** The quiet row that adds one more to its section. */
 export const AddRow = (p: { children: string; onClick: () => void }) =>
   <button class="pn-row pn-quiet" onClick={() => p.onClick()}><span class="pn-lead"><Plus />{p.children}</span></button>;

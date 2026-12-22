@@ -33,7 +33,7 @@ import { Toast, Spinner, toast } from "./ui/kit";
 import type { Sheet } from "./machines/app";
 
 // Android Back does what the top screen's own back button does (so a screen with a step inside it
-// steps back first); with no screen open it closes the plus menu, then goes from a Kitchen list to the Kitchen, then to Home, then leaves the app.
+// steps back first); with no screen open it closes the plus menu, then returns to Home, then leaves the app.
 // A swipe back on a screen takes this same way.
 const backFrom = (top: Element | undefined) => {
   const btn = top?.querySelector<HTMLElement>("[aria-label=Back], [aria-label=Close]");
@@ -42,7 +42,6 @@ const backFrom = (top: Element | undefined) => {
 if (Capacitor.isNativePlatform()) CapApp.addListener("backButton", () => {
   if (sheets().length) return backFrom([...document.querySelectorAll(".sheet-host:not([data-leaving])")].pop());
   const scrim = document.querySelector<HTMLElement>(".dk-scrim"); if (scrim) return scrim.click();
-  if (view() === "recipes" || view() === "foods") return send({ type: "VIEW", view: "fridge" });
   if (view() !== "day") return send({ type: "VIEW", view: "day" });
   CapApp.minimizeApp();
 });
@@ -89,7 +88,7 @@ export default function App() {
       <div class="stack-base" ref={base}>
         <Tabs current={view} views={{
           day: () => <Day />, week: () => <Week />, month: () => <Month />,
-          fridge: () => <Kitchen page="fridge" />, recipes: () => <Kitchen page="recipes" />, foods: () => <Kitchen page="foods" />,
+          fridge: () => <Kitchen page="fridge" />, recipes: () => <Kitchen page="recipes" />,
           trends: () => <Trends />, workouts: () => <Workouts />, settings: () => <SettingsPage />,
         }} />
         <Dock />

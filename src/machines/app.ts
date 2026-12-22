@@ -4,10 +4,10 @@ import type { Entry, Food } from "../domain/types";
 import type { Starter } from "../domain/starters";
 import type { Label } from "../domain/label";
 
-export const VIEWS = ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"] as const;
+export const VIEWS = ["day", "week", "month", "fridge", "recipes", "trends", "workouts", "settings"] as const;
 export type View = typeof VIEWS[number];
 export type Target = "meal" | "cook" | "log" | "library";
-export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "data";
+export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "foods" | "data";
 export type Sheet =
   | { name: "scan"; target?: Target; label?: { barcode?: string; name0?: string } }
   | { name: "add"; target: "meal" | "cook"; scan?: boolean }
@@ -58,7 +58,7 @@ export const appMachine = setup({
     view: {
       initial: "day",
       on: { VIEW: VIEWS.map(v => ({ guard: ({ event }: { event: AppEvent }) => event.type === "VIEW" && event.view === v, target: "." + v })) },
-      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, foods: {}, trends: {}, workouts: {}, settings: {} },
+      states: { day: {}, week: {}, month: {}, fridge: {}, recipes: {}, trends: {}, workouts: {}, settings: {} },
     },
     sheet: {
       on: {

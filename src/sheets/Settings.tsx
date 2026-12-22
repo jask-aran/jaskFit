@@ -8,6 +8,7 @@ import { state, saveSettings, saveProfile, importData as mergeBackup, exportData
 import { messageOf } from "../services/host";
 import { activeGoal, diary, energyOn, weightTrend } from "../store/derived";
 import { createSettingField, openProfile, type NumericSetting } from "../machines/profile";
+import Ingredients from "./Ingredients";
 import type { SettingsPart } from "../machines/app";
 import { goals, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace } from "../ctx";
@@ -216,7 +217,7 @@ function Data() {
   </>;
 }
 
-const PARTS: Record<SettingsPart, { title: string; body: () => any }> = {
+const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () => any }> = {
   you: { title: "About you", body: () => <AboutYou /> },
   body: { title: "Body fat", body: () => <BodyFat s={state.settings} change={save} live /> },
   weighing: { title: "Weigh-ins", body: () => <Weighing /> },
@@ -226,6 +227,7 @@ const PARTS: Record<SettingsPart, { title: string; body: () => any }> = {
   data: { title: "Data and backup", body: () => <Data /> },
 };
 export function SettingsPartPage(p: { part: SettingsPart }) {
+  if (p.part === "foods") return <Ingredients />;
   return <Full title={PARTS[p.part].title} onBack={back}><div class="set-part">{PARTS[p.part].body()}</div></Full>;
 }
 
@@ -275,6 +277,7 @@ export function SettingsPage() {
         <Row element="button" onClick={go("notifications")} label="Notifications" detail={notes()} end={chev()} />
         <Row element="button" onClick={go("display")} label="Units and lists" detail={`${s().unit} · similar foods ${s().groupFoods === false ? "all shown" : "grouped"}`} end={chev()} />
         <Row element="button" onClick={go("exercises")} label="Your exercises" detail={mine() ? `${mine()} added` : "None yet"} end={chev()} />
+        <Row element="button" onClick={go("foods")} label="Ingredients" detail={state.foods.length ? `${state.foods.length} saved` : "None yet"} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Data</div>
       <div class="rows">
