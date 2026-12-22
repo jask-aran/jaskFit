@@ -12,6 +12,7 @@ import type { SettingsPart } from "../machines/app";
 import { goals, goalTo, parseKey } from "../domain/calc";
 import { back, close, open, E, unit, today, replace } from "../ctx";
 import { BUNDLE } from "../services/updates";
+import { appUpdate, canUpdateApp, installApp, updateApp } from "../services/apkUpdates";
 import { listBackups, restoreBackup, type Backup } from "../services/backups";
 import { Full, NumInput, Seg, Switch, toast, Page, reportSaveError } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
@@ -226,6 +227,15 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
 }
 
 // The Settings tab: your goal, then a short list of sections, each line saying how it's set now.
+// The app itself (APK): check, download and install in place. Android's own installer asks before it replaces the app.
+function AppUpdateRow() {
+  const u = appUpdate, busy = () => u().phase === "checking" || u().phase === "downloading";
+  const release = () => { const x = u(); return "release" in x ? x.release : undefined; };
+  const word = () => ({ idle: "Check", checking: "Checking…", current: "Up to date", failed: "Try again", waiting: "Download", downloading: "Downloading…", ready: "Install" })[u().phase];
+  return <Row element="button" class="jf-row" disabled={busy()} label="App update" detail={release() && (release()!.notes || release()!.version)} meta={word()}
+    onClick={() => void (u().phase === "ready" ? installApp() : updateApp())} />;
+}
+
 export function SettingsPage() {
   const all = () => goals(state.events).slice().reverse();
   const cur = () => activeGoal(today());
@@ -265,6 +275,7 @@ export function SettingsPage() {
       <div class="rows">
         <Row element="button" onClick={go("data")} label="Data and backup" detail={storeStatus().backend === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={BUNDLE} />
+        <Show when={canUpdateApp()}><AppUpdateRow /></Show>
       </div>
     </div>
   </Page>;

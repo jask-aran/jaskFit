@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { OFFER_MS, UPDATE_URL, readApkManifest, type ApkManifest } from "../machines/update";
@@ -16,7 +17,12 @@ interface Updater {
 const native = { plugin: registerPlugin<Updater>("JaskFitUpdater") };
 const available = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("JaskFitUpdater");
 
-let busy = false, offered: string | undefined;
+// What Settings › App update shows. "waiting": a newer app exists and the background check left it for Wi-Fi.
+export type AppUpdate = { phase: "idle" | "checking" | "current" | "failed" } | { phase: "waiting" | "downloading" | "ready"; release: ApkManifest };
+const [appUpdate, setAppUpdate] = createSignal<AppUpdate>({ phase: "idle" });
+export { appUpdate, available as canUpdateApp };
+
+let offered: string | undefined;
 
 async function release(): Promise<ApkManifest | undefined> {
   const response = await fetch(UPDATE_URL + "/apk.json", { cache: "no-store", signal: AbortSignal.timeout(10000) });
@@ -25,27 +31,51 @@ async function release(): Promise<ApkManifest | undefined> {
   return readApkManifest(await response.json(), Number((await App.getInfo()).build));
 }
 
+/** Opens Android's installer on the downloaded app; Android asks first. */
+export async function installApp() {
+  const u = appUpdate();
+  if (u.phase !== "ready") return;
+  try {
+    const { needsPermission } = await native.plugin.install({ version: u.release.version });
+    // Android shows its "Install unknown apps" switch; the update stays ready for the next tap.
+    if (needsPermission) { offered = undefined; toast("Allow installs, then Install again"); }
+  } catch (error) { offered = undefined; toast("Could not install: " + messageOf(error)); }
+}
+
 function offer(m: ApkManifest) {
   if (offered === m.version) return;
   offered = m.version;
-  toast(m.notes ? `App update ready: ${m.notes}` : "App update ready", async () => {
-    try {
-      const { needsPermission } = await native.plugin.install({ version: m.version });
-      // Android shows its "Install unknown apps" switch; the update stays ready for the next tap.
-      if (needsPermission) { offered = undefined; toast("Allow installs, then Install again"); }
-    } catch (error) { offered = undefined; toast("Could not install: " + messageOf(error)); }
-  }, "Install", OFFER_MS);
+  toast(m.notes ? `App update ready: ${m.notes}` : "App update ready", installApp, "Install", OFFER_MS);
 }
+
+// One check at a time. Asked for by hand, it uses mobile data too and says what went wrong.
+let running: Promise<boolean> | undefined;
+async function run(byHand: boolean) {
+  const before = appUpdate();
+  if (before.phase !== "ready") setAppUpdate({ phase: "checking" });
+  try {
+    const m = await release();
+    if (!m) { setAppUpdate({ phase: "current" }); return false; }
+    if (before.phase !== "ready" || before.release.version !== m.version) setAppUpdate({ phase: "downloading", release: m });
+    const { ready } = await native.plugin.download({ url: m.url, version: m.version, sha256: m.sha256, unmeteredOnly: !byHand });
+    setAppUpdate({ phase: ready ? "ready" : "waiting", release: m });
+    if (ready && !byHand) offer(m);
+    return ready;
+  } catch (error) {
+    setAppUpdate(before.phase === "ready" ? before : { phase: "failed" });
+    if (byHand) toast("Could not update: " + messageOf(error));
+    return false;
+  }
+}
+const start = (byHand: boolean) => running ??= run(byHand).finally(() => { running = undefined; });
 
 /** True when a newer app is ready and offered: it carries its own interface, so no interface update is needed. */
 export async function checkApk(): Promise<boolean> {
-  if (!available() || busy) return false;
-  busy = true;
-  try {
-    const m = await release();
-    if (!m) return false;
-    const { ready } = await native.plugin.download({ url: m.url, version: m.version, sha256: m.sha256, unmeteredOnly: true });
-    if (ready) offer(m);
-    return ready;
-  } catch { return false; } finally { busy = false; }
+  return available() ? start(false) : false;
+}
+export async function updateApp() {
+  if (!available()) return;
+  // Let a background check finish first, then go again without waiting for Wi-Fi if it left the download.
+  await running;
+  if (appUpdate().phase !== "ready") await start(true);
 }
