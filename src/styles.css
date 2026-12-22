@@ -195,13 +195,14 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* The day list (screens/Day.tsx), as on the design board. */
 .dayscroll { padding: 0 0 calc(var(--dock-room) + var(--safe-b)); }
 .dl-items { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-/* A meal: a line with its name, its hours and the two ways to add to it, always in the same place; its food under it. */
-.dl { padding-block: var(--space-sm); } .dl + .dl { border-top: var(--hairline) solid var(--line); }
-.dl-head { display: flex; align-items: center; gap: var(--space-md); }
-.dl-band { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--space-md); min-height: var(--size-touch); align-content: center; text-align: left; color: var(--fg-strong); font-size: var(--text-row); } .dl-band { padding-block: calc((var(--size-touch) - var(--text-row) * var(--leading-row)) / 2); }
-.dl-band b { font-weight: var(--weight-strong); } .dl-band .mono { font-size: var(--text-caption); color: var(--muted); } .dl-band .dl-sum { margin-inline-start: auto; color: var(--fg-rest); }
-.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); background: var(--fill-faint); }
-.dl-acts button { display: grid; place-items: center; width: var(--size-touch); height: var(--control-lg); border-radius: var(--radius-round); color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
+/* A meal: a quiet line with its name, hours and two ways to add, then its food, which is what reads first. Space, not
+   lines, sets meals apart. */
+.dl + .dl { margin-top: var(--space-xl); }
+.dl-head { display: flex; align-items: center; gap: var(--space-md); height: var(--control-sm); }
+.dl-band { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-touch); text-align: left; font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .dl-band .mono { color: var(--faint); }
+.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); margin-inline-end: calc((var(--macro-ring) - var(--size-touch)) / 2); } .dl-acts[data-now] { background: var(--fill-faint); margin-inline-end: 0; }
+.dl-acts button::after { content: ""; position: absolute; inset: calc((var(--control-sm) - var(--size-touch)) / 2) 0; }
+.dl-acts button { position: relative; display: grid; place-items: center; width: var(--size-touch); height: var(--control-sm); border-radius: var(--radius-round); color: var(--faint); } .dl-acts[data-now] button { color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
 .dl-row { display: flex; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); text-align: left; }
 .dl-row[data-pressed] { opacity: var(--opacity-rest); }
 .dl-ring-sp { width: var(--macro-ring); flex: none; }

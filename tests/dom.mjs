@@ -182,7 +182,7 @@ async function competingSave() {
 async function repeatBand() {
   const { assert, until, byLabel, click, button, events, sheet, home, itemRow } = fixture;
   click(byLabel("Next day"));
-  await until(() => fixture.shown(".dl-acts") && !fixture.shown(".dl-row"), "Empty day");
+  await until(() => fixture.shown(".dl-band") && !fixture.shown(".dl-row"), "Empty day");
   click(byLabel("Add to Lunch"));
   await sheet("Lunch");
   const add = await until(() => byLabel("Add Lunch fixture"), "Yesterday's lunch in the meal");

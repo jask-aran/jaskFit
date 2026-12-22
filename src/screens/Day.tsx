@@ -40,6 +40,8 @@ export default function Day() {
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
   const atBand = (name: string) => bandTime(date(), name);
+  // The meal it's time for: its buttons stand out.
+  const nowBand = () => isToday() ? bandOf(Date.now()).name : undefined;
   const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
@@ -59,14 +61,13 @@ export default function Day() {
     <div class="bd-mac"><For each={[{ n: "Protein", v: dv().total.p, t: ref().p, col: "var(--p)" }, { n: "Carbs", v: dv().total.c, t: ref().c, col: "var(--c)" }, { n: "Fat", v: dv().total.f, t: ref().f, col: "var(--f)" }]}>{(m) => <div>
       <div class="bd-mrow"><span class="lbl">{m.n}</span><span class="mono">{Math.round(m.v)}{m.t ? `/${Math.round(m.t)}` : ""}g</span></div>
       <div class="bd-bar"><i style={{ transform: `scaleX(${m.t ? Math.min(1, m.v / m.t) : 0})`, background: m.col }} /></div></div>}</For></div>
-    {/* The day, a line per meal (its name, hours and ways to add to it), then under it each food item with
+    {/* The day, a quiet line per meal with its hours and its two ways to add, then under it each food item with
         a ring of where its energy comes from, its name and its kcal. Meals sit in a row by their time. */}
     <div class="dayscroll">
       <For each={DIARY}>{(name) => { const b = () => bands().find((x) => x.name === name)!; return <div class="dl">
         <div class="dl-head">
-          <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={name}><b>{name}</b><span class="mono">{RANGE[name]}</span>
-            <Show when={b().items.flatMap(i => i.kind === "meal" ? i.m.items : []).length > 1}><span class="mono dl-sum">{E(b().total)}</span></Show></button>
-          <span class="dl-acts"><button aria-label={`Scan into ${name}`} onClick={() => { open({ name: "meal", at: atBand(name) }); open({ name: "add", target: "meal", scan: true }); }}><ScanBarcode aria-hidden="true" /></button>
+          <button class="dl-band" onClick={() => open({ name: "meal", at: atBand(name) })} aria-label={name}><span>{name}</span><span class="mono">{RANGE[name]}</span></button>
+          <span class="dl-acts" data-now={nowBand() === name ? "" : undefined}><button aria-label={`Scan into ${name}`} onClick={() => { open({ name: "meal", at: atBand(name) }); open({ name: "add", target: "meal", scan: true }); }}><ScanBarcode aria-hidden="true" /></button>
             <button aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus aria-hidden="true" /></button></span></div>
         <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(i) => i.kind === "meal"
