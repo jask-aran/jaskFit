@@ -8,7 +8,7 @@ import { open, send, E, unit, logTime } from "../ctx";
 import { Page, Seg, toast, reportSaveError } from "../ui/kit";
 import { RingPlus } from "../ui/food";
 import { AddRow, Discs, Figure, Find, PaneRow, Parts } from "../ui/kitchen";
-import { mealAtTime, takeBack } from "../sheets/mealDraft";
+import { eatPortion } from "../sheets/oneTap";
 import type { Food } from "../domain/types";
 
 type KPage = "fridge" | "recipes" | "foods";
@@ -22,14 +22,7 @@ export default function Kitchen(props: { page: KPage }) {
   const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short" });
   const cooked = (rid: string) => state.events.filter((e) => e.kind === "cook" && e.recipeId === rid).length;
   // The ring on a pot eats a portion: into the meal of the hour, with Undo.
-  const eat = async (cookId: string) => {
-    const c = pots().find(x => x.cook.id === cookId)?.cook;
-    if (!c) return;
-    try {
-      const e = potEntry(c, lib()), at = mealAtTime(logTime()), m = await addToMeal(at, [e]);
-      toast(`${amountText(e, lib())} ${c.name} added to ${at.band}`, () => takeBack(m.id, [e]));
-    } catch (error) { reportSaveError(error); }
-  };
+  const eat = (cookId: string) => { const c = pots().find(x => x.cook.id === cookId)?.cook; if (c) void eatPortion(c, logTime()); };
   const recipes = createMemo(() => state.recipes.filter(r => has(r.name)).sort(byRecent(state.events)));
   const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort((a, b) => a.name.localeCompare(b.name)));
   // What you've used lately comes first, once the list is long enough to scroll.

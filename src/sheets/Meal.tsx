@@ -2,8 +2,9 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
 import { state, putEvent, deleteEvent, putRecipe, moveMeal } from "../store/store";
 import { BANDS, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTotal, mealTitle, parseKey, uid, addDays } from "../domain/calc";
-import { copy, fromFood, fromRecipe, macrosOf, zero } from "../domain/entry";
+import { copy, macrosOf, zero } from "../domain/entry";
 import { amountText } from "../domain/amount";
+import { sourceKey, usualAt } from "../domain/quick";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, reportSaveError } from "../ui/kit";
@@ -33,11 +34,10 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
   const dayLabel = () => d().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
 
   // What you had at this meal the day before, not already in: one tap each, or all of it.
-  const keyOf = (e: Entry) => e.src.kind === "quick" ? `q:${e.name}` : e.src.id;
   const yesterday = createMemo(() => {
-    const day = addDays(mealAt().day, -1), inMeal = new Set(items().map(keyOf));
+    const day = addDays(mealAt().day, -1), inMeal = new Set(items().map(sourceKey));
     return state.events.flatMap(ev => ev.kind === "meal" && dateKey(ev.at) === day && bandOf(ev.at).name === mealAt().band ? ev.items : [])
-      .filter(e => !inMeal.has(keyOf(e)));
+      .filter(e => !inMeal.has(sourceKey(e)));
   });
   const addAll = async () => {
     try {
@@ -46,23 +46,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     } catch (error) { reportSaveError(error); }
   };
   // Often at this meal: the foods and recipes you've had most at this band over the last eight weeks, not already in.
-  const often = createMemo(() => {
-    const since = addDays(mealAt().day, -56), count = new Map<string, { n: number; e: Entry }>();
-    for (const ev of state.events) {
-      if (ev.kind !== "meal" || bandOf(ev.at).name !== mealAt().band || dateKey(ev.at) < since) continue;
-      for (const it of ev.items) if (it.src.kind === "food" || it.src.kind === "recipe") {
-        const k = it.src.id, c = count.get(k);
-        count.set(k, { n: (c?.n ?? 0) + 1, e: it });
-      }
-    }
-    const inMeal = new Set([...items(), ...yesterday()].map(keyOf));
-    return [...count.entries()].filter(([k]) => !inMeal.has(k)).sort((a, b) => b[1].n - a[1].n).slice(0, 3).flatMap(([k, { e }]) => {
-      const f = state.foods.find(x => x.id === k), r = state.recipes.find(x => x.id === k);
-      // The amount you usually have, at today's label.
-      const fresh = f ? { ...fromFood(f), amt: e.amt, unit: e.unit, unitAmt: e.unitAmt } : r ? fromRecipe(r) : undefined;
-      return fresh ? [fresh] : [];
-    });
-  });
+  const often = createMemo(() => usualAt(lib(), mealAt(), new Set([...items(), ...yesterday()].map(sourceKey))).slice(0, 3));
   const addNow = async (e: Entry) => {
     try {
       const entry = copy(e), m = await addItems([entry]);

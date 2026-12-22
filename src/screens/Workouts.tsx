@@ -19,6 +19,7 @@ import { twoPart } from "../workout/names";
 import { begin } from "../workout/start";
 import type { Preset, Workout } from "../domain/types";
 import { byDay, doneExercises, prCount, sessions } from "../domain/progress";
+import { dueIn } from "../domain/quick";
 import "../ui/goal.css";
 import "../workout/workout.css";
 
@@ -48,7 +49,7 @@ export default function Workouts() {
   const lifts = createMemo(() => doneExercises(state.events));
   const planDays = createMemo(() => state.presets.flatMap(p => p.days ?? []));
   // Planned workouts come first, the next one due at the top; then the rest by name.
-  const due = (p: Preset) => p.days?.length ? Math.min(...p.days.map(d => (d - (parseKey(today()).getDay() + 6) % 7 + 7) % 7)) : 7;
+  const due = (p: Preset) => dueIn(p, today());
   const when = (p: Preset) => p.days?.length ? `${due(p) ? p.days.map(d => WEEKDAY[d]).join(", ") : "Today"} · ` : "";
   const week = createMemo(() => { const t = today(), first = addDays(t, -((parseKey(t).getDay() + 6) % 7)); return ["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const k = addDays(first, i); return { d, plan: planDays().includes(i), n: done().filter(w => dateKey(w.at) === k).length }; }); });
   const planned = () => state.settings.training?.days.length ?? activeGoal(today())?.sessionsPerWeek;

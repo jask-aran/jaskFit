@@ -647,6 +647,29 @@ async function verifyGutters() {
   return `Every view and sheet keeps its content inside the ${g}px gutter`;
 }
 
+// The plus belongs to the page: its first row is that page's own, food is on every one, and it adds to the day in view.
+async function verifyPlus() {
+  const { assert, until, byLabel, click, sheet, home, top } = fixture, wait = ms => new Promise(r => setTimeout(r, ms));
+  const send = e => window.__app.send(e), rows = async () => { click(byLabel("Add")); await until(() => menus().length, "the plus menu"); return menus().map(m => m.querySelector(".ui-label").textContent.trim()); };
+  const shut = async () => { click(byLabel("Add")); await until(() => !menus().length, "the menu to close"); await wait(200); };
+  await home();
+  const first = { workouts: /^(Start |Empty workout|Add exercise)/, trends: /^Weigh in$/, fridge: /^Cook something$/, recipes: /^New recipe$/, foods: /^Scan a label$/, day: /^Add to / };
+  for (const [view, want] of Object.entries(first)) {
+    send({ type: "VIEW", view }); await wait(300);
+    const got = await rows();
+    assert(want.test(got[0]) && got.some(l => l.startsWith("Add to ")), `${view}: the plus offers ${got.join(", ")}`);
+    assert(new Set(got).size === got.length, `${view}: a row twice in ${got.join(", ")}`);
+    await shut();
+  }
+  click(byLabel("Previous day")); await wait(300);
+  const day = window.__app.getSnapshot().context.date; await rows();
+  click(menus()[0]); await sheet("Add food"); click(byLabel("Back"));
+  const label = new Date(day + "T12:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+  await until(() => top().querySelector(".pg-t")?.textContent.includes(label), "the meal on " + label);
+  send({ type: "CLOSE" }); await home(); click(byLabel("Next day"));
+  return "The plus offers each page's own actions and adds food to the day in view";
+}
+
 // Same thing, same place (src/ui/layout.css): every tab's header puts its title, subtitle line and controls at the
 // same spot and size, content starts the same distance below, and every segmented control is one height.
 async function verifyHeads() {
@@ -781,5 +804,6 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(workoutTab));
   console.log(await evaluate(verifyGutters));
   console.log(await evaluate(verifyHeads));
+  console.log(await evaluate(verifyPlus));
   console.log(await evaluate(verifyFeel));
 });

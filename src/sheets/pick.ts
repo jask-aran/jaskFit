@@ -28,7 +28,7 @@ export function usePicker() {
     if (!active()) return;
     if (target === "library") {
       replace({ name: "food", foodId: saved.id });
-      toast(`Saved ${saved.name} to your foods`);
+      toast(`Saved ${saved.name} to your ingredients`);
       return;
     }
     await pickEntries([fromFood(saved)], target);
