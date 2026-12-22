@@ -21,6 +21,8 @@ const RECIPES: readonly { name: string; serves: number; of: readonly (readonly [
 
 const byKey = (db: Food[]) => { const ids = new Map(db.map(f => [f.id, f])); return (k: Key): Food | undefined => { const f = ids.get(`gen-fdc-${FOODS[k][0]}`); return f && { ...f, name: FOODS[k][1] }; }; };
 export const staples = (db: Food[]): Food[] => STAPLES.map(byKey(db)).filter(f => !!f);
+/** The everyday foods under their plain names: "Egg", "Olive oil". */
+export const everyday = (db: Food[]): Food[] => (Object.keys(FOODS) as Key[]).map(byKey(db)).filter(f => !!f);
 export function starters(db: Food[]): Starter[] {
   const food = byKey(db);
   return RECIPES.flatMap(({ name, serves, of }) => {

@@ -8,8 +8,9 @@ import { fridge, byRecent, BANDS } from "../domain/calc";
 import { fromFood, fromRecipe, macrosOf } from "../domain/entry";
 import { amountText, portionG, potEntry } from "../domain/amount";
 import { excludedRecipes } from "../domain/recipes";
+import { everyday } from "../domain/starters";
 import { loadFoodDb } from "../services/foods";
-import { groupCommon, sameMacros, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
+import { COMMON_FROM, groupCommon, memberName, sameMacros, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, open } from "../ctx";
 import { Full, Seg, toast, reportSaveError } from "../ui/kit";
@@ -60,8 +61,10 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const typed = createDeferred(q, { timeoutMs: duration("--duration-quick") });
   const common = createMemo(() => searchCommon(db(), typed(), grouping() ? 400 : 30));
   const savedFoods = createMemo(() => new Set(state.foods.map(f => f.id)));
-  const commonRows = createMemo<CommonRow[]>(() => { const fs = common().foods.filter(g => !savedFoods().has(g.id));
-    return grouping() ? groupCommon(fs, typed()) : fs.map(food => ({ food })); });
+  // The plain everyday food you typed comes first ("Egg", "Olive oil"), before the database's many kinds of it.
+  const plain = createMemo(() => queryOf(typed()).join("").length < COMMON_FROM ? [] : everyday(db()).filter(f => !savedFoods().has(f.id) && matches(f.name, queryOf(typed()))));
+  const commonRows = createMemo<CommonRow[]>(() => { const top = new Set(plain().map(f => f.id)), fs = common().foods.filter(g => !savedFoods().has(g.id) && !top.has(g.id));
+    return [...plain().map(food => ({ food })), ...(grouping() ? groupCommon(fs, typed()) : fs.map(food => ({ food })))]; });
   const commonShown = progressive(commonRows);
   const generic = createMemo(() => commonRows().flatMap(r => "food" in r ? [foodRow(r.food)] : r.members.map(foodRow)));
   const [openGroups, setOpenGroups] = createSignal<string[]>([]);
@@ -115,7 +118,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
     const members = progressive(() => on() ? g.members.map(foodRow) : []);
     return <><PaneRow name={g.name} sub={`${g.members.length} kinds · ${amountText(lead.entry(), lib())}`} kcal={m().kcal} m={m()} label={`${g.name}, ${g.members.length} kinds`} onClick={() => toggleGroup(g.key)}
       end={<span class="fgroup-x jf-touch-end" data-open={on() ? "" : undefined} aria-hidden="true"><Show when={sameMacros(g.members)}><Ring m={m()} plus /></Show><ChevronDown class="fgroup-chev" /></span>} />
-      <Show when={on()}><div class="fgroup"><For each={members()}>{row}</For></div></Show></>; };
+      <Show when={on()}><div class="fgroup"><For each={members()}>{(x) => row({ ...x, label: x.name, name: memberName(g.name, x.name) })}</For></div></Show></>; };
   const commonSec = (title: string) => <Show when={commonRows().length}><section class="pn-sec"><span class="lbl">{title}</span><For each={commonShown()}>{(r) => "food" in r ? row(foodRow(r.food)) : groupRow(r)}</For></section></Show>;
   const sec = (title: string, list: Pick[], max?: number): JSX.Element => <Show when={list.length}><section class="pn-sec"><span class="lbl">{title}</span><For each={max ? list.slice(0, max) : list}>{row}</For></section></Show>;
   const tabs = () => forMeal

@@ -105,14 +105,14 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     return Math.min(1, (w - unitW - gap) / fullPx); };
   onMount(() => { const mid = numEl?.closest(".amt-mid"); if (!mid) return; const ro = new ResizeObserver(() => setRoom(mid.clientWidth)); ro.observe(mid); onCleanup(() => ro.disconnect()); });
 
-  return <Full title={e().name} label={`How much ${e().name}`} sub={[p.editing ? where() : `To ${where()}`, sub()].filter(Boolean).join(" · ")} onBack={back} pane class="wo kt kt-how"
+  return <Full title="How much" label={`How much ${e().name}`} sub={p.editing ? where() : `To ${where()}`} onBack={back} pane class="wo kt kt-how"
     foot={<div class="wo-foot"><Show when={p.editing} fallback={<>
         <Btn small onClick={() => add(false)} disabled={!valid()}>Add &amp; done</Btn>
         <Btn onClick={() => add(true)} disabled={!valid()}>Add more</Btn></>}>
         <Btn small onClick={remove} disabled={busy()}>Remove</Btn>
         <Btn onClick={save} disabled={!valid()}>Save</Btn>
       </Show></div>}>
-    <section class="pn-sec"><Makeup kcal={m().kcal} m={m()} /></section>
+    <section class="pn-sec"><div class="kt-whole"><b>{e().name}</b><Show when={sub()}><span class="mono">{sub()}</span></Show></div><Makeup kcal={m().kcal} m={m()} /></section>
     <section class="pn-sec kt-amt">
       <div class="amt-row">
         <button class="amt-pm" aria-label="Less" onClick={() => step(-1)}>−</button>

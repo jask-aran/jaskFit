@@ -118,17 +118,31 @@ function apart(members: Food[]) {
   const own = members.map(m => words(m.name).find(w => !STOP.has(w) && !bags.every(b => b.has(stem(w))))).filter(Boolean);
   return [...new Set(own)].slice(0, 3).join(", ");
 }
+// A dish the USDA lists by every filling and fat is one family, whatever its nutrition: its first part, when that takes
+// three words or more to say ("Egg omelet or scrambled egg"). Cuts and kinds of a one-word food (beef, cheese) aren't.
+const familyOf = memo((name: string) => { const head = name.split(",")[0]; return words(head).filter(w => !STOP.has(w)).length >= 3 ? head : ""; });
+// The plainest first (fewest parts, then shortest), and "fat added" gives way to the same thing unsaid.
+function familyOrder(ms: Food[]) {
+  const names = new Set(ms.map(f => `${f.name}|${f.per.kcal}`));
+  return ms.filter(f => !/, fat added$/.test(f.name) || !names.has(`${f.name.replace(/, fat added$/, "")}|${f.per.kcal}`))
+    .map(f => ({ f, n: f.name.split(",").length })).sort((a, b) => a.n - b.n || a.f.name.length - b.f.name.length).map(x => x.f);
+}
+/** What a group's member is called under the group's name: only what sets it apart. */
+export const memberName = (group: string, name: string) => { const rest = name.startsWith(group + ", ") ? name.slice(group.length + 2) : ""; return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : name; };
 export function groupCommon(foods: Food[], q: string, rows = 30): CommonRow[] {
   const query = queryOf(q);
-  const out: ({ food: Food } | { key: string; members: Food[] })[] = [];
+  const out: ({ food: Food } | { key: string; family?: string; members: Food[] })[] = [], families = new Map<string, Food[]>();
   for (const f of foods) {
-    const g = aboutQuery(f.name, query) ? out.find((r): r is { key: string; members: Food[] } => "members" in r && near(r.members[0], f)) : undefined;
+    const family = familyOf(f.name), kin = families.get(family);
+    if (kin) { kin.push(f); continue; }
+    if (family) { const members = [f]; families.set(family, members); out.push({ key: f.id, family, members }); continue; }
+    const g = aboutQuery(f.name, query) ? out.find((r): r is { key: string; family?: string; members: Food[] } => "members" in r && !r.family && near(r.members[0], f)) : undefined;
     if (g) g.members.push(f);
     else out.push(aboutQuery(f.name, query) ? { key: f.id, members: [f] } : { food: f });
   }
   // Inside a group, survey foods (what people eat) come before lab variants, keeping the search order otherwise.
   const order = (ms: Food[]) => ms.map((f, i) => ({ f, i })).sort((a, b) => lab(a.f) - lab(b.f) || a.i - b.i).map(x => x.f);
-  const shown = out.slice(0, rows).map(r => "members" in r ? (r.members.length > 1 ? { key: r.key, name: groupName(r.members), members: order(r.members) } : { food: r.members[0] }) : r);
+  const shown: CommonRow[] = out.slice(0, rows).map(r => "members" in r ? (r.members.length > 1 && r.family ? { key: r.key, name: r.family, members: familyOrder(r.members) } : r.members.length > 1 ? { key: r.key, name: groupName(r.members), members: order(r.members) } : { food: r.members[0] }) : r);
   const count = new Map<string, number>();
   for (const r of shown) if ("members" in r) count.set(r.name, (count.get(r.name) ?? 0) + 1);
   return shown.map(r => "members" in r && count.get(r.name)! > 1 ? { ...r, name: `${r.name}: ${apart(r.members)}` } : r);

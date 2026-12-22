@@ -1,6 +1,7 @@
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { Check, ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
+import { ringParts } from "../domain/ring";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
 import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";
 import "./food.css";
@@ -13,22 +14,17 @@ type PCF = { p: number; c: number; f: number };
 // Its drawing area ends at the ring's outer edge, so a ring lines up wherever its box does; CSS sizes it (--ring,
 // --ring-add).
 export function Ring(p: { m: PCF; plus?: boolean; done?: boolean }) {
-  const r = () => p.plus ? 10 : 8, L = () => 2 * Math.PI * r(), sw = () => p.plus ? 2.2 : 3.2, o = () => r() + sw() / 2;
+  const r = () => p.plus ? 10 : 8, sw = () => p.plus ? 2.2 : 3.2, o = () => r() + sw() / 2;
   const segs = () => {
     // A macro under 5% of the energy is left out and the rest close up, so the ring reads at a glance.
     const raw = [p.m.p * 4, p.m.c * 4, p.m.f * 9], all = raw[0] + raw[1] + raw[2];
     if (!(all > 0)) return [];
-    const e = raw.map(v => v / all < 0.05 ? 0 : v), t = e[0] + e[1] + e[2];
-    let at = 0;
-    return e.flatMap((v, k) => {
-      if (v <= 0) return [];
-      const len = L() * v / t, s = { len: Math.max(len - 1.2, 0.5), at, col: ["var(--p)", "var(--c)", "var(--f)"][k] };
-      at += len; return [s];
-    });
+    const kept = raw.map((v, k) => ({ v, col: ["var(--p)", "var(--c)", "var(--f)"][k] })).filter(x => x.v / all >= 0.05);
+    return ringParts(kept.map(x => x.v), 12, r(), sw(), 1.2).map((d, k) => ({ d, col: kept[k].col }));
   };
   return <svg class="mring" data-plus={p.plus ? "" : undefined} viewBox={`${12 - o()} ${12 - o()} ${2 * o()} ${2 * o()}`} aria-hidden="true">
     <Show when={!segs().length}><circle cx="12" cy="12" r={r()} class="mring-bg" stroke-width={sw()} /></Show>
-    <For each={segs()}>{(s) => <circle cx="12" cy="12" r={r()} stroke={s.col} stroke-width={sw()} stroke-dasharray={`${s.len} ${L()}`} stroke-dashoffset={-s.at} transform="rotate(-90 12 12)" />}</For>
+    <For each={segs()}>{(s) => <path d={s.d} fill={s.col} />}</For>
   </svg>;
 }
 

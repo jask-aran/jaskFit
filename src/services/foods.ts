@@ -2,6 +2,9 @@ import { readMacros } from "../domain/codec";
 import { list, numberIn, record, text, uniqueIds } from "../domain/parse";
 import type { Food, Unit } from "../domain/types";
 
+// The survey's notes on what wasn't asked ("NS as to fat type", "NFS") say nothing about the food.
+const plain = (name: string) => name.replace(/, (NS as to [^,]*|NFS)(?=,|$)/g, "");
+
 // The bundled asset stores tuples to keep the file small. The rest of
 // the app only sees validated foods in the same units as the library.
 function food(value: unknown): Food {
@@ -25,7 +28,7 @@ function food(value: unknown): Food {
   }
   Object.freeze(units);
   return Object.freeze({
-    id: "gen-fdc-" + id, name: text(name, "food name"), base: "g",
+    id: "gen-fdc-" + id, name: plain(text(name, "food name")), base: "g",
     per: Object.freeze(readMacros({ kcal, p, c, f })), units,
   });
 }
@@ -33,7 +36,10 @@ function food(value: unknown): Food {
 export function readFoodDb(value: unknown) {
   const rows = list(record(value, "food database").foods, "bundled foods");
   if (!rows.length) throw new Error("Empty food database");
-  const foods = uniqueIds(rows.map(food), "bundled food");
+  // "Tomatoes as ingredient in omelet" is a survey's part, not something you'd log.
+  // Two rows that now read and measure the same are one food.
+  const seen = new Set<string>();
+  const foods = uniqueIds(rows.map(food), "bundled food").filter(f => { if (/ as ingredient in /.test(f.name)) return false; const k = `${f.name}|${Object.values(f.per).join()}`; return !seen.has(k) && !!seen.add(k); });
   Object.freeze(foods);
   return foods;
 }

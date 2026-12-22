@@ -210,7 +210,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dl-row[data-pressed] { opacity: var(--opacity-rest); }
 .dl-ring-sp { width: var(--macro-ring); flex: none; }
 .dl-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); font-size: var(--text-body); }
-.dl-title, .dl-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-title, .dl-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dl-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.3; }
 .dl-q { color: var(--muted); font-size: var(--text-caption); }
 .dl-k { font-size: var(--text-row); color: var(--muted); }
 /* The board's sizes for the weight pill; Today appears beside the zoom when you're on another day. */
