@@ -75,5 +75,7 @@ export const standing = createMemo(() => {
   const gap = kg - pathKg(p.g, p.startKg, today()), toward = Math.sign(p.g.targetKg - p.startKg);
   return { left: Math.abs(p.g.targetKg - kg), gap: Math.abs(gap), state: Math.abs(gap) <= 0.15 ? "on" as const : gap * toward > 0 ? "ahead" as const : "behind" as const };
 });
+// Habits over the last year, from the first day anything was logged.
+export const yearHabits = createMemo(() => { const first = state.events.reduce((d, e) => "at" in e && dateKey(e.at) < d ? dateKey(e.at) : d, today()), year = addDays(today(), -364); return habitDays(state.events, energyOn().intake, first > year ? first : year, today()); });
 export const habits = createMemo(() => habitDays(state.events, energyOn().intake, addDays(today(), -83), today()));
 export { strength, budgetDays, expenditure, weightTrend };

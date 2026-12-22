@@ -87,9 +87,9 @@ export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
     variant(name: string) {
       const hit = byName.get(key(name)) ?? custom.get(key(name));
       if (hit) return hit;
-      // A typed name: its own custom movement, unless its base matches an official movement (a new variant of it).
+      // A typed name: its own custom movement, unless its base matches an official movement (a variant of it).
       const { base, label } = split(name.trim());
-      const official = label ? movements.get(slug(base)) : undefined;
+      const official = movements.get(slug(base));
       const movement: Movement = official ?? { id: "custom." + slug(name), name: base, region: "other", pattern: patternOf(name, "other"), variants: [], source: "custom" };
       const variant: Variant = { id: movement.id + "." + slug(label || "custom"), name, label: label || "Custom", equipment: "other",
         tracks: /assisted/i.test(name) ? "assisted" : "load", source: "custom" };

@@ -503,7 +503,7 @@ async function workoutTab() {
   await until(() => [...top().querySelectorAll(".wo-name")].filter(n => n.textContent.startsWith("Bench pressBarbell")).length === 2, "the same exercise twice");
   assert(top().querySelectorAll('[aria-label^="Tick off set"], [aria-label^="Untick set"]').length === 6, "The second block should start with three empty sets");
   click([...top().querySelectorAll("button.wo-name")][0]);
-  click(await until(() => top().getAttribute?.("aria-label") === "Bench press" && byLabel("Bench press, barbell"), "the movement, with its variants"));
+  click(await until(() => top().querySelector?.('[role=dialog][aria-label="Bench press"]') && byLabel("Bench press, barbell"), "the movement, with its variants"));
   await until(() => top().getAttribute?.("aria-label") === "Bench press, barbell" || top().querySelector?.('[role=dialog][aria-label="Bench press, barbell"]'), "the exercise page");
   assert(top().querySelector(".xp-recs") || top().textContent.includes("No sessions yet"), "The exercise page shows records or that there are none");
   window.__app.send({ type: "BACK" }); window.__app.send({ type: "BACK" });
@@ -525,7 +525,7 @@ async function workoutTab() {
   await home();
   click(await until(() => byLabel("Exercises"), "the Exercises button"));
   click(await until(() => top() !== document && byLabel("Bench press, barbell"), "bench press in Exercises"));
-  click(await until(() => top().getAttribute?.("aria-label") === "Bench press" && byLabel("Bench press, barbell"), "its variants"));
+  click(await until(() => top().querySelector?.('[role=dialog][aria-label="Bench press"]') && byLabel("Bench press, barbell"), "its variants"));
   await until(() => top().querySelector?.(".xp-hero"), "bench press's exercise page with its records");
   window.__app.send({ type: "CLOSE" });
   await home();

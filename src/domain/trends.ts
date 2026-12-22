@@ -57,3 +57,32 @@ export function macroAverages(days: readonly { total: Macros; target?: Macros; l
   return { eaten: { kcal: avg("kcal", "total"), p: avg("p", "total"), c: avg("c", "total"), f: avg("f", "total") },
     target: { kcal: avg("kcal", "target"), p: avg("p", "target"), c: avg("c", "target"), f: avg("f", "target") }, proteinDays, logged: logged.length };
 }
+
+// Days each macro landed on target: protein at 90% or more, carbs and fat within 10%.
+export function macroDays(days: readonly { total: Macros; target?: Macros; logged: boolean }[]) {
+  const on = days.filter((d): d is { total: Macros; target: Macros; logged: boolean } => d.logged && !!d.target), near = (k: "c" | "f") => on.filter(d => Math.abs(d.total[k] - d.target[k]) <= d.target[k] * 0.1).length;
+  return { p: on.filter(d => d.total.p >= d.target.p * 0.9).length, c: near("c"), f: near("f"), of: on.length };
+}
+// Values in weeks counted back from the last day, oldest first: the average of each, or nothing for an empty week.
+export function weekly(values: readonly (number | undefined)[]) {
+  const out: { i: number; v?: number }[] = [];
+  for (let end = values.length; end > 0; end -= 7) { const at = Math.max(0, end - 7), w = values.slice(at, end).filter((v): v is number => v !== undefined); out.unshift({ i: at, ...(w.length ? { v: w.reduce((a, b) => a + b, 0) / w.length } : {}) }); }
+  return out;
+}
+// How far there is to go at the start of a goal and at the end of each week since, in kg.
+export function goalWeeks(trendOn: (d: string) => number | undefined, from: string, startKg: number, targetKg: number, today: string) {
+  const left = (kg: number) => Math.max(0, (startKg - kg) * Math.sign(startKg - targetKg) * -1 + Math.abs(startKg - targetKg)), out = [{ date: from, left: Math.abs(startKg - targetKg) }];
+  for (let d = addDays(from, 7); ; d = addDays(d, 7)) { const at = d < today ? d : today, kg = trendOn(at); if (at > out.at(-1)!.date && kg !== undefined) out.push({ date: at, left: left(kg) }); if (d >= today) return out; }
+}
+// The weight change the food log predicts (eaten against burn on logged days), beside what the trend did.
+export function logVsScale(days: readonly { eaten?: number; burn?: number; trend?: number; logged: boolean }[], kcalPerKg: number) {
+  const first = days.find(d => d.trend !== undefined)?.trend; let sum = 0;
+  return days.map(d => { if (d.logged && d.eaten !== undefined && d.burn !== undefined) sum += (d.eaten - d.burn) / kcalPerKg; return { log: sum, scale: d.trend === undefined || first === undefined ? undefined : d.trend - first }; });
+}
+export function longest(days: readonly HabitDay[], key: keyof Omit<HabitDay, "date">) { let best = 0, n = 0; for (const d of days) { n = d[key] ? n + 1 : 0; best = Math.max(best, n); } return best; }
+// How often a habit happens on each day of the week, Monday first.
+export function byWeekday(days: readonly HabitDay[], key: keyof Omit<HabitDay, "date">) {
+  const all = Array(7).fill(0), hit = Array(7).fill(0);
+  for (const d of days) { const k = (new Date(d.date + "T12:00").getDay() + 6) % 7; all[k]++; if (d[key]) hit[k]++; }
+  return all.map((n, i) => n ? hit[i] / n : 0);
+}
