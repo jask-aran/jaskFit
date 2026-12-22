@@ -527,10 +527,11 @@ async function workoutTab() {
   await until(() => w().sets.length === 1, "the ticked set in the log");
   const set = w().sets[0];
   assert(set.exercise === "Bench press, barbell" && set.loadKg === 60 && set.reps === 8, "Wrong set: " + JSON.stringify(set));
-  assert(!byLabel("Skip rest"), "A rest started without one being set");
+  assert(!byLabel("Rest"), "A rest started without one being set");
   click(byLabel("Start a rest"));
   click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Rest 1:00"), "Rest 1:00"));
-  click(await until(() => byLabel("Skip rest"), "the rest in the header"));
+  click(await until(() => byLabel("Rest"), "the rest at the foot"));
+  click(await until(() => byLabel("Skip rest"), "its controls"));
   click(button("Add exercise"));
   await until(() => byLabel("Search exercises"), "Add exercise again");
   type("Search exercises", "bench barbell");

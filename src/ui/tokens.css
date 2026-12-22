@@ -52,6 +52,7 @@
   --c-energy: #d65c88;
   --c-burn: #f0a8c4;
   --c-train: #c69612;
+  --c-rest: var(--conduit-categories-azure);
   --c-good: #4fc25e;
   --c-warn: #e49e22;
   --c-p: #b48df4;

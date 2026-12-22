@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The live workout notification, in the dark theme: the tokens card, fg, muted, c-train and c-rest, and the card tinted by c-rest. -->
+<resources>
+    <color name="live_card">#1a1c1f</color>
+    <color name="live_card_rest">#ff243b47</color>
+    <color name="live_fg">#e6e8ea</color>
+    <color name="live_muted">#a3a6aa</color>
+    <color name="live_train">#c69612</color>
+    <color name="live_rest">#ff4ab8e8</color>
+    <color name="live_fill">#1fffffff</color>
+</resources>

@@ -10,9 +10,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -25,8 +29,8 @@ import org.json.JSONObject;
 public class LiveWorkout extends BroadcastReceiver {
     static final String OPEN = "openWorkout";
     private static final String LIVE = "workout-live", OVER = "rest-over", KEPT = "live-workout", REST_BY = "restBy", REST_END = "restEnd";
-    private static final int ID = 2, OVER_ID = 3;
-    private static final int GOLD = 0xffc69612;
+    static final int ID = 2;
+    private static final int OVER_ID = 3;
 
     private static SharedPreferences kept(Context context) { return context.getSharedPreferences(KEPT, Context.MODE_PRIVATE); }
 
@@ -59,6 +63,7 @@ public class LiveWorkout extends BroadcastReceiver {
     static void clear(Context context) {
         kept(context).edit().clear().apply();
         alarm(context, 0);
+        context.stopService(new Intent(context, LiveWorkoutService.class));
         NotificationManagerCompat.from(context).cancel(ID);
         NotificationManagerCompat.from(context).cancel(OVER_ID);
     }
@@ -81,23 +86,51 @@ public class LiveWorkout extends BroadcastReceiver {
         return PendingIntent.getBroadcast(context, seconds, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static void draw(Context context, JSONObject card) {
+    /** The notification for what's kept, or null with no workout. */
+    static Notification current(Context context) {
+        JSONObject card = card(context);
+        return card == null ? null : build(context, card);
+    }
+
+    private static RemoteViews view(Context context, int layout, JSONObject card, boolean resting) {
+        RemoteViews view = new RemoteViews(context.getPackageName(), layout);
+        long until = card.optLong("restUntil"), since = card.optLong("since"), now = System.currentTimeMillis();
+        view.setInt(R.id.live, "setBackgroundColor", context.getColor(resting ? R.color.live_card_rest : R.color.live_card));
+        view.setTextViewText(R.id.live_title, card.optString("title"));
+        view.setTextViewText(R.id.live_text, card.optString("text"));
+        view.setTextColor(R.id.live_clock, context.getColor(resting ? R.color.live_rest : R.color.live_fg));
+        view.setViewVisibility(R.id.live_clock, resting || since > 0 ? View.VISIBLE : View.GONE);
+        view.setChronometerCountDown(R.id.live_clock, resting);
+        // A chronometer counts from the time since the phone started.
+        view.setChronometer(R.id.live_clock, SystemClock.elapsedRealtime() + (resting ? until : since) - now, null, resting || since > 0);
+        return view;
+    }
+
+    private static Notification build(Context context, JSONObject card) {
         channels(context);
-        long until = card.optLong("restUntil"), since = card.optLong("since");
-        boolean resting = until > System.currentTimeMillis();
+        boolean resting = card.optLong("restUntil") > System.currentTimeMillis();
         int done = card.optInt("done"), all = card.optInt("all");
-        NotificationCompat.Builder n = new NotificationCompat.Builder(context, LIVE).setSmallIcon(R.drawable.ic_stat_workout).setColor(GOLD)
-            .setContentTitle(resting ? "Rest" : card.optString("title")).setContentText(resting ? card.optString("next") : card.optString("text"))
-            .setSubText(card.optString("name")).setContentIntent(open(context)).setCategory(NotificationCompat.CATEGORY_WORKOUT)
-            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setRequestPromotedOngoing(true);
-        if (all > 0) n.setStyle(new NotificationCompat.ProgressStyle().addProgressSegment(new NotificationCompat.ProgressStyle.Segment(all).setColor(GOLD)).setProgress(done));
-        if (resting) {
-            n.setWhen(until).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-                .addAction(0, "−15 s", send(context, REST_BY, -15)).addAction(0, "+15 s", send(context, REST_BY, 15)).addAction(0, "Skip", send(context, REST_BY, 0));
-        } else if (since > 0) n.setWhen(since).setShowWhen(true).setUsesChronometer(true);
-        else n.setShowWhen(false);
-        post(context, ID, n.build());
+        RemoteViews small = view(context, R.layout.live_small, card, resting), big = view(context, R.layout.live_big, card, resting);
+        big.setProgressBar(R.id.live_sets, Math.max(1, all), done, false);
+        big.setViewVisibility(R.id.live_sets, all > 0 ? View.VISIBLE : View.GONE);
+        big.setViewVisibility(R.id.live_rest, resting ? View.VISIBLE : View.GONE);
+        big.setOnClickPendingIntent(R.id.live_less, send(context, REST_BY, -15));
+        big.setOnClickPendingIntent(R.id.live_more, send(context, REST_BY, 15));
+        big.setOnClickPendingIntent(R.id.live_skip, send(context, REST_BY, 0));
+        return new NotificationCompat.Builder(context, LIVE).setSmallIcon(R.drawable.ic_stat_workout)
+            .setColor(context.getColor(resting ? R.color.live_card_rest : R.color.live_card)).setColorized(true)
+            .setContentTitle(card.optString("title")).setContentText(card.optString("text")).setSubText(resting ? "Rest" : card.optString("name"))
+            .setCustomContentView(small).setCustomBigContentView(big).setContentIntent(open(context)).setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setShowWhen(false).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build();
+    }
+
+    private static void draw(Context context, JSONObject card) {
+        if (!LiveWorkoutService.running) try {
+            ContextCompat.startForegroundService(context, new Intent(context, LiveWorkoutService.class));
+            return;
+        } catch (IllegalStateException inBackground) { /* Android won't start one from there: a plain notification until the app is opened */ }
+        post(context, ID, build(context, card));
     }
 
     private static void post(Context context, int id, Notification notification) {
@@ -123,7 +156,7 @@ public class LiveWorkout extends BroadcastReceiver {
                 card.put("restUntil", 0);
                 kept(context).edit().putString("card", card.toString()).apply();
                 draw(context, card);
-                if (!JaskFitLivePlugin.inFront) post(context, OVER_ID, new NotificationCompat.Builder(context, OVER).setSmallIcon(R.drawable.ic_stat_workout).setColor(GOLD)
+                if (!JaskFitLivePlugin.inFront) post(context, OVER_ID, new NotificationCompat.Builder(context, OVER).setSmallIcon(R.drawable.ic_stat_workout).setColor(context.getColor(R.color.live_train))
                     .setContentTitle("Rest over").setContentText(card.optString("next")).setContentIntent(open(context)).setAutoCancel(true).setTimeoutAfter(15_000)
                     .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setPriority(NotificationCompat.PRIORITY_HIGH).setVibrate(new long[] { 0, 250 }).build());
             } else if (REST_BY.equals(intent.getAction())) {
