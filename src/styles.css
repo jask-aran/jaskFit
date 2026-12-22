@@ -200,9 +200,12 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dl + .dl { margin-top: var(--space-xl); }
 .dl-head { display: flex; align-items: center; gap: var(--space-md); height: var(--control-sm); }
 .dl-band { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-touch); text-align: left; font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .dl-band .mono { color: var(--faint); }
-.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); margin-inline-end: calc((var(--macro-ring) - var(--size-touch)) / 2); } .dl-acts[data-now] { background: var(--fill-faint); margin-inline-end: 0; }
+/* Two columns run down the page: scanning over the calories, adding over the ring. */
+.dl { --dl-col: var(--control-sm); }
+.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); } .dl-acts[data-now] { background: var(--fill-faint); }
+.dl-acts button { position: relative; display: grid; place-items: center; width: var(--dl-col); height: var(--control-sm); border-radius: var(--radius-round); color: var(--faint); } .dl-acts[data-now] button { color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
 .dl-acts button::after { content: ""; position: absolute; inset: calc((var(--control-sm) - var(--size-touch)) / 2) 0; }
-.dl-acts button { position: relative; display: grid; place-items: center; width: var(--size-touch); height: var(--control-sm); border-radius: var(--radius-round); color: var(--faint); } .dl-acts[data-now] button { color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
+.bd .dl-row { --macro-ring: var(--icon-lg); } .bd .dl-row > :is(.mring, .dl-ring-sp) { margin-inline: calc((var(--dl-col) - var(--macro-ring)) / 2); }
 .dl-row { display: flex; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); text-align: left; }
 .dl-row[data-pressed] { opacity: var(--opacity-rest); }
 .dl-ring-sp { width: var(--macro-ring); flex: none; }
@@ -232,7 +235,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd .dl-row { padding-block: var(--space-sm); border-radius: var(--radius-control); width: auto; gap: var(--space-md); }
 .bd .dl-row[data-pressed] { background: var(--fill-faint); opacity: 1; }
 
-.bd .dl-n { font-size: var(--text-row); } .bd .dl-k { font-size: var(--text-caption); color: var(--muted); line-height: calc(var(--text-row) * var(--leading-row)); min-width: 4ch; text-align: right; white-space: nowrap; }
+.bd .dl-n { font-size: var(--text-row); } .bd .dl-k { font-size: var(--text-row); margin-inline-end: calc(-1 * var(--space-sm)); color: var(--muted); line-height: calc(var(--text-row) * var(--leading-row)); min-width: 4ch; text-align: right; white-space: nowrap; }
 
 /* ── The design board's component sheet (project/Components.dc.html), applied app-wide. Later rules win. ── */
 /* Lists: one-line rows grouped by a label and space, a hairline between. No row boxes. */
