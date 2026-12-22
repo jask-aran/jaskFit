@@ -5,7 +5,7 @@
 .full .pg-date:has([data-stack]) { flex: 1; min-width: 0; }
 /* A tab's card always reaches the bottom of the screen; the room the dock needs is inside it, under the last row. */
 .screen:has(> .pn-tab):not([hidden]) { display: flex; flex-direction: column; padding-bottom: 0; }
-.pn-tab { flex: 1 0 auto; } .full-pane.pn-tab:has(> .pn-sec) { padding-bottom: calc(var(--size-5xl) + var(--safe-b)) !important; }
+.pn-tab { flex: 1 0 auto; } .full-pane.pn-tab:has(> .pn-sec) { padding-bottom: calc(var(--dock-room) + var(--safe-b)) !important; }
 .full-pane:has(> .pn-sec, > .wo-list) { padding-block: 0 var(--space-3xl) !important; }
 .wo .full-pane { overflow-x: hidden; }
 .pn-sec { margin-inline: calc(-1 * var(--gutter)); padding: var(--space-xl) var(--gutter); border-bottom: var(--hairline) solid var(--line); }

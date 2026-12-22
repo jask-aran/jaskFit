@@ -392,8 +392,8 @@ export function nextSet(x: WorkoutT | undefined, plan: ReturnType<typeof planOf>
   if (!x) return undefined;
   const done = loggedIds(x);
   for (const key of exerciseOrder(x, plan)) {
-    let work = 0;
-    for (const row of rowsFor(x, plan, key)) { if (!row.warm) work++; if (!done.has(row.id)) return { move: twoPart(blockName(key)).move, set: row.warm ? "W" : String(work) }; }
+    let work = 0; const rows = rowsFor(x, plan, key);
+    for (const row of rows) { if (!row.warm) work++; if (!done.has(row.id)) return { move: twoPart(blockName(key)).move, set: row.warm ? "W" : String(work), of: rows.filter(r => !r.warm).length }; }
   }
   return undefined;
 }

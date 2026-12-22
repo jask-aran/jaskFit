@@ -19,7 +19,7 @@ input, select, textarea { font-size: var(--text-body); }
 
 /* App frame: a phone column, centred on wide screens. */
 .app { position: relative; height: 100%; max-width: var(--measure-xl); margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; }
-.screen { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: calc(var(--size-5xl) + var(--safe-b)); }
+.screen { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: calc(var(--dock-room) + var(--safe-b)); }
 
 /* Header: chevrons around the title */
 .row-btns { display: flex; gap: var(--space-md); }
@@ -70,7 +70,7 @@ input.chip[type=time] { font-family: var(--mono); font-size: var(--text-row); co
 /* Day: the summary stays put; only the timeline (or meal list) scrolls beneath it. */
 .dayscreen { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .dayscreen > .section { flex: none; }
-.dayscroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; margin-top: var(--space-lg); padding-bottom: calc(var(--size-5xl) + var(--safe-b)); }
+.dayscroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; margin-top: var(--space-lg); padding-bottom: calc(var(--dock-room) + var(--safe-b)); }
 /* Plus menu */
 /* Builders (meal, cook) */
 /* Inline picker: a search row at the end of the list, results below it */
@@ -149,7 +149,7 @@ html, body { font-size: var(--text-body); }
 /* Five pages: each button is a field wide (not the 3xl it was with four), so the pill and the plus fit a 360 px phone. */
 @keyframes dkin { from { opacity: 0; transform: scale(var(--press-deep)) translateY(var(--space-sm)); } }
 .pg-t { font-size: var(--text-heading); font-weight: var(--weight-strong); }
-.screen { padding-bottom: calc(var(--size-5xl) + var(--safe-b)); }
+.screen { padding-bottom: calc(var(--dock-room) + var(--safe-b)); }
 /* Range header (week, month) */
 .rh-row { display: flex; gap: var(--space-lg); align-items: flex-end; margin-top: var(--space-md); }
 .rh-spark { flex: 1; height: var(--control); display: flex; align-items: flex-end; gap: var(--space-2xs); }
@@ -175,7 +175,7 @@ html[data-markup-active] .tab-slot:not([hidden]) { display: flex; flex: 1; flex-
 html[data-markup-active] .sheet-host { display: block; height: 0; }
 html[data-markup-active] .jf-pilltabs { display: inline-flex; }
 .ui-markup-layer { --layer-markup: 2147482000; }
-.markup-toggle { position: fixed; right: var(--space-lg); bottom: calc(var(--size-5xl) + var(--safe-b)); z-index: calc(var(--layer-feedback) + 1); width: var(--control); height: var(--control); border-radius: var(--radius-round); background: var(--fill); color: var(--fg); font-size: var(--text-body); }
+.markup-toggle { position: fixed; right: var(--space-lg); bottom: calc(var(--dock-room) + var(--safe-b)); z-index: calc(var(--layer-feedback) + 1); width: var(--control); height: var(--control); border-radius: var(--radius-round); background: var(--fill); color: var(--fg); font-size: var(--text-body); }
 .markup-toggle[data-on] { background: var(--fg); color: var(--well); }
 
 /* No slideovers: every sheet, panel and builder is a full screen over the tabs; nothing dims or floats. */
@@ -187,13 +187,13 @@ html[data-dev-frame] #root * { scrollbar-width: none; }
 html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(50% + var(--dev-phone-half-width, 192px) + var(--space-md)); bottom: auto; top: 24px; }
 
 /* The day's diary (screens/Day.tsx), laid out like MyFitnessPal: a section per meal, a line per food item, Add food. */
-.dayscroll { mask-image: none; -webkit-mask-image: none; margin-top: 0; border-top: 0; padding: var(--space-xs) 0 calc(var(--size-5xl) + var(--safe-b)); }
+.dayscroll { mask-image: none; -webkit-mask-image: none; margin-top: 0; border-top: 0; padding: var(--space-xs) 0 calc(var(--dock-room) + var(--safe-b)); }
 .dayscroll { scrollbar-width: none; }
 
 /* The day hero (screens/Day.tsx), as in the installed app. */
 
 /* The day list (screens/Day.tsx), as on the design board. */
-.dayscroll { padding: 0 0 calc(var(--size-5xl) + var(--safe-b)); }
+.dayscroll { padding: 0 0 calc(var(--dock-room) + var(--safe-b)); }
 .dl { display: flex; gap: var(--space-lg); padding: var(--space-lg) 0; }
 .dl-band { width: var(--size-3xl); flex: none; display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start; min-height: var(--size-touch); text-align: left; padding-top: var(--space-xs); }
 .dl-band .mono { font-size: var(--text-row); color: var(--muted); } .dl-band span:last-child { font-size: var(--text-row); color: var(--faint); margin-top: var(--space-2xs); }
@@ -221,7 +221,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-mac { padding: var(--space-xl) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
 .bd-mrow { display: flex; justify-content: space-between; align-items: baseline; } .bd-mrow .mono { font-size: var(--text-caption); color: var(--muted); }
 .bd-bar { height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); margin-top: var(--space-sm); overflow: hidden; } .bd-bar i { display: block; height: 100%; border-radius: var(--radius-track); }
-.bd .dayscroll { flex: 1; overflow-y: auto; padding: var(--space-xl) 0 calc(var(--size-5xl) + var(--safe-b)); }
+.bd .dayscroll { flex: 1; overflow-y: auto; padding: var(--space-xl) 0 calc(var(--dock-room) + var(--safe-b)); }
 .bd .dl { gap: var(--space-md); padding: var(--space-sm) 0; }
 .bd .dl-band { padding-top: var(--space-sm); } .bd .dl-band .mono { font-size: var(--text-caption); color: var(--muted); line-height: var(--leading-row); } .bd .dl-band span:last-child { font-size: var(--text-caption); color: var(--fg-quiet); margin-top: var(--space-2xs); }
 .bd .dl-items { gap: var(--space-2xs); }
@@ -412,9 +412,9 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .dayscreen .pg-t > .lbl { width: 7ch; }
 
 /* Trends uses the same inset pane for nutrition and exercise analysis. */
-.analysis-page { padding-bottom: calc(var(--size-5xl) + var(--safe-b)); }
+.analysis-page { padding-bottom: calc(var(--dock-room) + var(--safe-b)); }
 .analysis-page .pg-r .ui-seg button { padding-inline: var(--space-md); }
-.analysis-pane { margin: var(--space-xs); padding: var(--space-lg) var(--space-xl) calc(var(--size-5xl) + var(--safe-b)) !important; border-radius: var(--radius-card); background: var(--card); min-height: calc(100% - var(--size-5xl)); }
+.analysis-pane { margin: var(--space-xs); padding: var(--space-lg) var(--space-xl) calc(var(--dock-room) + var(--safe-b)) !important; border-radius: var(--radius-card); background: var(--card); min-height: calc(100% - var(--size-5xl)); }
 .analysis-period { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); padding: 0; }
 .analysis-date { display: flex; align-items: center; justify-content: center; width: 100%; gap: var(--space-sm); }
 .analysis-date > button:not(.pg-today) { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; flex: none; }

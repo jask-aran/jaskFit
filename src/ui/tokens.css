@@ -82,6 +82,7 @@
   --size-3xl: calc(4 * var(--u-space));
   --size-4xl: calc(5 * var(--u-space));
   --size-5xl: calc(6 * var(--u-space));
+  --dock-room: var(--size-5xl);   /* what a page leaves clear at the bottom; more while a workout is running */
 
   /* Corners past Conduit's control and inset radii */
   --radius-track: calc(var(--track-size) / 2);

@@ -1,13 +1,16 @@
-import { ChevronUp, Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell } from "lucide-solid";
+import { Pause, Play, SkipForward, Timer, Soup, BookOpen, Refrigerator, CalendarDays, TrendingUp, Plus, CookingPot, Apple, Dumbbell } from "lucide-solid";
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { send, open, view, sheets } from "../ctx";
 import { Show, createSignal, onCleanup } from "solid-js";
 import { current } from "../workout/start";
-import { planOf, rest } from "../workout/plan";
+import { planOf, rest, setRest } from "../workout/plan";
 import { nextSet } from "../sheets/Workout";
 import { activeDuration } from "../domain/workout";
-import { fmtClock } from "../domain/training";
+import { exerciseOrder, fmtClock, rowsFor } from "../domain/training";
+import { haptic } from "@/components/ui/haptics";
+import { updateWorkout } from "../store/store";
+import { reportSaveError } from "./kit";
 
 // The dock is a PillBar (ui/pill.tsx): Conduit's frosted page switcher and the plus as a pill button beside it.
 // The plus is each page's own menu: on Home it opens the add overlay; elsewhere a short list of that page's actions.
@@ -35,20 +38,33 @@ export default function Dock() {
       <PillTabs label="Page" value={page()} onChange={(v) => send({ type: "VIEW", view: v })} onReselect={(v) => send({ type: "VIEW", view: v })} options={PAGES.map((p) => ({ value: p.v, label: p.label, icon: <p.icon /> }))} />
       <DropMenu label="Add" up items={() => ADD.map(m => ({ label: m.label, icon: <m.icon />, run: m.run }))}
         trigger={(toggle, isOpen) => <PillButton label="Add" icon={<Plus stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} />
+      <ActiveBar />
     </PillBar>
-    <ActiveBar />
   </div>;
 }
 
-// The workout in progress, on every tab, under the nav: its name, the clock, and a running rest. Tap to go back to it.
+// The workout in progress, under the nav on every tab: a pill as wide as the dock. It leads with what you're on, in a
+// ring that fills as sets are done; a rest takes it over, the ring running down. Tap it to go back to the workout; the
+// button at its end pauses, or skips the rest.
 function ActiveBar() {
   const [now, setNow] = createSignal(Date.now());
   const t = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(t));
-  const restLeft = () => { const r = rest(), w = current(); return r && w && r.workoutId === w.id ? Math.max(0, r.until - now()) : 0; };
-  return <Show when={current()}>{(w) => <button class="wo-bar" data-paused={w().status === "paused" ? "" : undefined} onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Back to ${w().name}`}>
-    <i class="wo-bar-dot" /><span class="wo-bar-n"><span><b>{w().name}</b><span class="mono">{fmtClock(activeDuration(w(), now()))}</span></span>
-      <small>{(n => n ? `${n.move} · set ${n.set}` : w().status === "paused" ? "Paused" : "All sets done")(nextSet(w(), planOf(w().id)))}</small></span>
-    <Show when={restLeft() > 0}><span class="wo-bar-rest mono">Rest {fmtClock(restLeft())}</span></Show>
-    <ChevronUp />
-  </button>}</Show>;
+  const resting = () => { const r = rest(), w = current(); return r && w && r.workoutId === w.id && r.until > now() ? r : undefined; };
+  const R = 15, round = 2 * Math.PI * R;
+  return <Show when={current()}>{(w) => {
+    const plan = () => planOf(w().id), next = () => nextSet(w(), plan()), paused = () => w().status === "paused";
+    const all = () => exerciseOrder(w(), plan()).reduce((n, k) => n + rowsFor(w(), plan(), k).length, 0), done = () => w().sets.length;
+    const part = () => { const r = resting(); return r ? Math.min(1, (r.until - now()) / (r.total * 1000)) : all() ? Math.min(1, done() / all()) : 0; };
+    const setOf = () => { const n = next(); return n && (n.set === "W" ? "Warm-up" : `Set ${n.set} of ${n.of}`); };
+    const title = () => resting() ? `Rest ${fmtClock(resting()!.until - now())}` : next()?.move ?? (all() ? "All sets done" : w().name);
+    const under = () => resting() ? next() ? `${next()!.move} · ${setOf()!.toLowerCase()}` : "Last set done" : [paused() ? "Paused" : setOf() ?? (all() ? w().name : "No exercises yet"), fmtClock(activeDuration(w(), now()))].join(" · ");
+    const act = () => { haptic("press"); if (resting()) return setRest(undefined); updateWorkout(w().id, { type: paused() ? "resume" : "pause", at: Date.now() }).catch(reportSaveError); };
+    return <div class="wo-bar ui-frost" data-paused={paused() ? "" : undefined} data-rest={resting() ? "" : undefined}>
+      <button class="wo-bar-go" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Back to ${w().name}`}>
+        <span class="wo-bar-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx={18} cy={18} r={R} /><circle cx={18} cy={18} r={R} data-part="" stroke-dasharray={`${round}`} stroke-dashoffset={round * (1 - part())} /></svg>
+          <Show when={resting()} fallback={<span class="mono">{done()}</span>}><Timer /></Show></span>
+        <span class="wo-bar-n"><b>{title()}</b><small>{under()}</small></span></button>
+      <button class="wo-bar-act" onClick={act} aria-label={resting() ? "Skip rest" : paused() ? "Resume workout" : "Pause workout"}>
+        <Show when={resting()} fallback={paused() ? <Play fill="currentColor" stroke-width={0} /> : <Pause fill="currentColor" stroke-width={0} />}><SkipForward fill="currentColor" /></Show></button>
+    </div>; }}</Show>;
 }
