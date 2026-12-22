@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
+import { ScanBarcode } from "lucide-solid";
 import { state, putEvent, deleteEvent, putRecipe, moveMeal } from "../store/store";
 import { BANDS, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTotal, mealTitle, parseKey, uid, addDays } from "../domain/calc";
 import { copy, macrosOf, zero } from "../domain/entry";
@@ -8,8 +9,8 @@ import { sourceKey, usualAt } from "../domain/quick";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
 import { Full, toast, reportSaveError } from "../ui/kit";
-import { DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
-import { AddRow, Discs, Figure, PaneRow } from "../ui/kitchen";
+import { Btn, DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
+import { Discs, Figure, PaneRow } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import type { Entry, Meal as MealT } from "../domain/types";
@@ -87,13 +88,14 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
   // One you could add: a tap opens How much, its ring adds it as it was.
   const offer = (e: Entry) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={e.name}
     onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })} end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />;
+  const add = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "meal", scan }); };
   return <Full title={mealAt().band} sub={dayLabel()} onBack={close} pane class="wo kt"
+    foot={<div class="wo-foot"><Btn small onClick={() => add(true)}><ScanBarcode size={18} />Scan</Btn><Btn onClick={() => add()}>Add food</Btn></div>}
     action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
     <section class="pn-sec"><Figure n={E(tot().kcal)} /><Discs m={tot()} /></section>
-    <section class="pn-sec"><span class="lbl">Food · {items().length}</span>
+    <Show when={items().length}><section class="pn-sec"><span class="lbl">Food · {items().length}</span>
       <For each={items()}>{(e) => <PaneRow name={e.name} sub={[amountText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-        onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For>
-      <AddRow onClick={() => { if (!busy()) open({ name: "add", target: "meal" }); }}>Add food</AddRow></section>
+        onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For></section></Show>
     <Show when={yesterday().length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={yesterday().length > 1}><Button variant="ghost" size="sm" onClick={addAll}>Add all</Button></Show></div>
       <For each={yesterday()}>{offer}</For></section></Show>
     <Show when={often().length}><section class="pn-sec"><span class="lbl">Often at {mealAt().band.toLowerCase()}</span><For each={often()}>{offer}</For></section></Show>
