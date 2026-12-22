@@ -166,7 +166,7 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
       </div></Show>
       <Show when={searching()}><div class="kt-find">
         <Find label="Search" value={q()} onInput={setQ} end={<button aria-label={scanning() ? "Stop scanning" : "Scan a barcode or label"} aria-pressed={scanning()} onClick={() => setScanning(!scanning())}><ScanBarcode /></button>} />
-        <Seg class="jf-fill" label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show></>}
+        <Seg class="kt-fill" label="Show" value={tab()} onChange={setTab} options={tabs()} /></div></Show></>}
     foot={quickD() ? <div class="wo-foot"><Btn disabled={!flow.canAddQuick()} onClick={addQuick}>Add {quickD()!.kcal ? `${Math.round(quickD()!.kcal!)} ${unit()}` : ""}</Btn></div>
       : draft() ? <div class="wo-foot"><Btn disabled={!ok()} onClick={save}>Save and add</Btn></div> : undefined}>
     <Show when={note()}><section class="pn-sec"><Note>{note()}</Note></section></Show>

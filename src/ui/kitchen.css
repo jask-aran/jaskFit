@@ -28,7 +28,7 @@
 .kt-weigh > .full-pane { display: flex; flex-direction: column; } .kt-weigh .weigh-n { flex: 1; justify-content: center; padding: 0; }
 .kt-weigh .keypad { padding: 0; flex: none; }
 /* Add food: search and tabs in the header, over the card. */
-.kt-find { flex: none; display: flex; flex-direction: column; gap: var(--space-md); padding-block: var(--space-xs) var(--space-md); } .kt-find > .wo-find { padding-block: 0; } .kt-find > .jf-fill, .kt-find > .jf-fill > * { width: 100%; } .kt-find > .jf-fill [role=radiogroup], .kt-find > .jf-fill[role=radiogroup] { display: flex; width: 100%; } .kt-find [role=radio] { flex: 1 0 auto; }
+.kt-find { flex: none; display: flex; flex-direction: column; gap: var(--space-md); padding-block: var(--space-xs) var(--space-md); } .kt-find > .wo-find { padding-block: 0; } .kt-fill > * { display: flex; width: 100%; } .kt-fill [role=radio] { flex: 1 0 auto; }
 .wo-find > label > button { display: grid; place-items: center; width: var(--control-lg); height: var(--control-lg); margin-inline-end: calc(-1 * var(--space-md)); border-radius: var(--radius-round); color: var(--fg-rest); } .wo-find > label > button[aria-pressed="true"] { background: var(--fill-strong); color: var(--fg); }
 .kt .fgroup { margin: 0 0 var(--space-sm) var(--space-lg); padding-inline-start: var(--space-lg); border-color: var(--line-strong); } .kt .fgroup > .pn-row:last-child { border-bottom: 0; }
 .kt-head { display: flex; align-items: center; justify-content: space-between; } .kt-head > .ui-button { margin-block: calc(-1 * var(--space-sm)); margin-inline-end: calc(-1 * var(--space-md)); }
@@ -40,3 +40,15 @@
 .scan-full > .full-pane { flex: 0 1 auto; max-height: 55%; margin-top: 0; padding-bottom: 0 !important; } .scan-wait > .full-pane { display: none; } .scan-wait > .scan-room { margin-bottom: calc(var(--space-xs) + var(--safe-b)); }
 .kt-wait { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-row); } .kt-note { color: var(--muted); font-size: var(--text-row); white-space: normal; }
 .af-cam-off { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding: var(--space-xl); color: var(--muted); font-size: var(--text-caption); text-align: center; }
+/* Weigh-in: the number between its steps, where it lands on your trend, and the day's photos. */
+.wg .amt-row { padding-block: var(--space-2xl) 0; } .wg .amt-pm { background: var(--fill-faint); }
+.wg-num { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); min-width: 0; } .wg-num > span { color: var(--muted); font-size: var(--text-row); }
+.wg-num input { width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--fg); text-align: center; font-size: var(--text-colossal); font-weight: var(--weight-light); line-height: 1; font-variant-numeric: tabular-nums; appearance: textfield; }
+.wg-num input::-webkit-inner-spin-button { display: none; } .wg-num input::placeholder { color: var(--faint); }
+.wg .goal-fig { color: var(--c-weight); } .wg .kt-side [data-good] { color: var(--c-good); } .wg .tr-svg { margin-top: var(--space-lg); }
+.wg .pn-sec:has(> .pn-row:only-child) { padding-block: var(--space-xs); }
+.wg-cam { height: var(--measure-md); margin-top: var(--space-md); border-radius: var(--radius-field); overflow: hidden; }
+.wg-photos { display: flex; gap: var(--space-md); margin-top: var(--space-md); overflow-x: auto; scrollbar-width: none; }
+.wg-photo, .wg-add { position: relative; flex: none; width: var(--size-4xl); height: var(--measure-2xs); border-radius: var(--radius-field); overflow: hidden; background: var(--fill-faint); }
+.wg-photo img { width: 100%; height: 100%; object-fit: cover; } .wg-photo > button { position: absolute; top: var(--space-xs); right: var(--space-xs); }
+.wg-add { display: grid; place-items: center; color: var(--fg-rest); } .wg-add[data-pressed] { background: var(--fill); opacity: 1; }

@@ -165,8 +165,6 @@ html, body { font-size: var(--text-body); }
 /* Cook: light "when it's done" pinned above Finish */
 @keyframes up { from { transform: translateY(var(--size-touch)); opacity: 0; } }
 /* Fridge: compact rows */
-.wg-cam { height: var(--measure-md); border-radius: var(--radius-card); overflow: hidden; margin-bottom: var(--space-md); }
-.wg-add { width: var(--size-4xl); height: var(--measure-2xs); flex: none; border-radius: var(--radius-field); border: var(--hairline) dashed var(--line-strong); display: grid; place-items: center; color: var(--muted); }
 
 /* Dev only: the markup tool (src/markup.tsx): its layer over everything, and its corner button. */
 /* Conduit's selection walker skips display:contents nodes because they have no visible box.
@@ -277,16 +275,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .rc-pick small { font-size: var(--text-label); color: var(--muted); }
 .bd .dl-empty { align-self: flex-end; display: flex; align-items: center; justify-content: center; width: var(--size-touch); height: var(--size-touch); padding: 0; }
 /* Weigh-in (sheets/Small.tsx), as the board: the number, one line of goal · trend · weekly change, then − / +. */
-.wg-num { display: flex; align-items: baseline; justify-content: center; margin-top: var(--space-xl); }
-.wg-num input { width: 4.2ch; background: none; border: 0; outline: none; text-align: center; font-size: var(--text-giant); font-weight: var(--weight-lift); color: var(--fg); -moz-appearance: textfield; }
-.wg-num input::-webkit-inner-spin-button { display: none; }
-.wg-num span { font-size: var(--text-title); color: var(--muted); margin-left: var(--space-2xs); }
-.wg-line { text-align: center; font-size: var(--text-row); color: var(--muted); margin-top: var(--space-sm); }
-.wg-line button { color: var(--fg); text-decoration: underline; text-underline-offset: var(--space-2xs); }
-.wg-line [data-good] { color: var(--live); }
-.wg-step { display: flex; justify-content: center; gap: var(--space-md); margin-top: var(--space-xl); }
-.wg-step button { width: var(--size-button); height: var(--size-touch); border-radius: var(--radius-field); background: var(--fill-faint); display: grid; place-items: center; }
-.wg-step button[data-pressed] { background: var(--fill-strong); opacity: 1; }
 /* Week (screens/Calendar.tsx): seven day rows; the bar's filled length is kcal against target, split by macro. */
 .wk-list { padding: var(--space-md) 0 0; }
 .wk-day { display: grid; grid-template-columns: var(--size-field) 1fr var(--size-5xl); gap: var(--space-lg); align-items: center; width: 100%; text-align: left; padding: var(--space-lg) 0; }
