@@ -1,4 +1,6 @@
 import { createEffect, onCleanup, onMount } from "solid-js";
+import { ChevronDown } from "lucide-solid";
+import { haptic } from "@/components/ui/haptics";
 import { duration, reducedMotion } from "@/components/ui/motion";
 import { Keypad } from "./kitchen";
 
@@ -7,7 +9,7 @@ let up: (() => void) | undefined;
 export const closeKeys = () => { const close = up; close?.(); return !!close; };
 
 /** The app's own number keyboard. It slides over the foot of a page when a figure is tapped and moves nothing under it;
-    a tap anywhere else, its last key, Escape or Back puts it away. at: the figure being typed, so that moving on to the
+    the arrow on top, a tap anywhere else, its last key, Escape or Back puts it away. at: the figure being typed, so that moving on to the
     next one keeps it in sight. The figure itself is whatever's marked data-lit. */
 export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey: (k: string) => void; onClose: () => void; onNext?: () => void; nextLabel?: string }) {
   let el!: HTMLDivElement, from: number | undefined, frame = 0, settle = 0;
@@ -40,5 +42,7 @@ export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey:
     document.addEventListener("click", away, true); document.addEventListener("keydown", esc, true);
     onCleanup(() => { document.removeEventListener("click", away, true); document.removeEventListener("keydown", esc, true); cancelAnimationFrame(frame); clearTimeout(settle); if (up === close) up = undefined; });
   });
-  return <div class="keys" ref={el} data-open={p.open ? "" : undefined} inert={!p.open} aria-hidden={!p.open}><Keypad label={p.label} onKey={p.onKey} onNext={p.onNext ?? close} nextLabel={p.nextLabel ?? (p.onNext ? "Next" : "Done")} /></div>;
+  return <div class="keys" ref={el} data-open={p.open ? "" : undefined} inert={!p.open} aria-hidden={!p.open}>
+    <button class="keys-away" aria-label="Hide keys" onClick={() => { haptic("select"); close(); }}><ChevronDown /></button>
+    <Keypad label={p.label} onKey={p.onKey} onNext={p.onNext ?? close} nextLabel={p.nextLabel ?? (p.onNext ? "Next" : "Done")} /></div>;
 }

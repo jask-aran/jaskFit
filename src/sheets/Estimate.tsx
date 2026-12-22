@@ -1,6 +1,7 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
+import { HeaderButton } from "@/components/ui/header";
 import { haptic } from "@/components/ui/haptics";
-import { Hamburger } from "lucide-solid";
+import { BookOpenText, Hamburger, Hand, Info, Scale } from "lucide-solid";
 import { createStore } from "solid-js/store";
 import { BURGER, HANDS, LIKE, byBurgers, byHands, byMenu, byWeight, type Hands, type Split } from "../domain/estimate";
 import { typeKey } from "../domain/amount";
@@ -8,7 +9,7 @@ import { KJ } from "../domain/calc";
 import { macrosOf } from "../domain/entry";
 import { E, back, unit } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
-import { Btn } from "../ui/food";
+import { Btn, DropMenu } from "../ui/food";
 import { KeySheet } from "../ui/KeySheet";
 import { Makeup, PaneName } from "../ui/kitchen";
 import { SplitBar } from "../ui/SplitBar";
@@ -17,6 +18,12 @@ import { useEditors } from "./editors";
 import { takeBack } from "./mealDraft";
 
 type By = "menu" | "weight" | "hands" | "burgers";
+const WAYS: { v: By; label: string; from: string; icon: () => JSX.Element }[] = [
+  { v: "menu", label: "Menu", from: "kJ on the menu", icon: () => <BookOpenText /> },
+  { v: "weight", label: "Weight", from: "rough grams", icon: () => <Scale /> },
+  { v: "hands", label: "Hands", from: "palms and fists", icon: () => <Hand /> },
+  { v: "burgers", label: "Burgers", from: "how big it felt", icon: () => <Hamburger /> },
+];
 const SHOWN = 6;
 // The way you guessed last time is the way you'll likely guess next; menus here are in kJ until you say otherwise.
 const [by, setBy] = createSignal<By>("menu"), [kj, setKj] = createSignal(true);
@@ -48,11 +55,12 @@ export default function Estimate() {
   const m = () => macrosOf(entry()), ok = () => !busy() && m().kcal > 0;
   const add = () => { if (!ok()) return; const e = entry(); return submit(() => addItems([e]), (meal) => { back(); toast(`${e.name} added to ${mealAt().band}`, () => takeBack(meal.id, [e])); }); };
 
-  return <Full title="Estimate" sub={`To ${mealAt().band}`} onBack={back} pane class="wo kt pt es"
+  return <Full title="Estimate" sub={`${WAYS.find(w => w.v === by())!.label} · ${mealAt().band}`}
+    action={<><Seg label="Estimate by" value={by()} onChange={pickBy} options={WAYS.map(w => ({ v: w.v, label: w.label, aria: w.label, icon: w.icon() }))} />
+      <DropMenu label="Ways to estimate" items={() => WAYS.map(w => ({ label: w.label, detail: w.from, icon: w.icon(), on: w.v === by(), run: () => pickBy(w.v) }))} trigger={(show, isOpen) => <HeaderButton label="Ways to estimate" icon={<Info />} onClick={show} aria-expanded={isOpen} tabIndex={0} />} /></>} onBack={back} pane class="wo kt pt es"
     keys={<KeySheet open={pad()} label="Amount keys" onKey={key} onClose={() => { setPad(false); setTxt(undefined); }} />}
     foot={<div class="wo-foot"><Btn onClick={add} disabled={!ok()}>{m().kcal ? `Add about ${E(m().kcal)} ${unit()}` : "Add"}</Btn></div>}>
-    <section class="pn-sec"><Seg class="jf-fill" label="Estimate by" value={by()} onChange={pickBy} options={[{ v: "menu", label: "Menu" }, { v: "weight", label: "Weight" }, { v: "hands", label: "Hands" }, { v: "burgers", label: "Burgers" }]} />
-      <Show when={by() !== "hands"} fallback={<div class="es-hands"><For each={HANDS}>{(x) => <div class="es-hand"><span class="pn-two"><b>{x.name}</b><span>{x.of}</span></span>
+    <section class="pn-sec"><Show when={by() !== "hands"} fallback={<div class="es-hands"><For each={HANDS}>{(x) => <div class="es-hand"><span class="pn-two"><b>{x.name}</b><span>{x.of}</span></span>
           <button class="amt-pm" aria-label={`Fewer ${x.name.toLowerCase()}`} disabled={!hands[x.k]} onClick={() => { haptic("select"); setHands(x.k, v => Math.max(0, v - 0.5)); }}>−</button><b class="es-n" aria-label={x.name}>{hands[x.k]}</b>
           <button class="amt-pm" aria-label={`More ${x.name.toLowerCase()}`} onClick={() => { haptic("select"); setHands(x.k, v => v + 0.5); }}>+</button></div>}</For></div>}>
         <div class="pt-amt"><button class="amt-pm" aria-label="Less of it" onClick={() => step(-1)}>−</button>

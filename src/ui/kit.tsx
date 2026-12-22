@@ -7,8 +7,8 @@ import { JSX, Show } from "solid-js";
 import { ChevronDown, ChevronLeft, ChevronRight, Settings, X } from "lucide-solid";
 
 // The controls are Conduit's library pieces (components/ui/controls.tsx); these keep the app's call shapes.
-export function Seg<T extends string>(p: { value: T; options: { v: T; label: string; aria?: string }[]; onChange: (v: T) => void; label?: string; class?: string }) {
-  return <div class={p.class}><Segmented label={p.label ?? ""} value={p.value} onChange={p.onChange} options={p.options.map((o) => ({ value: o.v, label: o.label, title: o.aria }))} /></div>;
+export function Seg<T extends string>(p: { value: T; options: { v: T; label: string; aria?: string; icon?: JSX.Element }[]; onChange: (v: T) => void; label?: string; class?: string }) {
+  return <div class={p.class}><Segmented label={p.label ?? ""} value={p.value} onChange={p.onChange} icons={p.options.some((o) => o.icon)} options={p.options.map((o) => ({ value: o.v, label: o.label, title: o.aria, icon: o.icon }))} /></div>;
 }
 export function Switch(p: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <CSwitch label={p.label} checked={p.checked} onChange={p.onChange} />;

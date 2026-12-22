@@ -427,8 +427,11 @@ async function cookForMeal() {
   const keys = () => byLabel("Amount keys");
   assert(!keys(), "The number keys were up before a figure was tapped");
   click(top().querySelector(".pt-n")); await until(keys, "number keys for the tapped figure");
-  click(byLabel("Hands") ?? button("Hands")); await until(() => !keys(), "a tap elsewhere putting the keys away");
-  click(button("Menu")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "number keys again");
+  click(byLabel("Hide keys")); await until(() => !keys(), "Hide keys putting them away");
+  click(top().querySelector(".pt-n")); await until(keys, "number keys back");
+  const way = n => [...byLabel("Estimate by").querySelectorAll("[role=radio]")].find(b => b.getAttribute("aria-label") === n);
+  click(way("Hands")); await until(() => !keys() && byLabel("More palms"), "a tap elsewhere putting the keys away");
+  click(way("Menu")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "number keys again");
   for (const k of "3200") click(await until(() => byLabel(k) ?? button(k), "Estimate key " + k));
   const guess = await until(() => button("Add about 765 kcal"), "3200 kJ as 765 kcal"); click(guess); guess.click();
   await sheet("Lunch");
