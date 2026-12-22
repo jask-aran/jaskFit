@@ -257,6 +257,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-h { display: flex; justify-content: space-between; align-items: center; padding-top: var(--space-xl); } .gl2-h .mono { font-size: var(--text-caption); color: var(--muted); }
 
 .gl2-bar { position: relative; margin-top: var(--space-lg); height: var(--icon-xs); border-radius: var(--radius-inset); display: flex; touch-action: none; }
+/* A finger's width of the bar's surroundings counts as the bar. */
+.gl2-bar::before { content: ""; position: absolute; inset: calc(-1 * var(--space-lg)) 0; }
 .gl2-bar i:first-child { border-radius: var(--radius-inset) 0 0 var(--radius-inset); } .gl2-bar i:nth-child(3) { border-radius: 0 var(--radius-inset) var(--radius-inset) 0; }
 .gl2-bar b { position: absolute; top: calc(-1 * var(--space-md)); width: var(--control-sm); height: var(--control-sm); margin-left: calc(-1 * var(--space-lg)); cursor: ew-resize; }
 .gl2-bar b::after { content: ""; position: absolute; left: var(--space-lg); top: var(--space-sm); width: var(--stroke); height: var(--icon); border-radius: var(--hairline); background: var(--fg); }

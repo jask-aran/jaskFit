@@ -432,6 +432,13 @@ async function cookForMeal() {
   const way = n => [...byLabel("Estimate by").querySelectorAll("[role=radio]")].find(b => b.getAttribute("aria-label") === n);
   click(way("Hands")); await until(() => !keys() && byLabel("More palms"), "a tap elsewhere putting the keys away");
   click(way("Menu")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "number keys again");
+  // Dragging a split handle right moves the split and never the page.
+  const handle = byLabel("Protein and carbs boundary"), page = handle.closest(".full"); await until(() => !page.style.transform && !page.getAnimations().length, "Estimate to arrive");
+  const at = handle.getBoundingClientRect(), was = handle.style.left;
+  const finger = (t, x) => handle.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 7, pointerType: "touch", button: 0, clientX: x, clientY: at.y + 4 }));
+  finger("pointerdown", at.x + 4); for (const d of [10, 30, 60, 90]) finger("pointermove", at.x + 4 + d);
+  assert(!page.style.transform, "Dragging the split swiped the page: " + page.style.transform); finger("pointerup", at.x + 94);
+  assert(handle.style.left !== was && byLabel("Estimate"), "The split handle didn't move");
   for (const k of "3200") click(await until(() => byLabel(k) ?? button(k), "Estimate key " + k));
   const guess = await until(() => button("Add about 765 kcal"), "3200 kJ as 765 kcal"); click(guess); guess.click();
   await sheet("Lunch");

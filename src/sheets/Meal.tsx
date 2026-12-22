@@ -86,7 +86,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     ...(meal() ? [{ label: "Delete", danger: true, run: del }] : []),
   ];
 
-  const from = (e: Entry) => isEstimate(e) ? "Estimate" : ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
+  const from = (e: Entry) => isEstimate(e) ? e.name.startsWith("Estimated ") ? "" : "Estimate" : ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
   // One you could add: a tap opens How much, its ring adds it as it was.
   const offer = (e: Entry) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={e.name}
     onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })} end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />;

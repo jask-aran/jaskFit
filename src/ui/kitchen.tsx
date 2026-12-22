@@ -48,7 +48,7 @@ export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: 
 export function HitBar(p: { n: number; left: number; take?: number; onTake?: (portions: number) => void }) {
   const n = () => p.n > 0 && p.n <= 12 ? p.n : 1, k = () => n() / (p.n || 1), part = (v: number, i: number) => Math.max(0, Math.min(1, v * k() - i)) * 100;
   const at = (e: PointerEvent) => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (p.n || 1); p.onTake!(Math.max(0, p.left - x)); };
-  return <div class="hb" data-pick={p.onTake ? "" : undefined} aria-hidden="true" onPointerDown={(e) => { if (p.onTake) { e.currentTarget.setPointerCapture(e.pointerId); at(e); } }} onPointerMove={(e) => { if (p.onTake && e.buttons) at(e); }}>
+  return <div class="hb" data-pick={p.onTake ? "" : undefined} data-mobile-swipe-ignore={p.onTake ? "" : undefined} aria-hidden="true" onPointerDown={(e) => { if (p.onTake) { e.currentTarget.setPointerCapture(e.pointerId); at(e); } }} onPointerMove={(e) => { if (p.onTake && e.buttons) at(e); }}>
     <For each={Array.from({ length: n() })}>{(_, i) => <i><b style={{ width: `${part(p.left, i())}%` }} data-take={p.take ? "" : undefined} /><b style={{ width: `${part(p.left - (p.take ?? 0), i())}%` }} /></i>}</For></div>;
 }
 /** A pot's portions, the ones still there lit. on: which of them, counting from the first. */

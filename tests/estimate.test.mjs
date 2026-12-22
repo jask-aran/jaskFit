@@ -43,3 +43,7 @@ test("a plate in hands adds up its portions", () => {
   assert.equal(HANDS.length, 4);
   assert.ok(isEstimate(byHands("Plate", { palm: 1, cup: 0, thumb: 0, fist: 0 })));
 });
+
+test("no two dishes split alike", () => {
+  assert.equal(new Set(LIKE.map(x => Object.values(x.split).join())).size, LIKE.length);
+});
