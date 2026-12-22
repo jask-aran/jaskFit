@@ -2,8 +2,6 @@ import { For, Show, createSignal, type JSX } from "solid-js";
 import { Check, ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
 import { haptic } from "@/components/ui/haptics";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
-import { SheetHeader } from "./kit";
-import { Row } from "@/components/ui/row";
 import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";
 import "./food.css";
 
@@ -42,31 +40,6 @@ export function RingPlus(p: { m: PCF; label: string; done?: boolean; onClick: ()
   </button>;
 }
 
-// A food row: name and a quiet line under it, the amount, its kcal, then a ring (or a ring button).
-// A food, dish or pot in a list: Conduit's list row — the name over its line, then the amount, the energy and its ring.
-export function FoodRow(p: { name: string; sub?: string; amount?: string; kcal: string; m: PCF; onClick?: () => void; end?: JSX.Element; warn?: boolean; label?: string }) {
-  return <Row class="frow jf-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label}
-    onClick={p.onClick} onKeyDown={(e: KeyboardEvent) => { if (p.onClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); p.onClick(); } }}
-    label={p.name} detail={p.sub ? <span data-warn={p.warn ? "" : undefined}>{p.sub}</span> : undefined} meta={p.amount}
-    end={<><span class="frow-k">{p.kcal}</span>{p.end ?? <Ring m={p.m} />}</>} />;
-}
-
-// A big number with its unit, and the three macros under it.
-export function Big(p: { n: string; unit: string; right?: JSX.Element }) {
-  return <div class="fbig"><div><b>{p.n}</b><span>{p.unit}</span></div>{p.right}</div>;
-}
-export function Macros(p: { m: PCF; center?: boolean; lead?: JSX.Element }) {
-  const g = (v: number) => v >= 10 || v === 0 ? String(Math.round(v)) : v.toFixed(1);
-  return <div class="fmac" data-center={p.center ? "" : undefined}>{p.lead}
-    <span><b style={{ color: "var(--p)" }}>{g(p.m.p)}</b> protein</span><span><b style={{ color: "var(--c)" }}>{g(p.m.c)}</b> carbs</span><span><b style={{ color: "var(--f)" }}>{g(p.m.f)}</b> fat</span></div>;
-}
-export const Section = (p: { children: JSX.Element; right?: JSX.Element }) => <div class="fsec"><span class="lbl">{p.children}</span>{p.right}</div>;
-
-// The top bar: back (or close) on the left, a chip and actions on the right.
-// down: the screen goes away but keeps going (a live workout), so its mark points down, not back.
-export function Bar(p: { onBack: () => void; close?: boolean; down?: boolean; right?: JSX.Element; title?: string }) {
-  return <><SheetHeader onBack={p.onBack} close={p.close} down={p.down} action={p.right} /><Show when={p.title}><div class="fhead ftitle"><h1>{p.title}</h1></div></Show></>;
-}
 export const Chip = (p: { children: JSX.Element; onClick?: () => void; menu?: boolean; label?: string }) =>
   <Button variant="ghost" size="sm" aria-label={p.label} onClick={p.onClick} haptic={p.onClick ? undefined : false}>{p.children}<Show when={p.menu}><ChevronDown /></Show></Button>;
 
@@ -74,7 +47,6 @@ export const Chip = (p: { children: JSX.Element; onClick?: () => void; menu?: bo
 export function Btn(p: { children: JSX.Element; onClick: () => void; small?: boolean; disabled?: boolean; label?: string }) {
   return <Button variant={p.small ? "secondary" : "primary"} size="lg" class="fbtn" data-small={p.small ? "" : undefined} disabled={p.disabled} aria-label={p.label} onClick={p.onClick}>{p.children}</Button>;
 }
-export const Foot = (p: { children: JSX.Element }) => <div class="ffoot">{p.children}</div>;
 
 // Conduit's stepper (− number +), with an optional line under it (what one serving comes to).
 export function Stepper(p: { value: number; sub?: string; label: string; min?: number; onChange: (n: number) => void }) {
@@ -124,8 +96,3 @@ export function holdable(onHold: (el: HTMLElement) => void, onTap: () => void) {
   };
 }
 export const MoreButton = (p: { onClick: () => void; open?: boolean }) => <Button variant="ghost" size="icon" class="fbar-b" aria-label="More" aria-expanded={p.open} onClick={p.onClick}><MoreHorizontal /></Button>;
-
-// Key / grams / kcal: the facts about a food that help you pick an amount.
-export function Facts(p: { rows: { k: string; g: string; kcal: string }[]; unit: string }) {
-  return <div class="ffacts"><For each={p.rows}>{(r) => <div><span>{r.k}</span><span>{r.g}</span><span>{r.kcal} <small>{p.unit}</small></span></div>}</For></div>;
-}

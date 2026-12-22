@@ -1,4 +1,4 @@
-import { Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { SelectTrigger } from "@/components/ui/controls";
 import { haptic } from "@/components/ui/haptics";
 import { state, addToMeal, changeMealItems, removeFromMeal } from "../store/store";
@@ -8,9 +8,9 @@ import { cookRemaining } from "../domain/fridge";
 import type { Entry, Unit } from "../domain/types";
 import { back, backToEditor, close, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { reportSaveError } from "../ui/kit";
-import { toast } from "../ui/kit";
-import { Bar, Btn, Chip, DropMenu, Facts, Foot, Macros, Ring } from "../ui/food";
+import { Full, reportSaveError, toast } from "../ui/kit";
+import { Btn, DropMenu } from "../ui/food";
+import { Discs, Figure } from "../ui/kitchen";
 import { mealAtTime, takeBack } from "./mealDraft";
 import { useEditors } from "./editors";
 
@@ -99,9 +99,14 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     return Math.min(1, (w - unitW - gap) / fullPx); };
   onMount(() => { const mid = numEl?.closest(".amt-mid"); if (!mid) return; const ro = new ResizeObserver(() => setRoom(mid.clientWidth)); ro.observe(mid); onCleanup(() => ro.disconnect()); });
 
-  return <div class="full famt" role="dialog" aria-label={`How much ${e().name}`}>
-    <Bar onBack={back} right={<Chip>{where()}</Chip>} />
-    <div class="fhead"><h1>{e().name}</h1><Show when={sub()}><small>{sub()}</small></Show></div>
+  return <Full title={e().name} label={`How much ${e().name}`} sub={[p.editing ? where() : `To ${where()}`, sub()].filter(Boolean).join(" · ")} onBack={back} pane class="wo kt"
+    foot={<div class="wo-foot"><Show when={p.editing} fallback={<>
+        <Btn small onClick={() => add(false)} disabled={!valid()}>Add &amp; done</Btn>
+        <Btn onClick={() => add(true)} disabled={!valid()}>Add more</Btn></>}>
+        <Btn small onClick={remove} disabled={busy()}>Remove</Btn>
+        <Btn onClick={save} disabled={!valid()}>Save</Btn>
+      </Show></div>}>
+    <section class="pn-sec kt-amt">
     <div class="amt-row">
       <button class="amt-pm" aria-label="Less" onClick={() => step(-1)}>−</button>
       <div class="amt-mid">
@@ -120,16 +125,8 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
             trigger={(open, isOpen) => <SelectTrigger look="title" class="amt-unit" value={unitLabel(u())} aria-label={`Unit: ${unitLabel(u())}`} aria-expanded={isOpen} onClick={open} />} />
       <div class="amt-g">{under()}</div>
     </div>
-    <div class="amt-kc"><Ring m={m()} plus /><div style={{ display: "flex", "align-items": "baseline", gap: "var(--space-sm)" }}><b>{E(m().kcal)}</b><span>{unit()}</span></div></div>
-    <Macros m={m()} center />
-    <Facts rows={rows()} unit={unit()} />
-    <Foot>
-      <Show when={p.editing} fallback={<>
-        <Btn small onClick={() => add(false)} disabled={!valid()}>Add &amp; done</Btn>
-        <Btn onClick={() => add(true)} disabled={!valid()}>Add more</Btn></>}>
-        <Btn small onClick={remove} disabled={busy()}>Remove</Btn>
-        <Btn onClick={save} disabled={!valid()}>Save</Btn>
-      </Show>
-    </Foot>
-  </div>;
+    </section>
+    <section class="pn-sec"><Figure n={E(m().kcal)} /><Discs m={m()} /></section>
+    <Show when={rows().length}><section class="pn-sec"><For each={rows()}>{(r) => <div class="kt-fact"><span>{r.k}</span><span class="mono">{r.g}</span><span>{r.kcal} <small class="mono">{unit()}</small></span></div>}</For></section></Show>
+  </Full>;
 }

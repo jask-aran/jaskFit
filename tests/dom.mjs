@@ -634,7 +634,7 @@ async function verifyGutters() {
   search.value = "oil"; search.dispatchEvent(new Event("input", { bubbles: true }));
   await until(() => top().querySelector(".fgroup-x"), "grouped oils"); await settle(); check("add: oil");
   top().querySelector(".fgroup-x").closest("[role=button]").click(); await settle(); check("add: oil opened");
-  top().querySelectorAll(".frow .ui-row-title")[1].click(); await settle(); check("amount");
+  top().querySelectorAll(".kt-row b")[1].click(); await settle(); check("amount");
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }],
     ...JSON.parse(localStorage.getItem("cal.v1")).root ? Object.values(JSON.parse(localStorage.getItem("cal.v1")).root).flatMap(d => d.events ?? []).filter(e => e.kind === "workout" && e.sets?.some(x => x.kind === "strength")).slice(0, 1)

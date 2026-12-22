@@ -1,7 +1,6 @@
-import { Bar } from "../ui/food";
+import { Btn } from "../ui/food";
+import { Discs, Figure } from "../ui/kitchen";
 import { Note } from "@/components/ui/state";
-import { Row } from "@/components/ui/row";
-import { Button } from "@/components/ui/controls";
 import { For, Match, Show, Switch, createSignal, createMemo, createEffect, onCleanup } from "solid-js";
 import { createActor } from "xstate";
 import { Camera, ImagePlus } from "lucide-solid";
@@ -17,7 +16,7 @@ import { createSheetSubmission } from "./submit";
 import { usePicker } from "./pick";
 import { PhotoInput } from "./PhotoButton";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
-import { Spinner, NumInput } from "../ui/kit";
+import { Full, Spinner, NumInput } from "../ui/kit";
 import type { Food, Macros } from "../domain/types";
 import type { Target } from "../machines/app";
 
@@ -42,6 +41,7 @@ export default function Scan(p: { target?: Target }) {
     local: code => state.foods.find(f => f.barcode === code),
     web: webLookup,
     async read(photo, code) {
+      if (!(await aiAvailable())) throw new Error("Photos can't be read here. Scan the barcode, or type it in.");
       const image = await shrink(photo);
       if (!active()) throw new Error("Scan closed");
       const r = await readPhoto(image, state.foods.map(({ id, name }) => ({ id, name })));
@@ -98,26 +98,13 @@ export default function Scan(p: { target?: Target }) {
   };
   const busy = () => !!status();
 
-  return <div class="full scan-full" role="dialog" aria-label="Scan">
-    <Bar onBack={back} title={target() === "library" ? "Add to your foods" : target() === "cook" ? "Scan ingredient" : target() === "meal" ? "Scan item" : "Quick scan"} />
-    <div class="body" style={{ "padding-bottom": "var(--space-lg)" }}>
-      <Switch>
-        <Match when={st() === "waiting"}><span /></Match>
-        <Match when={busy()}><div style={{ display: "flex", gap: "var(--space-lg)", "align-items": "center", "padding-top": "var(--space-md)" }}><Spinner /><span>{status()}</span></div></Match>
-        <Match when={st() === "adding"}><div style={{ display: "flex", gap: "var(--space-lg)", "align-items": "center", "padding-top": "var(--space-md)" }}><Spinner /><span>Adding {ctx().food?.name}…</span></div></Match>
-        <Match when={mealItems()}><div><div style={{ "font-size": "var(--text-title)", "font-weight": 600 }}>On the plate</div><div class="muted" style={{ "font-size": "var(--text-row)" }}>Estimated. Adjust the grams.</div>
-          <div class="rows" style={{ "margin-top": "var(--space-md)" }}><For each={items()}>{(it, i) => <Row label={it.name} detail={`${E(ofGrams(it.per100, it.g).kcal)} ${unit()}`} end={<div style={{ width: "var(--size-5xl)" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div>} />}</For></div>
-          <Button variant="primary" size="lg" class="block" style={{ "margin-top": "var(--space-lg)" }} onClick={logPlate}>Add {E(items().reduce((a, it) => a + ofGrams(it.per100, it.g).kcal, 0))} {unit()}</Button></div></Match>
-        <Match when={st() === "notFound"}><div><div class="mono muted" style={{ "font-size": "var(--text-caption)", display: "flex", gap: "var(--space-md)", "align-items": "center" }}><span class="dot warn" />{ctx().code}</div>
-          <div style={{ "font-size": "var(--text-heading)", "font-weight": 600, "margin-top": "var(--space-md)" }}>New product</div><div class="muted">Shoot the nutrition panel.</div>
-          <div class="row-btns" style={{ "margin-top": "var(--space-lg)" }}><Button variant="secondary" onClick={back}>Search instead</Button><Button variant="secondary" onClick={() => replace({ name: "food", barcode: ctx().code, then: target() === "library" ? undefined : target() })}>Type it in</Button></div></div></Match>
-        <Match when={st() === "read" && ctx().read?.kind === "unknown"}><div><div style={{ "font-size": "var(--text-title)", "font-weight": 600 }}>Couldn't tell what that is</div><div class="muted">{unknownNote()}</div></div></Match>
-        <Match when={st() === "failed"}><Note tone="error"><span>{ctx().error}</span></Note></Match>
-      </Switch>
-    </div>
-    {/* Conduit Viewfinder layout: a live camera card inset at the bottom, the page visible above. Barcodes are read
-        straight from the live picture; the shutter is for labels and plates. */}
-    <LiveCam class="scan-cam" ref={(h) => (cam = h)} onCode={onCode}>
+  const plate = () => items().reduce((a, it) => { const m = ofGrams(it.per100, it.g); return { kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
+  const found = () => st() !== "waiting";
+  const typeIn = () => replace({ name: "food", barcode: ctx().code, then: target() === "library" ? undefined : target() });
+  // The camera is the card: barcodes are read straight from the picture, the shutter is for labels and plates. What it
+  // finds comes up on a card under it.
+  return <Full title={target() === "library" ? "Scan a label" : target() === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${found() ? "" : "scan-wait"}`}
+    under={<div class="scan-room" data-bleed><LiveCam class="scan-cam" ref={(h) => (cam = h)} onCode={onCode}>
       <Show when={url() && st() !== "waiting"}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: busy() ? 0.55 : 1 }} /></Show>
       <div class="scan-ctl">
         <PhotoInput label="Choose from library" capture={false} onPhoto={photo}><ImagePlus /></PhotoInput>
@@ -125,6 +112,18 @@ export default function Scan(p: { target?: Target }) {
         <input ref={fileIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) photo(f); e.currentTarget.value = ""; }} />
         <span style={{ width: "var(--pill-size)" }} />
       </div>
-    </LiveCam>
-  </div>;
+    </LiveCam></div>}
+    foot={mealItems() ? <div class="wo-foot"><Btn onClick={logPlate} disabled={!(plate().kcal > 0)}>Add {E(plate().kcal)} {unit()}</Btn></div>
+      : st() === "notFound" || st() === "failed" ? <div class="wo-foot"><Btn small onClick={back}>Search instead</Btn><Btn onClick={typeIn}>Type it in</Btn></div> : undefined}>
+    <Switch>
+      <Match when={st() === "waiting"}>{null}</Match>
+      <Match when={busy() || st() === "adding"}><section class="pn-sec"><div class="kt-wait"><Spinner /><span>{status() ?? `Adding ${ctx().food?.name}…`}</span></div></section></Match>
+      <Match when={mealItems()}><section class="pn-sec"><span class="lbl">On the plate · estimate</span><Figure n={E(plate().kcal)} /><Discs m={plate()} /></section>
+        <section class="pn-sec"><For each={items()}>{(it, i) => <div class="pn-row kt-row"><span class="pn-two"><b>{it.name}</b><span class="mono">{E(ofGrams(it.per100, it.g).kcal)} {unit()}</span></span>
+          <div style={{ width: "var(--size-5xl)" }}><NumInput label={`${it.name} grams`} value={it.g} unit="g" onInput={(v) => setItems((l) => l.map((x, j) => j === i() ? { ...x, g: v ?? 0 } : x))} /></div></div>}</For></section></Match>
+      <Match when={st() === "notFound"}><section class="pn-sec"><div class="pn-two"><b>New product</b><span class="mono">{ctx().code}</span></div></section></Match>
+      <Match when={st() === "read" && ctx().read?.kind === "unknown"}><section class="pn-sec"><div class="pn-two"><b>Couldn't tell what that is</b><span class="kt-note">{unknownNote()}</span></div></section></Match>
+      <Match when={st() === "failed"}><section class="pn-sec"><Note tone="error"><span>{ctx().error}</span></Note></section></Match>
+    </Switch>
+  </Full>;
 }

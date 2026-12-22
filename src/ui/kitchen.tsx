@@ -25,17 +25,19 @@ export const AddRow = (p: { children: string; onClick: () => void }) =>
 export const Figure = (p: { n: string; of?: string; children?: JSX.Element }) =>
   <div class="kt-fig"><div class="goal-fig">{p.n} <small class="mono">{p.of ?? unit()}</small></div>{p.children}</div>;
 
+// A small amount keeps its first decimal.
+const grams = (v: number) => v >= 10 || Math.round(v * 10) % 10 === 0 ? Math.round(v).toLocaleString("en-AU") : v.toFixed(1);
 export function Discs(p: { m: PCF }) {
   return <div class="tr-mac"><For each={[["P", "p", "protein"], ["C", "c", "carbs"], ["F", "f", "fat"]] as const}>{([l, k, name]) =>
-    <span aria-label={`${Math.round(p.m[k])} g ${name}`}><i style={{ background: `var(--c-${k})` }}>{l}</i>{Math.round(p.m[k]).toLocaleString("en-AU")} g</span>}</For></div>;
+    <span aria-label={`${Math.round(p.m[k])} g ${name}`}><i style={{ background: `var(--c-${k})` }}>{l}</i>{grams(p.m[k])} g</span>}</For></div>;
 }
 /** A pot's portions, the ones still there lit. on: which of them, counting from the first. */
 export const Parts = (p: { n: number; on: (i: number) => boolean }) =>
   <div class="kt-parts" aria-hidden="true"><For each={Array.from({ length: Math.min(p.n, 12) })}>{(_, i) => <i data-on={p.on(i()) ? "" : undefined} />}</For></div>;
 
-export const Find = (p: { label: string; value: string; onInput: (v: string) => void }) => <div class="wo-find"><label><Search />
+export const Find = (p: { label: string; value: string; onInput: (v: string) => void; end?: JSX.Element }) => <div class="wo-find"><label><Search />
   <input placeholder="Search" aria-label={p.label} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />
-  <Show when={p.value}><button aria-label="Clear search" onClick={() => p.onInput("")}><X /></button></Show></label></div>;
+  <Show when={p.value} fallback={p.end}><button aria-label="Clear search" onClick={() => p.onInput("")}><X /></button></Show></label></div>;
 
-export const PaneName = (p: { label: string; value: string; onInput: (v: string) => void }) =>
-  <input class="kt-name" placeholder="Name it" aria-label={p.label} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />;
+export const PaneName = (p: { label: string; value: string; onInput: (v: string) => void; placeholder?: string }) =>
+  <input class="kt-name" placeholder={p.placeholder ?? "Name it"} aria-label={p.label} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />;

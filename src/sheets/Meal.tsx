@@ -1,14 +1,14 @@
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
-import { Plus } from "lucide-solid";
 import { state, putEvent, deleteEvent, putRecipe, moveMeal } from "../store/store";
 import { BANDS, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTotal, mealTitle, parseKey, uid, addDays } from "../domain/calc";
 import { copy, fromFood, fromRecipe, macrosOf, zero } from "../domain/entry";
 import { amountText } from "../domain/amount";
 import { close, open, E, unit, logTime, today } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { toast, reportSaveError } from "../ui/kit";
-import { Bar, Big, DropMenu, FoodRow, Macros, MoreButton, RingPlus, Section, type MenuItem } from "../ui/food";
+import { Full, toast, reportSaveError } from "../ui/kit";
+import { DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
+import { AddRow, Discs, Figure, PaneRow } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import type { Entry, Meal as MealT } from "../domain/types";
@@ -99,28 +99,19 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     ...(meal() ? [{ label: "Delete", danger: true, run: del }] : []),
   ];
 
-  return <div class="full fmeal" role="dialog" aria-label={mealAt().band}>
-    <Bar onBack={close} right={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />} />
-    <div class="fhead"><div class="lbl">{dayLabel()}</div><h1>{mealAt().band}</h1></div>
-    <Big n={E(tot().kcal)} unit={unit()} />
-    <Macros m={tot()} />
-    <div class="fscroll" style={{ "padding-top": "var(--space-2xl)" }}><div class="flist" style={{ "padding-bottom": "calc(var(--space-3xl) + var(--safe-b))" }}>
-      <For each={items()}>{(e) => <FoodRow name={e.name} sub={e.src.kind === "recipe" ? "Recipe" : e.src.kind === "cook" ? "From the fridge" : e.src.kind === "quick" ? "Quick add" : undefined}
-        amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+  const from = (e: Entry) => ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
+  // One you could add: a tap opens How much, its ring adds it as it was.
+  const offer = (e: Entry) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={e.name}
+    onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })} end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />;
+  return <Full title={mealAt().band} sub={dayLabel()} onBack={close} pane class="wo kt"
+    action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
+    <section class="pn-sec"><Figure n={E(tot().kcal)} /><Discs m={tot()} /></section>
+    <section class="pn-sec"><span class="lbl">Food · {items().length}</span>
+      <For each={items()}>{(e) => <PaneRow name={e.name} sub={[amountText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }} />}</For>
-      <button class="fadd" onClick={() => { if (!busy()) open({ name: "add", target: "meal" }); }}><span><Plus size={16} /></span>Add food</button>
-      <Show when={yesterday().length}>
-        <Section right={yesterday().length > 1 ? <Button variant="ghost" size="sm" onClick={addAll}>Add all</Button> : undefined}>Yesterday</Section>
-        <For each={yesterday()}>{(e) => <FoodRow name={e.name} sub={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={e.name}
-          onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })}
-          end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />}</For>
-      </Show>
-      <Show when={often().length}>
-        <Section>Often at {mealAt().band.toLowerCase()}</Section>
-        <For each={often()}>{(e) => <FoodRow name={e.name} sub={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={e.name}
-          onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })}
-          end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />}</For>
-      </Show>
-    </div></div>
-  </div>;
+      <AddRow onClick={() => { if (!busy()) open({ name: "add", target: "meal" }); }}>Add food</AddRow></section>
+    <Show when={yesterday().length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={yesterday().length > 1}><Button variant="ghost" size="sm" onClick={addAll}>Add all</Button></Show></div>
+      <For each={yesterday()}>{offer}</For></section></Show>
+    <Show when={often().length}><section class="pn-sec"><span class="lbl">Often at {mealAt().band.toLowerCase()}</span><For each={often()}>{offer}</For></section></Show>
+  </Full>;
 }

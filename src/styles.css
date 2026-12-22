@@ -271,7 +271,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ui-row[data-density="list"] > .ui-row-title { flex: 1; }
 /* The meal's time, inline in its header label: just the digits */
 /* Reconcile (sheets/Small.tsx): the question and three choices, the chosen one the only wash. */
-.rc-q { font-size: var(--text-row); color: var(--fg-strong); margin-top: var(--space-xl); }
 .rc-pick { display: flex; gap: var(--space-sm); margin-top: var(--space-md); }
 .rc-pick button { flex: 1; padding: var(--space-md) 0; border-radius: var(--radius-control); background: var(--fill-faint); font-size: var(--text-row); display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); }
 .rc-pick button[aria-pressed="true"] { background: var(--fill-strong); }
@@ -300,17 +299,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .wk-bar i { display: block; height: 100%; }
 .wk-k { font-size: var(--text-row); text-align: right; } .wk-k small { color: var(--muted); font-size: var(--text-caption); } .wk-k[data-over] { color: var(--warn); }
 /* Food item (sheets/FoodEdit.tsx), as the board's Label screen: a nutrition panel of rows, value on the right. */
-.fe-per { margin-top: var(--space-lg); }
-.fe-tab { margin-top: var(--space-md); }
-.fe-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); min-height: var(--size-touch); font-size: var(--text-row); }
-.fe-row > input { flex: 1; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font: inherit; font-size: var(--text-row); min-width: 0; }
-.fe-v { display: flex; align-items: baseline; gap: var(--space-xs); }
-.fe-v input { width: 7ch; text-align: right; background: none; border: 0; outline: none; color: var(--fg); font-size: var(--text-body); padding: 0; }
-.fe-v small { font-size: var(--text-caption); color: var(--muted); min-width: 4ch; text-align: left; }
 .fe-warn { display: flex; gap: var(--space-md); align-items: baseline; font-size: var(--text-caption); color: var(--fg-strong); margin-top: var(--space-md); }
 /* Scanner (sheets/Scan.tsx): a full screen; what was found on top, the live camera card filling the rest. */
-.scan-full .body { flex: none; max-height: 45%; padding-bottom: var(--space-lg); }
-.scan-full .scan-cam { flex: 1; min-height: var(--measure-sm); max-height: none; }
 
 /* Add food rows line up with their section headings, as the board's search list. */
 .ui-row-lead:empty { display: none; }
@@ -359,9 +349,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
    kg and % a week, then three same-size numbers, the chart, and the split. */
 
 /* Conduit DESIGN.md: rows have no dividers; groups are a heading and space. */
-.it-row, .fe-row, .wk-day { padding-top: var(--space-md); padding-bottom: var(--space-md); }
+.it-row, .wk-day { padding-top: var(--space-md); padding-bottom: var(--space-md); }
 
-.fe-base { margin-top: var(--space-md); } .fe-base .ui-seg { width: 100%; }
 /* Feel (native, not web page): no long-press selection on chrome, no double-tap zoom delay; tabs arrive with
    Conduit's gentle rise; bars grow (transform only); the dock and commit give under the finger. */
 html { touch-action: manipulation; }

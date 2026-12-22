@@ -16,12 +16,7 @@
 .ringplus[data-done] { background: var(--fill); animation: ring-done var(--duration-gentle) var(--ease); }
 @keyframes ring-done { from { transform: scale(var(--press-pop)); } to { transform: none; } }
 
-.frow { display: flex; align-items: center; gap: var(--space-lg); min-height: var(--size-button); padding: 0 var(--space-lg); border-radius: var(--radius-field); cursor: default; transition: background-color var(--duration-follow); }
-.frow[role=button] { cursor: pointer; }
 @media (hover: hover) { .frow[role=button]:hover { background: var(--fill-faint); } }
-.frow[role=button][data-pressed] { background: var(--fill-faint); opacity: 1; }
-.frow [data-warn] { color: var(--f); }
-.frow-k { width: var(--size-touch); text-align: right; font-size: var(--text-row); flex: none; }
 
 .fbar { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--space-md); padding: calc(var(--space-md) + var(--safe-t)) var(--space-lg) var(--space-xs); }
 .fbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-xs); }
@@ -36,17 +31,7 @@
 .fhead input.fname::placeholder { color: var(--faint); }
 .fhead > small { display: block; font-size: var(--text-row); color: var(--muted); margin-top: var(--space-xs); }
 
-.fbig { display: flex; align-items: flex-end; gap: var(--space-lg); padding: var(--space-xl) 0 0; }
-.fbig > div:first-child { flex: 1; display: flex; align-items: baseline; gap: var(--space-md); }
-.fbig b { font-size: var(--text-figure); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; font-variant-numeric: tabular-nums; }
-.fbig > div:first-child > span { font-size: var(--text-title); color: var(--muted); }
-.fmac { display: flex; gap: var(--space-xl); padding: var(--space-md) 0 0; font-size: var(--text-row); color: var(--muted); align-items: center; flex-wrap: wrap; }
-.fmac[data-center] { justify-content: center; padding-top: var(--space-lg); }
-.fmac b { font-weight: var(--weight-lift); }
-.fsec { display: flex; align-items: center; padding: var(--space-2xl) 0 var(--space-xs); }
-.fsec .lbl { flex: 1; font-size: var(--text-caption); }
 
-.ffoot { margin-top: auto; padding: var(--space-lg) 0 calc(var(--space-3xl) + var(--safe-b)); display: flex; gap: var(--space-md); }
 .fbtn { flex: 1; }
 .fbtn[data-small] { flex: 0 0 auto; }
 
@@ -68,12 +53,6 @@
 @keyframes drop-in { from { opacity: 0; transform: scale(var(--press)) translateY(calc(-1 * var(--space-xs))); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
-.ffacts { padding-top: var(--space-3xl); }
-.ffacts > div { display: flex; align-items: baseline; gap: var(--space-lg); min-height: var(--control); padding: 0 0; font-size: var(--text-body); font-variant-numeric: tabular-nums; }
-.ffacts > div > span:first-child { flex: 1; color: var(--muted); }
-.ffacts > div > span:nth-child(2) { width: var(--size-4xl); text-align: right; }
-.ffacts > div > span:nth-child(3) { width: var(--size-5xl); text-align: right; }
-.ffacts small { color: var(--muted); font-size: var(--text-body); font-family: var(--sans); }
 
 /* How much */
 .amt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding-top: var(--space-4xl); }
@@ -84,34 +63,14 @@
 .amt-num input { font-size: calc(var(--text-colossal) * var(--fit, 1)); font-weight: var(--weight-light); letter-spacing: normal; line-height: 1; background: transparent; border: 0; outline: 0; text-align: center; color: var(--fg); padding: 0; font-variant-numeric: tabular-nums; caret-color: var(--fg); }
 .amt-sub { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding-top: var(--space-md); }
 .amt-g { font-size: var(--text-body); color: var(--muted); min-height: var(--space-2xl); }
-.amt-kc { display: flex; align-items: center; justify-content: center; gap: var(--space-lg); padding: var(--space-4xl) 0 0; }
-.amt-kc b { font-size: var(--text-display); font-weight: var(--weight-rest); line-height: 1; font-variant-numeric: tabular-nums; }
-.amt-kc span { font-size: var(--text-body); color: var(--muted); }
 
 /* Add food */
-.af2-search { padding-block: var(--space-sm) var(--space-md); }
-.af2-search label { display: flex; align-items: center; gap: var(--space-md); height: var(--size-field); border-radius: var(--radius-round); background: var(--raise); padding: 0 var(--space-sm) 0 var(--space-xl); color: var(--muted); }
-.af2-search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: var(--text-body); }
-.af2-search button { width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-round); display: grid; place-items: center; color: var(--muted); }
-.af2-tabs { padding: 0 0 var(--space-sm); }
-.af2-tabs > div, .af2-tabs [role=radiogroup] { width: 100%; }
-.af2-more { display: flex; gap: var(--space-md); padding: var(--space-xl) 0 0; }
-.af2-more > * { flex: 1; }
 .af2-cam { padding: 0 0 var(--space-md); }
 .af2-cam .af-cam { height: var(--measure-xs); border-radius: var(--radius-card); overflow: hidden; }
 .af-shutter { position: absolute; left: 50%; bottom: var(--space-md); translate: -50% 0; }
 .af-busy { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); background: var(--dim); color: var(--fg); font-size: var(--text-row); }
-.af-form { display: grid; gap: var(--space-lg); }
-.af-per { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
-.fe-v input { font-variant-numeric: tabular-nums; }
-.af-code { font-size: var(--text-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
-.af2-empty { padding: var(--space-3xl) 0; color: var(--muted); font-size: var(--text-body); text-align: center; }
 
 /* Meal */
-.fscroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
-.fadd { display: flex; align-items: center; gap: var(--space-lg); width: 100%; min-height: var(--size-button); padding: 0 var(--space-lg); color: var(--fg); font-size: var(--text-body); border-radius: var(--radius-field); }
-.fadd[data-pressed] { background: var(--fill-faint); opacity: 1; }
-.fadd > span { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-round); background: var(--raise); display: grid; place-items: center; flex: none; }
 
 /* Weigh the pot */
 .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); padding: 0 var(--space-xl) var(--space-lg); }
@@ -124,27 +83,15 @@
 .weigh-n small { font-size: var(--text-body); color: var(--muted); margin-top: var(--space-md); }
 
 /* Portions bar (Cooked, a pot in the fridge) */
-.fbars { margin: var(--space-4xl) 0 0; display: flex; height: var(--icon-dot); gap: var(--space-2xs); }
-.fbars i { flex: 1; border-radius: var(--radius-inset); background: var(--raise-strong); transition: background-color var(--duration-quick); }
-.fbars i[data-on] { background: var(--fg); }
-.fsplit { display: flex; justify-content: space-between; align-items: flex-start; padding: var(--space-xl) 0 0; }
-.fsplit > div:last-child { text-align: right; }
-.fsplit .lbl { font-size: var(--text-caption); }
-.fsplit .fbig-s { margin-top: var(--space-md); height: var(--size-touch); display: flex; flex-direction: column; justify-content: center; }
-.fsplit .fbig-s b { font-size: var(--text-heading); font-weight: var(--weight-lift); }
-.fsplit .fbig-s small { font-size: var(--text-caption); color: var(--muted); }
-.fpair { padding: var(--space-xs) 0 0; display: flex; gap: var(--space-md); }
-.fpair button { flex: 1; height: var(--size-field); border-radius: var(--radius-round); background: var(--raise); color: var(--fg); font-size: var(--text-body); }
 
 /* Full-width tabs: each segment is as wide as its label plus an equal share of the spare room, so a long label
    ("Ingredients") keeps the same padding as a short one ("All"); the thumb follows the measured button. */
-.af2-more button:not([data-quiet]) { font-weight: var(--weight-strong); }
 /* Toasts sit at the foot of the screen, over the buttons, as on the canvas. */
 /* The app's toast (the canvas): one line in the frost, its action at the end; a swipe dismisses it, so no icon or close.
    It sits above whatever is at the bottom: the dock on a page, a sheet's foot buttons, or the screen's edge. */
 .ui-notifications[data-sonner-toaster][data-y-position] { top: auto !important; bottom: calc(var(--size-button) + var(--space-xl) + var(--space-md) + var(--safe-b)) !important; left: var(--space-xl) !important; right: var(--space-xl) !important; width: auto !important; height: var(--front-toast-height) !important; transform: none !important; }
 body:has(.sheet-host:not([data-leaving])) .ui-notifications[data-sonner-toaster][data-y-position] { bottom: calc(var(--space-xl) + var(--safe-b)) !important; }
-body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-toaster][data-y-position] { bottom: calc(var(--size-button) + var(--space-lg) + var(--space-3xl) + var(--space-md) + var(--safe-b)) !important; }
+body:has(.sheet-host:not([data-leaving]) .wo-foot) .ui-notifications[data-sonner-toaster][data-y-position] { bottom: calc(var(--size-button) + var(--space-lg) + var(--space-3xl) + var(--space-md) + var(--safe-b)) !important; }
 .ui-notifications .ui-toast { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding: var(--space-md) var(--space-sm) var(--space-md) var(--space-xl); }
 .ui-notifications .ui-toast > * { grid-area: auto !important; }
 .ui-notifications :is(.ui-toast-icon, .ui-toast-close) { display: none; }
@@ -159,12 +106,7 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 .fgroup-x[data-open] .fgroup-chev { transform: rotate(180deg); }
 .fgroup { margin-left: var(--space-xl); border-left: var(--hairline) solid var(--line); animation: fade-in var(--duration-quick) var(--ease); }
 /* LabelForm: the unit beside a number is a quiet menu, sized like the unit text it replaces. */
-.lf-name { margin-bottom: var(--space-sm); }
-.fe-v input:disabled { color: var(--muted); opacity: 1; }
-.fe-tab .fe-v small { min-width: 9ch; }
 /* An add row reads as one more row of the panel, not a stray button. */
-.fe-add { width: 100%; color: var(--muted); }
-.fe-add svg { color: var(--muted); }
 /* DropMenu uses Conduit's Frost surface and MenuRow with the app's action tokens. */
 .ui-menu[data-slot="ui-menu-content"] {
   min-width: 0;
@@ -212,7 +154,6 @@ body:has(.sheet-host:not([data-leaving]) .ffoot) .ui-notifications[data-sonner-t
 }
 /* A screen's title under Conduit's phone header (which carries none). */
 .ftitle { margin-bottom: var(--space-lg); }
-.frow .ui-row-end { display: inline-flex; align-items: center; gap: var(--space-lg); }
 /* LabelForm and the food forms: Conduit inline Fields, one under another, numbers boxed at one width. */
 .lf-form { display: grid; gap: var(--space-md); }
 .lf-form .ui-field-label { font-size: var(--text-row); }
