@@ -91,4 +91,12 @@
 
 /* Controls sit under the camera, never on it: on the phone it's drawn over the page (ui/LiveCam.tsx). */
 .scan-room > .scan-ctl { position: static; flex: none; padding: var(--space-lg) var(--space-lg) var(--space-xs); }
-.bc { display: flex; flex-direction: column; gap: var(--space-md); } .bc-cam { height: var(--measure-xs); border-radius: var(--radius-card); } .fe-scan { width: 100%; margin-bottom: var(--space-md); }
+.bc { display: flex; flex-direction: column; gap: var(--space-md); } .bc-cam { height: var(--measure-xs); border-radius: var(--radius-card); } .fe-scan { margin-bottom: var(--space-lg); padding: var(--space-md) var(--space-lg); } .fe-scan > span { width: var(--size-touch); height: var(--size-touch); } .fe-scan svg { width: var(--icon); height: var(--icon); }
+/* A label's figures, typed into the ring they make. The lit one is what the keys type into. */
+.lf-in { min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--fg); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; caret-color: transparent; } .lf-in::placeholder { color: var(--faint); }
+.lf-mk { margin-top: var(--space-lg); gap: var(--space-xl); } .lf-mk .mk-ring .lf-in { width: var(--size-4xl); text-align: center; font-size: var(--text-heading); line-height: 1.2; border-radius: var(--radius-field); }
+.mk-of > .lf-row { align-items: center; gap: var(--space-xs); min-height: var(--size-touch); margin-inline-end: calc(-1 * var(--space-md)); padding: 0 var(--space-md); border-radius: var(--radius-field); } .lf-row > span { flex: 1; } .lf-row > .lf-in { width: var(--size-4xl); text-align: right; font-size: var(--text-body); }
+.lf-tiles { margin-top: var(--space-xl); } .lf-tiles .lf-amt { display: flex; align-items: center; gap: var(--space-sm); min-height: var(--control); } .lf-tiles :is(.lf-in, b) { flex: 1; width: 0; font-size: var(--text-body); } .lf-amt > small { color: var(--muted); font-size: var(--text-caption); }
+.lf-row[data-lit], .lf-tiles > [data-lit], .mk-ring .lf-in[data-lit] { background: var(--fill); }
+.fe .keypad { padding: 0 0 var(--space-lg); gap: var(--space-sm); } .fe .keypad button { height: var(--size-field); }
+.keypad[data-next] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .keypad[data-next] > [data-k="⌫"] { grid-area: 1 / 4; } .keypad[data-next] > [data-k="next"] { grid-area: 2 / 4 / 5 / 5; height: auto; font-size: var(--text-row); font-weight: var(--weight-lift); } .keypad[data-next] > [data-k="0"] { grid-column: span 2; }

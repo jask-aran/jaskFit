@@ -15,7 +15,7 @@ import { corrected, shareFood } from "../services/foodShare";
 import { createStore } from "solid-js/store";
 import { Full, NumInput, toast } from "../ui/kit";
 import type { Food, Unit } from "../domain/types";
-import { LabelForm } from "../ui/LabelForm";
+import { LabelForm, LabelKeys, createLabelKeys } from "../ui/LabelForm";
 import { AddRow, PaneName } from "../ui/kitchen";
 import { SERVING, fromFood as labelOf, labelValid, scaleMacros, tidy, toFood, type Label } from "../domain/label";
 import { perLabel, quickAdd } from "../domain/entry";
@@ -33,6 +33,8 @@ export default function FoodEdit(p: { foodId?: string; found?: Food; barcode?: s
   const k = unit() === "kJ" ? KJ : 1;
   // The figures as the label prints them; saved per 100 g / 100 ml (or per serving) with the serving as a unit.
   const [l, setL] = createStore<Label>(from ? { ...labelOf(from), kcal: Math.round(from.per.kcal * k), p: tidy(from.per.p), c: tidy(from.per.c), f: tidy(from.per.f) } : p.read ? { ...p.read.label, kcal: p.read.label.kcal === undefined ? undefined : Math.round(p.read.label.kcal * k) } : { perUnit: "g", perAmt: 100, servingUnit: "g" });
+  // A blank one starts on the energy; one with figures shows them first.
+  const keys = createLabelKeys(() => l, (c) => setL(c), from || p.read ? undefined : "kcal");
   const [servs, setServs] = createSignal<Unit[]>((from?.units ?? []).filter(u => !SERVING.test(u.label)));
   const saved = () => toFood(l);
   const base = () => saved().base;
@@ -60,12 +62,12 @@ export default function FoodEdit(p: { foodId?: string; found?: Food; barcode?: s
   const del = () => {
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
-  return <Full title={orig ? "Ingredient" : p.found ? "New ingredient" : "Custom ingredient"} pane class="wo kt" onBack={back} under={p.read?.photo ? <LabelPhoto photo={p.read.photo} /> : undefined} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
-    foot={<div class="wo-foot"><Show when={p.then && !from}><Btn small disabled={!canOnce()} onClick={addOnce}>Add once{canOnce() ? ` · ${Math.round(once().kcal * k)}` : ""}</Btn></Show><Commit onClick={save} disabled={!ok()} label={p.then && !orig ? "Save and add" : "Save"} sub={ok() && !(p.then && !from) ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} /></div>}>
-    <section class="pn-sec"><Show when={!from && !p.read}><Button class="fe-scan" variant="secondary" size="lg" onClick={scanLabel}><Camera />Scan the label</Button></Show><PaneName label="Name" value={name()} onInput={setName} />
+  return <Full title={orig ? "Ingredient" : p.found ? "New ingredient" : "Custom ingredient"} pane class="wo kt fe" onBack={back} under={p.read?.photo ? <LabelPhoto photo={p.read.photo} /> : undefined} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
+    foot={<><LabelKeys keys={keys} /><div class="wo-foot"><Show when={p.then && !from}><Btn small disabled={!canOnce()} onClick={addOnce}>Add once{canOnce() ? ` · ${Math.round(once().kcal * k)}` : ""}</Btn></Show><Commit onClick={save} disabled={!ok()} label={p.then && !orig ? "Save and add" : "Save"} sub={ok() && !(p.then && !from) ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} /></div></>}>
+    <section class="pn-sec"><Show when={!from && !p.read}><button class="kn-cook fe-scan" onClick={scanLabel}><span><Camera aria-hidden="true" /></span><b>Scan the label</b></button></Show><PaneName label="Name" value={name()} onInput={setName} />
     <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />Check these against the label.</div></Show>
     <Show when={saved().base !== "serving" && over() > 103}><div class="fe-warn"><span class="dot warn" />{Math.round(over())} g of protein, carbs and fat in 100 {base()}. Is this the serving column?</div></Show>
-    <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />
+    <LabelForm value={l} keys={keys} energy={unit()} onInput={(c) => setL(c)} />
     <Show when={ok() && l.p !== undefined && l.c !== undefined && l.f !== undefined && Math.abs((l.p * 4 + l.c * 4 + l.f * 9) - (l.kcal! / k)) > Math.max(25, (l.kcal! / k) * 0.15)}>
       <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(l.p! * 4 + l.c! * 4 + l.f! * 9)} kcal, the label says {Math.round(l.kcal! / k)}. Worth a second look.</div>
     </Show></section>

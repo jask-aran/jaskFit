@@ -105,7 +105,11 @@ async function meals() {
   click(button("Custom ingredient"));
   await sheet("Custom ingredient");
   type("Name", "Lunch fixture");
-  type("Energy kcal", "520");
+  // The keys start on the energy, Next moves through the macros, and the name puts them away.
+  for (const k of ["5", "2", "0", "Next", "3", "0"]) click(byLabel(k) ?? button(k));
+  assert(byLabel("Energy kcal").value === "520" && byLabel("Protein").value === "30", "The label keys typed into the wrong figure");
+  byLabel("Name").focus(); await until(() => !byLabel("Label figures"), "Keys away for the name");
+  type("Protein", "");
   click(button("Add once · 520"));
   await until(() => events("meal").length === 1, "Added once, straight into Lunch");
   await sheet("Lunch");

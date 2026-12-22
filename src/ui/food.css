@@ -153,12 +153,7 @@ body:has(.sheet-host:not([data-leaving]) .wo-foot) .ui-notifications[data-sonner
 }
 /* A screen's title under Conduit's phone header (which carries none). */
 .ftitle { margin-bottom: var(--space-lg); }
-/* LabelForm and the food forms: Conduit inline Fields, one under another, numbers boxed at one width. */
+/* LabelForm and the food forms: Conduit inline Fields, one under another, text boxed at one width. */
 .lf-form { display: grid; gap: var(--space-md); }
 .lf-form .ui-field-label { font-size: var(--text-row); }
-.lf-val { display: inline-flex; align-items: center; gap: var(--space-sm); }
-.lf-num { width: calc(var(--size-5xl) + var(--size-touch)); flex: none; }
 .lf-text { width: var(--measure-2xs); text-align: right; }
-/* A unit you can change sits where the unit does, and takes taps (the plain unit lets them through to the input). */
-.input-unit > .lf-pick { pointer-events: auto; right: var(--space-sm); }
-.lf-num[data-pick] > .ui-input { padding-right: var(--size-5xl); }
