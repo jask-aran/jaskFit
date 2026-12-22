@@ -4,19 +4,19 @@ import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { createStore } from "solid-js/store";
 import { state, saveGoal, saveSettings } from "../store/store";
 import { energyOn, weightTrend, expenditure, strength, trendOn, diary, activeGoal } from "../store/derived";
-import { AIMS, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, queueGoal } from "../domain/periods";
+import { AIMS, expectedStrength, phaseOf, plannedPath, queueGoal } from "../domain/periods";
 import { daysBetween, gramsFromSplit, PRESETS, goalHistory, minimumBudget, addDays, parseKey, dateKey } from "../domain/calc";
 import { workouts } from "../domain/workout";
-import { sessions as liftSessions } from "../domain/progress";
 import { uid } from "../domain/id";
 import { energyPerKg } from "../domain/expenditure";
 import { KCAL_PER_KG } from "../domain/energy";
 import type { StrengthTarget } from "../domain/types";
 import { profileOn } from "../domain/profile";
 import { HOLD_PCT, STALE_DAYS, adjustMacro, asWeightGoal, endOn, goalSource, moveMacroBoundary, openGoal, projectGoal, signedPace, withPace } from "../machines/goal";
-import { back, close, open, E, unit, toU, fromU } from "../ctx";
+import { back, close, open, replace, E, unit, toU, fromU } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
+import { LIFT, growBy, mainLifts, strengthPrior } from "../store/goalPeriods";
 import { Ruler } from "../ui/Ruler";
 import GoalChart, { type PlanPoint } from "../ui/GoalChart";
 import "../ui/trends.css";
@@ -112,18 +112,14 @@ export default function Goals() {
   const currentEnd = () => { const c = current(), e = c && (c.targetDate ?? c.until); return e && e >= from ? e : undefined; };
   const [queued, setQueued] = createSignal(false);
   const startsOn = () => queued() && currentEnd() ? addDays(currentEnd()!, 1) : from, later = () => daysBetween(from, startsOn());
-  const pastPeriods = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from))
-    .filter(h => h.to && h.actual !== undefined).map(h => ({ pacePct: h.actual! / (h.gp.baseline?.kg ?? 80) * 100,
-      strengthPctPerMonth: (() => { const a = strength().find(w => w.week >= h.gp.from), b = strength().filter(w => w.week <= h.to!).at(-1); return a && b ? (b.index / a.index - 1) * 100 * 30.44 / Math.max(7, daysBetween(a.week, b.week)) : 0; })() })).reverse());
-  const prior = createMemo(() => fitStrengthPrior(pastPeriods()));
+  const prior = createMemo(() => strengthPrior(from));
   // Strength is one number: % a month on the index. It sits at what's likely for this weight pace until you move it.
   const likely = () => expectedStrength(pace(), prior(), perWeek());
   const saved = current()?.strength;
   const [lift, setLift] = createSignal<number | undefined>(saved?.kind === "grow" ? saved.pctPerMonth : saved?.kind === "hold" ? 0 : undefined);
-  const LIFT = { min: -4, max: 6 } as const, onBar = (v: number) => (Math.min(LIFT.max, Math.max(LIFT.min, v)) - LIFT.min) / (LIFT.max - LIFT.min) * 100;
+  const onBar = (v: number) => (Math.min(LIFT.max, Math.max(LIFT.min, v)) - LIFT.min) / (LIFT.max - LIFT.min) * 100;
   const liftRate = () => lift() ?? Math.min(LIFT.max, Math.max(LIFT.min, Math.round(likely().mid * 10) / 10));
   const target = (): StrengthTarget => Math.abs(liftRate()) < 0.25 ? { kind: "hold", bandPct: 3 } : { kind: "grow", pctPerMonth: liftRate() };
-  const growBy = (rate: number, days: number) => (1 + rate / 100) ** (days / 30.44);
   const liftWord = () => liftRate() > likely().hi ? "Ambitious" : liftRate() < likely().lo ? "Below likely" : "Likely";
   const liftWarning = () => liftRate() > likely().hi ? pace() <= -HOLD_PCT ? "Hard to do while losing weight this fast" : "More than this pace usually gives"
     : liftRate() < likely().lo && pace() >= HOLD_PCT ? "Gaining weight without this strength adds more fat" : undefined;
@@ -145,12 +141,7 @@ export default function Goals() {
   const low = () => Math.min(...points().map(q => q.eat)) < minKcal();
   // Your main lifts now and where that strength target puts them by the end, as estimated one-rep maxes.
   const growth = () => growBy(liftRate(), days());
-  const mainLifts = createMemo(() => {
-    const since = parseKey(addDays(from, -56)).getTime(), sets = new Map<string, number>();
-    for (const w of workouts(state.events)) if (w.status === "completed" && w.at >= since) for (const s of w.sets) if (s.kind === "strength" && !s.warmup && s.loadKg > 0) sets.set(s.exercise, (sets.get(s.exercise) ?? 0) + 1);
-    return [...sets].sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([name]) => {
-      const best = Math.max(0, ...liftSessions(state.events, name).filter(s => s.at >= since).map(s => s.e1rm ?? 0)); return best ? [{ name, best }] : []; });
-  });
+  const lifts = createMemo(() => mainLifts(from));
   const start = () => {
     if (!preview().valid) return;
     const next = editor.build(form, now(), profile()), s0 = strength().at(-1)?.index;
@@ -159,7 +150,7 @@ export default function Goals() {
       ...(next.goal.baseline && s0 ? { baseline: { ...next.goal.baseline, strength: s0 } } : {}) } as typeof next.goal;
     const q = queued() && currentEnd() ? startsOn() : undefined;
     return submit(() => saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }),
-      () => { close(); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
+      () => { if (q) close(); else replace({ name: "training" }); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
   };
   const history = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from)));
 
@@ -241,7 +232,7 @@ export default function Goals() {
           <input type="range" min={LIFT.min} max={LIFT.max} step="0.1" value={liftRate()} aria-label="Strength goal, % a month" aria-valuetext={`${liftWord()}, ${sign((growth() - 1) * 100, 0)}%`} onInput={(e) => setLift(+e.currentTarget.value)} />
         </div>
         <div class="goal-zone goal-lift"><span>Weaker</span><b>{liftWord()} · {sign(Math.round((growth() - 1) * 100), 0)}%</b><span>Stronger</span></div>
-        <Show when={mainLifts().length}><div class="goal-lifts"><For each={mainLifts()}>{(l) => <div><span>{l.name}</span><span class="mono">{Math.round(l.best)} → <b>{Math.round(l.best * growth())}</b> kg</span></div>}</For></div></Show>
+        <Show when={lifts().length}><div class="goal-lifts"><For each={lifts()}>{(l) => <div><span>{l.name}</span><span class="mono">{Math.round(l.best)} → <b>{Math.round(l.best * growth())}</b> kg</span></div>}</For></div></Show>
         <Show when={liftWarning()}><span class="goal-warn">{liftWarning()}</span></Show>
       </section>
 
@@ -250,6 +241,7 @@ export default function Goals() {
         <Seg class="jf-fill" label="Starts" value={queued() ? "after" : "today"} onChange={(v) => setQueued(v === "after")} options={[{ v: "today", label: "Today" }, { v: "after", label: `After this goal, ${short(addDays(currentEnd()!, 1))}` }]} /></section></Show>
 
       <Show when={history().length}><section>
+        <button class="goal-more" onClick={() => open({ name: "training" })}><span>Training</span><ChevronRight size={16} /></button>
         <button class="goal-more" onClick={() => open({ name: "pastGoals" })}><span>Past goals</span><ChevronRight size={16} /></button>
         <Show when={current()}><button class="goal-more" onClick={() => open({ name: "endGoal" })}><span>End this goal</span><ChevronRight size={16} /></button></Show></section></Show>
     </div>

@@ -10,15 +10,15 @@ import { best, fmtNum, fmtPair, previousFor } from "../domain/training";
 import { back, open } from "../ctx";
 import { byDay, records, sessions } from "../domain/progress";
 import { Full } from "../ui/kit";
-import { addExercises, twoPart } from "../workout/names";
+import { addExercises, addToPlan, twoPart } from "../workout/names";
 import type { Movement, Variant } from "../domain/catalog";
 import "../workout/workout.css";
 
 // Add exercise: search and an equipment filter, what you've done lately, then every movement by body part, opening to
 // its variants. Pick as many as you like, then add them together, in the order you picked them.
 // Without a workout it is Exercises: the same list, and a tap opens the movement.
-export default function Exercise(p: { workoutId?: string }) {
-  const browse = () => !p.workoutId;
+export default function Exercise(p: { workoutId?: string; planned?: string }) {
+  const browse = () => !p.workoutId && !p.planned, to = () => p.planned ?? w()?.name ?? "workout";
   const [q, setQ] = createSignal(""), [equip, setEquip] = createSignal<Equip | "all">("all");
   const w = () => workouts(state.events).find(x => x.id === p.workoutId);
   const has = (n: string) => q().trim().split(/\s+/).every(t => n.toLowerCase().includes(t.toLowerCase()));
@@ -43,7 +43,7 @@ export default function Exercise(p: { workoutId?: string }) {
     if (browse()) return open({ name: "movement", exercise: n });
     haptic("select"); setPicked(isPicked(n) ? picked().filter(x => !sameName(x, n)) : [...picked(), n]);
   };
-  const add = () => { if (!p.workoutId || !picked().length) return; haptic("confirm"); addExercises(p.workoutId, picked()); back(); };
+  const add = () => { if (!picked().length) return; haptic("confirm"); if (p.planned) addToPlan(p.planned, picked()); else if (p.workoutId) addExercises(p.workoutId, picked()); back(); };
   const make = (of?: string) => open({ name: "newExercise", workoutId: p.workoutId, exercise: known() ? undefined : typed() || undefined, of });
 
   const [openMove, setOpenMove] = createSignal<string | undefined>();
@@ -65,7 +65,7 @@ export default function Exercise(p: { workoutId?: string }) {
     </Show>;
   };
 
-  return <Full title={browse() ? "Exercises" : "Add exercise"} sub={browse() ? `${recent().length} done` : `To ${w()?.name ?? "workout"}`} onBack={back} pane class="wo"
+  return <Full title={browse() ? "Exercises" : "Add exercise"} sub={browse() ? `${recent().length} done` : `To ${to()}`} onBack={back} pane class="wo"
     under={<div class="wo-find">
       <label><Search /><input placeholder="Search movements and variants" value={q()} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search exercises" />
         <Show when={q()}><button aria-label="Clear search" onClick={() => setQ("")}><X /></button></Show></label>
@@ -73,7 +73,7 @@ export default function Exercise(p: { workoutId?: string }) {
         <button aria-pressed={equip() === e} onClick={() => setEquip(e)}>{e === "all" ? "All" : equipLabel(e)}</button>}</For></div>
     </div>}
     foot={<div class="wo-foot"><Button variant="secondary" size="lg" onClick={() => make()}>New</Button>
-      <Show when={!browse()}><Button variant="primary" size="lg" disabled={!picked().length} onClick={add}>{picked().length ? `Add ${picked().length} to ${w()?.name ?? "workout"}` : "Pick exercises"}</Button></Show></div>}>
+      <Show when={!browse()}><Button variant="primary" size="lg" disabled={!picked().length} onClick={add}>{picked().length ? `Add ${picked().length} to ${to()}` : "Pick exercises"}</Button></Show></div>}>
     <Show when={typed() && !known()}><section class="pn-sec"><button class="pn-row pn-quiet" onClick={() => make()}><span class="pn-lead"><Plus />Create “{typed()}”</span></button></section></Show>
     <Show when={recentShown().length}><section class="pn-sec"><span class="lbl">Recent</span><For each={recentShown()}>{single}</For></section></Show>
     <For each={PARTS}>{(part) => {

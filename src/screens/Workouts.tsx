@@ -17,7 +17,7 @@ import { Spark } from "../ui/Spark";
 import { planOf } from "../workout/plan";
 import { twoPart } from "../workout/names";
 import { begin } from "../workout/start";
-import type { Workout } from "../domain/types";
+import type { Preset, Workout } from "../domain/types";
 import { byDay, doneExercises, prCount, sessions } from "../domain/progress";
 import "../ui/goal.css";
 import "../workout/workout.css";
@@ -27,10 +27,11 @@ const day = (at: number) => {
   return k === t ? "Today" : k === addDays(t, -1) ? "Yesterday"
     : new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", ...(k.slice(0, 4) !== t.slice(0, 4) ? { year: "numeric" } : {}) });
 };
+const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const save = (w: Workout) => {
   const same = state.presets.find(p => sameName(p.name, w.name));
-  putPreset(presetFrom(w, planOf(w.id), same?.id ?? uid())).then(() => toast(same ? `Updated ${w.name}` : `Saved ${w.name}`)).catch(reportSaveError);
+  putPreset({ ...presetFrom(w, planOf(w.id), same?.id ?? uid()), ...(same?.days ? { days: same.days } : {}), ...(same?.plan ? { plan: true as const } : {}) }).then(() => toast(same ? `Updated ${w.name}` : `Saved ${w.name}`)).catch(reportSaveError);
 };
 
 // Workouts tab: this week, the workouts you start from, your recent lifts, then every past workout. The one in
@@ -45,20 +46,25 @@ export default function Workouts() {
   });
   const prMap = createMemo(() => new Map(done().map(w => [w.id, prCount(state.events, w)])));
   const lifts = createMemo(() => doneExercises(state.events));
-  const week = createMemo(() => { const t = today(), first = addDays(t, -((parseKey(t).getDay() + 6) % 7)); return ["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const k = addDays(first, i); return { d, n: done().filter(w => dateKey(w.at) === k).length }; }); });
-  const planned = () => activeGoal(today())?.sessionsPerWeek;
+  const planDays = createMemo(() => state.presets.flatMap(p => p.days ?? []));
+  // Planned workouts come first, the next one due at the top; then the rest by name.
+  const due = (p: Preset) => p.days?.length ? Math.min(...p.days.map(d => (d - (parseKey(today()).getDay() + 6) % 7 + 7) % 7)) : 7;
+  const when = (p: Preset) => p.days?.length ? `${due(p) ? p.days.map(d => WEEKDAY[d]).join(", ") : "Today"} · ` : "";
+  const week = createMemo(() => { const t = today(), first = addDays(t, -((parseKey(t).getDay() + 6) % 7)); return ["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const k = addDays(first, i); return { d, plan: planDays().includes(i), n: done().filter(w => dateKey(w.at) === k).length }; }); });
+  const planned = () => state.settings.training?.days.length ?? activeGoal(today())?.sessionsPerWeek;
   const exercises = (w: Workout) => new Set(w.sets.map(s => s.exercise.toLowerCase())).size;
   const last = (at?: number) => at === undefined ? "" : ` · last ${day(at).replace("Today", "today").replace("Yesterday", "yesterday")}`;
   return <Page title="Workouts" sub={`${week().reduce((n, x) => n + x.n, 0)} this week${planned() ? ` · plan ${planned()}` : ""}`} class="wo wo-tab"
     right={<Button variant="ghost" size="icon" aria-label="Exercises" onClick={() => open({ name: "exercise" })}><Search /></Button>}>
     <div class="full-pane pn-tab">
       <section class="pn-sec"><span class="lbl">This week</span>
-        <div class="wo-week"><For each={week()}>{(x) => <span><i data-on={x.n ? "" : undefined} /><span class="mono">{x.d}</span></span>}</For></div></section>
+        <div class="wo-week"><For each={week()}>{(x) => <span><i data-on={x.n ? "" : undefined} data-plan={x.plan ? "" : undefined} /><span class="mono">{x.d}</span></span>}</For></div>
+        <button class="pn-row wo-train" onClick={() => open({ name: "training" })}><span>{state.settings.training ? "Training plan" : "Plan your training"}</span><ChevronRight /></button></section>
       <section class="pn-sec"><span class="lbl">Start</span>
-        <For each={[...state.presets].sort((a, b) => a.name.localeCompare(b.name))}>{(p) => <DropMenu label={`${p.name} actions`} align="right" block
+        <For each={[...state.presets].sort((a, b) => due(a) - due(b) || a.name.localeCompare(b.name))}>{(p) => <DropMenu label={`${p.name} actions`} align="right" block
           items={() => [{ label: "Start", run: () => { haptic("confirm"); begin(p); } }, { label: "Delete", danger: true, run: () => deletePreset(p.id).catch(reportSaveError) }]}
           trigger={(menu) => <div class="pn-row" role="button" tabindex="0" aria-label={`Start ${p.name}`} {...holdable(menu, () => { haptic("confirm"); begin(p); })}>
-            <span class="pn-two"><b>{p.name}</b><span class="mono">{count(p.exercises.length, "exercise")}{last(lastOf(p.name)?.at)}</span></span><ChevronRight /></div>} />}</For>
+            <span class="pn-two"><b>{p.name}</b><span class="mono">{when(p)}{count(p.exercises.length, "exercise")}{last(lastOf(p.name)?.at)}</span></span><ChevronRight /></div>} />}</For>
         <For each={repeats()}>{(w) => <button class="pn-row" onClick={() => { haptic("confirm"); begin(w); }} aria-label={`Start ${w.name} again`}>
           <span class="pn-two"><b>{w.name}</b><span class="mono">{count(exercises(w), "exercise")}{last(w.at)}</span></span><ChevronRight /></button>}</For>
         <button class="pn-row pn-quiet" onClick={() => begin()}><span class="pn-lead"><Plus />Empty workout</span></button></section>

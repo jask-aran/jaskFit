@@ -1,8 +1,8 @@
 import { createMemo } from "solid-js";
 import { state, putEvent, saveGoal } from "./store";
-import { activeGoal, catalog, diary, energyOn, expenditure, goalEnd, strength, trendOn } from "./derived";
-import { addDays, dateKey, daysBetween, goals, parseKey } from "../domain/calc";
-import { pathKg, phaseOf, review, spans, strengthLine, type Span } from "../domain/periods";
+import { activeGoal, catalog, diary, energyOn, expenditure, goalEnd, strength, trendOn, weightTrend } from "./derived";
+import { addDays, dateKey, daysBetween, goalHistory, goals, parseKey } from "../domain/calc";
+import { fitStrengthPrior, pathKg, phaseOf, review, spans, strengthLine, type Span } from "../domain/periods";
 import { workouts } from "../domain/workout";
 import { sessions } from "../domain/progress";
 import { weekly } from "../domain/trends";
@@ -50,6 +50,23 @@ export function liftChanges({ g, to }: Pick<Span, "g" | "to">) {
     const before = all.filter(s => dateKey(s.at) < g.from && dateKey(s.at) >= addDays(g.from, -56)).at(-1) ?? inside[0], after = inside.at(-1);
     return before && after && before !== after ? [{ name, kg: after.e1rm! - before.e1rm!, pct: (after.e1rm! / before.e1rm! - 1) * 100 }] : [];
   });
+}
+
+// ---- Strength goals, shared by New goal and Training. Strength is one number: % a month on the index.
+export const LIFT = { min: -4, max: 6 } as const;
+export const growBy = (rate: number, days: number) => (1 + rate / 100) ** (days / 30.44);
+/** What maintenance strength gain to expect, learned from your finished goals once there are two. */
+export function strengthPrior(from: string) {
+  return fitStrengthPrior(goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from)).filter(h => h.to && h.actual !== undefined).map(h => {
+    const a = strength().find(w => w.week >= h.gp.from), b = strength().filter(w => w.week <= h.to!).at(-1);
+    return { pacePct: h.actual! / (h.gp.baseline?.kg ?? 80) * 100, strengthPctPerMonth: a && b ? (b.index / a.index - 1) * 100 * 30.44 / Math.max(7, daysBetween(a.week, b.week)) : 0 };
+  }).reverse());
+}
+/** Your most trained lifts over 8 weeks, with each one's best estimated max. */
+export function mainLifts(from: string) {
+  const since = parseKey(addDays(from, -56)).getTime(), sets = new Map<string, number>();
+  for (const w of workouts(state.events)) if (w.status === "completed" && w.at >= since) for (const s of w.sets) if (s.kind === "strength" && !s.warmup && s.loadKg > 0) sets.set(s.exercise, (sets.get(s.exercise) ?? 0) + 1);
+  return [...sets].sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([name]) => { const best = Math.max(0, ...sessions(state.events, name).filter(s => s.at >= since).map(s => s.e1rm ?? 0)); return best ? [{ name, best }] : []; });
 }
 
 // Everything the timeline draws between two days: the trend, eaten against budget by the week, and strength.

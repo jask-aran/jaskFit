@@ -1,3 +1,4 @@
+import type { Training } from "./program";
 // The whole model. Three stores, all plain JSON:
 //   foods    the things you eat, each with its macros per 100 g, per 100 ml or per serving
 //   recipes  templates: ingredients and what they usually make
@@ -92,7 +93,9 @@ export type Event = Meal | Cook | Discard | WeighIn | GoalPeriod | IntakeStatus 
 // a new workout whose plan is these rows; nothing is logged until a set is ticked.
 export type PresetSet = { kg?: number; reps?: number; warm?: boolean; min?: number; km?: number };
 export type PresetExercise = { name: string; sets: PresetSet[]; rest?: number };
-export type Preset = { id: string; name: string; exercises: PresetExercise[] };
+// days: the weekdays it's planned for (0 is Monday). plan: made by the Training page, which replaces it when you change
+// the plan; workouts you saved yourself don't have it and are never touched.
+export type Preset = { id: string; name: string; exercises: PresetExercise[]; days?: number[]; plan?: true };
 
 // An exercise you added that the built-in list doesn't have. Saved in the log (root/exercises, beside presets), used
 // at once, and sent for review to join the shared catalog (services/catalogSync.ts). submittedAt marks it sent.
@@ -113,6 +116,8 @@ export type Settings = Profile & {
   groupFoods?: boolean;
   // Your rest for each exercise, in seconds, by its name in lower case.
   rest?: Record<string, number>;
+  // Your training week (Training page): the days, split and focus the workouts were made from.
+  training?: Training;
   // One previous profile per effective date, end-exclusive. No rows on a fresh install.
   profileHistory?: { before: string; profile: Profile }[];
   bodyFatSource?: BodyFatMethod;

@@ -72,7 +72,7 @@ async function nestedEditors() {
 }
 
 async function onboard() {
-  const { assert, type, click, button, sheet, home, log, events } = fixture;
+  const { assert, byLabel, type, click, button, sheet, home, log, events } = fixture;
   await sheet("About you");
   type("Weight", "81.2");
   const next = button("Next");
@@ -85,6 +85,8 @@ async function onboard() {
   const start = button("Start this goal");
   click(start);
   start.click();
+  await sheet("Training");
+  click(byLabel("Back"));
   await home();
   assert(log().root.settings.onboarded, "Missing onboarding state");
   assert(log().root.goals.list[0].phase === "maintain" && log().root.goals.list[0].until, "Wrong first goal");
@@ -222,6 +224,9 @@ async function goals() {
   type("Target weight", "77");
   assert(control.value === date, "Changing a weight shifted the chosen date");
   click(button("Start this goal"));
+  // Training comes next; leaving it keeps the goal.
+  await sheet("Training");
+  click(byLabel("Back"));
   await home();
   const saved = log().root.goals.list;
   assert(saved.length === 1 && saved[0].targetDate === date, "Missing or duplicate dated goal");
@@ -240,6 +245,38 @@ async function goals() {
   await home();
   assert(log().root.goals.list[0].targetDate === date, "Discarded draft changed the saved goal");
   return "Selected and reopened an exact deadline, then discarded a pace change without altering the saved goal";
+}
+
+// Plan a week from the Training page, change it by hand, and find both the change and your own workout intact.
+async function trainingPlan() {
+  const { assert, until, byLabel, click, button, sheet, home, log, open, visible } = fixture;
+  const presets = () => log().root.presets?.list ?? [], pressed = n => byLabel(n).getAttribute("aria-pressed") === "true";
+  open({ name: "training" });
+  await sheet("Training");
+  for (const d of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]) if (pressed(d) !== ["Monday", "Thursday"].includes(d)) click(byLabel(d));
+  assert(button("Full body").getAttribute("aria-pressed") === "true", "Two days did not suggest full body");
+  click(button("Chest"));
+  click([...document.querySelectorAll("button[aria-expanded]")].filter(visible).find(b => b.textContent.startsWith("Full body A")));
+  const row = () => [...document.querySelectorAll(".tp-lifts > div")].find(e => e.textContent.startsWith("Bench press")), before = +row().querySelector(".tp-n").textContent;
+  click(row().querySelector('[aria-label^="More sets"]')); click(row().querySelector('[aria-label^="More sets"]'));
+  assert(+row().querySelector(".tp-n").textContent === before + 2, "The set count did not change");
+  click(button("Save training"));
+  await home();
+  await until(() => presets().length === 2, "both workouts");
+  const bench = () => presets().find(p => p.name === "Full body A").exercises.find(e => e.name.startsWith("Bench press")).sets.length;
+  assert(presets().every(p => p.plan) && JSON.stringify(presets().map(p => p.days)) === "[[0],[3]]" && bench() === before + 2, "Wrong workouts: " + JSON.stringify(presets()));
+  const goal = log().root.goals.list.at(-1);
+  assert(goal.sessionsPerWeek === 2 && goal.strength && JSON.stringify(log().root.settings.training.focus) === '["Chest"]', "The plan was not saved with the goal");
+  open({ name: "training" });
+  await sheet("Training");
+  click(byLabel("Friday")); click(byLabel("Saturday"));
+  assert(button("Upper / lower").getAttribute("aria-pressed") === "true", "Four days did not suggest upper and lower");
+  click(byLabel("Friday")); click(byLabel("Saturday"));
+  click(button("Save training"));
+  await home();
+  assert(presets().length === 2 && bench() === before + 2, "Reopening lost a set changed by hand");
+  for (const p of presets()) await until(() => p, "");
+  return "Planned two full-body days, kept a hand-set count through a reopen, and saved it with the goal";
 }
 
 async function recipes() {
@@ -515,7 +552,7 @@ async function workoutTab() {
   // Long-press the History card: save it as a workout (the untouched second block is left out), then start it.
   fixture.shown(`[aria-label="${w().name}"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Save as workout"), "Save as workout in the held card's menu"));
-  await until(() => fixture.log().root.presets?.list.length === 1, "the saved workout");
+  await until(() => fixture.log().root.presets?.list.filter(p => !p.plan).length === 1, "the saved workout");
   click(await until(() => byLabel(`Start ${w().name}`), "the saved workout on the tab"));
   const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
   await until(() => top() !== document && [...top().querySelectorAll(".wo-name")].filter(n => n.textContent.startsWith("Bench pressBarbell")).length === 1, "the bench block from the saved workout");
@@ -736,7 +773,7 @@ async function verifyFeel() {
 
 await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(ready));
-  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, recipes, mixedMeal, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
+  for (const scenario of [onboard, nestedEditors, meals, staleEdit, competingSave, repeatBand, goals, trainingPlan, recipes, mixedMeal, unitConversions, cookForMeal, weigh, training]) console.log(await evaluate(scenario));
   await navigate();
   await evaluate(ready);
   console.log(await evaluate(finishTraining));

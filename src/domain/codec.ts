@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type Go
   type BodyFatMethod, type CustomExercise, type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
 import { readProfile, readProfileHistory } from "./profile";
 import { readWorkout } from "./workout";
+import { GROUPS, SPLITS, type Group, type Split, type Training } from "./program";
 
 const optionalText = (v: unknown, field: string) => v === undefined || v === "" ? undefined : text(v, field);
 const optionalId = (v: unknown) => v === undefined ? undefined : identifier(v);
@@ -169,7 +170,7 @@ export function readSettings(value: unknown, initial = DEFAULT_SETTINGS): Settin
   return keepUnknown({ ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }),
     ...readBodySettings(v) }, v, SETTING_KEYS);
 }
-const SETTING_KEYS = "sex age heightCm activity bodyFat unit onboarded profileHistory groupFoods bodyFatSource waistCm bodyFatReadings wakeTime weighNudge notify rest";
+const SETTING_KEYS = "sex age heightCm activity bodyFat unit onboarded profileHistory groupFoods bodyFatSource waistCm bodyFatReadings wakeTime weighNudge notify rest training";
 const METHODS = ["guide", "formula", "dexa", "scale", "tape"] as const;
 const clock = (v: unknown, field: string) => { if (typeof v !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error("Invalid " + field); return v; };
 function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
@@ -194,10 +195,16 @@ function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
       for (const m of ["Breakfast", "Lunch", "Dinner"] as const) if (t[m] !== undefined) o.mealTimes[m] = clock(t[m], m.toLowerCase() + " time"); }
     out.notify = o;
   }
+  if (v.training !== undefined) out.training = readTraining(v.training);
   if (v.rest !== undefined) out.rest = Object.fromEntries(Object.entries(record(v.rest, "rest times")).map(([k, s]) => [k, numberIn(s, "rest time", 0, 3600)]));
   return out;
 }
 
+const weekdays = (v: unknown) => { const d = list(v, "training days").map(n => numberIn(n, "weekday", 0, 6)); if (d.some(n => !Number.isInteger(n)) || new Set(d).size !== d.length) throw new Error("Invalid training days"); return d.sort((a, b) => a - b); };
+function readTraining(value: unknown): Training {
+  const v = record(value, "training"); if (v.split !== undefined && !Object.hasOwn(SPLITS, v.split as string)) throw new Error("Invalid split");
+  return keepUnknown({ days: weekdays(v.days), ...(v.split === undefined ? {} : { split: v.split as Split }), focus: list(v.focus ?? [], "focus").filter((g): g is Group => GROUPS.includes(g as Group)).slice(0, 2), rate: numberIn(v.rate ?? 0, "strength rate", -10, 10) }, v, "days split focus rate");
+}
 const optionalNum = (v: unknown, field: string) => v === undefined ? undefined : numberIn(v, field);
 function readPresetSet(value: unknown): PresetSet {
   const v = record(value, "preset set"), out: PresetSet = {};
@@ -213,7 +220,7 @@ export function readPreset(value: unknown): Preset {
       const x = record(e, "preset exercise"), rest = optionalNum(x.rest, "preset rest");
       return { name: text(x.name, "exercise name"), sets: list(x.sets, "preset sets").map(readPresetSet), ...(rest === undefined ? {} : { rest }) };
     }),
-  }, v, "id name exercises");
+  ...(v.days === undefined ? {} : { days: weekdays(v.days) }), ...(v.plan === true ? { plan: true as const } : {}) }, v, "id name exercises days plan");
 }
 
 const PARTS_ = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"] as const;

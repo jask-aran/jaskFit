@@ -11,6 +11,10 @@ export function twoPart(name: string) {
   return { move: movement.name, variant: variant.label === "Custom" ? "Your own" : cap(variant.label) };
 }
 /** Put exercises in a workout, each with as many rows as last time. One already there comes again as its own block. */
+// The Training page takes what the picker adds to one of its planned workouts while it's open underneath.
+let planned: ((workout: string, names: readonly string[]) => void) | undefined;
+export const takePlanned = (f?: typeof planned) => { planned = f; };
+export const addToPlan = (workout: string, names: readonly string[]) => planned?.(workout, names);
 export function addExercises(workoutId: string, names: readonly string[]) {
   const w = workouts(state.events).find(x => x.id === workoutId); if (!w) return;
   changePlan(w.id, plan => {
