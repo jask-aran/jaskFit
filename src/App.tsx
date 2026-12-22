@@ -13,6 +13,7 @@ import Workouts from "./screens/Workouts";
 import Workout from "./sheets/Workout";
 import Exercise from "./sheets/Exercise";
 import ExercisePage from "./sheets/ExercisePage";
+import { EndGoal, GoalReviewPage, PastGoals } from "./sheets/GoalPages";
 import MovementPage from "./sheets/Movement";
 import NewExercise from "./sheets/NewExercise";
 import Dock from "./ui/Dock";
@@ -61,6 +62,9 @@ function renderSheet(s: Sheet) {
     case "workout": return <Workout {...s} />;
     case "exercise": return <Exercise {...s} />;
     case "exercisePage": return <ExercisePage {...s} />;
+    case "pastGoals": return <PastGoals />;
+    case "goalReview": return <GoalReviewPage {...s} />;
+    case "endGoal": return <EndGoal />;
     case "movement": return <MovementPage {...s} />;
     case "newExercise": return <NewExercise {...s} />;
     default: return s satisfies never;

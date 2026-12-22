@@ -241,22 +241,18 @@ export function SettingsPage() {
   const cur = () => activeGoal(today());
   const s = () => state.settings;
   const name = (g: GoalPeriod) => g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
-  const span = (g: GoalPeriod) => { const to = goalTo(state.events, g); const f = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" }); return to ? `${f(g.from)} – ${f(to)}` : `since ${f(g.from)}`; };
   const go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
   const chev = () => <ChevronRight size={16} class="faint" />;
   const bf = () => startingBodyFat(s(), weightTrend().at(-1)?.trend ?? 75);
   const notes = () => { const n = s().notify ?? {}; const k = [on(n.meals), on(n.workout), on(s().weighNudge?.on), on(n.budget)].filter(Boolean).length; return k === 4 ? "All on" : k ? `${k} of 4 on` : "All off"; };
   const mine = () => state.exercises.length;
-  const [showPast, setShowPast] = createSignal(false);
   return <Page title="Settings" onBack={backFromSettings}>
     <div class="set-body">
       <div class="lbl">Goal</div>
       <div class="rows">
         <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "Set a goal"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} today · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={chev()} />
         <Show when={all().length > 1}>
-          <Show when={showPast()} fallback={<Row element="button" quiet onClick={() => setShowPast(true)} label={`Earlier goals (${all().length - 1})`} end={chev()} />}>
-            <For each={all().filter((g) => g !== cur())}>{(g) => <Row quiet label={name(g)} meta={span(g)} />}</For>
-          </Show>
+          <Row element="button" quiet onClick={() => open({ name: "pastGoals" })} label="Past goals" meta={String(all().length)} end={chev()} />
         </Show>
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>You</div>

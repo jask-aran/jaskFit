@@ -3,6 +3,8 @@ import { ChevronRight } from "lucide-solid";
 import { E, unit, today, open, toU } from "../../ctx";
 import { parseKey, addDays, daysBetween } from "../../domain/calc";
 import { delta, macroAverages, perWeek, rolling, streak } from "../../domain/trends";
+import { GoalOver } from "../../sheets/GoalPages";
+import { lastGoal } from "../../store/goalPeriods";
 import { strengthLine } from "../../domain/periods";
 import { area, fmtK, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
 import { current, expenditure, from, ahead, goalPath, habits, periods, projection, rows, standing, strength, timeScale, weightTrend, type Row } from "./data";
@@ -87,6 +89,7 @@ export function Home(p: { go: (v: View) => void }) {
   const macros = createMemo(() => macroAverages(rows().slice(-28).map(d => ({ total: d.total, target: d.target, logged: d.logged }))));
   const sessions = () => perWeek(habits(), "training", 4);
   return <>
+    <GoalOver />
     <Hero />
     <div class="tr-grid">
       <button class="tr-card" onClick={() => p.go("weight")} aria-label="Weight and goal">
@@ -97,7 +100,7 @@ export function Home(p: { go: (v: View) => void }) {
       <button class="tr-card" onClick={() => p.go("energy")} aria-label="Energy">
         <span class="tr-lbl">Burn estimate</span>
         <span class="tr-big">{now() ? E(now()!.kcal) : "—"}<span class="tr-mono"> ±{now() ? E(now()!.hi - now()!.kcal) : "—"}</span></span>
-        <span class="tr-mono">{budget() ? `Budget ${E(budget()!)}` : "No budget"}{gap() !== undefined ? ` · ${gap()! < 0 ? "Deficit" : "Surplus"} ${E(Math.abs(gap()!))}` : ""}</span>
+        <span class="tr-mono">{budget() ? `Budget ${E(budget()!)}` : "No budget"}{gap() !== undefined && Math.abs(gap()!) >= 25 ? ` · ${gap()! < 0 ? "Deficit" : "Surplus"} ${E(Math.abs(gap()!))}` : ""}</span>
       </button>
       <button class="tr-card" onClick={() => p.go("training")} aria-label="Training">
         <span class="tr-lbl">Strength index</span>
@@ -108,14 +111,14 @@ export function Home(p: { go: (v: View) => void }) {
       <button class="tr-card" onClick={() => p.go("macros")} aria-label="Macros">
         <span class="tr-lbl">Protein · 4 weeks</span>
         <span class="tr-big">{macros() ? Math.round(macros()!.eaten.p) : "—"}<span class="tr-mono"> g</span></span>
-        <span class="tr-mono">{macros() ? `of ${Math.round(macros()!.target.p)} g · ${macros()!.proteinDays}/${macros()!.logged} days` : "Nothing logged yet"}</span>
+        <span class="tr-mono">{macros() ? macros()!.target.p ? `of ${Math.round(macros()!.target.p)} g · ${macros()!.proteinDays}/${macros()!.logged} days` : `${macros()!.logged} days logged` : "Nothing logged yet"}</span>
       </button>
     </div>
     <button class="tr-card" onClick={() => p.go("habits")} aria-label="Habits">
       <div class="tr-row"><span class="tr-lbl">Habits</span><ChevronRight size={16} /></div>
       <div class="tr-row"><span class="tr-mono">Logged {streak(habits(), "food")} days running</span><span class="tr-mono">Weighed {streak(habits(), "weight")} days running</span></div>
     </button>
-    <Show when={current()} fallback={<button class="tr-card" data-plan onClick={() => open({ name: "goals" })}><div class="tr-row"><span>Set goal</span><ChevronRight size={16} /></div></button>}>
+    <Show when={current()} fallback={<Show when={!lastGoal()}><button class="tr-card" data-plan onClick={() => open({ name: "goals" })}><div class="tr-row"><span>Set goal</span><ChevronRight size={16} /></div></button></Show>}>
       {(c) => <Show when={c().g.targetKg === undefined}><button class="tr-card" onClick={() => open({ name: "goals" })} aria-label="Goal">
         <div class="tr-row"><span class="tr-lbl">Goal · {c().phase === "lose" ? "Cut" : c().phase === "gain" ? "Gain" : "Maintain"}</span><ChevronRight size={16} /></div>
         <span>{E(c().g.kcal)} {unit()} a day</span>

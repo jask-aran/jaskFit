@@ -257,11 +257,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-bar b::after { content: ""; position: absolute; left: var(--space-lg); top: var(--space-sm); width: var(--stroke); height: var(--icon); border-radius: var(--hairline); background: var(--fg); }
 .gl2-mac { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-top: var(--space-md); }
 .gl2-pct { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); } .gl2-pct button { width: var(--space-2xl); height: var(--space-2xl); display: grid; place-items: center; color: var(--muted); border-radius: var(--radius-inset); background: var(--fill-faint); }
-.gl2-hi { position: relative; display: grid; grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-5xl); column-gap: var(--space-md); padding: var(--space-md) 0; }
-.gl2-line { position: absolute; left: var(--space-xs); top: var(--space-xl); bottom: calc(-1 * var(--space-md)); width: var(--stroke); background: var(--fill-faint); }
-.gl2-dot { width: var(--icon-xs); height: var(--icon-xs); border-radius: var(--radius-round); margin-top: var(--space-xs); border: var(--stroke) solid var(--line-strong); background: var(--bg); position: relative; } .gl2-dot[data-on] { background: var(--fg); border-color: var(--fg); }
-.gl2-hn { font-size: var(--text-row); color: var(--fg-strong); } .gl2-hn[data-on] { font-weight: var(--weight-strong); color: var(--fg); }
-.gl2-hd { font-size: var(--text-caption); color: var(--muted); margin-top: var(--space-2xs); } .gl2-ha { font-size: var(--text-caption); text-align: right; color: var(--fg-strong); }
 /* A Conduit Button that fills its row: the commit at a screen's foot. */
 .ui-button.block { width: 100%; }
 /* Conduit's Row stacks a detail line only at nav and trail density; list rows here take trail's rule. (Gap to raise in

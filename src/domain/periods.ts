@@ -189,6 +189,19 @@ export function queueGoal(g: GoalPeriod, from: string, after: string, id: string
   const shift = daysBetween(g.from, from), { baseline: _, ...rest } = g;
   return { ...rest, id, from, after, ...(g.targetDate ? { targetDate: addDays(g.targetDate, shift) } : {}), ...(g.until ? { until: addDays(g.until, shift) } : {}) } as GoalPeriod;
 }
+// Every goal so far as a stretch of days: its last day, and how it finished. A later goal starting first replaces it.
+export type Span = { g: GoalPeriod; to: string; status: "active" | "reached" | "finished" | "stopped" | "replaced" };
+export function spans(all: readonly GoalPeriod[], end: (g: GoalPeriod) => { date: string; why: string } | undefined, today: string): Span[] {
+  return all.filter(g => g.from <= today).flatMap((g, i, list): Span[] => {
+    const next = list[i + 1]?.from, e = end(g), over = isOver(e, today);
+    const span: Span = over && (!next || e!.date < next || (e!.why === "ended" && e!.date === next))
+      ? { g, to: next && e!.date >= next ? addDays(next, -1) : e!.date, status: e!.why === "ended" ? "stopped" : e!.why === "reached" ? "reached" : "finished" }
+      : next ? { g, to: addDays(next, -1), status: "replaced" } : { g, to: today, status: "active" };
+    return span.to < g.from ? [] : [span];
+  });
+}
+// The card shown once a goal is over comes back a week after "Remind me later", then every two weeks.
+export const remindDays = (times: number) => times <= 1 ? 7 : 14;
 export function easeToBurn(lastBudget: number, burn: number, daysSinceEnd: number) {
   const step = (BUDGET.perWeek / 7) * daysSinceEnd;
   return burn > lastBudget ? Math.min(burn, lastBudget + step) : Math.max(burn, lastBudget - step);

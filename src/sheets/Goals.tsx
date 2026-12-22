@@ -2,9 +2,9 @@ import { Button } from "@/components/ui/controls";
 import { ChevronRight, Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { createStore } from "solid-js/store";
-import { state, saveGoal, saveSettings, putEvent } from "../store/store";
+import { state, saveGoal, saveSettings } from "../store/store";
 import { energyOn, weightTrend, expenditure, strength, trendOn, diary, activeGoal } from "../store/derived";
-import { AIMS, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, queueGoal, review } from "../domain/periods";
+import { AIMS, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, queueGoal } from "../domain/periods";
 import { daysBetween, gramsFromSplit, PRESETS, goalHistory, minimumBudget, addDays, parseKey, dateKey } from "../domain/calc";
 import { workouts } from "../domain/workout";
 import { sessions as liftSessions } from "../domain/progress";
@@ -161,18 +161,7 @@ export default function Goals() {
     return submit(() => saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }),
       () => { close(); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
   };
-  // ---- The goal running now, to end by hand, and past periods with their review.
-  const endNow = () => { const g = current(); if (!g) return;
-    putEvent({ ...g, ended: from }, g).then(() => { close(); toast("Goal ended"); }).catch((e) => toast("Couldn't save: " + (e as Error).message)); };
-  const [opened, setOpened] = createSignal<string | undefined>();
-  const reviewOf = (g: Parameters<typeof review>[0], to: string) => review(g, to, {
-    trendOn: trendOn(), budget: (d) => diary().day(d).target?.kcal ?? g.kcal,
-    intake: (d) => { const i = energyOn().intake(d); return { kcal: i.kcal, logged: i.status === "complete" || i.status === "inferred" }; },
-    strengthOn: (d) => strength().filter(w => w.week <= d).at(-1)?.index,
-    sessions: (a, b) => workouts(state.events).filter(w => w.status === "completed" && dateKey(w.at) >= a && dateKey(w.at) <= b).length,
-  });
   const history = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from)));
-  const [showPast, setShowPast] = createSignal(false);
 
   const kgRange = { min: Math.max(30, Math.floor(base.kg) - 35), max: Math.ceil(base.kg) + 35 };
   const noWeight = () => !(form.currentKg! > 0);
@@ -261,21 +250,8 @@ export default function Goals() {
         <Seg class="jf-fill" label="Starts" value={queued() ? "after" : "today"} onChange={(v) => setQueued(v === "after")} options={[{ v: "today", label: "Today" }, { v: "after", label: `After this goal, ${short(addDays(currentEnd()!, 1))}` }]} /></section></Show>
 
       <Show when={history().length}><section>
-        <button class="goal-more" aria-expanded={showPast()} onClick={() => setShowPast(!showPast())}><span>Goal history</span><ChevronRight size={16} /></button>
-        <Show when={showPast()}>
-      <For each={history()}>{(h, i) => <div class="gl2-hi">
-        <Show when={i() < history().length - 1}><span class="gl2-line" /></Show><span class="gl2-dot" data-on={i() === 0 && !h.to ? "" : undefined} />
-        <div><div class="gl2-hn" data-on={i() === 0 && !h.to ? "" : undefined}>{h.gp.targetKg ? `${h.gp.targetKg} kg${h.gp.targetDate ? " by " + parseKey(h.gp.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `Eat ${E(h.gp.kcal)}`}</div><div class="mono gl2-hd">{fmtD(h.gp.from)} → {h.to ? fmtD(h.to) : ""} · {E(h.gp.kcal).replace(/ .*/, "")}</div></div>
-        <div class="mono gl2-ha">{h.actual !== undefined ? `${h.actual.toFixed(1)} / ${h.target.toFixed(1)}` : "no data yet"}</div>
-        <button class="goal-review-link" onClick={() => setOpened(opened() === h.gp.id ? undefined : h.gp.id)}>{opened() === h.gp.id ? "Hide review" : "Review"}</button>
-        <Show when={opened() === h.gp.id}>{(_) => { const r = reviewOf(h.gp, h.to ?? from); return <div class="goal-review">
-          <span><b>Outcome</b> {r.outcome.startKg?.toFixed(1) ?? "—"} → {r.outcome.endKg?.toFixed(1) ?? "—"} kg{r.outcome.pacePct !== undefined ? ` · ${r.outcome.pacePct.toFixed(2)}%/wk` : ""}{r.outcome.plannedPct !== undefined ? ` (planned ${r.outcome.plannedPct.toFixed(2)})` : ""}</span>
-          <span><b>Eating</b> {r.eating.loggedDays}/{r.eating.days} days logged · {r.eating.withinDays} within ±150{r.eating.avgKcal ? ` · avg ${E(r.eating.avgKcal)} of ${E(r.eating.avgBudget!)}` : ""}</span>
-          <span><b>Strength</b> {r.strength.change !== undefined ? `${r.strength.change > 0 ? "+" : ""}${r.strength.change.toFixed(1)}%` : "—"}{r.strength.met !== undefined ? (r.strength.met ? " · on target" : " · below target") : ""}</span>
-          <span><b>Training</b> {r.training.perWeek.toFixed(1)}/wk{r.training.target ? ` of ${r.training.target}` : ""}</span></div>; }}</Show>
-      </div>}</For>
-          <Show when={current()}><Button variant="secondary" class="block" onClick={endNow}>End the current goal</Button></Show>
-        </Show></section></Show>
+        <button class="goal-more" onClick={() => open({ name: "pastGoals" })}><span>Past goals</span><ChevronRight size={16} /></button>
+        <Show when={current()}><button class="goal-more" onClick={() => open({ name: "endGoal" })}><span>End this goal</span><ChevronRight size={16} /></button></Show></section></Show>
     </div>
   </Full>;
 }

@@ -75,6 +75,12 @@
 .goal-lifts > div > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-lifts .mono { flex: none; color: var(--muted); } .goal-lifts b { color: var(--c-train); font-weight: var(--weight-lift); }
 .goal-more { display: flex; align-items: center; justify-content: space-between; min-height: var(--size-touch); width: 100%; font-size: var(--text-row); }
-.goal-more svg { transition: rotate var(--duration-quick); } .goal-more[aria-expanded="true"] svg { rotate: 90deg; }
-.goal-review-link { grid-column: 2 / -1; justify-self: start; min-height: var(--control-sm); color: var(--muted); font-size: var(--text-caption); }
-.goal-review { grid-column: 2 / -1; display: flex; flex-direction: column; gap: var(--space-xs); font-size: var(--text-caption); }
+
+/* Past goals, one goal reviewed, ending one, and the card once one is over. */
+.pn-tile b[data-gold], .goal-gold { color: var(--c-train); } .pn-tile small { font-size: var(--text-caption); color: var(--muted); }
+.gt-band { cursor: pointer; } .gt-band rect { fill: var(--fg); fill-opacity: 0; } .gt-band[data-now] rect { fill-opacity: 0.06; } .gt-band line { stroke: var(--line-strong); stroke-width: 1; }
+.wo-mv-n [data-now] { color: var(--fg); } .pn-row .goal-v { color: var(--fg); } .goal-why { margin-top: var(--space-sm); font-size: var(--text-row); }
+.wo-chips.goal-choice button[aria-pressed="true"] { background: var(--fill-strong); border-color: var(--line-strong); }
+.goal-over h2 { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; } .goal-over [data-good] { color: var(--c-good); } .goal-over .pn-tiles, .goal-over .goal-choice { margin-top: 0; }
+.goal-link-row { display: inline-flex; align-items: center; gap: var(--space-xs); align-self: flex-start; min-height: var(--control-sm); font-size: var(--text-row); color: var(--fg-rest); } .goal-link-row svg { width: var(--icon-sm); height: var(--icon-sm); }
+.goal-none { flex-direction: row; align-items: center; }

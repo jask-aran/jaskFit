@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AIMS, BUDGET, dailyBudgets, dateForPace, easeToBurn, endOf, expectedStrength, fitStrengthPrior, pathKg, paceForDate,
-  isOver, phaseOf, plannedPath, queueGoal, review, strengthLine, strengthTarget, warnings } from "../src/domain/periods.ts";
+  isOver, phaseOf, plannedPath, queueGoal, remindDays, review, spans, strengthLine, strengthTarget, warnings } from "../src/domain/periods.ts";
 import { createDiary } from "../src/domain/diary.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 
@@ -111,4 +111,19 @@ test("an ended intake goal follows the easing budget instead of holding", () => 
   const g = { id: "g", kind: "goal", at: 0, from: "2027-01-01", kcal: 2000, split: { p: 30, c: 40, f: 30 }, ended: "2027-01-10" };
   assert.equal(createDiary([g], P, undefined, () => () => 2150).budget(g, "2027-01-17"), 2150);
   assert.equal(createDiary([g], P, undefined, () => undefined).budget(g, "2027-01-17"), 2000);
+});
+
+test("each goal is a stretch of days that was reached, finished, stopped, replaced or is still running", () => {
+  const g = (id, from, x = {}) => ({ id, from, ...x }), end = q => q.ended ? { date: q.ended, why: "ended" } : q.end && { date: q.end, why: q.why ?? "date" };
+  const run = (list, today) => spans(list, end, today).map(s => [s.g.id, s.to, s.status]);
+  assert.deepEqual(run([g("a", "2027-01-01"), g("b", "2027-02-01", { end: "2027-03-01", why: "reached" }), g("c", "2027-03-10", { end: "2027-06-01" })], "2027-04-01"),
+    [["a", "2027-01-31", "replaced"], ["b", "2027-03-01", "reached"], ["c", "2027-04-01", "active"]]);
+  // Its last day still counts; the day after, it's over.
+  assert.deepEqual(run([g("a", "2027-01-01", { end: "2027-02-01" })], "2027-02-01"), [["a", "2027-02-01", "active"]]);
+  assert.deepEqual(run([g("a", "2027-01-01", { end: "2027-02-01" })], "2027-02-02"), [["a", "2027-02-01", "finished"]]);
+  // Stopped today with maintenance starting today: two goals, no shared day.
+  assert.deepEqual(run([g("a", "2027-01-01", { ended: "2027-02-01" }), g("b", "2027-02-01", { end: "2027-05-01" })], "2027-02-01"), [["a", "2027-01-31", "stopped"], ["b", "2027-02-01", "active"]]);
+  // Replaced before its date, and one queued for later isn't here yet.
+  assert.deepEqual(run([g("a", "2027-01-01", { end: "2027-06-01" }), g("b", "2027-02-01"), g("c", "2027-09-01")], "2027-02-05"), [["a", "2027-01-31", "replaced"], ["b", "2027-02-05", "active"]]);
+  assert.deepEqual([1, 2, 3].map(remindDays), [7, 14, 14]);
 });

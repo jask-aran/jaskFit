@@ -23,4 +23,5 @@ export const area = (upper: readonly Pt[], lower: readonly Pt[]) =>
   upper.length ? line(upper) + [...lower].reverse().map(p => "L" + f(p[0]) + "," + f(p[1])).join("") + "Z" : "";
 export const steps = (pts: readonly Pt[]) => pts.map((p, i) => i ? `H${f(p[0])}V${f(p[1])}` : `M${f(p[0])},${f(p[1])}`).join("");
 export const fmtK = (v: number) => Math.abs(v) >= 1000 ? (v / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(Math.round(v));
-export const signed = (v: number, digits = 1) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toFixed(digits);
+// The sign goes by the rounded figure, so a hair above nothing reads ±0.0.
+export const signed = (v: number, digits = 1) => { const s = Math.abs(v).toFixed(digits); return (+s === 0 ? "±" : v > 0 ? "+" : "−") + s; };
