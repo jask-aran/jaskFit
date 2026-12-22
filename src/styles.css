@@ -299,6 +299,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Add food rows line up with their section headings, as the board's search list. */
 .ui-row-lead:empty { display: none; }
 /* Goals: the projection's axes, the date that pairs with the pace, the split as one line above and one below the bar. */
+/* The macros over and under the split bar keep to its ends and middle. */
+.gl2-mac > * { justify-self: start; } .gl2-mac > :nth-child(2) { justify-self: center; } .gl2-mac > :nth-child(3) { justify-self: end; }
 .gl2-mac-h { margin: var(--space-lg) 0 var(--space-sm); } .gl2-mac-h .mono { color: var(--muted); margin-left: var(--space-xs); }
 .gl2-mac { margin-top: var(--space-md); }
 .gl2-g { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }

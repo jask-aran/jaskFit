@@ -26,7 +26,8 @@ export function SheetHeader(p: { onBack: () => void; close?: boolean; down?: boo
   </header>;
 }
 // Full-screen pushed sheet: navigation and a heading above its content.
-export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean; pane?: boolean; sub?: string; down?: boolean; under?: JSX.Element; label?: string; class?: string }) {
+export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean; pane?: boolean; sub?: string; down?: boolean; under?: JSX.Element; keys?: JSX.Element; label?: string; class?: string }) {
+  // keys: the number keyboard, over the foot.
   // pane: the tabs' look, with the title in the header and the content on an inset card.
   if (p.pane) return <div class={`full ${p.class ?? ""}`} role="dialog" aria-label={p.label ?? p.title}>
     <header class="pg-head">
@@ -36,6 +37,7 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
     {p.under}
     <div class="body full-pane">{p.children}</div>
     <Show when={p.foot}><div class="foot">{p.foot}</div></Show>
+    {p.keys}
   </div>;
   return <div class="full" role="dialog" aria-label={p.title}>
     <SheetHeader onBack={p.onBack} close={p.close} action={p.action} />

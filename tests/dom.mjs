@@ -105,7 +105,8 @@ async function meals() {
   click(button("Custom ingredient"));
   await sheet("Custom ingredient");
   type("Name", "Lunch fixture");
-  // The keys start on the energy, Next moves through the macros, and the name puts them away.
+  // The keys come up for the figure tapped, Next moves through the macros, and the name puts them away.
+  assert(!byLabel("Label figures"), "The label keys were up before a tap"); click(byLabel("Energy kcal")); await until(() => byLabel("Label figures"), "Label keys");
   for (const k of ["5", "2", "0", "Next", "3", "0"]) click(byLabel(k) ?? button(k));
   assert(byLabel("Energy kcal").value === "520" && byLabel("Protein").value === "30", "The label keys typed into the wrong figure");
   byLabel("Name").focus(); await until(() => !byLabel("Label figures"), "Keys away for the name");
@@ -423,6 +424,11 @@ async function cookForMeal() {
   // A guess off a menu: typed in kJ, into the open meal, with no food saved; Undo takes it back.
   const foods = Object.keys(log().foods).length, guesses = () => events("meal").flatMap(m => m.items).filter(i => i.name === "Estimated lunch");
   click(button("Estimate")); await sheet("Estimate");
+  const keys = () => byLabel("Amount keys");
+  assert(!keys(), "The number keys were up before a figure was tapped");
+  click(top().querySelector(".pt-n")); await until(keys, "number keys for the tapped figure");
+  click(byLabel("Hands") ?? button("Hands")); await until(() => !keys(), "a tap elsewhere putting the keys away");
+  click(button("Menu")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "number keys again");
   for (const k of "3200") click(await until(() => byLabel(k) ?? button(k), "Estimate key " + k));
   const guess = await until(() => button("Add about 765 kcal"), "3200 kJ as 765 kcal"); click(guess); guess.click();
   await sheet("Lunch");

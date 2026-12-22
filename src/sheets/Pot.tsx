@@ -10,7 +10,8 @@ import type { Target } from "../machines/app";
 import { E, back, close, logTime, open, today, unit } from "../ctx";
 import { Full, toast } from "../ui/kit";
 import { Btn, Chip, DropMenu, MoreButton, holdable, type MenuItem } from "../ui/food";
-import { HitBar, Keypad, Makeup, PaneRow } from "../ui/kitchen";
+import { KeySheet } from "../ui/KeySheet";
+import { HitBar, Makeup, PaneRow } from "../ui/kitchen";
 import { createSheetSubmission } from "./submit";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
@@ -61,12 +62,12 @@ export function EatCook(p: { cookId: string; target?: Target }) {
 
   return <Full title={cook()?.name ?? "Pot"} sub={cook() && (age() === 0 ? "Cooked today" : age() < 7 ? `Cooked ${new Date(cook()!.at).toLocaleDateString("en-AU", { weekday: "short" })} · ${age()} day${age() === 1 ? "" : "s"}` : `${age()} days`)} onBack={back} pane class="wo kt pt"
     action={<><MealPick /><DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>}
-    foot={<Show when={e() && left() > 0}><Show when={pad()}><Keypad label="Amount keys" onKey={key} onNext={() => setPad(false)} nextLabel="Done" /></Show>
-      <div class="wo-foot"><Btn small onClick={bin} disabled={!valid()}>Throw out</Btn><Btn onClick={eat} disabled={!valid()}>{`Eat ${all() ? "all" : amountText(e()!, lib())}`}</Btn></div></Show>}><Show when={cook()}>
+    keys={<KeySheet open={pad()} label="Amount keys" onKey={key} onClose={() => { setPad(false); setTxt(undefined); }} />}
+    foot={<Show when={e() && left() > 0}><div class="wo-foot"><Btn small onClick={bin} disabled={!valid()}>Throw out</Btn><Btn onClick={eat} disabled={!valid()}>{`Eat ${all() ? "all" : amountText(e()!, lib())}`}</Btn></div></Show>}><Show when={cook()}>
     <section class="pn-sec"><div class="pt-left"><b>{amountOf(left())}</b><span class="mono">{fmt(left())} g left</span></div>
       <HitBar n={n() ?? 1} left={left() / one()} take={e() && left() > 0 ? Math.min(left(), e()!.amt) / one() : undefined} onTake={e() && left() > 0 ? drag : undefined} />
       <Show when={e() && left() > 0}><div class="pt-amt"><button class="amt-pm" aria-label="Less of it" onClick={() => step(-1)}>−</button>
-        <button class="pt-n" aria-label={`Amount: ${amountText(e()!, lib())}`} aria-pressed={pad()} onClick={() => { haptic("select"); setTxt(undefined); setPad(!pad()); }}><b>{txt() ?? count()}</b><span>{stays() > 0.5 ? `${amountOf(stays())} stays` : "none stays"}</span></button>
+        <button class="pt-n" aria-label={`Amount: ${amountText(e()!, lib())}`} data-lit={pad() ? "" : undefined} onClick={() => { haptic("select"); setTxt(undefined); setPad(true); }}><b>{txt() ?? count()}</b><span>{stays() > 0.5 ? `${amountOf(stays())} stays` : "none stays"}</span></button>
         <button class="amt-pm" aria-label="More of it" onClick={() => step(1)}>+</button></div>
         <div class="amt-units" role="radiogroup" aria-label="Unit"><For each={units()}>{(x) => <button role="radio" aria-checked={x.label === u().label} aria-label={`Unit: ${unitLabel(x)}`} onClick={() => pick(x)}>{unitLabel(x)}<Show when={x.amt !== 1}><span class="mono">{fmt(x.amt)} g</span></Show></button>}</For></div></Show></section>
     <Show when={e() && left() > 0}><section class="pn-sec"><Makeup kcal={m().kcal} m={m()} /></section></Show>

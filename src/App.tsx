@@ -23,6 +23,7 @@ import Kitchen from "./screens/Kitchen";
 import Scan from "./sheets/Scan";
 import Cook from "./sheets/Cook";
 import {  Reconcile, Weigh } from "./sheets/Small";
+import { closeKeys } from "./ui/KeySheet";
 import { EatCook } from "./sheets/Pot";
 import Estimate from "./sheets/Estimate";
 import Meal from "./sheets/Meal";
@@ -42,6 +43,7 @@ const backFrom = (top: Element | undefined) => {
   if (btn) btn.click(); else back();
 };
 if (Capacitor.isNativePlatform()) CapApp.addListener("backButton", () => {
+  if (closeKeys()) return;
   if (sheets().length) return backFrom([...document.querySelectorAll(".sheet-host:not([data-leaving])")].pop());
   const scrim = document.querySelector<HTMLElement>(".dk-scrim"); if (scrim) return scrim.click();
   if (view() !== "day") return send({ type: "VIEW", view: "day" });

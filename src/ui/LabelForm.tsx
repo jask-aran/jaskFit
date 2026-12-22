@@ -4,15 +4,15 @@ import { haptic } from "@/components/ui/haptics";
 import type { Label, LabelUnit } from "../domain/label";
 import { typeKey } from "../domain/amount";
 import { DropMenu, Ring } from "./food";
-import { Keypad } from "./kitchen";
+import { KeySheet } from "./KeySheet";
 
 // A label's figures, typed where they'll be read: energy inside the ring it makes, the macros beside it, then what
 // they're per and how big a serving is. The app's own keys type into the figure that's lit; Next moves on.
 type Fig = "kcal" | "p" | "c" | "f" | "perAmt" | "serving";
 const ORDER: Fig[] = ["kcal", "p", "c", "f", "serving"];
 
-export function createLabelKeys(value: () => Label, onInput: (c: Partial<Label>) => void, first?: Fig) {
-  const [lit, setLit] = createSignal<Fig | undefined>(first), [txt, setTxt] = createSignal<string>();
+export function createLabelKeys(value: () => Label, onInput: (c: Partial<Label>) => void) {
+  const [lit, setLit] = createSignal<Fig>(), [txt, setTxt] = createSignal<string>();
   const light = (f?: Fig) => { setLit(f); setTxt(undefined); };
   const enter = (f: Fig, v: string) => { setLit(f); setTxt(v); const n = Number(v); if (Number.isFinite(n)) onInput({ [f]: v === "" ? undefined : n }); };
   const key = (k: string) => { const f = lit(); if (!f) return; haptic("select"); enter(f, typeKey(txt() ?? "", k)); };
@@ -24,7 +24,7 @@ export function createLabelKeys(value: () => Label, onInput: (c: Partial<Label>)
   return { lit, light, enter, key, next, shown };
 }
 type Keys = ReturnType<typeof createLabelKeys>;
-export const LabelKeys = (p: { keys: Keys }) => <Show when={p.keys.lit()}><Keypad label="Label figures" onKey={p.keys.key} onNext={p.keys.next} /></Show>;
+export const LabelKeys = (p: { keys: Keys }) => <KeySheet open={!!p.keys.lit()} at={p.keys.lit()} label="Label figures" onKey={p.keys.key} onClose={() => p.keys.light()} onNext={p.keys.next} nextLabel={p.keys.lit() === ORDER.at(-1) ? "Done" : "Next"} />;
 
 function UnitPick<T extends string>(p: { label: string; value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
   return <DropMenu label={p.label} align="right" items={() => p.options.map(o => ({ label: o.label, on: o.v === p.value, run: () => p.onChange(o.v) }))}

@@ -34,7 +34,7 @@ export default function FoodEdit(p: { foodId?: string; found?: Food; barcode?: s
   // The figures as the label prints them; saved per 100 g / 100 ml (or per serving) with the serving as a unit.
   const [l, setL] = createStore<Label>(from ? { ...labelOf(from), kcal: Math.round(from.per.kcal * k), p: tidy(from.per.p), c: tidy(from.per.c), f: tidy(from.per.f) } : p.read ? { ...p.read.label, kcal: p.read.label.kcal === undefined ? undefined : Math.round(p.read.label.kcal * k) } : { perUnit: "g", perAmt: 100, servingUnit: "g" });
   // A blank one starts on the energy; one with figures shows them first.
-  const keys = createLabelKeys(() => l, (c) => setL(c), from || p.read ? undefined : "kcal");
+  const keys = createLabelKeys(() => l, (c) => setL(c));
   const [servs, setServs] = createSignal<Unit[]>((from?.units ?? []).filter(u => !SERVING.test(u.label)));
   const saved = () => toFood(l);
   const base = () => saved().base;
@@ -63,7 +63,7 @@ export default function FoodEdit(p: { foodId?: string; found?: Food; barcode?: s
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
   return <Full title={orig ? "Ingredient" : p.found ? "New ingredient" : "Custom ingredient"} pane class="wo kt fe" onBack={back} under={p.read?.photo ? <LabelPhoto photo={p.read.photo} /> : undefined} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
-    foot={<><LabelKeys keys={keys} /><div class="wo-foot"><Show when={p.then && !from}><Btn small disabled={!canOnce()} onClick={addOnce}>Add once{canOnce() ? ` · ${Math.round(once().kcal * k)}` : ""}</Btn></Show><Commit onClick={save} disabled={!ok()} label={p.then && !orig ? "Save and add" : "Save"} sub={ok() && !(p.then && !from) ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} /></div></>}>
+    keys={<LabelKeys keys={keys} />} foot={<div class="wo-foot"><Show when={p.then && !from}><Btn small disabled={!canOnce()} onClick={addOnce}>Add once{canOnce() ? ` · ${Math.round(once().kcal * k)}` : ""}</Btn></Show><Commit onClick={save} disabled={!ok()} label={p.then && !orig ? "Save and add" : "Save"} sub={ok() && !(p.then && !from) ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} /></div>}>
     <section class="pn-sec"><Show when={!from && !p.read}><button class="kn-cook fe-scan" onClick={scanLabel}><span><Camera aria-hidden="true" /></span><b>Scan the label</b></button></Show><PaneName label="Name" value={name()} onInput={setName} />
     <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />Check these against the label.</div></Show>
     <Show when={saved().base !== "serving" && over() > 103}><div class="fe-warn"><span class="dot warn" />{Math.round(over())} g of protein, carbs and fat in 100 {base()}. Is this the serving column?</div></Show>
