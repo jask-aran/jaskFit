@@ -1,4 +1,4 @@
-import { For, Show, createMemo, onMount } from "solid-js";
+import { For, Show, createMemo, onMount, type JSX } from "solid-js";
 import { ChevronRight } from "lucide-solid";
 import { state, putEvent, deleteEvent, saveCook } from "../store/store";
 import { cookRemaining, grams } from "../domain/calc";
@@ -7,8 +7,9 @@ import { amountText, fmt } from "../domain/amount";
 import { sameJson } from "../domain/parse";
 import { back, close, open, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { toast, Switch } from "../ui/kit";
-import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, Stepper } from "../ui/food";
+import { Full, toast, Switch } from "../ui/kit";
+import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
+import { AddRow, Discs, Figure, PaneName, PaneRow, Parts } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
 import { canFinishCook, createCookFlow, createCookPlan } from "../machines/cook";
@@ -72,59 +73,45 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
   const closeAll = () => { if (!existing) resetDraft(); back(); };
   const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };
 
-  return <div class="full fcook" role="dialog" aria-label={existing ? "Cook" : "Cooking"}>
-    <Show when={step() === "cook"}>
-      <Bar onBack={closeAll} close={!existing} right={<Show when={existing}><DropMenu label="Cook actions" items={() => [{ label: "Delete cook", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>} />
-      <div class="fscroll">
-        <div class="fhead"><label><span class="lbl">{existing ? `Cooked · ${fmtDay(existing.at)}` : opened ? "Cooking the recipe" : `Cooking · ${fmtDay(draft.at)}`}</span>
-          <input class="fname" placeholder="Name it" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Cook name" /></label></div>
-        <Big n={E(tot().kcal)} unit={`${unit()} in the pot`} />
-        <Macros m={tot()} />
-        <div class="fpad"><Section>{opened && changed() ? "Ingredients · as you made it" : `Ingredients · ${draft.ingredients.length}`}</Section></div>
-        <div class="flist">
-          <For each={draft.ingredients}>{(e) => <FoodRow name={e.name} amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-            onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
-        </div>
-        <div class="fpad"><Section>Makes</Section></div>
-        <button class="fline" style={{ width: "100%", "text-align": "left" }} onClick={goWeigh} disabled={!flow.canWeigh()}><span>Pot weight</span>
-          <span class="quiet">{draft.cookedG ? `${fmt(draft.cookedG)} g` : "weigh when done"}<ChevronRight size={16} /></span></button>
-        <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} sub={draft.ingredients.length ? `${E(tot().kcal / serves())} ${unit()}` : undefined} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
+  const title = () => step() === "weigh" ? "Weigh the food" : step() === "portions" ? draft.name || "Cooked" : existing ? "Cook" : "Cooking";
+  const sub = () => step() === "weigh" ? `${fmt(raw())} g raw` : step() === "portions" ? `Cooked · ${fmtDay(draft.at)}` : fmtDay(existing?.at ?? draft.at);
+  return <Full title={title()} sub={sub()} label={existing ? "Cook" : "Cooking"} onBack={step() === "cook" ? closeAll : previous} close={step() === "cook" && !existing} pane class={`wo kt ${step() === "weigh" ? "kt-weigh" : ""}`}
+    action={<Show when={existing && step() === "cook"}><DropMenu label="Cook actions" items={() => [{ label: "Delete cook", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
+    foot={<div class="wo-foot"><Step step={step()}
+      cook={<Show when={existing} fallback={<Btn onClick={goWeigh} disabled={!flow.canWeigh()}>Done cooking</Btn>}><Btn onClick={saveExisting} disabled={busy() || !canFinishCook(draft, eaten())}>Save</Btn></Show>}
+      weigh={<><Btn small onClick={() => weighNext(true)} disabled={!flow.canAdvance(true)}>Skip</Btn><Btn onClick={() => weighNext(false)} disabled={!flow.canAdvance(false)}>{existing ? "Save" : "Next"}</Btn></>}
+      portions={<Btn onClick={finish} disabled={busy()}>{eatN() ? (serves() - eatN() ? `Eat ${eatN()}, fridge ${serves() - eatN()}` : `Eat all ${eatN()}`) : "All to the fridge"}</Btn>} /></div>}>
+    <Step step={step()} cook={<>
+      <section class="pn-sec"><PaneName label="Cook name" value={draft.name} onInput={(v) => setDraft("name", v)} />
+        <Figure n={E(tot().kcal)}><Show when={draft.ingredients.length}><span class="kt-side mono"><b>{E(tot().kcal / serves())}</b>a portion</span></Show></Figure>
+        <Discs m={tot()} /></section>
+      <section class="pn-sec"><span class="lbl">{opened && changed() ? "Ingredients · as you made it" : `Ingredients · ${draft.ingredients.length}`}</span>
+        <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+          onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
+        <AddRow onClick={addIng}>Add ingredient</AddRow></section>
+      <section class="pn-sec"><span class="lbl">Makes</span>
+        <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
+        <button class="pn-row" onClick={goWeigh} disabled={!flow.canWeigh()}><span>Cooked weight</span><span class="pn-lead pn-quiet">{draft.cookedG ? `${fmt(draft.cookedG)} g` : "Weigh"}<ChevronRight /></span></button>
         <Show when={opened && changed() && !existing}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></Show>
-        <Show when={existing && eaten() > 0}><div class="fline"><span class="muted" style={{ "font-size": "var(--text-row)" }}>{fmt(eaten())} g already eaten or thrown out</span></div></Show>
-      </div>
-      <Foot>
-        <Show when={existing} fallback={<><Btn small onClick={goWeigh} disabled={!flow.canWeigh()}>Done cooking</Btn><Btn onClick={addIng}>Add ingredient</Btn></>}>
-          <Btn small onClick={addIng}>Add ingredient</Btn><Btn onClick={saveExisting} disabled={busy() || !canFinishCook(draft, eaten())}>Save</Btn>
-        </Show>
-      </Foot>
-    </Show>
-
-    <Show when={step() === "weigh"}>
-      <Bar onBack={previous} />
-      <div class="fhead"><div class="lbl">Done cooking</div><h1>Weigh the pot</h1></div>
-      <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(draft.cookedG ?? 0)}</b><span>g</span></div><small>food only · minus the pot · {fmt(raw())} g went in</small></div>
-      <div style={{ flex: 1 }} />
-      <div class="keypad" role="group" aria-label="Pot weight">
+        <Show when={existing && eaten() > 0}><div class="fline"><span>Already gone</span><span class="quiet">{fmt(eaten())} g</span></div></Show></section>
+    </>} weigh={<>
+      <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(draft.cookedG ?? 0)}</b><span>g</span></div></div>
+      <div class="keypad" role="group" aria-label="Cooked weight">
         <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => key(k)}>{k === "." ? "·" : k}</button>}</For>
       </div>
-      <div class="ffoot" style={{ "margin-top": 0 }}><Btn small onClick={() => weighNext(true)} disabled={!flow.canAdvance(true)}>Skip</Btn><Btn onClick={() => weighNext(false)} disabled={!flow.canAdvance(false)}>{existing ? "Save" : "Next"}</Btn></div>
-    </Show>
-
-    <Show when={step() === "portions"}>
-      <Bar onBack={previous} />
-      <div class="fhead"><div class="lbl">Cooked · {fmtDay(draft.at)}</div><h1>{draft.name}</h1></div>
-      <Big n={fmt(draft.cookedG ?? 0)} unit="g pot" />
-      <Macros m={tot()} lead={<span style={{ color: "var(--fg)" }}>{E(tot().kcal)} {unit()}</span>} />
-      <div class="fbars" aria-hidden="true"><For each={Array.from({ length: Math.min(serves(), 12) })}>{(_, i) => <i data-on={i() < eatN() ? "" : undefined} />}</For></div>
-      <div class="fsplit">
-        <div><div class="lbl">Eat now · {eatMeal().band}</div><div style={{ "margin-top": "var(--space-md)" }}><Stepper label="now" min={0} value={eatN()} sub={`${fmt(eatN() * portion())} g`} onChange={setEatN} /></div></div>
-        <div><div class="lbl">To the fridge</div><div class="fbig-s"><b>{serves() - eatN()}</b><small>{fmt((serves() - eatN()) * portion())} g</small></div></div>
-      </div>
-      <div style={{ "padding-top": "var(--space-2xl)" }}>
-        <div class="fline"><span>Portions</span><span class="quiet">{serves()} × {fmt(portion())} g</span></div>
-        <Show when={!opened}><label class="fline"><span>Keep as a recipe</span><Switch label="Keep as a recipe" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></Show>
-      </div>
-      <Foot><Btn onClick={finish} disabled={busy()}>{eatN() ? (serves() - eatN() ? `Eat ${eatN()}, fridge ${serves() - eatN()}` : `Eat all ${eatN()}`) : "All to the fridge"}</Btn></Foot>
-    </Show>
-  </div>;
+    </>} portions={<>
+      <section class="pn-sec"><Figure n={E(tot().kcal)}><span class="kt-side mono"><b>{fmt(draft.cookedG ?? 0)} g</b>{serves()} × {fmt(portion())} g</span></Figure><Discs m={tot()} /></section>
+      <section class="pn-sec"><span class="lbl">Portions · {serves()}</span>
+        <Parts n={serves()} on={(i) => i >= eatN()} />
+        <div class="kt-split">
+          <div class="pn-tile"><span class="lbl">{eatMeal().band}</span><Stepper label="now" min={0} value={eatN()} onChange={setEatN} /><span class="mono">{fmt(eatN() * portion())} g</span></div>
+          <div class="pn-tile"><span class="lbl">Fridge</span><b>{serves() - eatN()}</b><span class="mono">{fmt((serves() - eatN()) * portion())} g</span></div>
+        </div></section>
+      <Show when={!opened}><section class="pn-sec"><label class="fline"><span>Keep as a recipe</span><Switch label="Keep as a recipe" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></section></Show>
+    </>} />
+  </Full>;
+}
+// The step you're on.
+function Step(p: { step: "cook" | "weigh" | "portions"; cook: JSX.Element; weigh: JSX.Element; portions: JSX.Element }) {
+  return <><Show when={p.step === "cook"}>{p.cook}</Show><Show when={p.step === "weigh"}>{p.weigh}</Show><Show when={p.step === "portions"}>{p.portions}</Show></>;
 }

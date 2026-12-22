@@ -1,0 +1,29 @@
+/* The Kitchen, on the shared card (pane.css): food, dish and pot rows, a pot's portions, and the card's figure. */
+.kt { --tone: var(--c-energy); }
+.kt-fig { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); } .kt-fig > .goal-fig { min-width: 0; }
+.kt-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; }
+.kt-side b { color: var(--fg); font-size: var(--text-body); font-weight: var(--weight-lift); }
+.pn-sec > .kt-fig + .tr-mac { margin-top: var(--space-lg); } .pn-sec > .kt-fig:not(:first-child) { margin-top: var(--space-md); } .pn-sec > .kt-name + .kt-fig { margin-top: var(--space-xl); }
+.kt-row { min-height: var(--size-button); } .kt-row:has(.kt-parts) { padding-block: var(--space-lg); } .kt-row:not([role=button]) { cursor: default; }
+.kt-row[data-pressed] { opacity: var(--opacity-rest); }
+.kt-row .mono[data-warn] { color: var(--c-warn); }
+.kt-k { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); font-variant-numeric: tabular-nums; } .kt-k .mono { font-size: var(--text-label); }
+/* A pot's portions: a segment each, lit while it's still there. */
+.kt-parts { display: flex; gap: var(--space-2xs); height: var(--track-size); margin-top: var(--space-sm); overflow: visible; }
+.kt-parts i { flex: 1; border-radius: var(--radius-track); background: var(--fill-faint); } .kt-parts i[data-on] { background: var(--fg-strong); }
+.pn-sec > .kt-parts { height: var(--space-md); margin-top: var(--space-xl); }
+.kt-name { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--fg); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; }
+.kt-name::placeholder { color: var(--faint); }
+.pn-sec > .wo-find { padding-block: 0; }
+.kt-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
+.pn-sec > .lbl + .kt-two { margin-top: var(--space-md); }
+.kt-two > button { min-height: var(--size-touch); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-row); }
+.kt-two > button[data-pressed] { background: var(--fill); opacity: 1; }
+.kt .fline { min-height: var(--size-button); } .kt .fline > span:first-child, .kt .fline .quiet { font-size: var(--text-row); }
+.kt .fline:not(:last-child) { border-bottom: var(--hairline) solid var(--line); }
+.kt .lbl + .lf-form { margin-top: var(--space-md); } .kt .kt-name + .lf-form { margin-top: var(--space-xl); }
+.kt-split { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); margin-top: var(--space-xl); }
+.kt-split > .pn-tile { align-items: flex-start; gap: var(--space-md); } .kt-split .fstep { align-items: flex-start; margin-inline-start: calc(-1 * var(--space-md)); } .kt-split :is(b, .fstep) { height: var(--control-lg); justify-content: center; } .kt-split b { font-size: var(--text-heading); line-height: var(--control-lg); }
+/* Weigh the food: the number has the room, the keys sit at the thumb. */
+.kt-weigh > .full-pane { display: flex; flex-direction: column; } .kt-weigh .weigh-n { flex: 1; justify-content: center; padding: 0; }
+.kt-weigh .keypad { padding: 0; flex: none; }

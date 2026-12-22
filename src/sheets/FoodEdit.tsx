@@ -2,7 +2,7 @@ import { HeaderButton } from "@/components/ui/header";
 import { Button, Input, Field } from "@/components/ui/controls";
 import { Commit } from "./Builder";
 import { For, Show, createSignal, Index } from "solid-js";
-import { Trash2, Plus } from "lucide-solid";
+import { Trash2 } from "lucide-solid";
 import { state, putFood, deleteFood } from "../store/store";
 import { uid, KJ } from "../domain/calc";
 import { back, unit } from "../ctx";
@@ -12,7 +12,8 @@ import { usePicker } from "./pick";
 import { createStore } from "solid-js/store";
 import { Full, NumInput, toast } from "../ui/kit";
 import type { Food, Unit } from "../domain/types";
-import { LabelForm, NameField } from "../ui/LabelForm";
+import { LabelForm } from "../ui/LabelForm";
+import { AddRow, PaneName } from "../ui/kitchen";
 import { SERVING, fromFood as labelOf, labelValid, scaleMacros, toFood, type Label } from "../domain/label";
 import { perLabel } from "../domain/entry";
 
@@ -38,28 +39,28 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     return submit(() => putFood(food, orig ?? "absent"), () => {
       if (p.then) return pickFood(food, p.then);
       back();
-      toast("Saved to your foods");
+      toast("Saved to your ingredients");
     });
   };
   const del = () => {
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
-  return <Full untitled title={orig ? "Food" : "New food"} onBack={back} action={orig ? <HeaderButton label="Delete food" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
-    foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save food" : p.then ? "Save and add" : "Save food"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
-    <NameField placeholder="Name it" value={name()} onInput={setName} />
+  return <Full title={orig ? "Ingredient" : "New ingredient"} pane class="wo kt" onBack={back} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
+    foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save" : p.then ? "Save and add" : "Save"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
+    <section class="pn-sec"><PaneName label="Name" value={name()} onInput={setName} />
     <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />
     <Show when={ok() && l.p !== undefined && l.c !== undefined && l.f !== undefined && Math.abs((l.p * 4 + l.c * 4 + l.f * 9) - (l.kcal! / k)) > Math.max(25, (l.kcal! / k) * 0.15)}>
       <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(l.p! * 4 + l.c! * 4 + l.f! * 9)} kcal, the label says {Math.round(l.kcal! / k)}. Worth a second look.</div>
-    </Show>
-    <div class="lf-form" style={{ "margin-top": "var(--space-xl)" }}>
+    </Show></section>
+    <section class="pn-sec"><div class="lf-form">
       <Field inline label="Brand"><Input class="lf-text" value={brand()} placeholder="optional" onInput={(e) => setBrand(e.currentTarget.value)} aria-label="Brand" /></Field>
       <Field inline label="Barcode"><Input class="lf-text" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></Field>
-    </div>
-    <div class="lbl" style={{ "margin-top": "var(--space-3xl)" }}>Other units</div>
+    </div></section>
+    <section class="pn-sec"><span class="lbl">Other units</span>
     <Index each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "var(--space-md)", "margin-top": "var(--space-md)" }}>
       <Input style={{ flex: 1 }} placeholder={base() === "serving" ? "pack" : "slice, pack…"} value={s().label} onInput={(e) => setServs((l) => l.map((x, j) => j === i ? { ...x, label: e.currentTarget.value } : x))} aria-label="Unit name" />
       <div style={{ width: "var(--size-5xl)" }}><NumInput label="Unit amount" value={s().amt} unit={base() === "serving" ? "serv" : base()} onInput={(v) => setServs((l) => l.map((x, j) => j === i ? { ...x, amt: v ?? 0 } : x))} /></div>
       <Button variant="ghost" size="icon" aria-label="Remove serving" onClick={() => setServs((l) => l.filter((_, j) => j !== i))}><Trash2 /></Button></div>}</Index>
-    <button class="fe-row fe-add" onClick={() => setServs((x) => [...x, { label: "pack", amt: 0 }])}><span>Add a unit</span><Plus size={18} /></button>
+    <AddRow onClick={() => setServs((x) => [...x, { label: "pack", amt: 0 }])}>Add a unit</AddRow></section>
   </Full>;
 }

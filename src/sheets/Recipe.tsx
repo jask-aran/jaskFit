@@ -6,9 +6,10 @@ import { amountText } from "../domain/amount";
 import { sameJson } from "../domain/parse";
 import { close, open, replace, E, unit, logTime } from "../ctx";
 import { createSheetSubmission } from "./submit";
-import { Seg, toast } from "../ui/kit";
+import { Full, Seg, toast } from "../ui/kit";
 import { useEditors } from "./editors";
-import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, Stepper } from "../ui/food";
+import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
+import { AddRow, Discs, Figure, PaneName, PaneRow } from "../ui/kitchen";
 import { mealAtTime } from "./mealDraft";
 import type { Recipe as R } from "../domain/types";
 
@@ -63,31 +64,23 @@ export default function Recipe(p: { recipeId?: string }) {
     if (r) return submit(() => deleteRecipe(r.id, r), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r, "absent")); });
   };
   const cooked = () => opened ? state.events.filter((e) => e.kind === "cook" && e.recipeId === opened.id).length : 0;
-  const label = () => existing() ? [`Recipe`, draft.serves ? `serves ${draft.serves}` : "", cooked() ? `cooked ${cooked()}×` : ""].filter(Boolean).join(" · ") : "New recipe";
+  const sub = () => existing() ? [draft.serves ? `serves ${draft.serves}` : "", cooked() ? `cooked ${cooked()}×` : ""].filter(Boolean).join(" · ") : undefined;
   const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };
 
-  return <div class="full frecipe" role="dialog" aria-label={existing() ? "Recipe" : "New recipe"}>
-    <Bar onBack={close} close={!existing()} right={<Show when={existing()}><DropMenu label="Recipe actions" items={() => [{ label: "Cook it", run: cookIt }, { label: "Delete recipe", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>} />
-    <div class="fscroll">
-      <div class="fhead"><label><span class="lbl">{label()}</span>
-        <input class="fname" placeholder="Name it" value={draft.name} onInput={(e) => setDraft("name", e.currentTarget.value)} aria-label="Recipe name" /></label></div>
-      <Big n={E(shown().kcal)} unit={unit()} right={<Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} />} />
-      <Macros m={shown()} />
-      <div class="fpad"><Section>Ingredients · {draft.ingredients.length}</Section></div>
-      <div class="flist">
-        <For each={draft.ingredients}>{(e) => <FoodRow name={e.name} amount={amountText(e, lib())} kcal={E(macrosOf(e).kcal)} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-          onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
-      </div>
-      <div class="fpad"><Section>Makes</Section></div>
-      <div class="fline"><span>Serves</span><Stepper label="servings" value={draft.serves ?? 1} sub={`${E(tot().kcal / (draft.serves || 1))} ${unit()}`} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
+  return <Full title={existing() ? "Recipe" : "New recipe"} sub={sub()} onBack={close} close={!existing()} pane class="wo kt"
+    action={<Show when={existing()}><DropMenu label="Recipe actions" items={() => [{ label: "Cook it", run: cookIt }, { label: "Delete recipe", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
+    foot={<div class="wo-foot"><Show when={existing() && !dirty()} fallback={<Btn onClick={save} disabled={!ok()}>Save</Btn>}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show></div>}>
+    <section class="pn-sec"><PaneName label="Recipe name" value={draft.name} onInput={(v) => setDraft("name", v)} />
+      <Figure n={E(shown().kcal)}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Figure>
+      <Discs m={shown()} /></section>
+    <section class="pn-sec"><span class="lbl">Ingredients · {draft.ingredients.length}</span>
+      <For each={draft.ingredients}>{(e) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+        onClick={() => open({ name: "amount", entry: e, target: "cook", editing: true })} />}</For>
+      <AddRow onClick={addIng}>Add ingredient</AddRow></section>
+    <section class="pn-sec"><span class="lbl">Makes</span>
+      <div class="fline"><span>Serves</span><Stepper label="servings" value={draft.serves ?? 1} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
       <label class="fline"><span>Cooked weight</span>
         <input class="quiet" inputmode="decimal" aria-label="Cooked weight" placeholder="optional" value={yieldText()} onInput={(e) => changeYield(e.currentTarget.value)} />
-        <Show when={draft.cookedG}><span class="muted">g</span></Show></label>
-    </div>
-    <Foot>
-      <Show when={!draft.ingredients.length}><Btn small onClick={save} disabled={!ok()}>Save</Btn><Btn onClick={addIng}>Add ingredient</Btn></Show>
-      <Show when={draft.ingredients.length && dirty()}><Btn small onClick={addIng}>Add ingredient</Btn><Btn onClick={save} disabled={!ok()}>Save</Btn></Show>
-      <Show when={draft.ingredients.length && !dirty()}><Btn small onClick={cookIt}>Cook it</Btn><Btn onClick={addTo}>Add to {mealAtTime(logTime()).band}</Btn></Show>
-    </Foot>
-  </div>;
+        <Show when={draft.cookedG}><span class="muted">g</span></Show></label></section>
+  </Full>;
 }

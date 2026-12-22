@@ -1,6 +1,5 @@
 import { PillButton } from "@/components/ui/pill";
 import { Note } from "@/components/ui/state";
-import { Row } from "@/components/ui/row";
 import { Commit } from "./Builder";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
@@ -9,7 +8,8 @@ import { LiveCam } from "../ui/LiveCam";
 import { state, reconcileCook, deleteEvents, saveWeighIn } from "../store/store";
 import { macrosOf } from "../domain/entry";
 import { amountText, fmt, potEntry, potServes } from "../domain/amount";
-import { Bar, Big, Btn, DropMenu, FoodRow, Foot, Macros, MoreButton, Section, type MenuItem } from "../ui/food";
+import { Btn, DropMenu, MoreButton, type MenuItem } from "../ui/food";
+import { Discs, Figure, PaneRow, Parts } from "../ui/kitchen";
 import { allocation, cookPer100, cookRemaining, grams, ofGrams, goalOn, dateKey, parseKey, addDays, daysBetween, bandOf, type Disposition } from "../domain/calc";
 import type { Target } from "../machines/app";
 import { back, close, open, E, unit, logTime, today } from "../ctx";
@@ -44,21 +44,19 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   };
   const eat = () => { const c = cook(); if (c && left() > 0) open({ name: "amount", entry: potEntry(c, lib()), target: p.target === "meal" ? "meal" : "log" }); };
   const menu = (): MenuItem[] => [{ label: "Weigh what's left", run: () => open({ name: "reconcile", cookId: p.cookId }) }, { label: "Edit the cook", run: () => open({ name: "cook", cookId: p.cookId }) }];
-  return <div class="full fpot" role="dialog" aria-label={cook()?.name ?? "Pot"}><Show when={cook()}>
-    <Bar onBack={back} right={<DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />} />
-    <div class="fscroll">
-      <div class="fhead"><div class="lbl">In the fridge · {age() === 0 ? "today" : `${age()} day${age() === 1 ? "" : "s"}`}</div><h1>{cook()!.name}</h1></div>
-      <Big n={fmt(left())} unit={`/ ${fmt(cook()!.cookedG)} g`} />
-      <Macros m={ofGrams(per(), left())} lead={<span style={{ color: "var(--fg)" }}>{E(ofGrams(per(), left()).kcal)} {unit()}</span>} />
-      <div class="fbars" aria-hidden="true"><For each={Array.from({ length: Math.min(n() ?? 4, 12) })}>{(_, i) => <i data-on={(i() + 0.5) / (n() ?? 4) > 1 - left() / cook()!.cookedG ? "" : undefined} />}</For></div>
-      <div class="fpad"><Section>{history().length ? `Eaten · ${history().length}` : "Not eaten yet"}</Section></div>
-      <div class="flist"><For each={history()}>{(h) => <FoodRow name={new Date(h.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} sub={bandOf(h.at).name}
-        amount={amountText(h.item, lib())} kcal={E(macrosOf(h.item).kcal)} m={macrosOf(h.item)} />}</For></div>
-      <Show when={left() > 0}><div class="fpad"><Section>The rest</Section></div>
-        <div class="fpair"><button disabled={busy()} onClick={() => finish("ate")}>Ate it, not logged</button><button disabled={busy()} onClick={() => finish("threw")}>Threw it out</button></div></Show>
-    </div>
-    <Foot><Btn onClick={eat} disabled={busy() || !(left() > 0)}>{n() ? "Eat a portion" : "Eat some"}</Btn></Foot>
-  </Show></div>;
+  const parts = () => n() ?? 4;
+  return <Full title={cook()?.name ?? "Pot"} sub={`In the fridge · ${age() === 0 ? "today" : `${age()} day${age() === 1 ? "" : "s"}`}`} onBack={back} pane class="wo kt"
+    action={<DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}
+    foot={<div class="wo-foot"><Btn onClick={eat} disabled={busy() || !(left() > 0)}>{n() ? "Eat a portion" : "Eat some"}</Btn></div>}><Show when={cook()}>
+    <section class="pn-sec"><Figure n={fmt(left())} of={`/ ${fmt(cook()!.cookedG)} g`}><span class="kt-side mono"><b>{E(ofGrams(per(), left()).kcal)}</b>{unit()}</span></Figure>
+      <Discs m={ofGrams(per(), left())} /><Parts n={parts()} on={(i) => (i + 0.5) / parts() < left() / cook()!.cookedG} />
+      </section>
+    <Show when={history().length}><section class="pn-sec"><span class="lbl">Eaten · {history().length}</span>
+      <For each={history()}>{(h) => <PaneRow name={new Date(h.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} sub={`${bandOf(h.at).name} · ${amountText(h.item, lib())}`}
+        kcal={macrosOf(h.item).kcal} m={macrosOf(h.item)} />}</For></section></Show>
+    <Show when={left() > 0}><section class="pn-sec"><span class="lbl">The rest</span>
+      <div class="kt-two"><button disabled={busy()} onClick={() => finish("ate")}>Ate it, not logged</button><button disabled={busy()} onClick={() => finish("threw")}>Threw it out</button></div></section></Show>
+  </Show></Full>;
 }
 
 // After not tracking exactly: weigh what's actually left, then say where the difference went.
@@ -106,24 +104,24 @@ export function Reconcile(p: { cookId: string }) {
     const { eaten, discarded } = amounts();
     return actual() === undefined ? undefined : `${actual()} g stays${eaten && discarded ? ` · ${discarded} g thrown out` : ""}`;
   };
-  return <Sheet label="Weigh what's left" onClose={close} foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
-    <div class="lbl" style={{ "margin-bottom": "var(--space-lg)" }}>{cook()!.name} · app thinks {thinks()} g</div>
-    <Row label="Actually left" detail="put it on the scale" end={<label class="mono pot-g"><input inputmode="decimal" aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} />
-    <Show when={actual() !== undefined && gone() > 0}>
-      <div class="rc-q">{gone()} g is gone. Where did it go?</div>
+  return <Full title="Weigh what's left" sub={cook()?.name} onBack={close} pane class="wo kt" foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
+    <section class="pn-sec"><label class="fline"><span>Actually left</span><input class="quiet" inputmode="decimal" aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label>
+      <div class="fline"><span>By the log</span><span class="quiet">{fmt(thinks())} g</span></div></section>
+    <Show when={actual() !== undefined && gone() > 0}><section class="pn-sec">
+      <span class="lbl">{fmt(gone())} g gone</span>
       <div class="rc-pick">
-        <button aria-pressed={choice().kind === "ate"} onClick={() => setChoice({ kind: "ate", day: day() })}>I ate it<small class="mono">a meal</small></button>
-        <button aria-pressed={choice().kind === "threw"} onClick={() => setChoice({ kind: "threw" })}>Threw out<small class="mono">waste, no kcal</small></button>
-        <button aria-pressed={choice().kind === "split"} onClick={() => setAte(ate())}>Some of each<small class="mono">split</small></button>
+        <button aria-pressed={choice().kind === "ate"} onClick={() => setChoice({ kind: "ate", day: day() })}>I ate it</button>
+        <button aria-pressed={choice().kind === "threw"} onClick={() => setChoice({ kind: "threw" })}>Threw out</button>
+        <button aria-pressed={choice().kind === "split"} onClick={() => setAte(ate())}>Some of each</button>
       </div>
       <Show when={choice().kind !== "threw"}>
         <div class="lbl" style={{ margin: "var(--space-xl) 0 var(--space-md)" }}>Eaten on</div>
         <Seg label="Day" value={day()} onChange={setDay} options={days().map((k) => ({ v: k, label: dayName(k) }))} />
       </Show>
-      <Show when={choice().kind === "split"}><Row label="I ate" detail="the rest was thrown out" end={<label class="mono it-amt"><input inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" style={{ width: "5ch" }} onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} />g</label>} /></Show>
-    </Show>
-    <Show when={actual() !== undefined && actual()! > thinks()}><Note>More than the app thought. Edit the cook's pot weight instead.</Note></Show>
-  </Show></Sheet>;
+      <Show when={choice().kind === "split"}><label class="fline" style={{ "margin-top": "var(--space-md)" }}><span>I ate</span><input class="quiet" inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label></Show>
+    </section></Show>
+    <Show when={actual() !== undefined && actual()! > thinks()}><section class="pn-sec"><Note>More than the log has. Edit the cook's weight instead.</Note></section></Show>
+  </Show></Full>;
 }
 
 // When you stepped on: after waking and the bathroom is the reading the expenditure model trusts most; day and bed
