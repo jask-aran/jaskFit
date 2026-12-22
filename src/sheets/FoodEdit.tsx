@@ -18,7 +18,6 @@ import type { Food, Unit } from "../domain/types";
 import { LabelForm } from "../ui/LabelForm";
 import { AddRow, PaneName } from "../ui/kitchen";
 import { SERVING, fromFood as labelOf, labelValid, scaleMacros, toFood, type Label } from "../domain/label";
-import { CHECK } from "../machines/ingredient";
 import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
@@ -36,6 +35,7 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
   const base = () => saved().base;
   const ok = () => !busy() && !!name().trim() && labelValid(l);
   const per100 = () => scaleMacros(l, saved().scale);
+  const over = () => { const m = per100(); return m.p + m.c + m.f; };
   const save = () => {
     if (!ok()) return;
     const m = per100();
@@ -53,9 +53,10 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
   return <Full title={orig ? "Ingredient" : "New ingredient"} pane class="wo kt" onBack={back} under={p.read?.photo ? <LabelPhoto photo={p.read.photo} /> : undefined} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
-    foot={<Commit onClick={save} disabled={!ok()} label={orig ? "Save" : p.then ? "Save and add" : "Save"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
+    foot={<Commit onClick={save} disabled={!ok()} label={p.then && !orig ? "Save and add" : "Save"} sub={ok() ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} />}>
     <section class="pn-sec"><PaneName label="Name" value={name()} onInput={setName} />
-    <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />{CHECK}</div></Show>
+    <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />Check these against the label.</div></Show>
+    <Show when={saved().base !== "serving" && over() > 103}><div class="fe-warn"><span class="dot warn" />{Math.round(over())} g of protein, carbs and fat in 100 {base()}. Is this the serving column?</div></Show>
     <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />
     <Show when={ok() && l.p !== undefined && l.c !== undefined && l.f !== undefined && Math.abs((l.p * 4 + l.c * 4 + l.f * 9) - (l.kcal! / k)) > Math.max(25, (l.kcal! / k) * 0.15)}>
       <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(l.p! * 4 + l.c! * 4 + l.f! * 9)} kcal, the label says {Math.round(l.kcal! / k)}. Worth a second look.</div>

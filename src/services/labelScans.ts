@@ -11,7 +11,7 @@ export const labelsOn = () => { try { return localStorage.getItem(OFF) !== "1"; 
 export const setLabelsOn = (on: boolean) => { try { if (on) { localStorage.removeItem(OFF); void flush(); } else { localStorage.setItem(OFF, "1"); void globalThis.caches?.delete(CACHE); } } catch { /* stays as it was */ } };
 export const sendsLabels = () => canSend() && labelsOn() && typeof caches !== "undefined";
 
-type Meta = { id: string; barcode?: string; words?: unknown; phone?: Label; sure?: boolean; ask?: boolean; final?: Omit<Food, "id"> };
+type Meta = { id: string; barcode?: string; words?: unknown; near?: unknown; phone?: Label; sure?: boolean; ask?: boolean; final?: Omit<Food, "id"> };
 function form(meta: Meta, photo?: Blob) {
   const f = new FormData(); f.set("meta", JSON.stringify({ ...meta, install: install(), app: BUNDLE })); if (photo) f.set("photo", photo, "label.jpg"); return f;
 }

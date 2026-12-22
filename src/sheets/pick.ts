@@ -31,7 +31,8 @@ export function usePicker() {
       toast(`Saved ${saved.name} to your ingredients`);
       return;
     }
-    await pickEntries([fromFood(saved)], target);
+    // How much, the same as picking it from a list.
+    replace({ name: "amount", entry: fromFood(saved), target });
   }
   return { active, pickEntries, pickFood };
 }

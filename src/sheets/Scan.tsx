@@ -111,7 +111,7 @@ export default function Scan(p: { target?: Target }) {
   // The camera is the card: barcodes are read straight from the picture, the shutter is for labels and plates. What it
   // finds comes up on a card under it.
   return <Full title={target() === "library" ? "Scan a label" : target() === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${found() ? "" : "scan-wait"}`}
-    under={<div class="scan-room" data-bleed><LiveCam class="scan-cam" ref={(h) => (cam = h)} onCode={onCode}>
+    under={<div class="scan-room" data-bleed><LiveCam class={`scan-cam ${st() === "notFound" ? "scan-table" : ""}`} ref={(h) => (cam = h)} onCode={onCode}>
       <Show when={url() && st() !== "waiting"}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: busy() ? 0.55 : 1 }} /></Show>
       <div class="scan-ctl" data-off={url() && st() !== "waiting" ? "" : undefined}>
         <PhotoInput label="Choose from library" capture={false} onPhoto={photo}><ImagePlus /></PhotoInput>

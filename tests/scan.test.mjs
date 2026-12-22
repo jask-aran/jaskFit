@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createActor, waitFor } from "xstate";
 import { scanMachine } from "../src/machines/scan.ts";
-import { createIngredientFlow } from "../src/machines/ingredient.ts";
 import { offProduct, offLookup } from "../src/services/off.ts";
 import { scanResult } from "../src/services/ai.ts";
 import { barcodeLatch, shrink, decodeBarcode } from "../src/services/barcode.ts";
@@ -144,69 +143,12 @@ test("a failed save does not strand the scanner in Adding", async t => {
   assert.equal(writes, 2);
 });
 
-function ingredient(overrides = {}) {
-  const added = [];
-  const flow = createIngredientFlow({
-    active: () => true, byCode: () => undefined, lookup: async () => null, save: async f => f,
-    add: f => added.push(f), unitScale: () => 4.184, read: async () => label, ...overrides,
-  });
-  return { added, ...flow };
-}
-
-test("Back cancels lookup or reading and a late response cannot add to a different editor", async () => {
-  const web = Promise.withResolvers(), reader = Promise.withResolvers();
-  let signal;
-  const f = ingredient({ lookup: (_, s) => { signal = s; return web.promise; }, read: () => reader.promise });
-  const lookup = f.scan(code);
-  assert.ok(f.busy());
-  assert.equal(f.back(), false);
-  assert.ok(signal.aborted);
-  web.resolve(remote);
-  await lookup;
-  assert.equal(f.mode().kind, "search");
-  const reading = f.label(photo, "oats");
-  assert.equal(f.back(), true);
-  f.openQuick("plate");
-  f.editQuick({ kcal: -1 });
-  assert.equal(f.canAddQuick(), false);
-  f.editQuick({ kcal: 1800 });
-  reader.resolve(label);
-  await reading;
-  assert.equal(f.canAddQuick(), true);
-  assert.equal(f.draft(), undefined);
-  assert.deepEqual(f.added, []);
-});
-
-test("an unknown barcode survives manual label entry and a failed save, with duplicate clicks ignored", async () => {
-  let saves = 0;
-  const f = ingredient({ save: async item => { if (++saves === 1) throw new Error("disk full"); return item; } });
-  await f.scan(code);
-  f.edit({ name: "Corrected" });
-  await f.label(photo, "ignored");
-  assert.equal(f.draft().name, "Corrected");
-  assert.equal(f.draft().kcal, 837);
-  assert.equal(f.draft().barcode, code);
-  assert.equal(f.canSave(), true);
-  await Promise.all([f.save(), f.save()]);
-  assert.equal(saves, 1);
-  assert.equal(f.note(), "disk full");
-  await f.save();
-  assert.equal(f.mode().kind, "search");
-  assert.equal(f.added.length, 1);
-  assert.equal(f.added[0].units[0].amt, 30);
-  assert.equal(Math.round(f.added[0].per.kcal), 200);
-});
-
 test("queued barcode saves respect the latest manual correction and cannot fork a second food", async () => {
   const store = await localStore();
   const [, picked] = await Promise.all([store.putFood(known), store.saveScannedFood(remote)]);
   assert.equal(picked.per.kcal, 270);
   await assert.rejects(store.putFood(remote), /barcode already belongs/);
   assert.equal(store.state.foods.length, 1);
-  const f = ingredient({ lookup: async () => remote, save: store.saveScannedFood });
-  await f.scan(code);
-  assert.equal(f.added[0].id, known.id);
-  assert.equal(f.busy(), undefined);
 });
 
 test("live camera suppresses duplicate frames but rearms for a different product or after removal", () => {

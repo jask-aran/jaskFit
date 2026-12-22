@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS label_scans (
   app        TEXT,
   barcode    TEXT,
   photo      TEXT,          -- its path in the bucket
-  words      TEXT,          -- what the phone's text reader saw: [[text, corners…]…]
+  words      TEXT,          -- what the phone's text reader saw: [[text, corners…]…], or { far, near } of it
   phone      TEXT,          -- the figures the phone made of them
   sure       INTEGER,       -- 1: the phone's own figures agreed with each other
   model      TEXT, model_read TEXT, model_ms INTEGER, cost REAL,

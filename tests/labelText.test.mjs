@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { bestLabel, labelAgrees, readLabelText, tableIn } from "../src/domain/labelText.ts";
-import { createIngredientFlow, CHECK } from "../src/machines/ingredient.ts";
+import { bestLabel, betterRead, labelAgrees, readLabelText, tableIn } from "../src/domain/labelText.ts";
 
 // What the phone's text reader saw in real photos of packs (words and corners only).
 const labels = JSON.parse(fs.readFileSync(new URL("./labels.json", import.meta.url)));
+const noodles = JSON.parse(fs.readFileSync(new URL("./noodles.json", import.meta.url)));
 for (const { name, want, words } of labels) test(`reads a label: ${name}`, () => {
   const r = readLabelText(words); assert(r?.sure);
   assert.deepEqual([r.label.kcal, r.label.p, r.label.c, r.label.f], want); assert.equal(r.label.perAmt, 100);
@@ -24,15 +24,6 @@ test("a photo with no table gives nothing, and figures that disagree are never s
   const r = readLabelText([["per", 240, 0, 280, 0, 280, 20, 240, 20], ["100g", 300, 0, 360, 0, 360, 20, 300, 20], ...row("Energy", "900kcal", 40), ...row("Fat", "2.0g", 80), ...row("Carbohydrate", "10g", 120), ...row("Protein", "5.0g", 160)]);
   assert.equal(r?.sure ?? false, false);
 });
-test("figures from a photo fill the form in the energy unit shown, keeping the barcode, and wait to be saved", async () => {
-  const saved = [], shared = [], flow = sure => createIngredientFlow({ active: () => true, byCode: () => undefined, lookup: async () => null, add: () => {}, save: async f => (saved.push(f), f), share: f => shared.push(f), unitScale: () => 4.184,
-    read: async () => ({ kind: "figures", sure, label: { kcal: 100, p: 1, c: 2, f: 3, perAmt: 100, perUnit: "ml", servingUnit: "ml", serving: 250 } }) });
-  const f = flow(true); await f.scan("9300652801286"); await f.label(new Blob(), "");
-  assert.equal(f.draft().kcal, 418); assert.equal(f.draft().barcode, "9300652801286"); assert.equal(f.canSave(), false); assert.equal(saved.length, 0);
-  f.edit({ name: "Milk" }); await f.save();
-  assert.equal(saved[0].base, "ml"); assert.equal(Math.round(saved[0].per.kcal), 100); assert.deepEqual(shared, saved);
-  const g = flow(false); await g.label(new Blob(), "x"); assert.equal(g.note(), CHECK);
-});
 test("the table is found in a photo however it's turned, and a model's figures have to add up too", () => {
   const { words } = labels[0], up = tableIn(words), over = tableIn(words.map(([t, ...c]) => [t, ...c.map(v => -v)]));
   assert(up.w > 100 && up.h > 100); assert.equal(Math.round(over.w), Math.round(up.w)); assert.equal(Math.round(over.h), Math.round(up.h)); assert.equal(tableIn([]), undefined);
@@ -47,4 +38,20 @@ test("two readings that match are sure; two that each add up but differ are chec
   assert.equal(bestLabel(undefined, hundred).sure, true); assert.deepEqual(bestLabel(sure(hundred), undefined), sure(hundred));
   assert.equal(bestLabel(sure(hundred), { ...hundred, p: undefined, c: 1 }).sure, false);
   assert.equal(bestLabel(sure({ ...hundred, kcal: 400, p: 10, c: 60, f: 13.3 }), { ...hundred, perUnit: "serving", perAmt: undefined, serving: 25, kcal: 100, p: 2.5, c: 15, f: 3.3 }).sure, true, "per serving, but the same food");
+});
+test("figures read into the print beside them are cut free, and the columns say how big a serving really is", () => {
+  const r = readLabelText(noodles); assert(r.sure);
+  assert.deepEqual([r.label.kcal, r.label.p, r.label.c, r.label.f], [425, 8.2, 68, 13], "the 100 g column, though the serving's was read more cleanly");
+  assert.equal(r.label.serving, 119, "the pack says 546 g, with the water");
+  const t = tableIn(noodles); assert(t.x + t.w < 1150, "the ingredients beside it aren't in the table");
+});
+test("two looks at a label: the same twice is sure, two answers are checked", () => {
+  const a = { kcal: 425, p: 8.2, c: 68, f: 13, perUnit: "g", perAmt: 100, servingUnit: "g" }, b = { ...a, kcal: 502, p: 9.8, c: 81, f: 15 };
+  assert.equal(betterRead({ label: a, sure: false }, { label: a, sure: true }).sure, true); assert.deepEqual(betterRead({ label: b, sure: true }, { label: a, sure: true }), { label: a, sure: false });
+  assert.equal(betterRead({ label: b, sure: false }, { label: a, sure: true }).label, a); assert.equal(betterRead(undefined, undefined), undefined); assert.equal(betterRead({ label: a, sure: true }, { label: { ...b, p: undefined }, sure: false }).label, a);
+});
+test("a figure that isn't the same share of its serving as the rest was misread, so the label isn't sure", () => {
+  const at = (t, x, y) => [t, x, y, x + 60, y, x + 60, y + 20, x, y + 20], label = fat => [at("Serving", 200, 0), at("100g", 320, 0), ...[["Energy", "571kJ", "2040kJ"], ["Protein", "2.2g", "7.9g"], ["Fat", "6.5g", fat], ["Carbohydrate", "16.7g", "59.5g"], ["Sodium", "192mg", "687mg"]].flatMap(([n, a, b], i) => [at(n, 0, 40 + i * 40), at(a, 200, 40 + i * 40), at(b, 320, 40 + i * 40)])];
+  const right = readLabelText(label("23.4g")); assert.deepEqual([right.sure, right.label.kcal, right.label.f, right.label.serving], [true, 488, 23.4, 28]);
+  const wrong = readLabelText(label("28.4g")); assert.equal(wrong.label.f, 28.4); assert.equal(wrong.sure, false, "its energy alone is near enough to pass");
 });

@@ -116,6 +116,8 @@ html, body { font-size: var(--text-body); }
 .scan-cam { margin: 0 var(--space-lg) calc(var(--space-lg) + var(--safe-b)); flex: 1; min-height: var(--measure-md); max-height: 62vh; border-radius: var(--radius-sheet); box-shadow: var(--frost-highlight); }
 .scan-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity var(--duration-gentle); }
 .scan-ctl { position: absolute; left: var(--space-lg); right: var(--space-lg); bottom: var(--space-lg); display: flex; align-items: center; justify-content: space-between; }
+/* A barcode is small and in the middle; a label's table fills the frame. */
+.scan-table .tl, .scan-table .bl { left: 6%; } .scan-table .tr, .scan-table .br { right: 6%; } .scan-table .tl, .scan-table .tr { top: 8%; } .scan-table .bl, .scan-table .br { bottom: 22%; }
 .scan-ctl[data-off] { display: none; }
 .scan-shutter { width: var(--size-3xl); height: var(--size-3xl); border-radius: var(--radius-round); border: var(--stroke) solid var(--fg-faint); display: grid; place-items: center; }
 .scan-shutter span { width: var(--size-button); height: var(--size-button); border-radius: var(--radius-round); background: var(--fg); color: var(--on-fg); display: grid; place-items: center; transition: transform var(--duration-follow); }
@@ -288,7 +290,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .wk-bar i { display: block; height: 100%; }
 .wk-k { font-size: var(--text-row); text-align: right; } .wk-k small { color: var(--muted); font-size: var(--text-caption); } .wk-k[data-over] { color: var(--warn); }
 /* Food item (sheets/FoodEdit.tsx), as the board's Label screen: a nutrition panel of rows, value on the right. */
-.fe-warn { display: flex; gap: var(--space-md); align-items: baseline; font-size: var(--text-caption); color: var(--fg-strong); margin-top: var(--space-md); }
+.fe-warn { display: flex; gap: var(--space-md); align-items: baseline; font-size: var(--text-caption); color: var(--fg-strong); margin-top: var(--space-md); } .fe-warn + .lf-form { margin-top: var(--space-md); }
 /* Scanner (sheets/Scan.tsx): a full screen; what was found on top, the live camera card filling the rest. */
 
 /* Add food rows line up with their section headings, as the board's search list. */

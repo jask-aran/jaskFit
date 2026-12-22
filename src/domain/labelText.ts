@@ -13,10 +13,18 @@ type Num = { v: number; unit: "" | "g" | "mg" | "kj" | "kcal" | "%"; x: number; 
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1] ?? 0; };
 
+/** Print beside the table is sometimes read as part of its last figure ("130gMILK", "1009FLAKES", "kJ1780"). Cut apart,
+    each piece keeps its share of the width. */
+const GLUED = [/^(.*\d\s*g)([A-Z]{2,}.*)$/, /^([1l][0oO]{2}[g9])([A-Z]{3,}.*)$/, /^(\d[\d.,]*)([A-Z]{3,}.*)$/, /^(k[Jj])(\d.*)$/];
+const unglue = (words: readonly Word[]): Word[] => words.flatMap(w => {
+  const m = GLUED.map(r => r.exec(w[0])).find(Boolean); if (!m) return [w];
+  const [, x0, y0, x1, y1, x2, y2, x3, y3] = w, k = m[1].length / w[0].length, mid = (a: number, b: number) => a + (b - a) * k;
+  return [[m[1], x0, y0, mid(x0, x1), mid(y0, y1), mid(x3, x2), mid(y3, y2), x3, y3], [m[2], mid(x0, x1), mid(y0, y1), x1, y1, x2, y2, mid(x3, x2), mid(y3, y2)]] as Word[];
+});
 /** The words turned upright, whichever way the label was held. */
 const upright = (words: readonly Word[]) => turned(words).all;
 function turned(words: readonly Word[]): { all: W[]; tilt: number } {
-  const raw = words.map(([t, x0, y0, x1, y1, x2, y2, x3, y3]) => ({ t, x: (x0 + x1 + x2 + x3) / 4, y: (y0 + y1 + y2 + y3) / 4, w: Math.hypot(x1 - x0, y1 - y0), h: Math.hypot(x3 - x0, y3 - y0), a: Math.atan2(y1 - y0, x1 - x0) }));
+  const raw = unglue(words).map(([t, x0, y0, x1, y1, x2, y2, x3, y3]) => ({ t, x: (x0 + x1 + x2 + x3) / 4, y: (y0 + y1 + y2 + y3) / 4, w: Math.hypot(x1 - x0, y1 - y0), h: Math.hypot(x3 - x0, y3 - y0), a: Math.atan2(y1 - y0, x1 - x0) }));
   // Long words say best which way the lines run. Averaged as directions, so 179° and -179° agree.
   const long = raw.filter(w => w.t.length > 3), use = long.length ? long : raw;
   const s = use.reduce((n, w) => n + Math.sin(w.a) * w.w, 0), c = use.reduce((n, w) => n + Math.cos(w.a) * w.w, 0), tilt = Math.atan2(s, c), sin = Math.sin(-tilt), cos = Math.cos(-tilt);
@@ -186,7 +194,7 @@ function inline(all: W[]): { kcal: number; p: number; c: number; f: number; unit
     const stop = hits.find(h => h.key === "energy" && h.i > e.i)?.i ?? Infinity, one = (k: Key) => hits.find(h => h.key === k && h.i > e.i && h.i < stop), [P, C, F] = (["p", "c", "f"] as const).map(one);
     if (!P || !C || !F) continue;
     const before = heads.map(q => ({ q, i: text.findIndex(w => Math.abs(w.x - q.x) < 1 && Math.abs(w.y - q.y) < 1) })).filter(o => o.i >= 0 && o.i < P.i).at(-1);
-    for (const p of P.vs) for (const c of C.vs) for (const f of F.vs) { const off = miss(e.vs[0].v, p.v, c.v, f.v), k = off + p.cost + c.cost + f.cost + (before ? 0 : 0.1) + e.i / 1e4; if (k < low) { low = k; best = { kcal: e.vs[0].v, p: p.v, c: c.v, f: f.v, unit: before?.q.unit ?? "g", miss: off, headed: !!before }; } }
+    for (const p of P.vs) for (const c of C.vs) for (const f of F.vs) { if (p.v + c.v + f.v > 103) continue; const off = miss(e.vs[0].v, p.v, c.v, f.v), k = off + p.cost + c.cost + f.cost + (before ? 0 : 0.1) + e.i / 1e4; if (k < low) { low = k; best = { kcal: e.vs[0].v, p: p.v, c: c.v, f: f.v, unit: before?.q.unit ?? "g", miss: off, headed: !!before }; } }
   }
   return best;
 }
@@ -212,19 +220,30 @@ export function bestLabel(phone: LabelRead | undefined, model: Label | undefined
   return phone.sure || count(phone.label) >= count(model) ? { ...phone, sure: false } : { label: model, sure: false };
 }
 
+/** Two looks at one label, the second closer. The same answer twice is sure; two that differ are to be checked. */
+export function betterRead(far: LabelRead | undefined, near: LabelRead | undefined): LabelRead | undefined {
+  if (!far || !near) return far ?? near;
+  if (sameLabel(far.label, near.label)) return { label: near.label, sure: far.sure || near.sure };
+  if (far.sure && near.sure) return { ...near, sure: false };
+  const count = (l: Label) => [l.kcal, l.p, l.c, l.f].filter(v => v !== undefined).length;
+  return near.sure ? near : far.sure ? far : count(near.label) >= count(far.label) ? near : far;
+}
+
 /** Where the table is once the photo is turned by -tilt about its corner, to show it straight. */
 export type Table = { x: number; y: number; w: number; h: number; tilt: number };
 export function tableIn(words: readonly Word[]): Table | undefined {
   const { all, tilt } = turned(words), rows = rowsOf(all); if (rows.length < 4) return undefined;
   const h = median(rows.map(r => r.w.h)), left = median(rows.map(r => r.w.l)), mine = rows.filter(r => Math.abs(r.w.l - left) < h * 8), top = Math.min(...mine.map(r => r.w.y)) - h * 5, end = Math.max(...mine.map(r => r.w.y)) + h * 2;
-  const l = Math.min(...mine.map(r => r.w.l)) - h, right = Math.max(...all.filter(w => w.y > top && w.y < end && w.l > l && w.l < left + h * 32 && /\d/.test(w.t)).map(w => w.r), left + h * 8) + h;
+  // As wide as its columns of figures go: numbers in the ingredients beside it don't line up down the rows.
+  const l = Math.min(...mine.map(r => r.w.l)) - h, figs = numbers(all.filter(w => w.y > top && w.y < end && w.l > left + h && w.l < left + h * 32 && /^\W*[\dOolI][\d.,OolI]*\s*(kj|kcal|cal|mg|g|%|9)?\W*$/i.test(w.t)));
+  const right = Math.max(...columnsOf(figs).filter(c => c.nums.length >= Math.max(3, mine.length * 0.45)).flatMap(c => c.nums.map(n => n.w.r)), left + h * 8) + h * 2;
   return { x: l, y: top, w: right - l, h: end - top, tilt };
 }
 
 export function readLabelText(words: readonly Word[]): LabelRead | undefined {
   const all = upright(words), rows = rowsOf(all), heads = hundreds(all), serving = servingOf(all);
   type Try = { kcal?: number; p?: number; c?: number; f?: number; unit: "g" | "ml"; score: number; miss: number; headed: boolean };
-  let best: Try | undefined, set: Try[] = [];
+  let best: Try | undefined, set: Try[] = [], large: Try[] = [];
   // Each protein, carbs or fat row may head its own table; the reading that agrees with itself best wins.
   for (const anchor of rows.filter(r => r.key === "p" || r.key === "c").concat(rows.filter(r => r.key === "f"))) {
     const h = anchor.w.h, table = rows.filter(r => Math.abs(r.w.l - anchor.w.l) < h * 7 && Math.abs(r.w.y - anchor.w.y) < h * 24 && r.w.h > h * 0.55 && r.w.h < h * 1.8);
@@ -235,32 +254,42 @@ export function readLabelText(words: readonly Word[]): LabelRead | undefined {
     const top = Math.min(...use.map(r => r.w.y)), end = Math.max(...use.map(r => r.w.y)), right = median(use.map(r => r.w.l));
     const nums = numbers(all.filter(w => w.l > right + h && w.y > top - h * 2.5 && w.y < end + h * 2.5).sort((a, b) => Math.abs(a.y - b.y) < h * 0.5 ? a.x - b.x : a.y - b.y)).filter(n => n.unit !== "%" && n.unit !== "mg");
     const cols = columnsOf(nums).filter(c => c.nums.length >= Math.max(2, use.length * 0.35)).sort((a, b) => a.x - b.x), over = heads.filter(q => q.y < top + h * 2.2 && q.y > top - h * 13);
-    const tries: Try[] = [];
+    const tries: Try[] = [], bigs: Try[] = [];
     for (const col of cols) {
       const head = over.map(q => ({ q, d: Math.abs(q.x - col.x) })).sort((a, b) => a.d - b.d)[0], mine = head && head.d < h * 5 && !cols.some(c => c !== col && Math.abs(c.x - head.q.x) < head.d);
       // Without a heading, the column that isn't a serving: usually the bigger figures.
       const lead = mine ? 0.4 : over.length ? 0 : cols.length === 1 ? 0.15 : median(col.nums.map(n => n.v)) >= Math.max(...cols.map(c => median(c.nums.map(n => n.v)))) ? 0.1 : 0;
-      let top1: Try | undefined;
+      let top1: Try | undefined, serve: Try | undefined;
       for (const m of fits(use, col, h)) {
         const figs = (r?: Row) => { const n = r && m.got.get(r); return n ? spellings(n) : [{ v: undefined as number | undefined, cost: 0.35 }]; }, part = (k: Key) => { const q = use.find(r => r.key === k), n = q && m.got.get(q); return n ? Math.min(...spellings(n).map(s => s.v)) : 0; };
         const after = use.filter(r => r !== E && E && r.w.y > E.w.y).map(m.at), es = E ? energies(E, col, m.at(E), Math.min(...after, Infinity), h, all) : [], sat = part("sat"), sug = part("sug");
         for (const e of es.length ? es : [{ v: undefined as number | undefined, cost: 0.35 }]) for (const p of figs(P)) for (const c of figs(C)) for (const f of figs(F)) {
-          if ((p.v ?? 0) + (c.v ?? 0) + (f.v ?? 0) > 103) continue;
+          // More than 100 g in 100 g is a big serving's column: never the answer, but it says how big the serving is.
+          const big = (p.v ?? 0) + (c.v ?? 0) + (f.v ?? 0) > 103; if (big && mine) continue;
           const off = e.v !== undefined && p.v !== undefined && c.v !== undefined && f.v !== undefined ? miss(e.v, p.v, c.v, f.v) : 0.45;
           // Sugars are some of the carbs, and saturates some of the fat.
           const odd = (f.v !== undefined && sat > f.v + 0.2 ? 0.3 : 0) + (c.v !== undefined && sug > c.v + 0.2 ? 0.3 : 0);
           const score = lead - e.cost - p.cost - c.cost - f.cost - odd - off * 1.5 - m.cost / Math.max(1, use.length) * 0.35;
-          if (!top1 || score > top1.score) top1 = { kcal: e.v, p: p.v, c: c.v, f: f.v, unit: (mine ? head!.q : over[0])?.unit ?? "g", score, miss: off + odd, headed: !!mine };
+          if (big ? !serve || score > serve.score : !top1 || score > top1.score) { const t: Try = { kcal: e.v, p: p.v, c: c.v, f: f.v, unit: (mine ? head!.q : over[0])?.unit ?? "g", score, miss: off + odd, headed: !!mine }; if (big) serve = t; else top1 = t; }
         }
       }
-      if (top1) { tries.push(top1); if (!best || top1.score > best.score) { best = top1; set = tries; } }
+      if (serve && serve.miss < 0.12 && !(top1 && top1.miss < 0.12)) bigs.push(serve);
+      if (top1) { tries.push(top1); if (!best || top1.score > best.score) { best = top1; set = tries; large = bigs; } }
     }
   }
   // Two columns that both add up are a serving and 100 g, and the serving's size says which is which.
   const s = serving?.amt, was = best, other = was && was.miss < 0.12 && set.filter(q => q !== was && q.miss < 0.12 && q.kcal && was.kcal && Math.abs(q.kcal / was.kcal - 1) > 0.08).sort((a, b) => b.score - a.score)[0];
   if (s && was && other && Math.abs(Math.abs(Math.log(was.kcal! / other.kcal!)) - Math.abs(Math.log(100 / s))) < 0.15) { const k = Math.log(was.kcal! / other.kcal!), want = Math.log(100 / s); best = Math.abs(k - want) <= Math.abs(-k - want) ? { ...was, headed: was.headed || Math.abs(k - want) < 0.1 } : { ...other, headed: Math.abs(-k - want) < 0.1 }; }
+  // The two columns also say how big a serving is, and what's printed can be something else: noodles "546 g" with their
+  // water, for figures that are the dry cake's.
+  const pair = best && (set.find(q => q !== best && q.miss < 0.12) ?? large[0]), of = best && pair ? ([[pair.kcal, best.kcal], [pair.p, best.p], [pair.c, best.c], [pair.f, best.f]] as const).flatMap(([a, b]) => a && b && b >= 5 ? [a / b] : []) : [];
+  const share = best?.headed && of.length >= 2 && Math.max(...of) / Math.min(...of) < 1.15 ? median(of) * 100 : undefined;
+  const size = share && (!serving || Math.abs(serving.amt / share - 1) > 0.15) ? Math.round(share) : serving && best && serving.unit === best.unit ? serving.amt : undefined;
+  // Every row of one column is the same share of the other. One that isn't was misread, in either. (Not the
+  // tiny ones: "less than 1 g" is the same in both.)
+  const k = share ? share / 100 : of.length >= 2 ? median(of) : undefined, uneven = !!(best && pair && k) && ([[pair.kcal, best.kcal], [pair.p, best.p], [pair.c, best.c], [pair.f, best.f]] as const).some(([a, b]) => a !== undefined && b !== undefined && b > 1.5 && Math.abs(a - b * k!) > 0.1 + 0.07 * b * k!);
   const line = inline(all); if (line && (!best || best.miss >= 0.12 || !best.headed) && line.miss < 0.08) best = { ...line, score: 0 };
   if (!best || [best.kcal, best.p, best.c, best.f].filter(v => v !== undefined).length < 2) return undefined;
   const r1 = (v?: number) => v === undefined ? undefined : Math.round(v * 10) / 10;
-  return { sure: best.headed && best.miss < 0.12, label: { kcal: best.kcal === undefined ? undefined : Math.round(best.kcal), p: r1(best.p), c: r1(best.c), f: r1(best.f), perAmt: 100, perUnit: best.unit, servingUnit: best.unit, ...(serving && serving.unit === best.unit ? { serving: serving.amt } : {}) } };
+  return { sure: best.headed && best.miss < 0.12 && !uneven, label: { kcal: best.kcal === undefined ? undefined : Math.round(best.kcal), p: r1(best.p), c: r1(best.c), f: r1(best.f), perAmt: 100, perUnit: best.unit, servingUnit: best.unit, ...(size ? { serving: size } : {}) } };
 }

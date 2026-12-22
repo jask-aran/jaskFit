@@ -47,7 +47,7 @@ export async function addLabel(request, env, allow, now) {
   let jpeg;
   if (photo && typeof photo !== "string") {
     jpeg = new Uint8Array(await photo.arrayBuffer());
-    if (jpeg.length > 3e6 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return [400, { error: "not a jpeg" }];
+    if (jpeg.length > 3.8e6 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return [400, { error: "not a jpeg" }];
   }
   if (!(await allow("labels:" + install, 400)) || !(await allow("labels", 1500))) return [429, { error: "slow down" }];
   const mine = await env.DB.prepare("SELECT install FROM label_scans WHERE id = ?").bind(id).first();
@@ -60,7 +60,7 @@ export async function addLabel(request, env, allow, now) {
   await env.DB.prepare(`INSERT INTO label_scans (id, install, app, barcode, photo, words, phone, sure, model, model_read, model_ms, cost, final, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET barcode = COALESCE(excluded.barcode, barcode), photo = COALESCE(excluded.photo, photo), words = COALESCE(excluded.words, words), phone = COALESCE(excluded.phone, phone), sure = COALESCE(excluded.sure, sure),
       model = COALESCE(excluded.model, model), model_read = COALESCE(excluded.model_read, model_read), model_ms = COALESCE(excluded.model_ms, model_ms), cost = COALESCE(excluded.cost, cost), final = COALESCE(excluded.final, final)`)
-    .bind(id, install, text(meta.app, 40), text(meta.barcode, 20), path, json(meta.words, 2e5), json(meta.phone, 2000), typeof meta.sure === "boolean" ? +meta.sure : null,
+    .bind(id, install, text(meta.app, 40), text(meta.barcode, 20), path, json(Array.isArray(meta.near) && meta.near.length ? { far: meta.words, near: meta.near } : meta.words, 3e5), json(meta.phone, 2000), typeof meta.sure === "boolean" ? +meta.sure : null,
       got ? env.LABEL_MODEL || MODEL : null, got ? json(got.raw ?? { error: got.error }, 2000) : null, got?.ms ?? null, got?.cost ?? null, json(meta.final, 4000), now).run();
   return [202, { label: got?.label ?? null }];
 }

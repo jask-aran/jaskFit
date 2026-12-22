@@ -32,8 +32,24 @@ export function LiveCam(p: { onCode?: (code: string) => void; ref?: (h: CamHandl
     void tick();
   }
 
+  // A real photo, with the camera's own focus and processing: far sharper on small print than a frame of the video. Where
+  // that can't be had, or takes too long, the frame it is.
+  async function still(): Promise<Blob | null> {
+    const track = stream?.getVideoTracks()[0], Capture = (window as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto(o?: object): Promise<Blob>; getPhotoCapabilities(): Promise<{ imageWidth?: { max: number }; imageHeight?: { max: number } }> } }).ImageCapture;
+    if (!track || !Capture || p.front) return null;
+    const late = new Promise<null>(r => setTimeout(() => r(null), 4000));
+    const take = async () => {
+      const c = new Capture(track), can = await c.getPhotoCapabilities(), w = can.imageWidth?.max, h = can.imageHeight?.max;
+      // At most about 12 megapixels: more is slow to open and no easier to read.
+      const k = w && h ? Math.min(1, 4000 / Math.max(w, h)) : 1;
+      const b = await c.takePhoto(w && h ? { imageWidth: Math.round(w * k), imageHeight: Math.round(h * k) } : undefined);
+      return b.size ? b : null;
+    };
+    return Promise.race([take().catch(() => null), late]);
+  }
+
   onMount(async () => {
-    p.ref?.({ shot: () => new Promise((r) => { if (stopped || !video?.videoWidth) return r(null); const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext("2d")!.drawImage(video, 0, 0); c.toBlob((b) => r(b), "image/jpeg", 0.92); }) });
+    p.ref?.({ shot: async () => await still() ?? new Promise((r) => { if (stopped || !video?.videoWidth) return r(null); const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext("2d")!.drawImage(video, 0, 0); c.toBlob((b) => r(b), "image/jpeg", 0.92); }) });
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("no camera");
       const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: p.front ? "user" : "environment", // Reading a label's small print from a frame needs the detail; a face doesn't.
