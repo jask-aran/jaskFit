@@ -11,14 +11,21 @@ import type { GoalPeriod, Macros } from "../../domain/types";
 export type Range = "1M" | "3M" | "6M" | "1Y";
 export const RANGE_DAYS: Record<Range, number> = { "1M": 30, "3M": 91, "6M": 182, "1Y": 365 };
 export const [range, setRange] = createSignal<Range>("3M");
-export const from = () => addDays(today(), -(RANGE_DAYS[range()] - 1));
+// The day you first logged anything. In your first month the charts start there (two weeks at least), not on blank months.
+const firstDay = createMemo(() => { const at = state.events.reduce((m, e) => e.kind !== "goal" && e.at < m ? e.at : m, Infinity); return Number.isFinite(at) ? dateKey(at) : undefined; });
+export const from = createMemo(() => {
+  const f = addDays(today(), -(RANGE_DAYS[range()] - 1)), first = firstDay();
+  if (!first || first <= addDays(today(), -30)) return f;
+  const start = first < addDays(today(), -13) ? first : addDays(today(), -13);
+  return start > f ? start : f;
+});
 
 export type Row = {
   date: string; i: number; kg?: number; trend?: number; eaten?: number; logged: boolean; budget?: number; burn?: number; lo?: number; hi?: number;
   total: Macros; target?: Macros; trained: boolean; goal?: GoalPeriod;
 };
 export const rows = createMemo((): Row[] => {
-  const f = from(), n = RANGE_DAYS[range()], days = diary().range(f, n), x = expenditure(), t = trendOn(), on = energyOn();
+  const f = from(), n = daysBetween(f, today()) + 1, days = diary().range(f, n), x = expenditure(), t = trendOn(), on = energyOn();
   const morning = new Map(dailyWeights(weighIns(state.events)).map(w => [dateKey(w.at), w.kg]));
   return days.map((d, i) => {
     const st = on.intake(d.date).status, logged = st === "complete" || st === "inferred", e = x.on(d.date);
@@ -74,6 +81,12 @@ export const standing = createMemo(() => {
   if (!p || p.g.targetKg === undefined || p.startKg === undefined || kg === undefined) return undefined;
   const gap = kg - pathKg(p.g, p.startKg, today()), toward = Math.sign(p.g.targetKg - p.startKg);
   return { left: Math.abs(p.g.targetKg - kg), gap: Math.abs(gap), state: Math.abs(gap) <= 0.15 ? "on" as const : gap * toward > 0 ? "ahead" as const : "behind" as const };
+});
+// How much there is to go on (Empty, early and no-goal states board): screens ask this, never the data itself.
+export const stage = createMemo(() => {
+  const ws = weightTrend(), t = today(), since = firstDay() ? daysBetween(firstDay()!, t) : 0;
+  const burn = energyOn()(t), lately = addDays(t, -27), trained = state.events.some(e => e.kind === "workout" && e.status === "completed" && dateKey(e.at) >= lately);
+  return { any: !!firstDay(), early: ws.length < 7 || since < 14, days: since, learning: burn.matchedDays < 7 || burn.confidence < 0.2, trained, strength: strength().length > 1 };
 });
 // Habits over the last year, from the first day anything was logged.
 export const yearHabits = createMemo(() => { const first = state.events.reduce((d, e) => "at" in e && dateKey(e.at) < d ? dateKey(e.at) : d, today()), year = addDays(today(), -364); return habitDays(state.events, energyOn().intake, first > year ? first : year, today()); });

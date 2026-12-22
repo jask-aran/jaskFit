@@ -45,7 +45,7 @@ export default function ExercisePage(p: { exercise: string }) {
         <Show when={options().length > 1} fallback={<span class="lbl">{label()}</span>}><Seg class="jf-fill" label="Measure" value={measure()} onChange={setPicked} options={options().map(v => ({ v, label: MEASURE[v].label }))} /></Show>
         <div><span class="goal-fig">{now() ? show(value(now()!)!) : "—"} <small>{units()}</small></span>
           <span class="mono pn-meta">{change() !== undefined ? `${change()! > 0 ? "+" : change()! < 0 ? "−" : "±"}${show(Math.abs(change()!))} since ${short(inRange()[0].at)}` : now() ? short(now()!.at) : "None in this range"}</span></div>
-        <Show when={inRange().length > 1}><LiftChart points={inRange().map(s => ({ at: s.at, v: value(s)!, pr: isPR(s) }))} show={show} /></Show>
+        <Show when={inRange().length > 2}><LiftChart points={inRange().map(s => ({ at: s.at, v: value(s)!, pr: isPR(s) }))} show={show} /></Show>
         <Seg class="jf-fill" label="Range" value={range()} onChange={setRange} options={[...RANGES]} />
       </section>
       <section class="pn-sec xp-recs"><div class="pn-tiles">
