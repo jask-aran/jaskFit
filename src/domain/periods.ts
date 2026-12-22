@@ -42,9 +42,9 @@ export function strengthLine(t: StrengthTarget | undefined, phase: Phase, months
 
 // ---- Aims: starting points the planner offers; every value stays editable.
 export const AIMS = {
-  lose: { label: "Lose fat, keep strength", pacePct: -0.75, strength: "hold", split: "Protein" },
-  recomp: { label: "Recomp at maintenance", pacePct: 0, strength: "expected", split: "Protein", weeks: 12 },
-  lean: { label: "Lean gain, max strength", pacePct: 0.25, strength: "push", split: "Balanced" },
+  lose: { label: "Lose fat", pacePct: -0.75, strength: "hold", split: "Protein" },
+  recomp: { label: "Recomp", pacePct: 0, strength: "expected", split: "Protein", weeks: 12 },
+  lean: { label: "Lean gain", pacePct: 0.25, strength: "push", split: "Balanced" },
   fast: { label: "Gain fast", pacePct: 0.6, strength: "expected", split: "Balanced" },
 } as const;
 

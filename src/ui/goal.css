@@ -1,0 +1,71 @@
+/* The goal screen: what you burn, where you want to be, what that means eating, then the plan drawn out. */
+.full-pane { margin: var(--space-xs); padding-block: var(--space-xl) var(--space-3xl) !important; border-radius: var(--radius-card); background: var(--card); scrollbar-width: none; }
+.goal { display: flex; flex-direction: column; gap: var(--space-3xl); }
+.goal-sec { display: flex; flex-direction: column; gap: var(--space-md); }
+.goal-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); }
+.goal-fig { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.goal-fig small { font-size: var(--text-row); font-weight: var(--weight-rest); color: var(--muted); }
+.goal-side { font-size: var(--text-row); color: var(--tone, var(--muted)); font-variant-numeric: tabular-nums; }
+.goal input[type="number"] { appearance: textfield; background: none; border: 0; padding: 0; color: var(--fg); font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.goal input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.goal-now { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-xs); }
+.goal-now span:last-child { display: flex; align-items: baseline; gap: var(--space-xs); color: var(--muted); font-size: var(--text-row); }
+.goal .goal-now input { width: 5ch; text-align: right; font-size: var(--text-title); border-bottom: var(--hairline) solid var(--line-strong); }
+/* The figure keeps one width whatever it says, so nothing beside it moves. */
+.goal-target { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); margin-top: var(--space-md); }
+.goal .goal-target input { width: 5ch; text-align: center; font-size: var(--text-figure); line-height: 1.1; }
+.goal-now[data-missing] .lbl { color: var(--c-warn); } .goal .goal-now[data-missing] input { border-color: var(--c-warn); }
+
+.ruler { position: relative; margin-inline: calc(-1 * var(--gutter)); }
+.ruler-scroll { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; cursor: grab; mask-image: linear-gradient(90deg, transparent, var(--fg) 25%, var(--fg) 75%, transparent); }
+.ruler-end { flex: 0 0 50%; }
+.ruler-track { position: relative; flex: none; height: calc(var(--space-2xl) + var(--space-3xl)); }
+.ruler-track::before { content: ""; position: absolute; top: 0; left: calc(var(--hairline) / -2); right: calc(var(--hairline) / -2); height: var(--space-md); background: repeating-linear-gradient(90deg, var(--line-strong) 0 var(--hairline), transparent var(--hairline) var(--tick)); }
+.ruler-track::after { content: ""; position: absolute; top: 0; left: calc(var(--hairline) / -2); right: calc(var(--hairline) / -2); height: var(--space-2xl); background: repeating-linear-gradient(90deg, var(--fg-rest) 0 var(--hairline), transparent var(--hairline) var(--major)); }
+.ruler-track span { position: absolute; bottom: 0; translate: -50% 0; font: var(--text-caption) var(--font-data); color: var(--muted); }
+.ruler-span { position: absolute; top: 0; height: var(--space-md); background: var(--tone); opacity: 0.45; }
+.ruler-now { position: absolute; top: 0; width: var(--stroke); height: var(--space-2xl); translate: -50% 0; background: var(--tone); }
+.ruler-needle { position: absolute; top: calc(-1 * var(--space-xs)); left: 50%; width: var(--stroke); height: calc(var(--space-2xl) + var(--space-md)); translate: -50% 0; border-radius: var(--radius-track); background: var(--fg); pointer-events: none; }
+
+.goal-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
+.goal-link { position: relative; display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); }
+.goal-link:focus-within { background: var(--fill); }
+.goal-link > span:last-child { display: flex; align-items: baseline; gap: var(--space-xs); font-size: var(--text-row); color: var(--muted); }
+.goal-link b, .goal .goal-link input[type="number"] { font: var(--weight-lift) var(--text-title) var(--font-data); color: var(--fg); }
+.goal .goal-link input[type="number"] { width: 6ch; }
+.goal-link input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; color-scheme: dark; }
+.goal-link input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* One bar for losing, holding and gaining. Brighter stretches are the usual ranges. */
+.goal-pace { position: relative; height: var(--size-touch); }
+.goal-pace > div { position: absolute; inset-inline: 0; top: 50%; translate: 0 -50%; height: var(--space-sm); display: flex; gap: var(--space-2xs); }
+.goal-pace i { height: 100%; border-radius: var(--radius-track); background: var(--tone); opacity: 0.3; }
+.goal-pace i[data-usual] { opacity: 0.75; } .goal-pace i[data-in] { opacity: 1; }
+.goal-pace input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; touch-action: none; }
+.goal-pace input::-webkit-slider-thumb { appearance: none; width: var(--space-2xl); height: var(--space-2xl); border-radius: var(--radius-round); background: var(--fg); box-shadow: var(--shadow-knob); }
+.goal-pace input::-moz-range-thumb { width: var(--space-2xl); height: var(--space-2xl); border: 0; border-radius: var(--radius-round); background: var(--fg); }
+.goal-zone { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; font-size: var(--text-caption); color: var(--muted); }
+.goal-zone b { color: var(--tone); font-size: var(--text-row); font-weight: var(--weight-lift); } .goal-zone span:last-child { text-align: right; }
+.goal-aims { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); }
+.goal-aims button { min-height: var(--control-md, var(--control-sm)); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-strong); font-size: var(--text-caption); white-space: nowrap; }
+.goal-aims button[aria-pressed="true"] { background: color-mix(in oklch, var(--tone), transparent 78%); color: var(--tone); }
+.goal-warn { color: var(--c-warn); font-size: var(--text-caption); }
+
+.goal-chart .goal-line { fill: none; stroke: var(--tone); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.goal-chart .goal-area { fill: var(--tone); fill-opacity: 0.12; } .goal-chart .goal-dot { fill: var(--tone); }
+.goal-chart .goal-num, .goal-chart .goal-pace { fill: var(--tone); font: var(--weight-lift) 12px var(--font-data); }
+.goal-chart .goal-pace { height: auto; font-size: 11px; }
+.goal-chart .goal-gap { fill: var(--c-energy); fill-opacity: 0.16; } .goal-chart .goal-eat { fill: none; stroke: var(--c-energy); stroke-width: 2; }
+.goal-chart .goal-eat-l { fill: var(--c-energy); font: 10px var(--font-data); } .goal-chart .goal-burn-l { fill: var(--c-burn); font: 10px var(--font-data); }
+
+.goal-lifts { display: flex; flex-direction: column; }
+.goal-lifts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; font-size: var(--text-row); }
+.goal-lifts > div > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-lifts .mono { flex: none; color: var(--muted); } .goal-lifts b { color: var(--c-train); font-weight: var(--weight-lift); }
+.goal-step { display: inline-flex; align-items: center; gap: var(--space-md); }
+.goal-step button { width: var(--control-sm); height: var(--control-sm); display: grid; place-items: center; border-radius: var(--radius-round); background: var(--fill-faint); }
+.goal-step b { min-width: 2ch; text-align: center; }
+.goal-more { display: flex; align-items: center; justify-content: space-between; min-height: var(--size-touch); width: 100%; font-size: var(--text-row); }
+.goal-more svg { transition: rotate var(--duration-quick); } .goal-more[aria-expanded="true"] svg { rotate: 90deg; }
+.goal-review-link { grid-column: 2 / -1; justify-self: start; min-height: var(--control-sm); color: var(--muted); font-size: var(--text-caption); }
+.goal-review { grid-column: 2 / -1; display: flex; flex-direction: column; gap: var(--space-xs); font-size: var(--text-caption); }

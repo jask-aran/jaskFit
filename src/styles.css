@@ -260,16 +260,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .gl2-dot { width: var(--icon-xs); height: var(--icon-xs); border-radius: var(--radius-round); margin-top: var(--space-xs); border: var(--stroke) solid var(--line-strong); background: var(--bg); position: relative; } .gl2-dot[data-on] { background: var(--fg); border-color: var(--fg); }
 .gl2-hn { font-size: var(--text-row); color: var(--fg-strong); } .gl2-hn[data-on] { font-weight: var(--weight-strong); color: var(--fg); }
 .gl2-hd { font-size: var(--text-caption); color: var(--muted); margin-top: var(--space-2xs); } .gl2-ha { font-size: var(--text-caption); text-align: right; color: var(--fg-strong); }
-.gl2-safe { color: var(--live) !important; }
-.gl2-pace { position: relative; height: var(--control-sm); margin-top: var(--space-sm); }
-.gl2-pace i { position: absolute; top: var(--space-lg); height: var(--track-size); border-radius: var(--radius-track); pointer-events: none; }
-.gl2-pace::before { content: ""; position: absolute; left: 0; right: 0; top: var(--space-lg); height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); }
-.gl2-band { left: var(--a); width: calc(var(--b) - var(--a)); background: var(--live-wash); }
-.gl2-fill { left: 0; width: var(--v); background: var(--muted); } .gl2-pace[data-safe] .gl2-fill { background: var(--live); }
-.gl2-pace input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; background: none; }
-.gl2-pace input::-webkit-slider-thumb { appearance: none; width: var(--space-2xl); height: var(--space-2xl); border-radius: var(--radius-round); background: var(--fg); box-shadow: 0 var(--hairline) var(--track-size) var(--dim); }
-.gl2-pace input::-moz-range-thumb { width: var(--space-2xl); height: var(--space-2xl); border: 0; border-radius: var(--radius-round); background: var(--fg); }
-.gl2-zones { display: flex; justify-content: space-between; font-size: var(--text-caption); color: var(--faint); margin-top: var(--space-2xs); }
 /* A Conduit Button that fills its row: the commit at a screen's foot. */
 .ui-button.block { width: 100%; }
 /* Conduit's Row stacks a detail line only at nav and trail density; list rows here take trail's rule. (Gap to raise in
@@ -328,21 +318,11 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Add food rows line up with their section headings, as the board's search list. */
 .ui-row-lead:empty { display: none; }
 /* Goals: the projection's axes, the date that pairs with the pace, the split as one line above and one below the bar. */
-.gl2-proj { height: auto; aspect-ratio: 322 / 128; margin-top: var(--space-md); overflow: visible; }
-.gl2-grid { stroke: var(--fill-faint); stroke-width: 1; }
-.gl2-axis { stroke: var(--fill-strong); stroke-width: 1; }
-.gl2-ax { fill: var(--muted); font: var(--text-label) var(--font-data); }
-.gl2-lab { fill: var(--fg); font: var(--text-label) var(--font-data); }
-.gl2-line { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
-.gl2-after { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 3 4; }
-.gl2-pt { fill: var(--fg); }
 .gl2-mac-h { margin: var(--space-lg) 0 var(--space-sm); } .gl2-mac-h .mono { color: var(--muted); margin-left: var(--space-xs); }
 .gl2-mac { margin-top: var(--space-md); }
 .gl2-g { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .gl2-g .gl2-v { font-size: var(--text-body); }
 .gl2-pre { margin-top: var(--space-md); }
-.gl2-pace[data-warn] .gl2-fill { background: var(--destructive); }
-.gl2-zones [data-warn], .gl2-bad { color: var(--destructive) !important; }
 /* Eaten / target and the unit: one big number, one small. */
 .bd-kc { display: flex; align-items: baseline; }
 .bd-den { font-size: var(--text-body); color: var(--muted); margin-left: var(--space-xs); }
@@ -380,28 +360,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .ts-goal { stroke: var(--live); stroke-width: 1; stroke-dasharray: 2 4; opacity: var(--opacity-rest); }
 /* New goal (sheets/Goals.tsx): mode switch with weight now beside it, the target big, the pace slider carrying its
    kg and % a week, then three same-size numbers, the chart, and the split. */
-.gl2-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); margin-top: var(--space-xs); }
-.gl2-now { display: flex; align-items: baseline; gap: var(--space-sm); }
-.gl2-now input { width: 4.2ch; background: none; border: 0; border-bottom: var(--hairline) solid var(--fill-strong); color: var(--fg); font-size: var(--text-body); text-align: right; padding: var(--space-2xs) 0; }
-.gl2-now .mono { font-size: var(--text-caption); color: var(--muted); }
-.gl2-big { margin-top: var(--space-3xl); text-align: center; }
-.gl2-big > div { display: flex; align-items: baseline; justify-content: center; gap: var(--space-sm); margin-top: var(--space-sm); }
-.gl2-big input { width: 5ch; background: none; border: 0; color: var(--fg); font-size: var(--text-figure); text-align: center; padding: 0; -moz-appearance: textfield; }
-.gl2-big input::-webkit-outer-spin-button, .gl2-big input::-webkit-inner-spin-button, .gl2-now input::-webkit-inner-spin-button { appearance: none; margin: 0; }
-.gl2-big > div > .mono { font-size: var(--text-title); color: var(--muted); }
-.gl2-big button { align-self: center; width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-round); display: grid; place-items: center; background: var(--fill-faint); margin: 0 var(--space-md); }
-.gl2-big + .gl2-pace { margin-top: var(--space-2xl); }
-.gl2-zones .mono { font-size: var(--text-caption); color: var(--muted); }
-.gl2-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); margin-top: var(--space-3xl); }
-.gl2-nums > * { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-xs); min-width: 0; }
-.gl2-nums .lbl { flex-basis: 100%; margin-bottom: var(--space-xs); }
-.gl2-nums b { font-weight: var(--weight-rest); font-size: var(--text-title); } .gl2-nums small { font-size: var(--text-caption); color: var(--muted); }
-.gl2-nums input[type=date] { background: none; border: 0; padding: 0; color: var(--fg); font: var(--text-title) var(--font-data); color-scheme: dark; width: 100%; min-width: 0; }
-.gl2-nums input[type=date]::-webkit-calendar-picker-indicator { display: none; }
-.gl2-proj { margin-top: var(--space-xl); }
-.gl2-by { position: relative; } .gl2-by input[type=date] { position: absolute; inset: 0; opacity: 0; font-size: var(--text-body); }
-.gl2-big input, .gl2-now input { color: var(--fg) !important; }
-.gl2-big input { font-size: var(--text-figure) !important; height: auto !important; line-height: 1.1; }
 
 /* Conduit DESIGN.md: rows have no dividers; groups are a heading and space. */
 .it-row, .fe-row, .wk-day { padding-top: var(--space-md); padding-bottom: var(--space-md); }
@@ -521,20 +479,5 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 
 
 /* Goal periods: aims, the strength target, the budget path, reviews of past periods. */
-.gl3-aims { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-lg); }
-.gl3-aim { border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: var(--radius-round); padding: var(--space-xs) var(--space-md); font: inherit; font-size: var(--text-caption); }
-.gl3-aim[data-on] { border-color: var(--live); color: var(--live); }
-.gl3-lane { display: flex; flex-direction: column; gap: var(--space-2xs); margin-top: var(--space-md); font-size: var(--text-caption); }
-.gl3-faint { color: var(--muted-foreground); }
-.gl3-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-top: var(--space-md); font-size: var(--text-caption); }
-.gl3-step { display: inline-flex; align-items: center; gap: var(--space-sm); }
-.gl3-step button { width: 28px; height: 28px; border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--fg); display: inline-flex; align-items: center; justify-content: center; }
-.gl3-warn { margin-top: var(--space-sm); color: #e49e22; font-size: var(--text-caption); }
-.gl3-more { grid-column: 1 / -1; justify-self: start; background: none; border: 0; color: var(--muted-foreground); font: inherit; font-size: var(--text-caption); padding: 0; text-decoration: underline; }
-.gl3-review { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2xs); font-size: var(--text-caption); padding: var(--space-sm) 0; }
 .bd-w[data-nudge] { box-shadow: inset 0 0 0 1px var(--live); }
-.gl3-lift { display: grid; grid-template-columns: 1fr 64px auto 48px 32px; gap: var(--space-sm); align-items: center; margin-top: var(--space-sm); }
-.gl3-lift select, .gl3-lift input { background: var(--fill-faint); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--fg); padding: var(--space-xs) var(--space-sm); font: inherit; min-width: 0; }
-.gl3-lift button { width: 28px; height: 28px; border-radius: var(--radius-round); border: 1px solid var(--border); background: transparent; color: var(--fg); }
-.gl3-queue { display: flex; gap: var(--space-sm); align-items: center; margin-top: var(--space-lg); font-size: var(--text-caption); }
 .set-part { padding-bottom: var(--measure-2xs); }

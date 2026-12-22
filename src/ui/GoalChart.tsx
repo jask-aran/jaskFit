@@ -1,36 +1,50 @@
 import { For, Show, createMemo } from "solid-js";
 import { addDays, dateKey, daysBetween, parseKey } from "../domain/calc";
+import { E, toU, unit } from "../ctx";
+import { area, line, linear, signed, type Pt } from "./charts";
 
-// A goal's projection: weight from now to the end, kg on the left, months along the bottom. The time axis is held at
-// least as long as the goal takes at 0.5%/wk, so slowing the pace visibly pushes the end right; after the goal the
-// line carries on flat at the target.
-// curve, when given, is the planned weight by day from the start (a constant percent a week curves); otherwise a line.
-export default function GoalChart(p: { kg0: number; end: number; weeks: number; safeWeeks: number; byDate: boolean; from: string; curve?: (day: number) => number }) {
-  const W = 322, H = 128, L = 34, R = 8, T = 14, B = 20;
+// The goal drawn as Trends draws it: weight on top (the last weeks of your trend, then the planned path in the goal's
+// colour, labelled with its pace), and under it what you eat against what you burn, the gap between them shaded.
+export type PlanPoint = { day: number; kg: number; eat: number; burn: number };
+export default function GoalChart(p: { points: PlanPoint[]; past: { date: string; trend: number }[]; from: string; pace: number; tone: string }) {
+  const W = 340, H = 224, L = 2, R = 44, T1 = 24, B1 = 112, T2 = 156, B2 = 200;
   const c = createMemo(() => {
-    const span = Math.ceil(Math.max(p.weeks, p.safeWeeks, 4) * 1.08) * 7;
-    const lo = Math.min(p.kg0, p.end) - 0.6, hi = Math.max(p.kg0, p.end) + 0.6;
-    const t0 = parseKey(p.from).getTime();
-    const x = (d: number) => L + d / span * (W - L - R), y = (v: number) => T + (hi - v) / (hi - lo) * (H - T - B);
-    const months: { x: number; l: string }[] = []; const d = new Date(t0); d.setDate(1);
-    for (let i = 0; i < 40; i++) { d.setMonth(d.getMonth() + 1); const dd = daysBetween(p.from, dateKey(d)); if (dd > span) break; months.push({ x: x(dd), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
-    const step = months.length > 6 ? Math.ceil(months.length / 6) : 1;
-    const dGoal = p.weeks * 7;
-    return { x, y, span, dGoal, months: months.filter((_, i) => i % step === 0), ticks: [...new Set([hi - 0.6, (hi + lo) / 2, lo + 0.6].map((v) => Math.round(v * 10) / 10))],
-      endLabel: parseKey(addDays(p.from, Math.round(dGoal))).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) };
+    const pts = p.points, last = pts.at(-1)!, days = Math.max(7, last.day), back = Math.round(days * 0.25), right = W - R;
+    const now = L + (right - L) * 0.2;
+    const past = p.past.filter(w => w.date <= p.from && daysBetween(w.date, p.from) <= back);
+    const x = (d: number) => d <= 0 ? now + d / back * (now - L) : now + d / days * (right - now);
+    const kgs = [...pts.map(q => q.kg), ...past.map(w => w.trend)], pad = Math.max(0.4, (Math.max(...kgs) - Math.min(...kgs)) * 0.12);
+    const y = linear(Math.min(...kgs) - pad, Math.max(...kgs) + pad, B1, T1);
+    const es = pts.flatMap(q => [q.eat, q.burn]), ep = Math.max(60, (Math.max(...es) - Math.min(...es)) * 0.15);
+    const e = linear(Math.min(...es) - ep, Math.max(...es) + ep, B2, T2);
+    const months: { x: number; l: string }[] = [], d = parseKey(p.from); d.setDate(1);
+    for (let i = 0; i < 60; i++) { d.setMonth(d.getMonth() + 1); const at = daysBetween(p.from, dateKey(d)); if (at >= days) break; months.push({ x: x(at), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
+    const every = Math.ceil(months.length / 5) || 1, mid = pts[Math.floor(pts.length / 2)], first = pts[0];
+    return { x, y, e, now, right, past, first, last, mid, days, over: first.eat >= first.burn, apart: Math.abs(first.eat - first.burn) > 60,
+      months: months.filter((m, i) => i % every === 0 && m.x > now + 34 && m.x < right - 34) };
   });
-  return <svg class="gl2-proj" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight over time">
-    <For each={c().ticks}>{(v) => <><line x1={L} x2={W - R} y1={c().y(v)} y2={c().y(v)} class="gl2-grid" /><text x={L - 6} y={c().y(v) + 3.5} class="gl2-ax" text-anchor="end">{v.toFixed(1)}</text></>}</For>
-    <For each={c().months}>{(mo) => <><line x1={mo.x} x2={mo.x} y1={H - B} y2={H - B + 4} class="gl2-grid" /><text x={mo.x} y={H - 5} class="gl2-ax" text-anchor="middle">{mo.l}</text></>}</For>
-    <line x1={L} x2={W - R} y1={H - B} y2={H - B} class="gl2-axis" />
-    <polyline class="gl2-line" points={p.curve
-      ? Array.from({ length: 25 }, (_, i) => { const d = Math.min(c().dGoal, c().span) * i / 24; return `${c().x(d).toFixed(1)},${c().y(p.curve!(d)).toFixed(1)}`; }).join(" ")
-      : `${c().x(0)},${c().y(p.kg0)} ${c().x(Math.min(c().dGoal, c().span))},${c().y(p.end)}`} />
-    <Show when={p.byDate}>
-      <line class="gl2-after" x1={c().x(c().dGoal)} x2={c().x(c().span)} y1={c().y(p.end)} y2={c().y(p.end)} />
-      <circle cx={c().x(c().dGoal)} cy={c().y(p.end)} r="3.5" class="gl2-pt" />
-      <text x={Math.min(c().x(c().dGoal), W - 40)} y={c().y(p.end) - 8} class="gl2-lab" text-anchor="middle">{c().endLabel}</text>
-    </Show>
-    <circle cx={c().x(0)} cy={c().y(p.kg0)} r="3" class="gl2-pt" />
+  const path = (f: (q: PlanPoint) => number): Pt[] => p.points.map(q => [c().x(q.day), f(q)]);
+  const day = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  // The pace sits above the line, on whichever side is open: to the right of a fall, to the left of a rise.
+  const paceAt = () => ({ x: c().x(c().mid.day) + (p.pace < 0 ? 6 : -6), y: c().y(c().mid.kg) - 9, a: p.pace < 0 ? "start" as const : "end" as const });
+  return <svg class="tr-svg goal-chart" style={{ "--tone": p.tone }} viewBox={`0 0 ${W} ${H}`} role="img"
+    aria-label={`From ${c().first.kg.toFixed(1)} to ${c().last.kg.toFixed(1)} kg by ${day(addDays(p.from, c().last.day))}, eating ${E(c().first.eat)} ${unit()} a day`}>
+    <text class="lane" x={L} y={10}>Weight · kg</text>
+    <text class="lane" x={L} y={T2 - 20}>Eat and burn · {unit()}</text>
+    <line class="today" x1={c().now} x2={c().now} y1={T1 - 8} y2={B2} />
+    <For each={c().months}>{(m) => <><line class="g" x1={m.x} x2={m.x} y1={T1 - 8} y2={B2} /><text class="ax" x={m.x} y={H - 4} text-anchor="middle">{m.l}</text></>}</For>
+    <path class="w-line" d={line(c().past.map(w => [c().x(-daysBetween(w.date, p.from)), c().y(w.trend)] as Pt))} />
+    <path class="goal-area" d={area(path(q => c().y(q.kg)), path(() => B1))} />
+    <path class="goal-line" d={line(path(q => c().y(q.kg)))} />
+    <circle class="goal-dot" cx={c().now} cy={c().y(c().first.kg)} r={3} /><circle class="goal-dot" cx={c().right} cy={c().y(c().last.kg)} r={4} />
+    <text class="goal-num" x={c().right + 7} y={c().y(c().last.kg) + 4}>{c().last.kg.toFixed(1)}</text>
+    <Show when={Math.abs(p.pace) >= 0.01}><text class="goal-pace" x={paceAt().x} y={paceAt().y} text-anchor={paceAt().a}>{signed(p.pace, 2)} kg/wk</text></Show>
+    <path class="goal-gap" d={area(path(q => c().e(q.eat)), path(q => c().e(q.burn)))} />
+    <path class="e-burn" d={line(path(q => c().e(q.burn)))} /><path class="goal-eat" d={line(path(q => c().e(q.eat)))} />
+    <text class="goal-eat-l" x={c().right + 7} y={c().e(c().last.eat) + 4}>{Math.round(toU(c().last.eat)).toLocaleString("en-AU")}</text>
+    <text class="goal-eat-l" x={c().now + 5} y={c().e(c().first.eat) + (c().over || !c().apart ? -6 : 13)}>Eat</text>
+    <Show when={c().apart}><text class="goal-burn-l" x={c().now + 5} y={c().e(c().first.burn) + (c().over ? 13 : -6)}>Burn</text></Show>
+    <text class="ax" x={c().now} y={H - 4} text-anchor="middle">{p.from === dateKey(Date.now()) ? "Today" : day(p.from)}</text>
+    <text class="ax" x={c().right} y={H - 4} text-anchor="middle">{day(addDays(p.from, c().last.day))}</text>
   </svg>;
 }

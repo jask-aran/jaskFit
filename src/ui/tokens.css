@@ -47,6 +47,22 @@
   --c: var(--conduit-categories-jade);
   --f: var(--conduit-categories-amber);
 
+  /* What a chart line means, the same on every screen: blue weight, pink energy, gold training. */
+  --c-weight: #4aa3d2;
+  --c-energy: #d65c88;
+  --c-burn: #f0a8c4;
+  --c-train: #c69612;
+  --c-good: #4fc25e;
+  --c-warn: #e49e22;
+  --c-p: #b48df4;
+  --c-c: #5cb572;
+  --c-f: #eba941;
+  --c-plan: var(--muted-foreground);
+  /* A goal's direction */
+  --lose: var(--c-weight);
+  --hold: var(--c-good);
+  --gain: var(--c-train);
+
   /* Type: Conduit's scale, plus the big figures (a day's kcal, an amount) */
   --sans: var(--font-sans);
   --mono: var(--font-data);

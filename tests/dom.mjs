@@ -211,7 +211,7 @@ async function goals() {
   assert(button("Start this goal").disabled, "Empty intake accepted as a budget");
   click(button("Weight by date"));
   type("Current weight", "0");
-  assert(button("Start this goal").disabled, "Invalid current weight accepted");
+  assert(button("Enter your weight now").disabled, "Invalid current weight accepted");
   type("Current weight", "81.2");
   type("Target weight", "");
   assert(button("Start this goal").disabled, "Cleared target became a holding goal");
@@ -232,7 +232,7 @@ async function goals() {
   open({ name: "goals" });
   await sheet("New goal");
   assert(byLabel("Target date").value === date, "Reopening the editor recalculated the deadline");
-  type("Pace, % of body weight per week", "1");
+  type("Pace, % of body weight per week", "-1");
   assert(byLabel("Target date").value !== date, "Slider did not take control of the schedule");
   click(byLabel("Back"));
   await home();

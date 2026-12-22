@@ -57,9 +57,8 @@ export default function Settings(p: { first?: boolean }) {
   });
   const exit = () => p.first ? submit(() => saveProfile(editor.build("skip")), close) : back();
   const s = editor.settings, change = editor.change;
-  return <Full title={p.first ? "About you" : "Settings"} onBack={exit} close={p.first}
+  return <Full title={p.first ? "About you" : "Settings"} onBack={exit} close={p.first} pane
     foot={<Button variant="primary" size="lg" class="block" disabled={busy() || editor.invalid()} onClick={done}>{p.first ? "Next: set a goal" : "Done"}</Button>}>
-    <div class="muted" style={{ "font-size": "var(--text-row)", margin: "var(--space-xs) 0 var(--space-xl)" }}>Used to estimate maintenance until your meals and weigh-ins provide enough evidence.</div>
     <div class="grid2">
       <Cell label="Sex"><Seg label="Sex" value={s().sex} onChange={(v) => change({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></Cell>
       <Cell label="Age"><NumInput label="Age" value={s().age} onInput={(v) => change({ age: v })} /></Cell>

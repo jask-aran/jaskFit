@@ -1,8 +1,9 @@
+import { daysBetween } from "../src/domain/calendar.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDiary, remainingAfterMeal, dayView, rangeView, goalHistory, energyHistory, trend, weighIns,
   gramsFromSplit, PRESETS, MAX_WEEKLY_CHANGE } from "../src/domain/calc.ts";
-import { adjustMacro, moveMacroBoundary, openGoal, projectGoal } from "../src/machines/goal.ts";
+import { adjustMacro, endOn, moveMacroBoundary, openGoal, projectGoal, signedPace, withPace } from "../src/machines/goal.ts";
 import { DEFAULT_SETTINGS } from "../src/domain/types.ts";
 import { localStore, meal, weigh, at, day, range } from "./fixtures.mjs";
 
@@ -154,4 +155,31 @@ test("macro adjustments preserve the total and avoid negative shares at boundari
       }
     }
   }
+});
+
+test("one pace covers losing, holding and gaining, and target, date and pace stay tied", () => {
+  const from = "2027-01-01", est = { kg: 80, kcal: 2600, confidence: 1 }, P = { sex: "m", age: 30, heightCm: 180, activity: 1.375 };
+  const see = f => projectGoal(f, from, est, P), split = { p: 30, c: 40, f: 30 };
+  let f = { mode: "byDate", currentKg: 80, targetKg: 76, schedule: { kind: "date", date: "2027-02-26" }, split };
+  assert.ok(Math.abs(signedPace(f, see(f)) - -0.625) < 1e-9);
+  // Same side: the target stays, the date follows.
+  f = { ...f, ...withPace(f, see(f), -1, from) };
+  assert.equal(f.targetKg, 76); assert.equal(see(f).date, "2027-02-05");
+  // Across to gaining: the date stays, the target moves to the other side.
+  const g = { ...f, ...withPace(f, see(f), 0.5, from) };
+  assert.equal(g.targetKg, 82); assert.ok(Math.abs(daysBetween(see(g).date, "2027-02-05")) <= 1);
+  assert.equal(signedPace(g, see(g)) > 0, true);
+  // To maintenance: the same controls, holding today's weight until that date.
+  const h = { ...f, ...withPace(f, see(f), 0, from) };
+  assert.equal(h.targetKg, 80); assert.equal(see(h).byDate, false); assert.equal(signedPace(h, see(h)), 0); assert.equal(endOn(h, see(h), from), "2027-02-05");
+  assert.equal(see(h).kcal, 2600);
+  // Setting intake uses the same pace.
+  const i = { ...f, mode: "byIntake", ...withPace({ ...f, mode: "byIntake", intake: 2000 }, see({ ...f, mode: "byIntake", intake: 2000 }), 0.5, from) };
+  assert.ok(Math.abs(signedPace(i, see(i)) - 0.5) < 0.01);
+});
+test("a maintenance period reopens as holding a weight until its date", () => {
+  const at = new Date(2027, 0, 10, 9).getTime();
+  const goal = { id: "g", kind: "goal", at: at - 5 * 864e5, from: "2027-01-05", kcal: 2600, split: { p: 30, c: 40, f: 30 }, phase: "maintain", until: "2027-03-30" };
+  const { initial } = openGoal([goal], at, { kg: 80, kcal: 2600, confidence: 1 });
+  assert.equal(initial.mode, "byDate"); assert.equal(initial.targetKg, 80); assert.deepEqual(initial.schedule, { kind: "date", date: "2027-03-30" });
 });

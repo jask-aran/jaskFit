@@ -1,5 +1,6 @@
 import { addDays, dateKey, daysBetween, isDateKey } from "../domain/calendar";
 import { formulaTdee } from "../domain/energy";
+import { KCAL_PER_KG } from "../domain/energy";
 import { goalOn, kcalForDate, paceFor, PRESETS } from "../domain/goals";
 import { uid } from "../domain/id";
 import type { Event, GoalPeriod, Profile, WeighIn } from "../domain/types";
@@ -53,12 +54,14 @@ export function openGoal(events: Event[], at: number, estimate: Estimate) {
   const existing = weight && dateKey(weight.at) === from ? weight : undefined;
   const goalId = goal?.from === from ? goal.id : uid();
   const weightId = existing?.id ?? uid();
+  // A maintenance period saved with an end date opens as what it was: hold this weight until then.
+  const holding = !!goal && goal.phase === "maintain" && !!goal.until && goal.until > from;
   const initial: GoalDraft = {
-    mode: goal && goal.targetKg === undefined ? "byIntake" : "byDate",
+    mode: goal && goal.targetKg === undefined && !holding ? "byIntake" : "byDate",
     currentKg: weight?.kg,
-    targetKg: goal?.targetKg ?? Math.round(((weight?.kg ?? estimate.kg) - 5) * 10) / 10,
+    targetKg: holding ? weight?.kg ?? estimate.kg : goal?.targetKg ?? Math.round(((weight?.kg ?? estimate.kg) - 5) * 10) / 10,
     intake: goal?.targetKg === undefined ? goal?.kcal : undefined,
-    schedule: goal?.targetDate && goal.targetDate > from
+    schedule: holding ? { kind: "date", date: goal.until! } : goal?.targetDate && goal.targetDate > from
       ? { kind: "date", date: goal.targetDate } : { kind: "rate", percent: 0.75 },
     split: { ...(goal?.split ?? PRESETS.Protein) },
   };
@@ -103,4 +106,30 @@ export function projectGoal(form: GoalDraft, from: string, estimate: Estimate, p
     (mode === "byIntake" ? positive(intake) && (currentKg === undefined || positive(currentKg))
       : positive(currentKg) && positive(targetKg) && (!byDate || scheduled));
   return { valid, byDate, kg, target, date, rate, kcal, maintenance, pace: paceFor(maintenance, kcal), weeks: byDate ? days / 7 : 12 };
+}
+
+// ---- One signed pace, in % of body weight a week, for losing, holding and gaining alike. Weight, date and pace are
+// tied together: whichever of date and pace you set last stays put, and the other follows.
+export const HOLD_PCT = 0.1;   // closer to zero than this is maintenance
+export const HOLD_DAYS = 84;
+type Preview = ReturnType<typeof projectGoal>;
+export function signedPace(form: GoalDraft, now: Preview) {
+  if (form.mode === "byIntake") return now.pace / now.kg * 100;
+  return now.byDate ? Math.sign(now.target - now.kg) * now.rate : 0;
+}
+// The day the goal runs to: its target date, or how long to hold.
+export function endOn(form: GoalDraft, now: Preview, from: string) {
+  if (form.mode === "byDate" && now.byDate) return now.date;
+  return form.mode === "byDate" && form.schedule.kind === "date" && isDateKey(form.schedule.date) && form.schedule.date > from ? form.schedule.date : addDays(from, HOLD_DAYS);
+}
+// Set the pace. On the side the target is already on, the date follows. Crossing to the other side (or to or from
+// maintenance) keeps the date and moves the target instead; `keep` holds that date for the rest of one drag.
+export function withPace(form: GoalDraft, now: Preview, pct: number, from: string, keep?: string): Partial<GoalDraft> {
+  if (form.mode === "byIntake") return { intake: Math.max(1, Math.round(now.maintenance + pct / 100 * now.kg * KCAL_PER_KG / 7)) };
+  const hold = Math.abs(pct) < HOLD_PCT, date = keep ?? endOn(form, now, from);
+  if (hold) return { targetKg: Math.round(now.kg * 10) / 10, schedule: { kind: "date", date } };
+  const schedule = { kind: "rate", percent: Math.abs(pct) } as const;
+  if (!keep && now.byDate && Math.sign(now.target - now.kg) === Math.sign(pct)) return { schedule };
+  const move = Math.max(0.3, now.kg * Math.abs(pct) / 100 * daysBetween(from, date) / 7);
+  return { targetKg: Math.round((now.kg + Math.sign(pct) * move) * 10) / 10, schedule };
 }
