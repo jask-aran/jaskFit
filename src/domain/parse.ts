@@ -44,3 +44,10 @@ export function sameJson(a: unknown, b: unknown): boolean {
   return fields.length === keys(b).length &&
     fields.every(k => Object.hasOwn(b, k) && sameJson(Reflect.get(a, k), Reflect.get(b, k)));
 }
+
+// A field this version doesn't know was written by a newer one: carry it through, so editing something else in the same
+// document (or going back to an older app) never strips it. `keys` are the fields the reader handles, old names included.
+export function keepUnknown<T extends object>(known: T, raw: Record<string, unknown>, keys: string): T {
+  const names = new Set(keys.split(" ")), extra = Object.entries(raw).filter(([k, v]) => !names.has(k) && v !== undefined && k !== "__proto__");
+  return extra.length ? { ...Object.fromEntries(extra), ...known } : known;
+}

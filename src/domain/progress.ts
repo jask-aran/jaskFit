@@ -13,6 +13,8 @@ export type Session = {
   workoutId: string; at: number; sets: WorkoutSet[];
   // Strength: the best set by estimated one-rep max, the heaviest weight, kg × reps summed.
   top?: Lift; e1rm?: number; heaviest?: number; volume: number;
+  // The most reps (or seconds held) in one set.
+  most?: number;
   // Cardio: the longest distance and time.
   km?: number; min?: number;
 };
@@ -26,6 +28,7 @@ export function session(workoutId: string, at: number, sets: WorkoutSet[]): Sess
     workoutId, at, sets, top, volume: ls.reduce((t, s) => t + s.loadKg * s.reps, 0),
     ...(top ? { e1rm: e1rm(top.loadKg, top.reps) } : {}),
     ...(ls.some(s => s.loadKg > 0) ? { heaviest: Math.max(...ls.map(s => s.loadKg)) } : {}),
+    ...(ls.length ? { most: Math.max(...ls.map(s => s.reps)) } : {}),
     ...(km ? { km } : {}), ...(min ? { min } : {}),
   };
 }

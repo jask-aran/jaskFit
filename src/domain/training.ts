@@ -85,13 +85,15 @@ export const isCardio = (name: string, sets: readonly WorkoutSet[] = []) =>
   findExercise(name)?.cardio === true || sets.some(s => s.kind === "cardio" && sameName(s.exercise, name));
 
 // A row as a set to save, or the reason it can't be saved yet.
-export function setFromRow(row: PlanRow, exercise: string, cardio: boolean): WorkoutSet | string {
+export function setFromRow(row: PlanRow, exercise: string, cardio: boolean, tracks?: string): WorkoutSet | string {
   if (cardio) {
     if (!(row.min! > 0)) return "Add the minutes first";
     if (row.km !== undefined && !(row.km > 0)) return "Distance has to be more than 0";
     return { id: row.id, exercise, kind: "cardio", durationSec: Math.round(row.min! * 60), ...(row.km ? { distanceM: Math.round(row.km * 1000) } : {}) };
   }
-  if (!(row.reps! > 0) || !Number.isInteger(row.reps)) return "Add the reps first";
+  if (!(row.reps! > 0) || !Number.isInteger(row.reps)) return tracks === "time" ? "Add the seconds first" : "Add the reps first";
+  // Timed holds and reps-only lifts have no weight; a hold's seconds sit where reps do, as the library's Plank always has.
+  if (tracks === "time" || tracks === "reps") return { id: row.id, exercise, kind: "strength", reps: row.reps!, loadKg: 0, ...(row.warm ? { warmup: true } : {}), ...(row.type && !row.warm ? { type: row.type } : {}) };
   if (row.kg !== undefined && !(row.kg >= 0)) return "Weight can't be negative";
   return { id: row.id, exercise, kind: "strength", reps: row.reps!, loadKg: row.kg ?? 0, ...(row.warm ? { warmup: true } : {}), ...(row.type && !row.warm ? { type: row.type } : {}) };
 }
@@ -178,7 +180,7 @@ export const fmtSet = (s: WorkoutSet) => s.kind === "cardio"
   ? `${fmtNum(Math.round(s.durationSec / 6) / 10)} min${s.distanceM ? ` · ${fmtNum(s.distanceM / 1000)} km` : ""}`
   : s.loadKg ? `${fmtNum(s.loadKg)} kg × ${s.reps}` : `${s.reps} reps`;
 // In a table that already says kg: just the numbers.
-export const fmtPair = (s: WorkoutSet) => fmtSet(s).replace(" kg × ", " × ");
+export const fmtPair = (s: WorkoutSet, tracks?: string) => tracks === "time" && s.kind === "strength" ? `${s.reps} s` : fmtSet(s).replace(" kg × ", " × ");
 export function defaultName(at: number) {
   const h = new Date(at).getHours();
   return h < 5 ? "Night workout" : h < 12 ? "Morning workout" : h < 17 ? "Afternoon workout" : h < 21 ? "Evening workout" : "Night workout";

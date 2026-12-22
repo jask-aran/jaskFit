@@ -124,11 +124,12 @@ export default function Workout(p: { workoutId: string }) {
   };
   const rowsOf = (name: string) => { const x = w(); return x ? rowsFor(x, plan(), name) : []; };
 
+  const tracksOn = (name: string) => catalog().variant(blockName(name)).variant.tracks;
   const toggle = (name: string, row: PlanRow, i: number) => {
     const x = w(); if (!x) return;
     if (logged().has(row.id)) { haptic("dismiss"); return save(x, { type: "removeSet", id: row.id }); }
     const prev = previousFor(state.events, blockName(name), x.at)?.[i];
-    const full = fill(row, prev), set = setFromRow(full, blockName(name), isCardio(blockName(name), x.sets));
+    const full = fill(row, prev), set = setFromRow(full, blockName(name), isCardio(blockName(name), x.sets) || tracksOn(name) === "distance", tracksOn(name));
     if (typeof set === "string") { haptic("dismiss"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
@@ -141,7 +142,7 @@ export default function Workout(p: { workoutId: string }) {
   const commit = (name: string, id: string) => {
     const x = w(), row = rowsOf(name).find(r => r.id === id);
     if (!x || !row || !logged().has(id)) return;
-    const set = setFromRow(row, blockName(name), isCardio(blockName(name), x.sets));
+    const set = setFromRow(row, blockName(name), isCardio(blockName(name), x.sets) || tracksOn(name) === "distance", tracksOn(name));
     if (typeof set !== "string") {
       // An edit keeps when the set was ticked and the body weight it was ticked at.
       const was = x.sets.find(s => s.id === id), at = was?.kind === "strength" ? was.doneAt : undefined, body = was?.kind === "strength" ? was.bodyKg : undefined;
@@ -319,7 +320,8 @@ export default function Workout(p: { workoutId: string }) {
       </div> : undefined}>
       <div class="wo-list" ref={listEl} data-lifting={lift() ? "" : undefined}>
         <For each={order()}>{(name, index) => {
-          const cardio = () => isCardio(blockName(name), x().sets);
+          const cardio = () => isCardio(blockName(name), x().sets) || tracks() === "distance";
+          const plain = () => tracks() === "time" || tracks() === "reps";
           const tracks = () => catalog().variant(blockName(name)).variant.tracks;
           const prev = createMemo(() => previousFor(state.events, blockName(name), x().at));
           const restOf = () => restFor(plan(), name, restDefaults());
@@ -343,7 +345,7 @@ export default function Workout(p: { workoutId: string }) {
               <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} />
             </div>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
-              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : tracks() === "assisted" ? "Assist kg" : tracks() === "bodyweight" ? "+kg" : "kg"}</span><span>{cardio() ? "km" : "Reps"}</span><span /></div>
+              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : plain() ? "" : tracks() === "assisted" ? "Assist kg" : tracks() === "bodyweight" ? "+kg" : "kg"}</span><span>{cardio() ? "km" : tracks() === "time" ? "Sec" : "Reps"}</span><span /></div>
               <Index each={rowsOf(name)}>{(row, i) => {
                 const done = () => logged().has(row().id);
                 const p0 = () => prev()?.[i];
@@ -367,9 +369,9 @@ export default function Workout(p: { workoutId: string }) {
                       { label: "Failure set", on: row().type === "failure", run: () => { change(name, row(), { type: row().type === "failure" ? undefined : "failure", warm: undefined }); commit(name, row().id); } }]),
                     { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
                   ]} trigger={(o) => <button class="wo-n" {...setGrip(name, row().id)} data-warm={row().warm ? "" : undefined} data-type={row().type} aria-label={`Set ${label()} options`} onClick={o}>{row().type === "drop" ? "D" : row().type === "failure" ? "F" : label()}</button>} />
-                  <span class="wo-prev">{p0() ? fmtPair(p0()!) : "—"}</span>
-                  {cardio() ? num("min", "minutes") : num("kg", "weight in kg")}
-                  {cardio() ? num("km", "distance in km") : num("reps", "reps")}
+                  <span class="wo-prev">{p0() ? fmtPair(p0()!, tracks()) : "—"}</span>
+                  {cardio() ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
+                  {cardio() ? num("km", "distance in km") : num("reps", tracks() === "time" ? "seconds" : "reps")}
                   <button class="wo-tick" aria-label={done() ? `Untick set ${label()}` : `Tick off set ${label()}`} aria-pressed={done()} onClick={() => toggle(name, row(), i)}><Check stroke-width={2.6} /></button>
                 </div>
                 <Show when={resting()}>{(q) => <div class="wo-under" aria-hidden="true"><i><b style={{ width: `${100 - restLeft() / (q().total * 10)}%` }} /></i><span class="mono">{fmtClock(restLeft())} of {restLabel(q().total)}</span></div>}</Show></>;

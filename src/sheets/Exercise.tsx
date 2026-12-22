@@ -33,8 +33,8 @@ export default function Exercise(p: { workoutId?: string }) {
   const known = () => [...recent(), ...LIBRARY.map(e => e.name), ...state.exercises.map(e => e.name)].some(n => sameName(n, typed()));
   // Last time's best set, or in Exercises your best estimated one-rep max.
   const last = (n: string) => {
-    if (browse()) { const r = records(byDay(sessions(state.events, n))); return r.e1rm ? `${fmtNum(Math.round(r.e1rm.value))} kg` : r.km ? `${fmtNum(r.km.value)} km` : "—"; }
-    const sets = previousFor(state.events, n, Date.now()), s = sets && (best(sets) ?? sets.at(-1)); return s ? fmtPair(s) : "—";
+    if (browse()) { const r = records(byDay(sessions(state.events, n))); return r.e1rm ? `${fmtNum(Math.round(r.e1rm.value))} kg` : r.km ? `${fmtNum(r.km.value)} km` : ((m, held) => m ? `${m} ${held ? "s" : "reps"}` : "—")(Math.max(0, ...sessions(state.events, n).map(s => s.most ?? 0)), catalog().variant(n).variant.tracks === "time"); }
+    const sets = previousFor(state.events, n, Date.now()), s = sets && (best(sets) ?? sets.at(-1)); return s ? fmtPair(s, catalog().variant(n).variant.tracks) : "—";
   };
 
   const [picked, setPicked] = createSignal<string[]>([]);
@@ -60,7 +60,7 @@ export default function Exercise(p: { workoutId?: string }) {
         <span class="pn-two"><b>{m.name}</b><span class="mono">{vs().length} variants{m.pattern ? ` · ${m.pattern}` : ""}</span></span>{isOpen() ? <ChevronUp /> : <ChevronDown />}</button>
       <Show when={isOpen()}><div class="wo-variants"><For each={vs()}>{(v) => <button aria-label={name(v.name)} aria-pressed={browse() ? undefined : isPicked(v.name)} onClick={() => pick(v.name)}>
           <Show when={!browse()}><i class="wo-box" data-on={isPicked(v.name) ? "" : undefined} /></Show>
-          <span class="pn-two"><span>{twoPart(v.name).variant}</span><span class="mono">{equipLabel(v.equipment)}</span></span><span class="mono pn-meta">{last(v.name)}</span></button>}</For>
+          <span class="pn-two"><span>{twoPart(v.name).variant}</span><span class="mono">{[v.gear ?? equipLabel(v.equipment), v.grip].filter(Boolean).join(" · ")}</span></span><span class="mono pn-meta">{last(v.name)}</span></button>}</For>
         <button class="mono wo-more" onClick={() => make(m.name)}>+ New variant</button></div></Show>
     </Show>;
   };

@@ -98,7 +98,9 @@ export type Preset = { id: string; name: string; exercises: PresetExercise[] };
 // at once, and sent for review to join the shared catalog (services/catalogSync.ts). submittedAt marks it sent.
 export type CustomExercise = { id: string; name: string; part: "chest" | "back" | "legs" | "shoulders" | "arms" | "core" | "cardio" | "other";
   equip: "barbell" | "dumbbell" | "machine" | "cable" | "body" | "kettlebell" | "other"; cardio?: true; createdAt: number; submittedAt?: number;
-  tracks?: "load" | "bodyweight" | "assisted"; unilateral?: true; muscles?: string[] };
+  tracks?: "load" | "bodyweight" | "assisted" | "reps" | "time" | "distance"; unilateral?: true; muscles?: string[];
+  // The exact equipment where `equip` is broader (Smith, Plate-loaded, Band), and the grip.
+  gear?: string; grip?: string };
 
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725 | 1.9;
 export type Profile = { sex: "m" | "f"; age: number; heightCm: number; activity: Activity; bodyFat?: number };
@@ -109,6 +111,8 @@ export type Settings = Profile & {
   unit: "kcal" | "kJ"; onboarded: boolean;
   // Search folds near-identical common foods into one row you can open (absent: on).
   groupFoods?: boolean;
+  // Your rest for each exercise, in seconds, by its name in lower case.
+  rest?: Record<string, number>;
   // One previous profile per effective date, end-exclusive. No rows on a fresh install.
   profileHistory?: { before: string; profile: Profile }[];
   bodyFatSource?: BodyFatMethod;

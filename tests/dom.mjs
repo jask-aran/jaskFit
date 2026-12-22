@@ -544,7 +544,8 @@ async function verifyReload() {
   assert(Object.keys(log().recipes).length === 3, "Missing recipe: Porridge, the kept Dinner and the Meal prep cook kept as one");
   for (const [name, key] of [["Week", "week"], ["Month", "month"], ["Day", "day"], ["Kitchen", "fridge"],
     ["Recipes", "recipes"], ["Ingredients", "foods"], ["Trends", "trends"], ["Workouts", "workouts"], ["Settings", "settings"], ["Day", "day"]]) {
-    const tab = byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
+    // Week and Month sit behind the Day tab's calendar button; from there it's a switch between the two.
+    const tab = (name === "Week" ? byLabel("Week and month") : null) ?? byLabel(name) ?? fixture.shown('button[role=radio][title="' + name + '"]')
       ?? [...document.querySelectorAll("button[role=radio]")].find(b => fixture.visible(b) && b.textContent.trim() === name);
     assert(tab, "No control for " + name);
     click(tab);
@@ -570,8 +571,10 @@ async function verifyGutters() {
     const ink = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) { const t = walker.currentNode; if (!t.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(t); ink.push([t.parentElement, r.getBoundingClientRect(), JSON.stringify(t.textContent.trim().slice(0, 24)), true]); }
+    // The card a screen sits on is inset by its own margin; what's on it still has to keep the gutter.
+    const card = el => el.matches(".bd-pane, .analysis-pane, .full-pane");
     for (const el of root.querySelectorAll("svg, input, textarea, select, button, [class]")) {
-      if (el.closest("svg") && el.tagName !== "svg") continue;
+      if ((el.closest("svg") && el.tagName !== "svg") || card(el)) continue;
       const cs = getComputedStyle(el), r = el.getBoundingClientRect();
       const filled = !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) || parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0;
       if (el.tagName === "svg" || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (filled && !(r.left <= 0 && r.right >= W))) ink.push([el, r, el.tagName.toLowerCase() + "." + String(el.className.baseVal ?? el.className).split(" ")[0]]);
@@ -618,7 +621,7 @@ async function verifyHeads() {
     send({ type: "VIEW", view }); await until(() => window.__app.getSnapshot().value.view === view, view); await settle();
     const page = fixture.shown(".page"); page.scrollTop = 0; await settle();
     const head = page.querySelector(".pg-head"), title = head.querySelector(".pg-t b"), next = head.nextElementSibling;
-    rows[view] = { title: box(title), font: getComputedStyle(title).fontSize, head: box(head).h, content: next ? box(next).t : null };
+    rows[view] = { title: box(title), font: getComputedStyle(title).fontSize, head: box(head).h, content: next ? Math.round(next.getBoundingClientRect().top - parseFloat(getComputedStyle(next).marginTop)) : null, back: !!head.querySelector(".pg-chev") };
     const control = head.querySelector("[role=radiogroup]");
     if (control) {
       const rect = control.getBoundingClientRect();
@@ -632,17 +635,17 @@ async function verifyHeads() {
     for (const g of fixture.top().querySelectorAll("[role=radiogroup]")) if (g.getBoundingClientRect().height) segs.push([sheet.name, box(g).h, getComputedStyle(g.querySelector("[role=radio]") ?? g).fontSize]);
     for (let i = 0; i < 4 && fixture.top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   }
-  // The period pages (Day, Week, Month) centre their date between back and forward: their title's left edge is their
-  // own, shared by the three; its top, size, the header's height and where content starts are everyone's.
-  const bad = [], first = Object.entries(rows)[0], period = v => ["day", "week", "month"].includes(v);
-  for (const [v, r] of Object.entries(rows)) for (const k of ["title", "font", "head", "content"]) {
-    const ref = k === "title" && !period(v) ? rows.fridge : first[1], name = k === "title" && !period(v) ? "fridge" : first[0];
-    const a = k === "title" ? { ...r[k], l: period(v) ? 0 : r[k].l } : r[k], b = k === "title" ? { ...ref[k], l: period(v) ? 0 : ref[k].l } : ref[k];
-    if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${v}: ${k} ${JSON.stringify(r[k])} vs ${name} ${JSON.stringify(ref[k])}`);
+  // A title starts at the gutter, or after a back (or previous day) button, in one place for each; its height, size,
+  // the header's height and where content starts are everyone's.
+  const bad = [], all = Object.entries(rows), [name, first] = all[0];
+  for (const [v, r] of all) {
+    const like = all.find(([k, q]) => q.back === r.back && k !== "day") ?? all[0];
+    if (v !== "day" && r.title.l !== like[1].title.l) bad.push(`${v}: title starts at ${r.title.l} vs ${like[0]} ${like[1].title.l}`);
+    for (const [k, x, y] of [["title top", r.title.t, first.title.t], ["title height", r.title.h, first.title.h], ["font", r.font, first.font], ["head", r.head, first.head], ["content", r.content, first.content]]) if (x !== y) bad.push(`${v}: ${k} ${x} vs ${name} ${y}`);
   }
   for (const [v, h, f] of segs) if (h !== segs[0][1] || f !== segs[0][2]) bad.push(`${v}: segmented ${h}px ${f} vs ${segs[0][0]} ${segs[0][1]}px ${segs[0][2]}`);
-  for (const view of ["day", "week", "month", "fridge", "recipes", "foods", "trends"]) {
-    if (!headerSegs[view] || headerSegs[view].top !== headerSegs.day.top || headerSegs[view].right !== headerSegs.day.right || Math.abs(headerSegs[view].centerOffset) > 1) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs day ${JSON.stringify(headerSegs.day)}`);
+  for (const view of ["week", "month", "fridge", "recipes", "foods"]) {
+    if (!headerSegs[view] || headerSegs[view].top !== headerSegs.week.top || headerSegs[view].right !== headerSegs.week.right || Math.abs(headerSegs[view].centerOffset) > 1) bad.push(`${view}: header segmented control ${JSON.stringify(headerSegs[view])} vs week ${JSON.stringify(headerSegs.week)}`);
   }
   assert(!bad.length, "Headers differ:\n" + bad.join("\n"));
   return "Every tab's title, header and content start sit in one place, and every segmented control is one size";

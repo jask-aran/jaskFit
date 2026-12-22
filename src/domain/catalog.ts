@@ -6,7 +6,7 @@ import { LIBRARY, sameName, type Equip, type ExerciseDef, type Part } from "./ex
 // doesn't know (typed in a workout) are custom movements with one variant, so their history still works.
 export type Pattern = "push" | "pull" | "legs" | "hinge" | "core" | "carry" | "cardio";
 export type Tracks = "load" | "bodyweight" | "assisted" | "reps" | "time" | "distance";
-export type Variant = { id: string; name: string; label: string; equipment: Equip; tracks: Tracks; unilateral?: true; source: "official" | "custom" };
+export type Variant = { id: string; name: string; label: string; equipment: Equip; gear?: string; grip?: string; tracks: Tracks; unilateral?: true; source: "official" | "custom" };
 export type Movement = { id: string; name: string; region: Part; pattern?: Pattern; variants: Variant[]; muscles?: string[]; source: "official" | "custom" };
 // The muscles a movement works, the main one first, from its name; then its body part. The first rule that matches wins.
 const MUSCLE_RULES: [RegExp, string[]][] = [
@@ -66,7 +66,7 @@ export function readPublished(value: unknown): Published | undefined {
   });
   return { version: v.version, exercises };
 }
-type Extra = { tracks?: Tracks; unilateral?: true; muscles?: string[] };
+type Extra = { tracks?: Tracks; unilateral?: true; muscles?: string[]; gear?: string; grip?: string };
 type Def = ExerciseDef & Extra & { replaces?: string[]; mine?: true };
 export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
   const movements = new Map<string, Movement>();
@@ -76,7 +76,7 @@ export function buildCatalog(library: readonly Def[] = LIBRARY): Catalog {
     const { base, label } = split(def.name);
     const id = slug(base);
     const m = movements.get(id) ?? { id, name: base, region: def.part, pattern: patternOf(def.name, def.part), variants: [], ...(def.muscles?.length ? { muscles: def.muscles } : {}), source: def.mine ? "custom" as const : "official" as const };
-    const v: Variant = { id: `${id}.${slug(label || def.equip)}`, name: def.name, label: label || equipName(def.equip), equipment: def.equip,
+    const v: Variant = { id: `${id}.${slug(label || def.equip)}`, name: def.name, label: label || def.gear || equipName(def.equip), equipment: def.equip, ...(def.gear ? { gear: def.gear } : {}), ...(def.grip ? { grip: def.grip } : {}),
       tracks: def.tracks ?? tracksOf(def), ...(def.unilateral || /one-arm|single arm|single-arm|bulgarian/i.test(def.name) ? { unilateral: true as const } : {}), source: def.mine ? "custom" : "official" };
     m.variants.push(v); movements.set(id, m); byName.set(key(def.name), { movement: m, variant: v });
     for (const old of def.replaces ?? []) if (!byName.has(key(old))) byName.set(key(old), { movement: m, variant: v });
@@ -104,7 +104,7 @@ export const CATALOG = buildCatalog();
 // The library, then what the published catalog adds, then your own exercises: the first name wins.
 export function withExtras(published: Published | undefined, custom: readonly (ExerciseDef & Extra)[]) {
   const seen = new Set(LIBRARY.map(e => e.name.trim().toLowerCase())), all: Def[] = [...LIBRARY];
-  const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), ...(e.tracks ? { tracks: e.tracks } : {}), ...(e.unilateral ? { unilateral: e.unilateral } : {}), ...(e.muscles ? { muscles: e.muscles } : {}), mine: true as const }));
+  const mine = custom.map(e => ({ name: e.name, part: e.part, equip: e.equip, ...(e.cardio ? { cardio: true as const } : {}), ...(e.tracks ? { tracks: e.tracks } : {}), ...(e.unilateral ? { unilateral: e.unilateral } : {}), ...(e.muscles ? { muscles: e.muscles } : {}), ...(e.gear ? { gear: e.gear } : {}), ...(e.grip ? { grip: e.grip } : {}), mine: true as const }));
   for (const e of [...(published?.exercises ?? []), ...mine]) { const k = e.name.trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); all.push(e); } }
   return buildCatalog(all);
 }

@@ -6,7 +6,7 @@ import { positive } from "../domain/parse";
 import type { Event, Settings, WeighIn } from "../domain/types";
 import { lastWeighIn } from "../domain/weight";
 
-export const editableSettings = ["unit", "age", "sex", "heightCm", "activity", "bodyFat", "groupFoods", "bodyFatSource", "waistCm", "bodyFatReadings", "wakeTime", "weighNudge", "notify"] as const;
+export const editableSettings = ["unit", "age", "sex", "heightCm", "activity", "bodyFat", "groupFoods", "bodyFatSource", "waistCm", "bodyFatReadings", "wakeTime", "weighNudge", "notify", "rest"] as const;
 export type SettingsPatch = Partial<Pick<Settings, typeof editableSettings[number]>>;
 export type ProfileChange = {
   at: number;

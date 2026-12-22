@@ -1,7 +1,8 @@
-import { createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { haptic } from "@/components/ui/haptics";
 import { emptyPlan, type Plan } from "../domain/training";
-import { toast } from "../ui/kit";
+import { reportSaveError, toast } from "../ui/kit";
+import { saveSettings, state } from "../store/store";
 
 // The unticked rows of each workout, and the rest timer, live on this device beside the log (domain/training.ts says
 // why). They are scaffolding for the set you're about to do: losing them loses nothing that was logged.
@@ -33,12 +34,13 @@ export function prunePlans(keep: (id: string) => boolean) {
   if (Object.keys(next).length !== Object.keys(cur).length) { setPlans(next); write(PLANS, next); }
 }
 
-// Your rest per exercise, kept across workouts on this device until the exercise catalog gives it a synced home.
-const [restDefaults, setRestDefaults] = createSignal<Record<string, number>>(read(REST_DEFAULTS, {}));
-export { restDefaults };
+// Your rest per exercise, in the log's settings, so a backup carries it. Times set before that were on this phone only:
+// they still count, and go into the log with the next one you set.
+const onPhone = read<Record<string, number>>(REST_DEFAULTS, {});
+const lower = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).map(([k, s]) => [k.trim().toLowerCase(), s]));
+export const restDefaults = createMemo(() => ({ ...lower(onPhone), ...state.settings.rest }));
 export function setRestDefault(exercise: string, secs: number) {
-  const next = { ...restDefaults(), [exercise]: secs };
-  setRestDefaults(next); write(REST_DEFAULTS, next);
+  saveSettings({ rest: { ...restDefaults(), [exercise.trim().toLowerCase()]: secs } }).then(() => { try { localStorage.removeItem(REST_DEFAULTS); } catch { /* it's in the log either way */ } }).catch(reportSaveError);
 }
 
 export type Rest = { workoutId: string; exercise: string; until: number; total: number };

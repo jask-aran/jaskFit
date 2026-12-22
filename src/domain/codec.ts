@@ -1,6 +1,6 @@
 import { checkBarcodes, checkEventBatch } from "./identity";
 import { isDateKey } from "./calendar";
-import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
+import { identifier, keepUnknown, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
   type BodyFatMethod, type CustomExercise, type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
 import { readProfile, readProfileHistory } from "./profile";
@@ -117,8 +117,19 @@ function readPeriod(v: Record<string, unknown>): PeriodFields {
 }
 const dateKey = (v: unknown, field: string) => { if (!isDateKey(v)) throw new Error("Invalid " + field); return v; };
 
+const EVENT_KEYS: Record<string, string> = {
+  // A meal's first shape was one item with the meal's own id; those fields became the item.
+  meal: "id kind at items per100 g foodId ref serving name src per base amt unit unitAmt", cook: "id kind at name recipeId ingredients cookedG serves done", discard: "id kind at cookId g",
+  weigh: "id kind at kg photos context", intakeStatus: "id kind at status",
+  goal: "id kind at from kcal split baseline targetKg targetDate phase pacePct path strength lifts sessionsPerWeek until ended revises after",
+  workout: "id kind at name activeMs sets notes blocks status since pausedAt endedAt reportedKcal",
+};
 export function readEvent(value: unknown): Event {
-  const v = record(value, "event"), id = identifier(v.id), at = timestamp(v.at);
+  const v = record(value, "event");
+  return keepUnknown(knownEvent(v), v, EVENT_KEYS[v.kind as string]);
+}
+function knownEvent(v: Record<string, unknown>): Event {
+  const id = identifier(v.id), at = timestamp(v.at);
   const kind = v.kind;
   switch (kind) {
     case "meal": {
@@ -155,9 +166,10 @@ export function readSettings(value: unknown, initial = DEFAULT_SETTINGS): Settin
   if (typeof v.onboarded !== "boolean") throw new Error("Invalid onboarding state");
   const profileHistory = readProfileHistory(v.profileHistory);
   if (v.groupFoods !== undefined && typeof v.groupFoods !== "boolean") throw new Error("Invalid food grouping setting");
-  return { ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }),
-    ...readBodySettings(v) };
+  return keepUnknown({ ...readProfile(v), unit: v.unit, onboarded: v.onboarded, ...(profileHistory && { profileHistory }), ...(v.groupFoods === undefined ? {} : { groupFoods: v.groupFoods }),
+    ...readBodySettings(v) }, v, SETTING_KEYS);
 }
+const SETTING_KEYS = "sex age heightCm activity bodyFat unit onboarded profileHistory groupFoods bodyFatSource waistCm bodyFatReadings wakeTime weighNudge notify rest";
 const METHODS = ["guide", "formula", "dexa", "scale", "tape"] as const;
 const clock = (v: unknown, field: string) => { if (typeof v !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new Error("Invalid " + field); return v; };
 function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
@@ -182,6 +194,7 @@ function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
       for (const m of ["Breakfast", "Lunch", "Dinner"] as const) if (t[m] !== undefined) o.mealTimes[m] = clock(t[m], m.toLowerCase() + " time"); }
     out.notify = o;
   }
+  if (v.rest !== undefined) out.rest = Object.fromEntries(Object.entries(record(v.rest, "rest times")).map(([k, s]) => [k, numberIn(s, "rest time", 0, 3600)]));
   return out;
 }
 
@@ -194,24 +207,26 @@ function readPresetSet(value: unknown): PresetSet {
 }
 export function readPreset(value: unknown): Preset {
   const v = record(value, "preset");
-  return {
+  return keepUnknown({
     id: identifier(v.id), name: text(v.name, "preset name"),
     exercises: list(v.exercises, "preset exercises").map((e) => {
       const x = record(e, "preset exercise"), rest = optionalNum(x.rest, "preset rest");
       return { name: text(x.name, "exercise name"), sets: list(x.sets, "preset sets").map(readPresetSet), ...(rest === undefined ? {} : { rest }) };
     }),
-  };
+  }, v, "id name exercises");
 }
 
 const PARTS_ = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "other"] as const;
+const TRACKS_ = ["load", "bodyweight", "assisted", "reps", "time", "distance"] as const;
 const EQUIP_ = ["barbell", "dumbbell", "machine", "cable", "body", "kettlebell", "other"] as const;
 export function readCustomExercise(value: unknown): CustomExercise {
   const v = record(value, "custom exercise");
   if (!PARTS_.includes(v.part as never) || !EQUIP_.includes(v.equip as never)) throw new Error("Invalid custom exercise");
-  return { id: identifier(v.id), name: text(v.name, "exercise name"), part: v.part as CustomExercise["part"], equip: v.equip as CustomExercise["equip"],
+  return keepUnknown({ id: identifier(v.id), name: text(v.name, "exercise name"), part: v.part as CustomExercise["part"], equip: v.equip as CustomExercise["equip"],
     ...(v.cardio === true ? { cardio: true as const } : {}), createdAt: timestamp(v.createdAt), ...(v.submittedAt === undefined ? {} : { submittedAt: timestamp(v.submittedAt) }),
-    ...(v.tracks === "load" || v.tracks === "bodyweight" || v.tracks === "assisted" ? { tracks: v.tracks } : {}), ...(v.unilateral === true ? { unilateral: true as const } : {}),
-    ...(Array.isArray(v.muscles) && v.muscles.length ? { muscles: v.muscles.filter((m): m is string => typeof m === "string") } : {}) };
+    ...(TRACKS_.includes(v.tracks as never) ? { tracks: v.tracks as CustomExercise["tracks"] } : {}), ...(v.unilateral === true ? { unilateral: true as const } : {}),
+    ...(typeof v.gear === "string" ? { gear: v.gear } : {}), ...(typeof v.grip === "string" ? { grip: v.grip } : {}),
+    ...(Array.isArray(v.muscles) && v.muscles.length ? { muscles: v.muscles.filter((m): m is string => typeof m === "string") } : {}) }, v, "id name part equip cardio createdAt submittedAt tracks unilateral gear grip muscles");
 }
 // exercises is optional so older backups and older stores still read.
 export type LogData = { settings: Settings; events: Event[]; foods: Food[]; recipes: Recipe[]; presets: Preset[]; exercises?: CustomExercise[] };

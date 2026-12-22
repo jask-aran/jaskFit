@@ -1,4 +1,4 @@
-import { identifier, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
+import { identifier, keepUnknown, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
 import type { Event, Workout, WorkoutBlock, WorkoutSet } from "./types";
 import { dateKey, isDateKey } from "./calendar";
 
@@ -7,6 +7,9 @@ export const readBlocks = (value: unknown): WorkoutBlock[] => list(value, "worko
 const bad = (field: string): never => { throw new Error("Invalid " + field); };
 export function readSet(value: unknown): WorkoutSet {
   const v = record(value, "exercise set");
+  return keepUnknown(knownSet(v), v, "id exercise kind durationSec distanceM reps loadKg warmup rir type side assistKg bodyKg doneAt");
+}
+function knownSet(v: Record<string, unknown>): WorkoutSet {
   const base = { id: identifier(v.id), exercise: text(v.exercise, "exercise") };
   if (v.kind === "cardio") return {
     ...base, kind: "cardio", durationSec: positive(v.durationSec, "duration"),
