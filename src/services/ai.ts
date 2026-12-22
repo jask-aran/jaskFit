@@ -4,12 +4,15 @@ import { readMacros } from "../domain/codec";
 import { list, positive, record, text } from "../domain/parse";
 import { method } from "./host";
 import type { Macros } from "../domain/types";
+import type { Label } from "../domain/label";
 type Serving = { label: string; g: number };
 
 export type FoodGuess = { name: string; brand?: string; per100: Macros; servings: Serving[]; note?: string };
 export type ScanRead =
   | { kind: "label"; food: FoodGuess }
   | { kind: "product"; food: FoodGuess; libraryId?: string }
+  // Read on the phone: the label's own figures, and whether they agree with each other.
+  | { kind: "figures"; label: Label; sure: boolean }
   | { kind: "meal"; items: { name: string; g: number; per100: Macros }[] }
   | { kind: "unknown"; note: string };
 

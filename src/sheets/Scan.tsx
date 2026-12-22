@@ -6,9 +6,10 @@ import { createActor } from "xstate";
 import { Camera, ImagePlus } from "lucide-solid";
 import { scanMachine } from "../machines/scan";
 import { state } from "../store/store";
-import { decodeBarcode, shrink } from "../services/barcode";
-import { lookupBarcode, readPhoto, aiAvailable, type FoodGuess } from "../services/ai";
-import { offLookup } from "../services/off";
+import { decodeBarcode } from "../services/barcode";
+import { lookupBarcode, aiAvailable, type FoodGuess } from "../services/ai";
+import { readFoodPhoto } from "../services/labelReader";
+import { lookupProduct } from "../services/products";
 import { quick } from "../domain/entry";
 import { back, replace, E, unit } from "../ctx";
 import { ofGrams, uid } from "../domain/calc";
@@ -18,6 +19,7 @@ import { PhotoInput } from "./PhotoButton";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { Full, Spinner, NumInput } from "../ui/kit";
 import type { Food, Macros } from "../domain/types";
+import type { Label } from "../domain/label";
 import type { Target } from "../machines/app";
 
 const toFood = (g: FoodGuess, barcode?: string): Food => ({
@@ -26,7 +28,7 @@ const toFood = (g: FoodGuess, barcode?: string): Food => ({
 });
 
 async function webLookup(code: string, signal: AbortSignal): Promise<Food | null> {
-  const found = await offLookup(code, uid(), signal).catch(() => null);
+  const found = await lookupProduct(code, signal).catch(() => null);
   if (found || signal.aborted || !(await aiAvailable()) || signal.aborted) return found;
   const g = await lookupBarcode(code);
   return g ? toFood(g, code) : null;
@@ -41,10 +43,9 @@ export default function Scan(p: { target?: Target }) {
     local: code => state.foods.find(f => f.barcode === code),
     web: webLookup,
     async read(photo, code) {
-      if (!(await aiAvailable())) throw new Error("Photos can't be read here. Scan the barcode, or type it in.");
-      const image = await shrink(photo);
+      const r = await readFoodPhoto(photo, state.foods.map(({ id, name }) => ({ id, name })));
       if (!active()) throw new Error("Scan closed");
-      const r = await readPhoto(image, state.foods.map(({ id, name }) => ({ id, name })));
+      if (r.kind === "unknown" && !r.note) throw new Error("No nutrition label found in that photo.");
       if (r.kind === "product" && r.libraryId) {
         const found = state.foods.find(f => f.id === r.libraryId && (!code || code === f.barcode));
         if (found) return found;
@@ -100,7 +101,9 @@ export default function Scan(p: { target?: Target }) {
 
   const plate = () => items().reduce((a, it) => { const m = ofGrams(it.per100, it.g); return { kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
   const found = () => st() !== "waiting";
-  const typeIn = () => replace({ name: "food", barcode: ctx().code, then: target() === "library" ? undefined : target() });
+  const typeIn = (read?: { label: Label; sure: boolean }) => replace({ name: "food", barcode: ctx().code, then: target() === "library" ? undefined : target(), read });
+  // A label read on the phone opens as a new ingredient, to check and name.
+  createEffect(() => { const r = ctx().read; if (st() === "read" && r?.kind === "figures") typeIn({ label: r.label, sure: r.sure }); });
   // The camera is the card: barcodes are read straight from the picture, the shutter is for labels and plates. What it
   // finds comes up on a card under it.
   return <Full title={target() === "library" ? "Scan a label" : target() === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${found() ? "" : "scan-wait"}`}
@@ -114,7 +117,7 @@ export default function Scan(p: { target?: Target }) {
       </div>
     </LiveCam></div>}
     foot={mealItems() ? <div class="wo-foot"><Btn onClick={logPlate} disabled={!(plate().kcal > 0)}>Add {E(plate().kcal)} {unit()}</Btn></div>
-      : st() === "notFound" || st() === "failed" ? <div class="wo-foot"><Btn small onClick={back}>Search instead</Btn><Btn onClick={typeIn}>Type it in</Btn></div> : undefined}>
+      : st() === "notFound" || st() === "failed" ? <div class="wo-foot"><Btn small onClick={back}>Search instead</Btn><Btn onClick={() => typeIn()}>Type it in</Btn></div> : undefined}>
     <Switch>
       <Match when={st() === "waiting"}>{null}</Match>
       <Match when={busy() || st() === "adding"}><section class="pn-sec"><div class="kt-wait"><Spinner /><span>{status() ?? `Adding ${ctx().food?.name}…`}</span></div></section></Match>

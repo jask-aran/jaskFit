@@ -3,7 +3,7 @@ import type { Food } from "../domain/types";
 import type { ScanRead } from "../services/ai";
 import { messageOf } from "../services/host";
 
-type Read = Extract<ScanRead, { kind: "meal" | "unknown" }>;
+type Read = Extract<ScanRead, { kind: "meal" | "unknown" | "figures" }>;
 type Context = {
   photo?: Blob;
   code?: string;

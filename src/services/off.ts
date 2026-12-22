@@ -55,3 +55,12 @@ export async function offLookup(code: string, id: string, signal?: AbortSignal):
     signal?.removeEventListener("abort", cancel);
   }
 }
+
+/** Whether Open Food Facts has this barcode; undefined when it couldn't say. */
+export async function offKnows(code: string): Promise<boolean | undefined> {
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=code`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+    if (r.status === 404) return false;
+    return r.ok ? (await r.json() as { status?: unknown }).status === 1 : undefined;
+  } catch { return undefined; }
+}

@@ -50,7 +50,7 @@ export default function Amount(p: { entry: Entry; target: AmountTarget; editing?
     if (src.kind === "cook") { const c = state.events.find(x => x.id === src.id); return c ? `Cooked ${new Date(c.at).toLocaleDateString("en-AU", { weekday: "long" })}` : "From the fridge"; }
     if (src.kind === "quick") return "Quick add";
     const f = state.foods.find(x => x.id === src.id);
-    return f?.brand ? f.brand : f?.id.startsWith("gen-") ? "Common food" : f?.barcode ? "Scanned" : undefined;
+    return f?.unconfirmed ? [f.brand, "Unconfirmed"].filter(Boolean).join(" · ") : f?.brand ? f.brand : f?.id.startsWith("gen-") ? "Common food" : f?.barcode ? "Scanned" : undefined;
   };
   const rows = () => facts(e(), lib(), own).map(r => ({ k: r.k, g: r.g === undefined ? "—" : `${fmt(r.g)} ${e().base === "ml" ? "ml" : "g"}`, kcal: E(r.kcal) }));
   const valid = () => !busy() && Number.isFinite(e().amt) && e().amt > 0 && (left() === undefined || e().amt <= left()! + 1e-6);

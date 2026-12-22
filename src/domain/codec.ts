@@ -34,7 +34,7 @@ export function readFood(value: unknown): Food {
   return {
     id: identifier(v.id), name: text(v.name, "food name"), brand: optionalText(v.brand, "brand"),
     barcode: optionalText(v.barcode, "barcode"), base: legacy ? "g" : base(v.base),
-    per: readMacros(legacy ? v.per100 : v.per), units,
+    per: readMacros(legacy ? v.per100 : v.per), units, ...(v.unconfirmed === true ? { unconfirmed: true as const } : {}),
   };
 }
 

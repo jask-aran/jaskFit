@@ -9,16 +9,18 @@ import { back, unit } from "../ctx";
 import type { Target } from "../machines/app";
 import { createSheetSubmission } from "./submit";
 import { usePicker } from "./pick";
+import { corrected, shareFood } from "../services/foodShare";
 import { createStore } from "solid-js/store";
 import { Full, NumInput, toast } from "../ui/kit";
 import type { Food, Unit } from "../domain/types";
 import { LabelForm } from "../ui/LabelForm";
 import { AddRow, PaneName } from "../ui/kitchen";
 import { SERVING, fromFood as labelOf, labelValid, scaleMacros, toFood, type Label } from "../domain/label";
+import { CHECK } from "../machines/ingredient";
 import { perLabel } from "../domain/entry";
 
 // Your own food: corrections here win over anything scanned, and a barcode maps to it for good.
-export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string }) {
+export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean } }) {
   const { pickFood } = usePicker();
   const { busy, submit } = createSheetSubmission();
   const orig = p.foodId ? state.foods.find((f) => f.id === p.foodId) : undefined;
@@ -26,7 +28,7 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
   const [barcode, setBarcode] = createSignal(orig?.barcode ?? p.barcode ?? "");
   const k = unit() === "kJ" ? KJ : 1;
   // The figures as the label prints them; saved per 100 g / 100 ml (or per serving) with the serving as a unit.
-  const [l, setL] = createStore<Label>(orig ? { ...labelOf(orig), kcal: Math.round(orig.per.kcal * k), p: orig.per.p, c: orig.per.c, f: orig.per.f } : { perUnit: "g", perAmt: 100, servingUnit: "g" });
+  const [l, setL] = createStore<Label>(orig ? { ...labelOf(orig), kcal: Math.round(orig.per.kcal * k), p: orig.per.p, c: orig.per.c, f: orig.per.f } : p.read ? { ...p.read.label, kcal: p.read.label.kcal === undefined ? undefined : Math.round(p.read.label.kcal * k) } : { perUnit: "g", perAmt: 100, servingUnit: "g" });
   const [servs, setServs] = createSignal<Unit[]>((orig?.units ?? []).filter(u => !SERVING.test(u.label)));
   const saved = () => toFood(l);
   const base = () => saved().base;
@@ -37,6 +39,7 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     const m = per100();
     const food: Food = { id: orig?.id ?? uid(), name: name().trim(), brand: brand().trim() || undefined, barcode: barcode().trim() || undefined, base: base(), per: { ...m, kcal: m.kcal / k }, units: [...saved().units, ...servs().filter((s) => s.label && s.amt > 0)] };
     return submit(() => putFood(food, orig ?? "absent"), () => {
+      if (corrected(orig, food)) shareFood(food);
       if (p.then) return pickFood(food, p.then);
       back();
       toast("Saved to your ingredients");
@@ -51,7 +54,8 @@ export default function FoodEdit(p: { foodId?: string; barcode?: string; then?: 
     <LabelForm value={l} energy={unit()} onInput={(c) => setL(c)} />
     <Show when={ok() && l.p !== undefined && l.c !== undefined && l.f !== undefined && Math.abs((l.p * 4 + l.c * 4 + l.f * 9) - (l.kcal! / k)) > Math.max(25, (l.kcal! / k) * 0.15)}>
       <div class="fe-warn"><span class="dot warn" />Macros add up to {Math.round(l.p! * 4 + l.c! * 4 + l.f! * 9)} kcal, the label says {Math.round(l.kcal! / k)}. Worth a second look.</div>
-    </Show></section>
+    </Show>
+    <Show when={p.read && !p.read.sure}><div class="fe-warn"><span class="dot warn" />{CHECK}</div></Show></section>
     <section class="pn-sec"><div class="lf-form">
       <Field inline label="Brand"><Input class="lf-text" value={brand()} placeholder="optional" onInput={(e) => setBrand(e.currentTarget.value)} aria-label="Brand" /></Field>
       <Field inline label="Barcode"><Input class="lf-text" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></Field>

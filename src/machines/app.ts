@@ -1,6 +1,7 @@
 import { setup, assign } from "xstate";
 import { addDays, dateKey, isDateKey } from "../domain/calendar";
 import type { Entry } from "../domain/types";
+import type { Label } from "../domain/label";
 
 export const VIEWS = ["day", "week", "month", "fridge", "recipes", "foods", "trends", "workouts", "settings"] as const;
 export type View = typeof VIEWS[number];
@@ -18,7 +19,7 @@ export type Sheet =
   | { name: "reconcile"; cookId: string }
   | { name: "recipe"; recipeId?: string }
   | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "settingsPart"; part: SettingsPart }
-  | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string }
+  | { name: "food"; foodId?: string; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean } }
   | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string; planned?: string } | { name: "training" } | { name: "exercisePage"; exercise: string }
   | { name: "pastGoals" } | { name: "goalReview"; goalId: string } | { name: "endGoal" }
   | { name: "movement"; exercise: string } | { name: "newExercise"; workoutId?: string; exercise?: string; of?: string };

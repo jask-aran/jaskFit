@@ -10,7 +10,9 @@ export type Macros = { kcal: number; p: number; c: number; f: number };
 // "slice" = 30 on a g food, "pack" = 4 on a serving food.
 export type Base = "g" | "ml" | "serving";
 export type Unit = { label: string; amt: number };
-export type Food = { id: string; name: string; brand?: string; barcode?: string; base: Base; per: Macros; units: Unit[] };
+export type Food = { id: string; name: string; brand?: string; barcode?: string; base: Base; per: Macros; units: Unit[];
+  // From the shared barcode list, and only one person has said so yet. Gone once you save it as your own.
+  unconfirmed?: true };
 
 // An Entry is any amount of anything, wherever it appears: a food item in a meal, an ingredient in a cook or recipe.
 // It says where it came from and keeps a copy of that source's macros, so editing a food later never rewrites history.

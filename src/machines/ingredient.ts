@@ -5,6 +5,9 @@ import { uid } from "../domain/id";
 import type { ScanRead } from "../services/ai";
 import { messageOf } from "../services/host";
 
+/** Shown when the figures read from a photo don't agree with each other, or one is missing. */
+export const CHECK = "Check these against the label.";
+
 type Quick = { name: string } & Partial<Macros>;
 type Draft = { name: string; barcode?: string } & Label;
 const blank = (name: string, barcode?: string): Draft => ({ name, barcode, perUnit: "g", perAmt: 100, servingUnit: "g" });
@@ -21,6 +24,8 @@ type Services = {
   lookup: (code: string, signal: AbortSignal) => Promise<Food | null>;
   read: (photo: Blob) => Promise<ScanRead>;
   save: (food: Food) => Promise<Food>;
+  // Typed in or corrected here, against a barcode nobody knew.
+  share?: (food: Food) => void;
   add: (food: Food) => void;
   unitScale: () => number;
 };
@@ -96,6 +101,11 @@ export function createIngredientFlow(services: Services) {
     try {
       const result = await services.read(photo);
       if (!job.active()) return;
+      if (result.kind === "figures") {
+        const { label, sure } = result;
+        set({ kind: "manual", data: { ...data, ...label, kcal: label.kcal === undefined ? undefined : Math.round(label.kcal * services.unitScale()) }, note: sure ? undefined : CHECK });
+        return;
+      }
       if (result.kind !== "label" && result.kind !== "product") {
         set({ kind: "manual", data, note: "Couldn't read a label in that photo. Type the numbers, or try again." });
         return;
@@ -122,6 +132,7 @@ export function createIngredientFlow(services: Services) {
     const food: Food = { id: uid(), name: d.name.trim(), barcode: d.barcode, base, per: { ...per, kcal: per.kcal / services.unitScale() }, units };
     try {
       const saved = await services.save(food);
+      if (saved.barcode) services.share?.(saved);
       if (!job.active()) return;
       search();
       services.add(saved);

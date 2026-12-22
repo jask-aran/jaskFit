@@ -14,9 +14,9 @@ import { loadFoodDb } from "../services/foods";
 import { groupCommon, sameMacros, matches, queryOf, searchCommon, type CommonRow } from "../domain/foodSearch";
 import type { Entry, Food, Recipe } from "../domain/types";
 import { back, open, unit } from "../ctx";
-import { offLookup } from "../services/off";
-import { readPhoto, aiAvailable } from "../services/ai";
-import { shrink } from "../services/barcode";
+import { lookupProduct } from "../services/products";
+import { shareFood } from "../services/foodShare";
+import { readFoodPhoto } from "../services/labelReader";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { LabelForm, Macros as LabelMacros } from "../ui/LabelForm";
 import { Full, Seg, Spinner, toast, reportSaveError } from "../ui/kit";
@@ -114,11 +114,8 @@ export default function AddFood(p: { target: "meal" | "cook" }) {
   const flow = createIngredientFlow({
     active, add: (f) => { setScanning(false); openAmount(foodRow(f)); }, save: saveScannedFood, unitScale: k,
     byCode: code => state.foods.find(f => f.barcode === code),
-    lookup: (code, signal) => offLookup(code, uid(), signal),
-    read: async photo => {
-      if (!(await aiAvailable())) throw new Error("Reading labels needs the hosted app. Type the numbers from the label.");
-      return readPhoto(await shrink(photo), []);
-    },
+    lookup: lookupProduct, share: shareFood,
+    read: readFoodPhoto,
   });
   onCleanup(flow.cancel);
   const { busy, note, draft, quick: quickD, edit: set, editQuick: setQ2, scan: onCode, canSave: ok, save } = flow;

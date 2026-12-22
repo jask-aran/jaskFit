@@ -1,11 +1,19 @@
-// Not deployed. To deploy (Jask's call): create the D1 database, put its id below, apply schema.sql, then deploy,
-// and build the app with VITE_CATALOG_URL set to the Worker's URL so it starts sending.
-//   npx wrangler d1 create jaskfit-catalog
-//   npx wrangler d1 execute jaskfit-catalog --remote --file schema.sql
-//   npx wrangler deploy
+// Deploy: npx wrangler deploy (from this folder). New tables: wrangler d1 execute jaskfit-catalog --remote --file schema.sql
+// (every statement there is safe to run again).
 {
   "name": "jaskfit-catalog",
   "main": "index.js",
-  "compatibility_date": "2026-12-01",
-  "d1_databases": [{ "binding": "DB", "database_name": "jaskfit-catalog", "database_id": "REPLACE_WITH_D1_ID" }]
+  "compatibility_date": "2026-12-21",
+  "account_id": "2158dea73d15111ed8386b254f69dbb2",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "jaskfit-catalog.jask-aran.com", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "jaskfit-catalog", "database_id": "8d7c9d23-da9e-4f7f-8f54-59442885133e" }],
+  // The update bucket: this Worker writes only jaskfit/foods.json and jaskfit/foods/.
+  "r2_buckets": [{ "binding": "B", "bucket_name": "calorie-tracker-updates" }],
+  // Each connection: 30 requests a minute.
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4390", "simple": { "limit": 30, "period": 60 } }],
+  // The food list, once a day (3 am in Melbourne, 2 in winter).
+  "triggers": { "crons": ["0 16 * * *"] },
+  "observability": { "enabled": true }
 }
