@@ -4,14 +4,17 @@ import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import { createStore } from "solid-js/store";
 import { state, saveGoal, saveSettings, putEvent } from "../store/store";
 import { energyOn, weightTrend, expenditure, strength, trendOn, diary, activeGoal } from "../store/derived";
-import { AIMS, WARNING_TEXT, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, queueGoal, review, strengthTarget, warnings, type StrengthChoice } from "../domain/periods";
+import { AIMS, expectedStrength, fitStrengthPrior, phaseOf, plannedPath, queueGoal, review } from "../domain/periods";
 import { daysBetween, gramsFromSplit, PRESETS, goalHistory, minimumBudget, addDays, parseKey, dateKey } from "../domain/calc";
 import { workouts } from "../domain/workout";
 import { sessions as liftSessions } from "../domain/progress";
 import { uid } from "../domain/id";
+import { energyPerKg } from "../domain/expenditure";
+import { KCAL_PER_KG } from "../domain/energy";
+import type { StrengthTarget } from "../domain/types";
 import { profileOn } from "../domain/profile";
-import { HOLD_PCT, adjustMacro, endOn, goalSource, moveMacroBoundary, openGoal, projectGoal, signedPace, withPace } from "../machines/goal";
-import { back, close, E, unit, toU, fromU } from "../ctx";
+import { HOLD_PCT, STALE_DAYS, adjustMacro, asWeightGoal, endOn, goalSource, moveMacroBoundary, openGoal, projectGoal, signedPace, withPace } from "../machines/goal";
+import { back, close, open, E, unit, toU, fromU } from "../ctx";
 import { Full, Seg, toast } from "../ui/kit";
 import { createSheetSubmission } from "./submit";
 import { Ruler } from "../ui/Ruler";
@@ -44,19 +47,30 @@ export default function Goals() {
   const now = () => { const b = energyOn()(from), e = est(); return e ? { ...b, kcal: e.kcal, confidence: Math.max(b.confidence, 0.01) } : b; };
   const base = now();
   const editor = openGoal(state.events, at, base);
-  const [form, setForm] = createStore(editor.initial);
   const profile = () => profileOn(state.settings, from);
+  const [form, setForm] = createStore(asWeightGoal(editor.initial, projectGoal(editor.initial, from, base, profile()), from, activeGoal(from)?.until));
   const preview = createMemo(() => projectGoal(form, from, now(), profile()));
   const pace = () => signedPace(form, preview()), kgWeek = () => pace() / 100 * preview().kg;
   const end = () => endOn(form, preview(), from), days = () => Math.max(7, daysBetween(from, end()));
   const zone = () => ZONES[zoneOf(pace())] ?? ZONES[3], tone = () => zone().tone;
-  // Crossing between losing and gaining keeps the date for the rest of that drag, so the target slides with the thumb.
-  let keep: string | undefined;
-  const setPace = (pct: number, dragging = false) => {
-    const crossed = form.mode === "byDate" && (Math.abs(pct) < HOLD_PCT || !preview().byDate || Math.sign(pct) !== Math.sign(pace()));
-    if (dragging && crossed) keep ??= end();
-    setForm(withPace(form, preview(), pct, from, dragging ? keep : undefined));
+  // The pace bar holds the target weight and moves the date, unless you hold the date instead. From maintenance there's
+  // no target to hold, so the weight slides, for the rest of that drag.
+  const [hold, setHold] = createSignal<"weight" | "date">("weight");
+  const holdOn = (v: "weight" | "date") => { if (v === "date") setForm("schedule", { kind: "date", date: end() }); setHold(v); };
+  let sliding: string | undefined;
+  const slidePace = (pct: number) => {
+    if (sliding === undefined && (hold() === "date" || !preview().byDate)) sliding = end();
+    setForm(withPace(form, preview(), pct, from, sliding ? "date" : "weight", sliding));
   };
+  // A preset or a typed pace can ask for the other direction, which no held weight allows: that keeps the date.
+  const setPace = (pct: number) => {
+    const across = Math.abs(pct) < HOLD_PCT || Math.sign(pct) !== Math.sign(pace());
+    setForm(withPace(form, preview(), pct, from, across ? "date" : hold()));
+  };
+  // The same pace as energy a day, using what a kilo of this change holds.
+  const [paceUnit, setPaceUnit] = createSignal<"pct" | "kcal">("pct");
+  const kcalPerPct = (dir: number) => { const e = est(); return (e ? energyPerKg(e.fat, dir < 0 ? Math.min(e.k, 0.55) : Math.max(e.k, 1)) : KCAL_PER_KG) * preview().kg / 700; };
+  const pctFor = (kcal: number) => kcal / kcalPerPct(kcal);
   const minKcal = () => minimumBudget(profile());
   const g = () => gramsFromSplit(budget(), form.split);
   const presetName = () => Object.entries(PRESETS).find(([, v]) => v.p === form.split.p && v.c === form.split.c && v.f === form.split.f)?.[0] ?? "Custom";
@@ -84,13 +98,16 @@ export default function Goals() {
     addEventListener("pointerup", up);
     addEventListener("pointercancel", up);
   };
-  const pickAim = (k: keyof typeof AIMS) => { const a = AIMS[k]; setChoice(a.strength); setForm("split", { ...PRESETS[a.split] }); setPace(a.pacePct); };
+  const pickAim = (k: keyof typeof AIMS) => { const a = AIMS[k]; setLift(undefined); setForm("split", { ...PRESETS[a.split] }); setPace(a.pacePct); };
+  // Each preset covers a stretch of the bar, so it stays lit while you tune around it.
+  const aimOn = (): keyof typeof AIMS => pace() <= -HOLD_PCT ? "lose" : pace() < HOLD_PCT ? "recomp" : pace() <= 0.5 ? "lean" : "fast";
   const AIM_TONE = { lose: "var(--lose)", recomp: "var(--hold)", lean: "var(--gain)", fast: "var(--gain)" } as const;
 
   // ---- The goal period this makes (Goal model board): the budget path, and the strength to expect at this pace.
   const current = () => activeGoal(from);
-  const [choice, setChoice] = createSignal<StrengthChoice>(current()?.strength?.kind === "hold" ? "hold" : "expected");
-  const [perWeek, setPerWeek] = createSignal(current()?.sessionsPerWeek ?? 3);
+  // Sessions a week come from what you've been doing, not another question.
+  const perWeek = createMemo(() => { const n = workouts(state.events).filter(w => w.status === "completed" && dateKey(w.at) > addDays(from, -28) && dateKey(w.at) <= from).length;
+    return n ? n / 4 : current()?.sessionsPerWeek ?? 3; });
   // Queue: start this goal the day after the current one ends, instead of today.
   const currentEnd = () => { const c = current(), e = c && (c.targetDate ?? c.until); return e && e >= from ? e : undefined; };
   const [queued, setQueued] = createSignal(false);
@@ -99,7 +116,17 @@ export default function Goals() {
     .filter(h => h.to && h.actual !== undefined).map(h => ({ pacePct: h.actual! / (h.gp.baseline?.kg ?? 80) * 100,
       strengthPctPerMonth: (() => { const a = strength().find(w => w.week >= h.gp.from), b = strength().filter(w => w.week <= h.to!).at(-1); return a && b ? (b.index / a.index - 1) * 100 * 30.44 / Math.max(7, daysBetween(a.week, b.week)) : 0; })() })).reverse());
   const prior = createMemo(() => fitStrengthPrior(pastPeriods()));
-  const target = () => strengthTarget(choice(), pace(), prior(), perWeek());
+  // Strength is one number: % a month on the index. It sits at what's likely for this weight pace until you move it.
+  const likely = () => expectedStrength(pace(), prior(), perWeek());
+  const saved = current()?.strength;
+  const [lift, setLift] = createSignal<number | undefined>(saved?.kind === "grow" ? saved.pctPerMonth : saved?.kind === "hold" ? 0 : undefined);
+  const LIFT = { min: -4, max: 6 } as const, onBar = (v: number) => (Math.min(LIFT.max, Math.max(LIFT.min, v)) - LIFT.min) / (LIFT.max - LIFT.min) * 100;
+  const liftRate = () => lift() ?? Math.min(LIFT.max, Math.max(LIFT.min, Math.round(likely().mid * 10) / 10));
+  const target = (): StrengthTarget => Math.abs(liftRate()) < 0.25 ? { kind: "hold", bandPct: 3 } : { kind: "grow", pctPerMonth: liftRate() };
+  const growBy = (rate: number, days: number) => (1 + rate / 100) ** (days / 30.44);
+  const liftWord = () => liftRate() > likely().hi ? "Ambitious" : liftRate() < likely().lo ? "Below likely" : "Likely";
+  const liftWarning = () => liftRate() > likely().hi ? pace() <= -HOLD_PCT ? "Hard to do while losing weight this fast" : "More than this pace usually gives"
+    : liftRate() < likely().lo && pace() >= HOLD_PCT ? "Gaining weight without this strength adds more fat" : undefined;
   const plan = createMemo(() => {
     const e = est(); if (!e || form.mode !== "byDate" || !preview().byDate) return undefined;
     const g = { from, targetKg: preview().target, targetDate: preview().date, path: "percent" as const, pacePct: pace() };
@@ -107,17 +134,17 @@ export default function Goals() {
   });
   const budget = () => plan()?.[0]?.budget ?? preview().kcal, burn = () => preview().maintenance, gap = () => budget() - burn();
   // The path's last day has nothing left to change, so its budget is the one from the last full day of change.
+  const lifted = (d: number) => ({ lift: 100 * growBy(liftRate(), d), lo: 100 * growBy(likely().lo, d), hi: 100 * growBy(likely().hi, d) });
   const points = createMemo((): PlanPoint[] => {
     const pl = plan(), n = 24;
-    if (!pl) return Array.from({ length: n + 1 }, (_, i) => { const d = days() * i / n; return { day: d, kg: preview().kg + kgWeek() * d / 7, eat: budget(), burn: burn() }; });
+    if (!pl) return Array.from({ length: n + 1 }, (_, i) => { const d = days() * i / n; return { day: d, kg: preview().kg + kgWeek() * d / 7, eat: budget(), burn: burn(), ...lifted(d) }; });
     let moving = pl.length - 1; while (moving > 0 && Math.abs(pl[moving].kg - pl[moving - 1].kg) <= 1e-6) moving--;
     moving = Math.max(0, moving - 2);
-    return Array.from({ length: n + 1 }, (_, i) => { const d = Math.round((pl.length - 1) * i / n), q = pl[Math.min(d, moving)]; return { day: d, kg: pl[d].kg, eat: q.budget, burn: q.burn }; });
+    return Array.from({ length: n + 1 }, (_, i) => { const d = Math.round((pl.length - 1) * i / n), q = pl[Math.min(d, moving)]; return { day: d, kg: pl[d].kg, eat: q.budget, burn: q.burn, ...lifted(d) }; });
   });
   const low = () => Math.min(...points().map(q => q.eat)) < minKcal();
-  const strengthWarning = () => warnings(pace(), target(), [], profile(), prior(), perWeek()).find(w => w === "stretch" || w === "holdHard");
   // Your main lifts now and where that strength target puts them by the end, as estimated one-rep maxes.
-  const growth = () => { const t = target(); return t.kind === "grow" ? (1 + t.pctPerMonth / 100) ** (days() / 30.44) : 1; };
+  const growth = () => growBy(liftRate(), days());
   const mainLifts = createMemo(() => {
     const since = parseKey(addDays(from, -56)).getTime(), sets = new Map<string, number>();
     for (const w of workouts(state.events)) if (w.status === "completed" && w.at >= since) for (const s of w.sets) if (s.kind === "strength" && !s.warmup && s.loadKg > 0) sets.set(s.exercise, (sets.get(s.exercise) ?? 0) + 1);
@@ -127,8 +154,8 @@ export default function Goals() {
   const start = () => {
     if (!preview().valid) return;
     const next = editor.build(form, now(), profile()), s0 = strength().at(-1)?.index;
-    const goal = { ...next.goal, phase: phaseOf(pace()), strength: target(), sessionsPerWeek: perWeek(),
-      ...(form.mode === "byDate" ? preview().byDate ? { pacePct: Math.round(pace() * 1000) / 1000, path: "percent" as const, kcal: Math.round(budget()) } : { until: end() } : {}),
+    const goal = { ...next.goal, phase: phaseOf(pace()), strength: target(), ...(current()?.sessionsPerWeek ? { sessionsPerWeek: current()!.sessionsPerWeek } : {}),
+      ...(preview().byDate ? { pacePct: Math.round(pace() * 1000) / 1000, path: "percent" as const, kcal: Math.round(budget()) } : { until: end() }),
       ...(next.goal.baseline && s0 ? { baseline: { ...next.goal.baseline, strength: s0 } } : {}) } as typeof next.goal;
     const q = queued() && currentEnd() ? startsOn() : undefined;
     return submit(() => saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }),
@@ -148,7 +175,17 @@ export default function Goals() {
   const [showPast, setShowPast] = createSignal(false);
 
   const kgRange = { min: Math.max(30, Math.floor(base.kg) - 35), max: Math.ceil(base.kg) + 35 };
-  const noWeight = () => form.mode === "byDate" && !(form.currentKg! > 0);
+  const noWeight = () => !(form.currentKg! > 0);
+  // Where the two starting figures come from.
+  const lastW = editor.source.weight, lastAge = lastW ? daysBetween(dateKey(lastW.at), from) : undefined;
+  const ago = (n: number) => n === 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`;
+  const weightFrom = () => noWeight() ? lastAge === undefined ? { t: "Weigh in", warn: true } : { t: `Weigh in again · ${lastW!.kg.toFixed(1)} ${ago(lastAge)}`, warn: true }
+    : form.currentKg !== lastW?.kg || lastAge! > STALE_DAYS ? { t: "Saves as today's" } : { t: `Weighed ${ago(lastAge!)}` };
+  const burnFrom = () => { const b = energyOn()(from);
+    if (b.evidenceAge === undefined || b.matchedDays < 7 || b.confidence < 0.2) return { t: "From your profile", part: "you" as const };
+    return b.evidenceAge > STALE_DAYS ? { t: `From your log, ${ago(b.evidenceAge)}`, warn: true } : { t: "From your log" }; };
+  // With no weight at all there is nothing to work out yet.
+  const started = () => !noWeight() || !!lastW;
   const kj = () => unit() === "kJ";
   const typed = (e: { currentTarget: HTMLInputElement }) => e.currentTarget.value === "" ? undefined : +e.currentTarget.value;
   return <Full title="New goal" onBack={back} pane
@@ -156,38 +193,41 @@ export default function Goals() {
     foot={<Button variant="primary" size="lg" class="block" disabled={busy() || !preview().valid} onClick={start}>{noWeight() ? "Enter your weight now" : "Start this goal"}</Button>}>
     <div class="goal" style={{ "--tone": tone() }}>
       <div class="goal-row">
-        <div><span class="lbl">You burn a day</span><div class="goal-fig">{E(burn())} <small>{est() ? `±${E(est()!.hi - est()!.kcal)} ` : ""}{unit()}</small></div></div>
-        <label class="goal-now" data-missing={noWeight() ? "" : undefined}><span class="lbl">Now</span><span><input inputmode="decimal" type="number" step="0.1" aria-label="Current weight" placeholder={base.kg.toFixed(1)} value={form.currentKg ?? ""} onInput={(e) => setForm("currentKg", typed(e))} />kg</span></label>
+        <div><span class="lbl">You burn a day</span><div class="goal-fig">{started() ? E(burn()) : "—"} <small>{est() ? `±${E(est()!.hi - est()!.kcal)} ` : ""}{unit()}</small></div>
+          <Show when={burnFrom().part} fallback={<span class="goal-src" data-warn={burnFrom().warn ? "" : undefined}>{burnFrom().t}</span>}><button class="goal-src" onClick={() => open({ name: "settingsPart", part: "you" })}>{burnFrom().t} ›</button></Show></div>
+        <label class="goal-now" data-missing={noWeight() ? "" : undefined}><span class="lbl">Weight now</span><span><input inputmode="decimal" type="number" step="0.1" aria-label="Current weight" value={form.currentKg ?? ""} onInput={(e) => setForm("currentKg", typed(e))} />kg</span>
+          <span class="goal-src" data-warn={weightFrom().warn ? "" : undefined}>{weightFrom().t}</span></label>
       </div>
+      <Show when={started()}>
 
       <section class="goal-sec">
-        <Seg class="jf-fill" label="Goal" value={form.mode} onChange={mode => setForm({ mode, ...(mode === "byIntake" && form.intake === undefined ? { intake: Math.round(budget()) } : {}) })} options={[{ v: "byDate", label: "Weight by date" }, { v: "byIntake", label: "Set my intake" }]} />
-        <Show when={form.mode === "byDate"} fallback={<>
-          <label class="goal-target"><span class="lbl">Eat a day · {unit()}</span><input inputmode="decimal" type="number" aria-label="Daily intake" value={form.intake === undefined ? "" : Math.round(toU(form.intake))} onInput={(e) => { const v = typed(e); setForm("intake", v === undefined ? undefined : fromU(v)); }} /></label>
-          <Show when={unit()} keyed>{(_) => <Ruler label="Daily intake scale" value={form.intake === undefined ? undefined : toU(form.intake)} min={kj() ? 4000 : 1000} max={kj() ? 24000 : 6000} step={kj() ? 50 : 10} major={kj() ? 500 : 100} from={toU(burn())} tone={tone()} onChange={(v) => setForm("intake", fromU(v))} />}</Show>
-        </>}>
-          <label class="goal-target"><span class="lbl">Target weight · kg</span><input inputmode="decimal" type="number" step="0.1" aria-label="Target weight" value={form.targetKg ?? ""} onInput={(e) => setForm("targetKg", typed(e))} /></label>
-          <Ruler label="Target weight scale" value={form.targetKg} {...kgRange} step={0.1} major={1} from={preview().kg} tone={tone()} onChange={(v) => setForm("targetKg", v)} />
-        </Show>
+        <label class="goal-target"><span class="lbl">Target weight · kg</span><input inputmode="decimal" type="number" step="0.1" aria-label="Target weight" value={form.targetKg ?? ""} onInput={(e) => setForm("targetKg", typed(e))} /></label>
+        <Ruler label="Target weight scale" value={form.targetKg} {...kgRange} step={0.1} major={1} from={preview().kg} tone={tone()} onChange={(v) => setForm("targetKg", v)} />
         <div class="goal-links">
-          <Show when={form.mode === "byDate"} fallback={<div class="goal-link"><span class="lbl">In 12 weeks</span><span><b>{(preview().kg + kgWeek() * 12).toFixed(1)}</b>kg</span></div>}>
-            <label class="goal-link"><span class="lbl">{preview().byDate ? "Target date" : "Hold until"}</span><span><b>{short(addDays(end(), later()))}</b></span>
-              <input type="date" aria-label="Target date" min={addDays(from, 7 + later())} value={addDays(end(), later())} onChange={(e) => { if (e.currentTarget.value) setForm("schedule", { kind: "date", date: addDays(e.currentTarget.value, -later()) }); }} /></label>
+          <label class="goal-link"><span class="lbl">{preview().byDate ? "Target date" : "Maintain until"}</span><span><b>{short(addDays(end(), later()))}</b></span>
+            <input type="date" aria-label="Target date" min={addDays(from, 7 + later())} value={addDays(end(), later())} onChange={(e) => { if (e.currentTarget.value) setForm("schedule", { kind: "date", date: addDays(e.currentTarget.value, -later()) }); }} /></label>
+          <Show when={paceUnit() === "pct"} fallback={
+            <label class="goal-link"><span class="lbl">{gap() > 0 ? "Surplus a day" : "Deficit a day"}</span><span><input type="number" inputmode="numeric" aria-label="Energy a day against your burn" value={Math.round(toU(Math.abs(gap())))} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, pctFor(fromU(Math.abs(v)) * (gap() > 0 ? 1 : -1))))); e.currentTarget.value = String(Math.round(toU(Math.abs(gap())))); }} />{unit()}</span></label>}>
+            <label class="goal-link"><span class="lbl">Change a week</span><span><input type="number" inputmode="text" step="0.05" aria-label="Change a week in %" value={pace().toFixed(2)} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, v))); e.currentTarget.value = pace().toFixed(2); }} />%</span></label>
           </Show>
-          <label class="goal-link"><span class="lbl">Change a week</span><span><input type="number" inputmode="text" step="0.05" aria-label="Change a week in kg" value={kgWeek().toFixed(2)} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, v / preview().kg * 100))); e.currentTarget.value = kgWeek().toFixed(2); }} />kg</span></label>
+        </div>
+        <div class="goal-modes">
+          <Seg label="What the pace bar holds" value={hold()} onChange={holdOn} options={[{ v: "weight", label: "Hold weight" }, { v: "date", label: "Hold date" }]} />
+          <Seg label="Pace in" value={paceUnit()} onChange={setPaceUnit} options={[{ v: "pct", label: "%", aria: "Percent of body weight a week" }, { v: "kcal", label: unit(), aria: "Energy a day" }]} />
         </div>
         <div class="goal-pace">
           <div aria-hidden="true"><For each={ZONES}>{(z, i) => { const a = i() ? ZONES[i() - 1].to : PACE.min, b = Math.min(PACE.max, z.to); return <i data-usual={z.usual ? "" : undefined} data-in={zone() === z ? "" : undefined} style={{ flex: b - a, "--tone": z.tone }} />; }}</For></div>
-          <input type="range" min={PACE.min} max={PACE.max} step="0.05" value={pace()} aria-label="Pace, % of body weight per week" aria-valuetext={`${zone().name}, ${sign(pace())}% a week`}
-            onPointerDown={() => { keep = undefined; }} onInput={(e) => setPace(+e.currentTarget.value, true)} onChange={() => { keep = undefined; }} />
+          <input type="range" min={PACE.min} max={PACE.max} step="0.01" value={pace()} aria-label="Pace, % of body weight per week" aria-valuetext={`${zone().name}, ${sign(pace())}% a week`}
+            onPointerDown={() => { sliding = undefined; }} onChange={(e) => { sliding = undefined; e.currentTarget.value = String(pace()); }}
+            onInput={(e) => { const v = +e.currentTarget.value; slidePace(paceUnit() === "pct" ? Math.round(v * 20) / 20 : pctFor(Math.round(v * kcalPerPct(v) / 25) * 25)); }} />
         </div>
-        <div class="goal-zone"><span>Lose</span><b>{zone().name}<Show when={pace()}> · {sign(pace())}%/wk</Show></b><span>Gain</span></div>
+        <div class="goal-zone"><span>Lose</span><b>{zone().name}<Show when={pace()}> · {sign(kgWeek())} kg/wk</Show></b><span>Gain</span></div>
         <div class="goal-aims" role="group" aria-label="Presets"><For each={Object.entries(AIMS) as [keyof typeof AIMS, (typeof AIMS)[keyof typeof AIMS]][]}>{([k, a]) =>
-          <button aria-pressed={Math.abs(pace() - a.pacePct) < 0.03} style={{ "--tone": AIM_TONE[k] }} onClick={() => pickAim(k)}>{a.label}</button>}</For></div>
+          <button aria-pressed={aimOn() === k} style={{ "--tone": AIM_TONE[k] }} onClick={() => pickAim(k)}>{a.label}</button>}</For></div>
       </section>
 
       <section class="goal-sec">
-        <div class="goal-row"><Show when={form.mode === "byDate"} fallback={<span class="lbl">Against your burn</span>}><div><span class="lbl">Eat a day</span><div class="goal-fig" style={{ color: "var(--c-energy)" }}>{E(budget())} <small>{unit()}</small></div></div></Show>
+        <div class="goal-row"><div><span class="lbl">Eat a day</span><div class="goal-fig" style={{ color: "var(--c-energy)" }}>{E(budget())} <small>{unit()}</small></div></div>
           <span class="goal-side">{Math.abs(gap()) < 25 ? "Same as you burn" : `${E(Math.abs(gap()))} ${gap() < 0 ? "deficit" : "surplus"}`}</span></div>
         <Show when={low()}><span class="goal-warn">Under the {E(minKcal())} {unit()} minimum</span></Show>
         <div class="gl2-h"><span class="lbl">Split</span><span class="mono">{(g().p / preview().kg).toFixed(1)} g protein per kg</span></div>
@@ -203,17 +243,21 @@ export default function Goals() {
       </section>
 
       <section class="goal-sec"><span class="lbl">Your plan</span>
-        <GoalChart points={points()} past={weightTrend()} from={startsOn()} pace={kgWeek()} tone={tone()} /></section>
+        <GoalChart points={points()} past={weightTrend()} from={startsOn()} pace={kgWeek()} tone={tone()} index={strength()} /></section>
 
       <section class="goal-sec">
-        <div class="goal-row"><span class="lbl">Your lifts by {short(addDays(end(), later()))}</span><span class="goal-side" style={{ "--tone": "var(--c-train)" }}>{target().kind === "hold" ? "Same strength" : `${sign((growth() - 1) * 100, 0)}%`}</span></div>
-        <Seg class="jf-fill" label="Strength target" value={choice()} onChange={setChoice} options={[{ v: "hold", label: "Hold" }, { v: "expected", label: "Expected" }, { v: "push", label: "Push" }]} />
+        <div class="goal-row"><span class="lbl">Strength goal by {short(addDays(end(), later()))}</span><Show when={lift() !== undefined && liftWord() !== "Likely"}><button class="goal-src" onClick={() => setLift(undefined)}>Use likely</button></Show></div>
+        <div class="goal-pace goal-lift-bar">
+          <div aria-hidden="true"><i style={{ left: `${onBar(likely().lo)}%`, width: `${onBar(likely().hi) - onBar(likely().lo)}%` }} /></div>
+          <input type="range" min={LIFT.min} max={LIFT.max} step="0.1" value={liftRate()} aria-label="Strength goal, % a month" aria-valuetext={`${liftWord()}, ${sign((growth() - 1) * 100, 0)}%`} onInput={(e) => setLift(+e.currentTarget.value)} />
+        </div>
+        <div class="goal-zone goal-lift"><span>Weaker</span><b>{liftWord()} · {sign(Math.round((growth() - 1) * 100), 0)}%</b><span>Stronger</span></div>
         <Show when={mainLifts().length}><div class="goal-lifts"><For each={mainLifts()}>{(l) => <div><span>{l.name}</span><span class="mono">{Math.round(l.best)} → <b>{Math.round(l.best * growth())}</b> kg</span></div>}</For></div></Show>
-        <Show when={strengthWarning()}>{(w) => <span class="goal-warn">{WARNING_TEXT[w()]}</span>}</Show>
-        <div class="goal-row" style={{ "align-items": "center" }}><span>Sessions a week</span><span class="goal-step"><button aria-label="Fewer sessions" onClick={() => setPerWeek(Math.max(0, perWeek() - 1))}><Minus size={16} /></button><b class="mono">{perWeek()}</b><button aria-label="More sessions" onClick={() => setPerWeek(Math.min(14, perWeek() + 1))}><Plus size={16} /></button></span></div>
+        <Show when={liftWarning()}><span class="goal-warn">{liftWarning()}</span></Show>
       </section>
 
-      <Show when={currentEnd()}><section class="goal-sec"><span class="lbl">Starts</span>
+      </Show>
+      <Show when={started() && currentEnd()}><section class="goal-sec"><span class="lbl">Starts</span>
         <Seg class="jf-fill" label="Starts" value={queued() ? "after" : "today"} onChange={(v) => setQueued(v === "after")} options={[{ v: "today", label: "Today" }, { v: "after", label: `After this goal, ${short(addDays(currentEnd()!, 1))}` }]} /></section></Show>
 
       <Show when={history().length}><section>

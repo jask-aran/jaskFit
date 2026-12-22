@@ -20,10 +20,16 @@ export function Ruler(p: { label: string; value: number | undefined; min: number
     const per = Math.round(p.major / p.step); if (Math.floor(i / per) !== Math.floor(was / per)) haptic("select");
     p.onChange(Math.round((p.min + i * p.step) * 1000) / 1000);
   };
+  // A finger scrolls it natively; a mouse has to be given the drag.
+  let grab: { x: number; left: number } | undefined;
+  const down = (e: PointerEvent) => { if (e.pointerType !== "mouse" || e.button) return; e.preventDefault(); el.focus({ preventScroll: true }); el.setPointerCapture(e.pointerId); grab = { x: e.clientX, left: el.scrollLeft }; };
+  // Measured against the ruler as drawn, so it keeps up with the pointer in a scaled preview too.
+  const drag = (e: PointerEvent) => { if (grab) el.scrollLeft = grab.left - (e.clientX - grab.x) * el.offsetWidth / el.getBoundingClientRect().width; };
+  const drop = () => { grab = undefined; };
   const key = (e: KeyboardEvent) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d && p.value !== undefined) { e.preventDefault(); p.onChange(Math.round((p.value + d * p.step) * 1000) / 1000); } };
   const span = () => { if (p.from === undefined || p.value === undefined) return undefined; const a = at(p.from), b = at(p.value); return { left: `${Math.min(a, b)}px`, width: `${Math.abs(a - b)}px` }; };
   return <div class="ruler" style={{ "--tone": p.tone }}>
-    <div class="ruler-scroll" ref={el} role="slider" tabindex="0" data-mobile-swipe-ignore aria-label={p.label} aria-valuemin={p.min} aria-valuemax={p.max} aria-valuenow={p.value} onScroll={read} onKeyDown={key}>
+    <div class="ruler-scroll" ref={el} role="slider" tabindex="0" data-mobile-swipe-ignore aria-label={p.label} aria-valuemin={p.min} aria-valuemax={p.max} aria-valuenow={p.value} onScroll={read} onKeyDown={key} onPointerDown={down} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}>
       <div class="ruler-end" />
       <div class="ruler-track" style={{ width: `${steps() * TICK}px`, "--tick": `${TICK}px`, "--major": `${TICK * p.major / p.step}px` }}>
         <i class="ruler-span" style={span()} />

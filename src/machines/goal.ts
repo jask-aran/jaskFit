@@ -1,6 +1,5 @@
 import { addDays, dateKey, daysBetween, isDateKey } from "../domain/calendar";
 import { formulaTdee } from "../domain/energy";
-import { KCAL_PER_KG } from "../domain/energy";
 import { goalOn, kcalForDate, paceFor, PRESETS } from "../domain/goals";
 import { uid } from "../domain/id";
 import type { Event, GoalPeriod, Profile, WeighIn } from "../domain/types";
@@ -42,6 +41,8 @@ export type GoalDraft = {
   split: Split;
 };
 
+// A reading older than this is asked for again rather than assumed.
+export const STALE_DAYS = 14;
 type Estimate = { kg: number; kcal: number; confidence: number };
 const positive = (x?: number): x is number => x !== undefined && x >= 1 / Number.MAX_SAFE_INTEGER && x <= Number.MAX_SAFE_INTEGER;
 
@@ -52,13 +53,14 @@ export function openGoal(events: Event[], at: number, estimate: Estimate) {
   const original = goalSource(events, from);
   const { goal, weight } = original;
   const existing = weight && dateKey(weight.at) === from ? weight : undefined;
+  const stale = !!weight && daysBetween(dateKey(weight.at), from) > STALE_DAYS;
   const goalId = goal?.from === from ? goal.id : uid();
   const weightId = existing?.id ?? uid();
   // A maintenance period saved with an end date opens as what it was: hold this weight until then.
   const holding = !!goal && goal.phase === "maintain" && !!goal.until && goal.until > from;
   const initial: GoalDraft = {
     mode: goal && goal.targetKg === undefined && !holding ? "byIntake" : "byDate",
-    currentKg: weight?.kg,
+    currentKg: stale ? undefined : weight?.kg,
     targetKg: holding ? weight?.kg ?? estimate.kg : goal?.targetKg ?? Math.round(((weight?.kg ?? estimate.kg) - 5) * 10) / 10,
     intake: goal?.targetKg === undefined ? goal?.kcal : undefined,
     schedule: holding ? { kind: "date", date: goal.until! } : goal?.targetDate && goal.targetDate > from
@@ -76,12 +78,12 @@ export function openGoal(events: Event[], at: number, estimate: Estimate) {
     } satisfies GoalPeriod;
     const goal: GoalPeriod = preview.byDate
       ? { ...initial, targetKg: preview.target, targetDate: preview.date } : initial;
-    const reading: WeighIn | undefined = kg !== undefined && kg !== original.weight?.kg
+    const reading: WeighIn | undefined = kg !== undefined && (stale || kg !== original.weight?.kg)
       ? { id: weightId, kind: "weigh", at: existing?.at ?? at, kg, photos: existing?.photos ?? [] }
       : undefined;
     return { goal, reading, original };
   }
-  return { from, initial, build };
+  return { from, initial, build, source: original };
 }
 
 // The last control the user picked owns the schedule. A chosen deadline
@@ -109,27 +111,36 @@ export function projectGoal(form: GoalDraft, from: string, estimate: Estimate, p
 }
 
 // ---- One signed pace, in % of body weight a week, for losing, holding and gaining alike. Weight, date and pace are
-// tied together: whichever of date and pace you set last stays put, and the other follows.
+// tied together: moving the pace holds the target weight (the date follows) or holds the date (the weight follows).
 export const HOLD_PCT = 0.1;   // closer to zero than this is maintenance
 export const HOLD_DAYS = 84;
 type Preview = ReturnType<typeof projectGoal>;
 export function signedPace(form: GoalDraft, now: Preview) {
   if (form.mode === "byIntake") return now.pace / now.kg * 100;
-  return now.byDate ? Math.sign(now.target - now.kg) * now.rate : 0;
+  if (!now.byDate) return 0;
+  // A pace you set reads back as you set it; the whole-day date it lands on would shift it a hair.
+  return Math.sign(now.target - now.kg) * (form.schedule.kind === "rate" && now.weeks > 1 ? form.schedule.percent : now.rate);
 }
-// The day the goal runs to: its target date, or how long to hold.
+// The day the goal runs to: its target date, or how long to maintain.
 export function endOn(form: GoalDraft, now: Preview, from: string) {
   if (form.mode === "byDate" && now.byDate) return now.date;
   return form.mode === "byDate" && form.schedule.kind === "date" && isDateKey(form.schedule.date) && form.schedule.date > from ? form.schedule.date : addDays(from, HOLD_DAYS);
 }
-// Set the pace. On the side the target is already on, the date follows. Crossing to the other side (or to or from
-// maintenance) keeps the date and moves the target instead; `keep` holds that date for the rest of one drag.
-export function withPace(form: GoalDraft, now: Preview, pct: number, from: string, keep?: string): Partial<GoalDraft> {
-  if (form.mode === "byIntake") return { intake: Math.max(1, Math.round(now.maintenance + pct / 100 * now.kg * KCAL_PER_KG / 7)) };
-  const hold = Math.abs(pct) < HOLD_PCT, date = keep ?? endOn(form, now, from);
-  if (hold) return { targetKg: Math.round(now.kg * 10) / 10, schedule: { kind: "date", date } };
-  const schedule = { kind: "rate", percent: Math.abs(pct) } as const;
-  if (!keep && now.byDate && Math.sign(now.target - now.kg) === Math.sign(pct)) return { schedule };
+// Holding the weight, the pace stops at the slowest one that still heads for it. Holding the date (or with no target
+// yet, from maintenance) the weight moves, across zero if you like. `date` pins that day through one drag.
+export function withPace(form: GoalDraft, now: Preview, pct: number, from: string, hold: "weight" | "date", date = endOn(form, now, from)): Partial<GoalDraft> {
+  if (hold === "weight" && now.byDate) {
+    const side = Math.sign(now.target - now.kg);
+    return { schedule: { kind: "rate", percent: Math.max(HOLD_PCT, side * pct) } };
+  }
+  const schedule = { kind: "date", date } as const, kg = Math.round(now.kg * 10) / 10;
+  if (Math.abs(pct) < HOLD_PCT) return { targetKg: kg, schedule };
   const move = Math.max(0.3, now.kg * Math.abs(pct) / 100 * daysBetween(from, date) / 7);
   return { targetKg: Math.round((now.kg + Math.sign(pct) * move) * 10) / 10, schedule };
+}
+// Goals are set by weight now. One saved as a fixed intake opens as the weight that intake leads to.
+export function asWeightGoal(form: GoalDraft, now: Preview, from: string, until?: string): GoalDraft {
+  if (form.mode !== "byIntake" || !now.valid) return { ...form, mode: "byDate" };
+  const next: GoalDraft = { ...form, mode: "byDate", targetKg: now.kg, schedule: { kind: "date", date: until && until > from ? until : addDays(from, HOLD_DAYS) } };
+  return { ...next, ...withPace(next, { ...now, byDate: false }, now.pace / now.kg * 100, from, "date") };
 }

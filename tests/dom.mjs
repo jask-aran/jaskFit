@@ -80,16 +80,16 @@ async function onboard() {
   next.click();
   await sheet("New goal");
   assert(events("weigh").length === 1, "Expected one onboarding weight");
-  click(button("Set my intake"));
-  type("Daily intake", "2250");
+  // Maintain, whatever the default was: eat what you burn, until a date.
+  click(button("Recomp"));
   const start = button("Start this goal");
   click(start);
   start.click();
   await home();
   assert(log().root.settings.onboarded, "Missing onboarding state");
-  assert(log().root.goals.list[0].kcal === 2250, "Wrong goal budget");
+  assert(log().root.goals.list[0].phase === "maintain" && log().root.goals.list[0].until, "Wrong first goal");
   assert(events("weigh").length === 1, "Goal duplicated the weight");
-  return "Saved a fixed goal and a single measurement";
+  return "Saved a maintenance goal and a single measurement";
 }
 
 // Meals save as they change: a meal is its band of the day, and How much edits an item in place.
@@ -206,10 +206,7 @@ async function goals() {
   const { assert, byLabel, type, click, button, sheet, home, log, events, open } = fixture;
   open({ name: "goals" });
   await sheet("New goal");
-  assert(byLabel("Daily intake").value === "2250", "Existing fixed budget was lost");
-  type("Daily intake", "");
-  assert(button("Start this goal").disabled, "Empty intake accepted as a budget");
-  click(button("Weight by date"));
+  assert(byLabel("Target weight").value === "81.2", "The maintenance goal was lost");
   type("Current weight", "0");
   assert(button("Enter your weight now").disabled, "Invalid current weight accepted");
   type("Current weight", "81.2");
@@ -233,7 +230,12 @@ async function goals() {
   await sheet("New goal");
   assert(byLabel("Target date").value === date, "Reopening the editor recalculated the deadline");
   type("Pace, % of body weight per week", "-1");
-  assert(byLabel("Target date").value !== date, "Slider did not take control of the schedule");
+  assert(byLabel("Target date").value !== date, "The pace did not move the date");
+  assert(byLabel("Target weight").value === "77", "The pace moved a held weight");
+  click(button("Hold date"));
+  const held = byLabel("Target date").value;
+  type("Pace, % of body weight per week", "-0.5");
+  assert(byLabel("Target date").value === held && byLabel("Target weight").value !== "77", "Holding the date did not move the weight");
   click(byLabel("Back"));
   await home();
   assert(log().root.goals.list[0].targetDate === date, "Discarded draft changed the saved goal");
