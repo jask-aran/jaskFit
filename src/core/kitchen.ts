@@ -17,7 +17,7 @@ type Of<N extends Sheet["name"]> = Extract<Sheet, { name: N }>;
 export const BAND = one(...BANDS.map(b => b.name));
 /** A pot as a row. of and left are in portions, when it has them; takes is what one tap would eat. */
 export const potOf = (it: Pick<Pot, "cook" | "left" | "ageDays">) => { const c = it.cook, of = potServes(c, state.recipes), g = portionG(c, state.recipes) ?? c.cookedG;
-  return { id: c.id, name: c.name, ageDays: it.ageDays, leftG: it.left, cookedG: c.cookedG, of: of ?? null, left: of ? it.left / g : null, leftKcal: ofGrams(cookPer100(c), it.left).kcal, portionKcal: of ? ofGrams(cookPer100(c), g).kcal : null, takes: macros(macrosOf(potEntry(c, lib()))) }; };
+  return { id: c.id, name: c.name, cookedAt: c.at, ageDays: it.ageDays, leftG: it.left, cookedG: c.cookedG, of: of ?? null, left: of ? it.left / g : null, leftKcal: ofGrams(cookPer100(c), it.left).kcal, portionKcal: of ? ofGrams(cookPer100(c), g).kcal : null, takes: macros(macrosOf(potEntry(c, lib()))) }; };
 export type PotShown = ReturnType<typeof potOf>;
 
 export const fridge = () => {

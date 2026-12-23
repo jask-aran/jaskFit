@@ -3,10 +3,10 @@ import { createSheetSubmission } from "../submit";
 import { createMemo, onMount } from "solid-js";
 import { state } from "../log";
 import { type Entry, type Meal as MealT } from "../../domain/types";
-import { BANDS, addDays, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTitle, mealTotal, parseKey, uid } from "../../domain/calc";
+import { addDays, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTitle, mealTotal, uid } from "../../domain/calc";
 import { mealAtTime, takeBack } from "../mealEditor";
 import { close, logTime, open, today } from "../nav";
-import { reportSaveError, sure, toast, type Action as MenuItem } from "../../port";
+import { reportSaveError, sure, toast } from "../../port";
 import { copy, zero } from "../../domain/entry";
 import { sourceKey, usualAt } from "../../domain/quick";
 import { isEstimate } from "../../domain/estimate";
@@ -25,8 +25,6 @@ export function mealModel(p: { mealId?: string; items?: Entry[]; at?: number }) 
   const items = () => meal()?.items ?? [];
   const tot = createMemo(() => meal() ? mealTotal(meal()!) : zero());
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-  const d = () => parseKey(mealAt().day);
-  const dayLabel = () => d().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
   // What you had at this meal the day before, not already in: one tap each, or all of it.
   const yesterday = createMemo(() => {
     const day = addDays(mealAt().day, -1), inMeal = new Set(items().map(sourceKey));
@@ -69,13 +67,7 @@ export function mealModel(p: { mealId?: string; items?: Entry[]; at?: number }) 
     const m = meal();
     if (m && await sure(`Delete ${mealAt().band.toLowerCase()} and the ${items().length === 1 ? "food" : `${items().length} foods`} in it?`, "Delete")) return submit(() => deleteEvent(m), () => { close(); toast(`${mealAt().band} deleted`, () => putEvent(m, "absent")); });
   };
-  const menu = (): MenuItem[] => [
-    ...(items().length ? [{ label: "Save as recipe", run: asRecipe }, { label: mealAt().day === today() ? "Log again now" : "Log again today", run: again }] : []),
-    { label: "Cook something", run: () => open({ name: "cook", forMeal: true }) },
-    ...BANDS.filter(b => b.name !== mealAt().band).map(b => ({ label: `Move to ${b.name}`, run: () => moveTo(b.name) })),
-    ...(meal() ? [{ label: "Delete", danger: true, run: del }] : []),
-  ];
   const from = (e: Entry) => isEstimate(e) ? e.name.startsWith("Estimated ") ? "" : "Estimate" : ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
   const add = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "meal", scan }); };
-  return { mealAt, busy, meal, items, tot, lib, dayLabel, yesterday, addAll, often, addNow, menu, from, add, moveTo, again, asRecipe, del };
+  return { mealAt, busy, meal, items, tot, lib, yesterday, addAll, often, addNow, from, add, moveTo, again, asRecipe, del };
 }

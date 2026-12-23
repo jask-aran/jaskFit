@@ -9,7 +9,9 @@ import { macrosOf } from "../domain/entry";
 export type Check<T = unknown> = { schema: Record<string, unknown>; is: (v: unknown) => boolean; optional?: true; readonly type?: T };
 type Of<C> = C extends Check<infer T> ? T : never;
 type Shape = Record<string, Check>;
-type Obj<S extends Shape> = { [K in keyof S]: Of<S[K]> };
+// One that may be left out may be left out of the type too.
+type Loose<S> = { [K in keyof S]: undefined extends Of<S[K]> ? K : never }[keyof S];
+type Obj<S extends Shape> = { [K in Exclude<keyof S, Loose<S>>]: Of<S[K]> } & { [K in Loose<S>]?: Of<S[K]> };
 export const check = <T>(schema: Record<string, unknown>, is: (v: unknown) => boolean): Check<T> => ({ schema, is });
 
 export const str = check<string>({ type: "string" }, v => typeof v === "string");
@@ -36,8 +38,9 @@ export const takes = (a: Act, args: unknown) => a.args ? a.args.is(args) : args 
 
 // ---- Pieces several screens share.
 export const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-/** A food as a row: what it is, how much, and what it comes to. fromPot: the pot it came out of. */
-export const foodRow = (e: Entry) => ({ id: e.id, name: e.name, amount: takenText(e, lib()), fromPot: e.src.kind === "cook" ? e.src.id : null, ...macros(macrosOf(e)) });
+const potIn = (e: Entry) => { const { src } = e; return src.kind === "cook" ? { id: src.id, there: state.events.some(x => x.kind === "cook" && x.id === src.id) } : null; };
+/** A food as a row: what it is, how much, and what it comes to. fromPot: the pot it came out of, and whether that's still kept. */
+export const foodRow = (e: Entry) => ({ id: e.id, name: e.name, amount: takenText(e, lib()), fromPot: potIn(e), ...macros(macrosOf(e)) });
 export const macros = (m: Macros) => ({ kcal: m.kcal, p: m.p, c: m.c, f: m.f });
 /** A line with gaps in it: a day there's nothing for is null. */
 export const gaps = (line: readonly (number | undefined)[]) => line.map(v => v !== undefined && Number.isFinite(v) ? v : null);

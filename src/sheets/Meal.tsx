@@ -1,35 +1,39 @@
-import { mealModel } from "../app/models/meal";
-import { reportSaveError } from "../port";
+import * as foods from "../core/food";
+import { screen } from "../ui/screen";
 import { Button } from "@/components/ui/controls";
 import { For, Show } from "solid-js";
 import { ScanBarcode } from "lucide-solid";
-import { copy, macrosOf } from "../domain/entry";
-import { amountText, takenText } from "../domain/amount";
-import { close, open } from "../app/nav";
+import { BANDS, parseKey } from "../domain/calc";
+import { close, open, today } from "../app/nav";
 import { Full } from "../ui/kit";
-import { Btn, DropMenu, MoreButton, RingPlus } from "../ui/food";
+import { Btn, DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
 import { HoldRow, Makeup, PaneRow } from "../ui/kitchen";
-import { foodMenu } from "../app/takeOut";
+import { foodMenu } from "../ui/foodMenu";
 import type { Entry } from "../domain/types";
 
 // A meal (canvas 3 · Meal): Breakfast, Lunch, Snack or Dinner of a day. What's in it, each food with its amount and
 // energy; tap one to change how much, hold it for its menu. It saves as you go: Add food writes straight in, so there is nothing to commit.
 // Under it, what you often have at this meal, one tap each.
 export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number }) {
-  const { mealAt, busy, meal, items, tot, lib, dayLabel, yesterday, addAll, often, addNow, menu, from, add } = mealModel(p);
+  const s = screen(foods.meal({ name: "meal", ...p })), d = () => s.data;
+  const menu = (): MenuItem[] => [
+    ...(d().foods.length ? [{ label: "Save as recipe", run: () => s.act("saveAsRecipe") }, { label: d().day === today() ? "Log again now" : "Log again today", run: () => s.act("logAgain") }] : []),
+    { label: "Cook something", run: () => open({ name: "cook", forMeal: true }) },
+    ...BANDS.filter(b => b.name !== d().name).map(b => ({ label: `Move to ${b.name}`, run: () => s.act("moveTo", { name: b.name }) })),
+    ...(d().id ? [{ label: "Delete", danger: true, run: () => s.act("delete") }] : []),
+  ];
   // One you could add: a tap opens How much, its ring adds it as it was.
-  const offer = (e: Entry) => <PaneRow name={e.name} sub={amountText(e, lib())} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={e.name}
-    onClick={() => open({ name: "amount", entry: copy(e), target: "meal" })} end={<RingPlus m={macrosOf(e)} label={`Add ${e.name}`} onClick={() => addNow(e)} />} />;
-  return <Full title={mealAt().band} sub={dayLabel()} onBack={close} pane class="wo kt"
-    foot={<div class="wo-foot"><Btn small onClick={() => add(true)}><ScanBarcode size={18} />Scan</Btn><Btn small onClick={() => { if (!busy()) open({ name: "estimate" }); }}>Estimate</Btn><Btn onClick={() => add()}>Add food</Btn></div>}
+  const offer = (e: ReturnType<typeof d>["often"][number]) => <PaneRow name={e.name} sub={e.amount} kcal={e.kcal} m={e} label={e.name}
+    onClick={() => s.act("openOffered", { food: e.id })} end={<RingPlus m={e} label={`Add ${e.name}`} onClick={() => s.act("addOffered", { food: e.id })} />} />;
+  return <Full title={d().name} sub={parseKey(d().day).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} onBack={close} pane class="wo kt"
+    foot={<div class="wo-foot"><Btn small onClick={() => s.act("add", { scan: true })}><ScanBarcode size={18} />Scan</Btn><Btn small onClick={() => { if (!d().busy) open({ name: "estimate" }); }}>Estimate</Btn><Btn onClick={() => s.act("add", {})}>Add food</Btn></div>}
     action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
-    <section class="pn-sec"><Makeup kcal={tot().kcal} m={tot()} /></section>
-    <section class="pn-sec"><span class="lbl">Food · {items().length}</span>
-      <For each={items()} fallback={<div class="pn-row pn-quiet">Nothing added yet</div>}>{(e) => <HoldRow name={e.name} sub={[takenText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
-        onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }}
-        menu={() => foodMenu(meal, e, () => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }, reportSaveError)} />}</For></section>
-    <Show when={yesterday().length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={yesterday().length > 1}><Button variant="ghost" size="sm" onClick={addAll}>Add all</Button></Show></div>
-      <For each={yesterday()}>{offer}</For></section></Show>
-    <Show when={often().length}><section class="pn-sec"><span class="lbl">Often at {mealAt().band.toLowerCase()}</span><For each={often()}>{offer}</For></section></Show>
+    <section class="pn-sec"><Makeup kcal={d().total.kcal} m={d().total} /></section>
+    <section class="pn-sec"><span class="lbl">Food · {d().foods.length}</span>
+      <For each={d().foods} fallback={<div class="pn-row pn-quiet">Nothing added yet</div>}>{(e) => { const much = () => s.act("changeAmount", { food: e.id });
+        return <HoldRow name={e.name} sub={[e.amount, e.from].filter(Boolean).join(" · ")} kcal={e.kcal} m={e} label={`${e.name}, ${e.amount}`} onClick={much} menu={() => foodMenu(e, much, () => s.act("remove", { food: e.id }))} />; }}</For></section>
+    <Show when={d().yesterday.length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={d().yesterday.length > 1}><Button variant="ghost" size="sm" onClick={() => s.act("addYesterday")}>Add all</Button></Show></div>
+      <For each={d().yesterday}>{offer}</For></section></Show>
+    <Show when={d().often.length}><section class="pn-sec"><span class="lbl">Often at {d().name.toLowerCase()}</span><For each={d().often}>{offer}</For></section></Show>
   </Full>;
 }

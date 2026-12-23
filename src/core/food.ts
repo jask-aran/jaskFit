@@ -1,7 +1,8 @@
 import { createMemo } from "solid-js";
 import { ofGrams } from "../domain/calc";
-import { macrosOf } from "../domain/entry";
-import { groupCommon, matches, memberName, queryOf, searchCommon } from "../domain/foodSearch";
+import { copy, entryUnits, fmtQty, isDish, macrosOf } from "../domain/entry";
+import { takenText } from "../domain/amount";
+import { COMMON_FROM, groupCommon, matches, memberName, queryOf, sameMacros, searchCommon } from "../domain/foodSearch";
 import { everyday } from "../domain/starters";
 import { HANDS, LIKE } from "../domain/estimate";
 import type { Label } from "../domain/label";
@@ -24,16 +25,19 @@ import { recipeModel } from "../app/models/recipe";
 import { scanModel } from "../app/models/scan";
 import { weighForModel, weighModel } from "../app/models/small";
 import { BAND, potOf } from "./kitchen";
-import { act, blobOf, bool, dataUrlOf, foodRow, gives, int, list, macros, maybe, num, obj, one, orUndefined, str, type Contract } from "./contract";
+import { act, blobOf, bool, dataUrlOf, foodRow, gives, int, lib, list, macros, maybe, num, obj, one, orUndefined, str, type Contract } from "./contract";
 
 type Of<N extends Sheet["name"]> = Extract<Sheet, { name: N }>;
 const foodOf = (f: Food) => ({ id: f.id, name: f.name, brand: f.brand ?? null, base: f.base, per: macros(f.per), units: f.units });
 
+type Line = { kind: "cook"; id: string; name: string } | Omit<ReturnType<typeof foodRow>, "amount"> & { kind: "food"; meal: string; amount: string | null };
 export const day = () => {
   const m = dayModel(), mealOf = (id: string) => m.dv().meals.find(x => x.id === id);
+  // On the day a food says how much only where its name doesn't: a dish, or so many of something.
+  const much = (e: Entry) => e.src.kind === "cook" ? takenText(e, lib()) : isDish(e) || e.unit ? fmtQty(e, entryUnits(e, state.foods, state.recipes)) : null;
   return {
     show: () => ({ date: date(), isToday: m.isToday(), eaten: macros(m.dv().total), target: { ...macros(m.ref()), estimated: m.ref().est }, trendKg: m.kg() ?? null, trendWeekKg: m.tr(), weighedKg: m.lastW()?.kg ?? null, photo: m.lastW()?.photos[0] ?? null, nudge: m.nudge(), now: m.nowBand() ?? null,
-      meals: m.bands().map(b => ({ name: b.name, kcal: b.total, foods: b.items.flatMap(i => i.kind === "cook" ? [] : i.m.items.map(e => ({ meal: i.m.id, ...foodRow(e) }))), cooks: b.items.flatMap(i => i.kind === "cook" ? [{ id: i.c.id, name: i.c.name }] : []) })) }),
+      meals: m.bands().map(b => ({ name: b.name, kcal: b.total, items: b.items.flatMap((i): Line[] => i.kind === "cook" ? [{ kind: "cook", id: i.c.id, name: i.c.name }] : i.m.items.map(e => ({ kind: "food", meal: i.m.id, ...foodRow(e), amount: much(e) }))) })) }),
     acts: {
       openMeal: act({ name: BAND }, ({ name }) => open({ name: "meal", at: m.atBand(name) })),
       scanInto: act({ name: BAND }, ({ name }) => { open({ name: "meal", at: m.atBand(name) }); open({ name: "add", target: "meal", scan: true }); }),
@@ -57,25 +61,32 @@ export const meal = (s: Of<"meal">) => {
     acts: {
       changeAmount: act({ food: str }, ({ food }) => { const e = item(food); if (e && !m.busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }),
       remove: act({ food: str }, ({ food }) => { const e = item(food), x = m.meal(); return x && e && takeOut(x, e); }),
-      addOffered: act({ food: str }, ({ food }) => { const e = offer(food); return e && m.addNow(e); }), addYesterday: act(() => m.addAll()),
+      addOffered: act({ food: str }, ({ food }) => { const e = offer(food); return e && m.addNow(e); }), openOffered: act({ food: str }, ({ food }) => { const e = offer(food); if (e) open({ name: "amount", entry: copy(e), target: "meal" }); }), addYesterday: act(() => m.addAll()),
       add: act({ scan: maybe(bool) }, ({ scan }) => m.add(!!scan)), moveTo: act({ name: BAND }, ({ name }) => m.moveTo(name)), saveAsRecipe: act(() => m.asRecipe()), logAgain: act(() => m.again()), delete: act(() => m.del()),
     },
   };
 };
 export const add = (s: Of<"add">) => {
   const m = addFoodModel(s);
-  // The bundled foods that match, leaving out the ones you've saved; the plain everyday one you typed comes first.
-  const common = createMemo(() => { const q = m.q(), hit = searchCommon(m.db(), q, m.grouping() ? 400 : 30), plain = queryOf(q).join("").length < 2 ? [] : everyday(m.db()).filter(f => !m.savedFoods().has(f.id) && matches(f.name, queryOf(q))), top = new Set(plain.map(f => f.id));
-    const rest = hit.foods.filter(f => !m.savedFoods().has(f.id) && !top.has(f.id)); return { exact: hit.exact, rows: [...plain.map(food => ({ food })), ...(m.grouping() ? groupCommon(rest, q) : rest.map(food => ({ food })))] }; });
-  const row = (x: Pick, name = x.name) => ({ key: x.key, name, detail: x.sub ?? "", added: !!m.done(x), ...macros(macrosOf(x.entry())) });
-  const find = (key: string): Pick | undefined => [...m.inList(), ...m.pots(), ...m.foods(), ...m.recipes()].find(x => x.key === key) ?? (f => f && m.foodRow(f))(m.db().find(f => f.id === key));
+  // The bundled foods that match, leaving out the ones you've saved; the plain everyday one you typed ("Egg") comes
+  // before the many kinds of it.
+  const common = createMemo(() => { const q = m.q(), hit = searchCommon(m.db(), q, m.grouping() ? 400 : 30), plain = queryOf(q).join("").length < COMMON_FROM ? [] : everyday(m.db()).filter(f => !m.savedFoods().has(f.id) && matches(f.name, queryOf(q))), top = new Set(plain.map(f => f.id));
+    const rest = hit.foods.filter(f => !m.savedFoods().has(f.id) && !top.has(f.id)), rows = [...plain.map(food => ({ food })), ...(m.grouping() ? groupCommon(rest, q) : rest.map(food => ({ food })))];
+    return { exact: hit.exact, rows: rows.map(r => "food" in r ? { row: rowOf(m.foodRow(r.food)) } : { id: r.key, name: r.name, foods: r.members, first: rowOf(m.foodRow(r.members[0])), alike: sameMacros(r.members) }) }; });
+  // What a row says is worked out once; only its tick changes after.
+  const rowOf = (x: Pick) => ({ pick: x, says: { id: x.key, name: x.name, detail: x.sub ?? "", ...macros(macrosOf(x.entry())) } });
+  const ticked = ({ pick, says }: ReturnType<typeof rowOf>) => ({ ...says, added: !!m.done(pick) }), rows = (of: () => Pick[]) => createMemo(() => of().map(rowOf));
+  const inRecipe = rows(m.inList), foods = rows(m.foods), recipes = rows(m.recipes), pots = createMemo(() => m.pots().map(pick => ({ pick, says: potOf(pick.pot!) })));
+  const find = (id: string): Pick | undefined => [...m.inList(), ...m.pots(), ...m.foods(), ...m.recipes()].find(x => x.key === id) ?? (f => f && m.foodRow(f))(m.db().find(f => f.id === id));
   return {
-    show: () => ({ title: m.title(), into: m.where(), forMeal: m.forMeal, search: m.q(), scanning: m.scanning(), inRecipe: m.inList().map(x => row(x)), pots: m.pots().map(x => ({ ...potOf(x.pot!), added: !!m.done(x) })), foods: m.foods().map(x => row(x)), recipes: m.recipes().map(x => row(x)),
-      common: { exact: common().exact, rows: common().rows.slice(0, 60).map(r => "food" in r ? row(m.foodRow(r.food)) : { key: r.key, name: r.name, kinds: r.members.length, members: m.openGroups().includes(r.key) ? r.members.map(f => row(m.foodRow(f), memberName(r.name, f.name))) : null }) } }),
+    show: () => ({ forMeal: m.forMeal, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || (m.cookDraft.recipeId ? "the recipe" : "a new recipe"), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,
+      inRecipe: inRecipe().map(ticked), pots: pots().map(({ pick, says }) => ({ ...says, added: !!m.done(pick) })), foods: foods().map(x => ({ ...ticked(x), listed: m.already.has(x.pick.key) })), recipes: recipes().map(ticked),
+      common: { exact: common().exact, rows: common().rows.map(r => r.row ? { kind: "food" as const, ...ticked(r.row) }
+        : { kind: "group" as const, ...r.first.says, id: r.id, name: r.name, kinds: r.foods.length, alike: r.alike, members: m.openGroups().includes(r.id) ? r.foods.map(f => ({ ...ticked(rowOf(m.foodRow(f))), short: memberName(r.name, f.name) })) : null }) } }),
     acts: {
-      search: act({ text: str }, ({ text }) => m.setQ(text)), scan: act({ on: bool }, ({ on }) => m.setScanning(on)), meal: act({ name: BAND }, ({ name }) => m.setMealAt({ day: m.mealAt().day, band: name })),
-      add: act({ key: str }, ({ key }) => { const x = find(key); return x && m.quickPut(x); }), open: act({ key: str }, ({ key }) => { const x = find(key); if (x?.pot) return open({ name: "eatCook", cookId: x.key, target: s.target }); return x && m.openAmount(x); }),
-      openGroup: act({ key: str }, ({ key }) => m.toggleGroup(key)), custom: act({ barcode: maybe(str) }, ({ barcode }) => m.custom(orUndefined(barcode))),
+      search: act({ text: str }, ({ text }) => m.setQ(text)), scan: act({ on: bool }, ({ on }) => m.setScan(on)), barcode: act({ code: str }, ({ code }) => m.barcode(code)), meal: act({ name: BAND }, ({ name }) => m.setMealAt({ day: m.mealAt().day, band: name })),
+      add: act({ id: str }, ({ id }) => { const x = find(id); return x && m.quickPut(x); }), open: act({ id: str }, ({ id }) => { const x = find(id); if (x?.pot) return open({ name: "eatCook", cookId: x.key, target: s.target }); return x && m.openAmount(x); }),
+      openGroup: act({ id: str }, ({ id }) => m.toggleGroup(id)), custom: act(() => m.custom()),
     },
   };
 };

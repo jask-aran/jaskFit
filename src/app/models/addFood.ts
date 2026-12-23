@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { useEditors } from "../editors";
 import { state } from "../log";
 import { matches, queryOf } from "../../domain/foodSearch";
@@ -8,12 +8,12 @@ import { excludedRecipes } from "../../domain/recipes";
 import { type Entry, type Food, type Recipe } from "../../domain/types";
 import { fromFood, fromRecipe } from "../../domain/entry";
 import { loadFoodDb } from "../../services/foods";
+import { lookupProduct } from "../../services/products";
 import { haptic, reportSaveError, toast } from "../../port";
 import { saveScannedFood } from "../../store/store";
 import { takeBack } from "../mealEditor";
 import { open } from "../nav";
 
-export type Tab = "all" | "fridge" | "recipes" | "foods";
 export type Pick = { pot?: ReturnType<typeof fridge>[number]; key: string; name: string; label?: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
 
 export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
@@ -76,12 +76,20 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   };
   // What a barcode turned up is kept, as any scanned food is, and opens How much.
   const scanned = async (f: Food) => { const saved = await saveScannedFood(f); if (!active()) return; setScanning(false); open({ name: "amount", entry: foodRow(saved).entry(), target: p.target }); };
+  // A barcode the camera read: one you have, one the shared list knows, or its own screen to fill in. The last one read wins.
+  const [looking, setLooking] = createSignal<string>();
+  let ask: AbortController | undefined;
+  const quit = () => { ask?.abort(); setLooking(undefined); };
+  onCleanup(() => ask?.abort());
+  const setScan = (on: boolean) => { quit(); setScanning(on); };
+  const barcode = async (code: string) => {
+    quit(); const mine = ask = new AbortController(); setLooking(code);
+    const found = state.foods.find(f => f.barcode === code) ?? await lookupProduct(code, mine.signal).catch(() => null);
+    if (mine.signal.aborted) return;
+    setLooking(undefined); return found ? scanned(found) : custom(code);
+  };
   // What no list has, or a barcode nobody knows: its own screen.
-  const custom = (barcode?: string) => { setScanning(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
+  const custom = (barcode?: string) => { setScan(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
   const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
-  const tabs = () => forMeal
-    ? [{ v: "all" as Tab, label: "All" }, { v: "fridge" as Tab, label: "Fridge" }, { v: "recipes" as Tab, label: "Recipes" }, { v: "foods" as Tab, label: "Ingredients" }]
-    : [{ v: "all" as Tab, label: "All" }, { v: "foods" as Tab, label: "Ingredients" }, { v: "recipes" as Tab, label: "Recipes" }];
-  const title = () => forMeal ? "Add food" : "Add ingredient";
-  return { forMeal, q, setQ, scanning, setScanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, grouping, savedFoods, openGroups, toggleGroup, inList, already, done, quickPut, openAmount, scanned, custom, tabs, title, where };
+  return { forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, grouping, savedFoods, openGroups, toggleGroup, inList, already, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan, where };
 }
