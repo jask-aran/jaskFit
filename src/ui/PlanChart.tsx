@@ -21,13 +21,23 @@ export function PlanChart(p: { from: string; today: string; to?: string; lanes: 
   const past = () => Math.max(1, daysBetween(p.from, p.today)), next = () => p.to && p.to > p.today ? daysBetween(p.today, p.to) : 0;
   const now = () => next() ? L + (right - L) * (p.share ?? Math.max(0.56, past() / (past() + next()))) : right;
   const x = (d: string) => d <= p.today ? L + Math.max(0, daysBetween(p.from, d)) / past() * (now() - L) : now() + daysBetween(p.today, d) / Math.max(1, next()) * (right - now());
-  const days = createMemo(() => {
-    const out: { x: number; l: string }[] = [], d = parseKey(p.from); d.setDate(1);
-    for (let i = 0; i < 60; i++) { d.setMonth(d.getMonth() + 1); const k = dateKey(d); if (k >= (p.to && next() ? p.to : p.today)) break; out.push({ x: x(k), l: d.toLocaleDateString("en-AU", { month: "short" }) }); }
-    const every = Math.ceil(out.length / 6) || 1; return out.filter((m, i) => i % every === 0);
-  });
   const short = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  // The dates marked: each side of today at its own spacing, since the past is drawn wider than what's ahead. Weeks back
+  // from today, or months, whichever is the closest set whose names fit; every line has its date under it.
+  const marks = (a: string, b: string) => {
+    const wide = Math.abs(x(b) - x(a)) / Math.max(1, daysBetween(a, b));
+    for (const n of [7, 14]) if (n * wide >= 46) { const back = a === p.from, out: { x: number; l: string }[] = [];
+      for (let k = n; k < daysBetween(a, b); k += n) { const d = back ? addDays(b, -k) : addDays(a, k); out.push({ x: x(d), l: short(d) }); } return out; }
+    const n = [1, 2, 3, 6].find(m => m * 30 * wide >= 28) ?? 12, out: { x: number; l: string }[] = [], d = parseKey(a); d.setDate(1);
+    for (d.setMonth(d.getMonth() + 1); dateKey(d) < b; d.setMonth(d.getMonth() + 1)) if (d.getMonth() % n === 0) out.push({ x: x(dateKey(d)), l: d.toLocaleDateString("en-AU", { month: "short" }) });
+    return out;
+  };
+  const days = createMemo(() => [...marks(p.from, p.today), ...(next() ? marks(p.today, p.to!) : [])].filter(m => { const half = m.l.length * 3 + 4;
+    return m.x - half > L + 38 && Math.abs(m.x - now()) > half + (next() ? 16 : 32) && (!next() || m.x + half < W - 38); }));
   const pick = (e: PointerEvent) => { if (!p.onPick) return; const b = (e.currentTarget as HTMLElement).getBoundingClientRect(), f = ((e.clientX - b.left) / b.width * W - L) / (now() - L); p.onPick(addDays(p.from, Math.round(Math.max(0, Math.min(1, f)) * past()))); };
+  const Dates = () => <svg class="tr-svg pc-days" viewBox={`0 0 ${W} 14`} aria-hidden="true"><text class="ax" x={L} y={10}>{short(p.from)}</text>
+      <For each={days()}>{(m) => <text class="ax" x={m.x} y={10} text-anchor="middle">{m.l}</text>}</For>
+      <text class="ax" data-now x={now()} y={10} text-anchor={next() ? "middle" : "end"}>{p.today === dateKey(Date.now()) ? "Today" : short(p.today)}</text><Show when={next()}><text class="ax" x={W} y={10} text-anchor="end">{short(p.to!)}</text></Show></svg>;
   return <div class="pc" role="img" aria-label={p.label} onPointerDown={(e) => { if (p.onPick) { e.currentTarget.setPointerCapture(e.pointerId); pick(e); } }} onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") pick(e); }}
     onPointerUp={(e) => { if (e.pointerType !== "mouse") p.onPick?.(undefined); }} onPointerLeave={() => p.onPick?.(undefined)}>
     <For each={p.lanes}>{(l) => {
@@ -51,9 +61,6 @@ export function PlanChart(p: { from: string; today: string; to?: string; lanes: 
           <Show when={l.goal}>{(g) => <><circle class="pc-goal" cx={x(g().date)} cy={y(g().v)} r={3.5} /><text class="pc-end" x={right + 6} y={y(g().v) + 3.5}>{g().label}</text></>}</Show>
           <Show when={last() && !p.cursor}><circle class="pc-now" cx={x(last()!.date)} cy={y(last()!.v)} r={4} /></Show>
           <Show when={p.cursor}><line class="cursor" x1={x(p.cursor!)} x2={x(p.cursor!)} y1={0} y2={l.h} /></Show>
-        </svg></Show></div>; }}</For>
-    <svg class="tr-svg pc-days" viewBox={`0 0 ${W} 14`} aria-hidden="true"><text class="ax" x={L} y={10}>{short(p.from)}</text>
-      <For each={days().filter(m => m.x > L + 62 && Math.abs(m.x - now()) > 34 && m.x < right - 34)}>{(m) => <text class="ax" x={m.x} y={10} text-anchor="middle">{m.l}</text>}</For>
-      <text class="ax" data-now x={now()} y={10} text-anchor={next() ? "middle" : "end"}>{p.today === dateKey(Date.now()) ? "Today" : short(p.today)}</text><Show when={next()}><text class="ax" x={W} y={10} text-anchor="end">{short(p.to!)}</text></Show></svg>
+        </svg><Dates /></Show></div>; }}</For>
   </div>;
 }
