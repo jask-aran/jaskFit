@@ -4,13 +4,16 @@ import { createMemo, createSignal } from "solid-js";
 import { type Entry, type Unit } from "../../domain/types";
 import { cloneEntry, macrosOf } from "../../domain/entry";
 import { state } from "../log";
-import { ALL, currentUnit, fmt, otherReading, round2, setUnit, stepOf, unitChoices } from "../../domain/amount";
+import { ALL, currentUnit, fmt, otherReading, packUnknown, round2, setUnit, stepOf, unitChoices } from "../../domain/amount";
 import { haptic, reportSaveError, toast } from "../../port";
 import { cookRemaining } from "../../domain/fridge";
 import { isEstimate } from "../../domain/estimate";
 import { mealAtTime, takeBack } from "../mealEditor";
-import { back, backToEditor, building, close, logTime } from "../nav";
-import { addToMeal, changeMealItems, removeFromMeal } from "../../store/store";
+import { back, backToEditor, building, close, logTime, open } from "../nav";
+import { addToMeal, changeMealItems, putFood, removeFromMeal } from "../../store/store";
+import { packRead, setPackRead } from "../packRead";
+import { SERVING } from "../../domain/label";
+import { corrected, shareFood } from "../../services/foodShare";
 
 export type AmountTarget = "meal" | "cook" | "log";
 
@@ -88,5 +91,18 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
     if (!id) return reportSaveError(new Error("This meal has changed. Reopen it before saving."));
     return submit(() => removeFromMeal(id, [entry.id], [entry]), () => { back(); toast(`Removed ${entry.name}`); });
   };
-  return { busy, e, u, n, setN, step, pick, m, under, sub, chips, weighs, valid, where, add, save, remove };
+  // The food is yours, so what a whole one weighs is kept with it (and with its barcode), and one of it goes in.
+  const food = () => { const { src } = e(); return src.kind === "food" ? state.foods.find(f => f.id === src.id) : undefined; };
+  const packless = () => { const f = food(); return !!f && packUnknown(f); };
+  const setPack = (label: string, amt: number) => {
+    const f = food(); if (!f || !(amt > 0) || !Number.isFinite(amt)) return;
+    const unit = { label, amt }, next = { ...f, units: [...f.units, unit] };
+    setPackRead(undefined);
+    return submit(() => putFood(next, f), () => { if (corrected(f, next)) shareFood(next); chosen = true; setE({ ...setUnit(e(), unit), amt }); });
+  };
+  const scanPack = () => { const f = food(); setPackRead(undefined); if (f) open({ name: "scan", label: { sizes: f.id } }); };
+  const readPack = () => { const r = packRead(); return r && r.food === food()?.id ? r.amt : undefined; };
+  // A serving's size, so a pack can be given as how many are in it, as labels do.
+  const serving = () => food()?.units.find(u => SERVING.test(u.label))?.amt;
+  return { packless, setPack, scanPack, readPack, serving, busy, e, u, n, setN, step, pick, m, under, sub, chips, weighs, valid, where, add, save, remove };
 }

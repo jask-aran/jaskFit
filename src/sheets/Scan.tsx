@@ -12,7 +12,7 @@ import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { Full, Spinner, NumInput } from "../ui/kit";
 import type { Target } from "../machines/app";
 
-export default function Scan(p: { target?: Target; label?: { barcode?: string; name0?: string } }) {
+export default function Scan(p: { target?: Target; label?: { barcode?: string; name0?: string; sizes?: string } }) {
   const s = screen(core.scan({ name: "scan", ...p })), d = () => s.data, { active } = useEditors(), ready = () => d().looking, st = () => d().state;
   // The photo just taken stays over the camera while it's read.
   const [url, setUrl] = createSignal<string>(), forget = () => { const u = url(); if (u) URL.revokeObjectURL(u); };
@@ -29,7 +29,7 @@ export default function Scan(p: { target?: Target; label?: { barcode?: string; n
   };
   // The camera is the card: barcodes are read straight from the picture, the shutter is for labels and plates. What it
   // finds comes up on a card under it.
-  return <Full title={p.label ? "Scan the label" : p.target === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${ready() ? "scan-wait" : ""}`}
+  return <Full title={p.label?.sizes ? "Scan the size" : p.label ? "Scan the label" : p.target === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${ready() ? "scan-wait" : ""}`}
     under={<div class="scan-room" data-bleed><LiveCam class={`scan-cam ${p.label ? "scan-table" : ""}`} ref={(h) => (cam = h)} onCode={(code) => s.act("code", { code })}>
       <Show when={d().hasPhoto && url() && !ready()}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: d().busy ? 0.55 : 1 }} /></Show>
     </LiveCam>

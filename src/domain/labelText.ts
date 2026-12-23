@@ -176,6 +176,24 @@ function servingOf(all: W[]): { amt: number; unit: "g" | "ml" } | undefined {
   return per;
 }
 
+/** What a whole pack holds: its net weight if that's in view, else "Servings per package: 4" times the size of one. */
+export function packIn(words: readonly Word[]): { amt: number; unit: "g" | "ml" } | undefined {
+  const all = upright(words), num = (s: string) => Number(s.replace(",", ".")), ok = (amt: number) => amt >= 5 && amt <= 20000;
+  const line = (w: W) => [w, ...across(w, all).filter(o => o.l - w.r < w.h * 24).slice(0, 8)].map(o => o.t).join(" ");
+  for (const w of all) {
+    const s = plain(w.t), said = /^nett?(wt|weight|contents?)?$/.test(s) ? /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b/i.exec(line(w)) : /^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\s*(?:nett?|e|℮)(?=\s|$)/i.exec(line(w));
+    if (!said) continue;
+    const big = /^(kg|l)$/i.test(said[2]), amt = num(said[1]) * (big ? 1000 : 1); if (ok(amt)) return { amt, unit: /l$/i.test(said[2]) ? "ml" : "g" };
+  }
+  const one = servingOf(all); if (!one) return undefined;
+  for (const w of all) {
+    if (!/^serv(ings?|es?)$/.test(plain(w.t))) continue;
+    const m = /^\W*\w+\W+(?:per|\/)\W*(?:pack|package|packet|container|can|jar|bottle|tub|box|bag)\b\D{0,12}?(\d+(?:[.,]\d+)?)(?![\d.,]*\s*(?:g|ml)\b)(?!\d)/i.exec(line(w)), n = m && num(m[1]);
+    if (n && n >= 1 && n <= 200 && ok(n * one.amt)) return { amt: Math.round(n * one.amt), unit: one.unit };
+  }
+  return undefined;
+}
+
 /** Labels printed as running text ("Energy 549kJ/132kcal, Fat 10.0g, of which saturates 6.7g…"), or as two short tables
     side by side: the figure straight after each name. Only an answer whose energy agrees is one. */
 function inline(all: W[]): { kcal: number; p: number; c: number; f: number; unit: "g" | "ml"; miss: number; headed: boolean } | undefined {

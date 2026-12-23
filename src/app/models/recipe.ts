@@ -2,7 +2,7 @@ import { useEditors } from "../editors";
 import { createSheetSubmission } from "../submit";
 import { state } from "../log";
 import { createMemo, createSignal, onMount } from "solid-js";
-import { cloneEntry, cookPer100, fromRecipe, rawG, scale, sumOf } from "../../domain/entry";
+import { cloneEntry, cookPer100, fromRecipe, rawG, scale, sumOf, weighed } from "../../domain/entry";
 import { type Starter } from "../../domain/starters";
 import { close, open, replace } from "../nav";
 import { sure, toast } from "../../port";
@@ -47,7 +47,8 @@ export function recipeModel(p: { recipeId?: string; start?: Starter }) {
   const [per, setPer] = createSignal<"serving" | "100g">("serving");
   const tot = createMemo(() => sumOf(draft.ingredients));
   const yieldG = () => draft.cookedG || rawG(draft.ingredients) || 0;
-  const shown = () => per() === "serving" ? scale(tot(), 1 / (draft.serves || 1)) : yieldG() ? cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG }) : tot();
+  const byWeight = () => weighed(draft.ingredients, draft.cookedG);
+  const shown = () => per() === "serving" || !byWeight() ? scale(tot(), 1 / (draft.serves || 1)) : yieldG() ? cookPer100({ ingredients: draft.ingredients, cookedG: draft.cookedG }) : tot();
   const next = (): R => ({ id: recipeId, name: draft.name.trim() || nameOf(draft.ingredients), ingredients: draft.ingredients.map(cloneEntry), yieldG: draft.cookedG, serves: draft.serves });
   const dirty = () => { const o = existing(); return !o || invalidYield() || !sameJson(o, next()); };
   const ok = () => !busy() && draft.ingredients.length > 0 &&
@@ -84,5 +85,5 @@ export function recipeModel(p: { recipeId?: string; start?: Starter }) {
   const sub = () => existing() ? (cooked() ? `cooked ${cooked()}×` : undefined) : undefined;
   const addIng = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "cook", scan }); };
   const some = () => draft.ingredients.length > 0;
-  return { draft, setDraft, existing, yieldText, changeYield, leave, per, setPer, shown, dirty, ok, save, cookIt, addTo, del, cooks, sub, addIng, some };
+  return { byWeight, draft, setDraft, existing, yieldText, changeYield, leave, per, setPer, shown, dirty, ok, save, cookIt, addTo, del, cooks, sub, addIng, some };
 }

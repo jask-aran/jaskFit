@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { bestLabel, betterRead, labelAgrees, readLabelText, tableIn } from "../src/domain/labelText.ts";
+import { bestLabel, betterRead, labelAgrees, packIn, readLabelText, tableIn } from "../src/domain/labelText.ts";
 
 // What the phone's text reader saw in real photos of packs (words and corners only).
 const labels = JSON.parse(fs.readFileSync(new URL("./labels.json", import.meta.url)));
@@ -54,4 +54,13 @@ test("a figure that isn't the same share of its serving as the rest was misread,
   const at = (t, x, y) => [t, x, y, x + 60, y, x + 60, y + 20, x, y + 20], label = fat => [at("Serving", 200, 0), at("100g", 320, 0), ...[["Energy", "571kJ", "2040kJ"], ["Protein", "2.2g", "7.9g"], ["Fat", "6.5g", fat], ["Carbohydrate", "16.7g", "59.5g"], ["Sodium", "192mg", "687mg"]].flatMap(([n, a, b], i) => [at(n, 0, 40 + i * 40), at(a, 200, 40 + i * 40), at(b, 320, 40 + i * 40)])];
   const right = readLabelText(label("23.4g")); assert.deepEqual([right.sure, right.label.kcal, right.label.f, right.label.serving], [true, 488, 23.4, 28]);
   const wrong = readLabelText(label("28.4g")); assert.equal(wrong.label.f, 28.4); assert.equal(wrong.sure, false, "its energy alone is near enough to pass");
+});
+test("what a whole pack holds: its net weight, else its servings times the size of one", () => {
+  const row = (text, y) => text.split(" ").map((t, i) => [t, i * 100, y, i * 100 + 90, y, i * 100 + 90, y + 20, i * 100, y + 20]), read = (...lines) => packIn(lines.flatMap((l, i) => row(l, i * 40)));
+  assert.deepEqual(labels.map(l => packIn(l.words)?.amt), [435, 1116, 500, undefined, 1000, undefined], "29 of 15 g, 36 of 31 g, 10 of 50 g, 4 of 250 ml; the others don't say");
+  assert.deepEqual(read("Servings per package: 4", "Serving size: 102 g"), { amt: 408, unit: "g" });
+  assert.deepEqual(read("Servings per package: 3.2", "Serving size: 125 g"), { amt: 400, unit: "g" });
+  assert.deepEqual(read("Servings per pack: 4", "Serving size: 102 g", "Net Weight 410 g"), { amt: 410, unit: "g" });
+  assert.deepEqual(read("1.25 L e"), { amt: 1250, unit: "ml" }); assert.deepEqual(read("410g NET"), { amt: 410, unit: "g" });
+  assert.equal(read("Serving size: 30 g", "Protein 12 g"), undefined); assert.equal(read("Servings per package: 100 g", "Serving size: 30 g"), undefined);
 });

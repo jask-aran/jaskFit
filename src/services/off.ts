@@ -30,7 +30,7 @@ export function offProduct(value: unknown, code: string, id: string): Food | nul
   const per100 = macros("100g");
   if (per100) {
     if (sq) units.push({ label: `serving (${r1(sq)} ${base})`, amt: sq });
-    if (pq && pq !== sq) units.push({ label: sq ? `pack (${r1(pq / sq)} serv)` : `pack (${r1(pq)} ${base})`, amt: pq });
+    if (pq && pq !== sq) units.push({ label: `pack (${r1(pq)} ${base})`, amt: pq });
     return { id, name, brand, barcode: code, base, per: per100, units };
   }
   const per = macros("serving");

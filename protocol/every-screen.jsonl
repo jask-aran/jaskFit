@@ -93,12 +93,12 @@
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"recipe","recipeId":"bowl"}}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"},{"id":18,"name":"recipe"}]}}
-{"out":{"type":"screen","id":18,"data":{"id":"bowl","name":"Rice bowl","into":"Lunch","rawG":1400,"about":"cooked 1×","serves":4,"makesG":"","per":"serving","shown":{"kcal":525.5,"p":41.4,"c":56,"f":14.1},"ingredients":[{"id":"b1","name":"Jasmine rice, cooked","amount":"800 g","fromPot":null,"kcal":1040,"p":21.6,"c":224,"f":2.4,"weighs":null},{"id":"b2","name":"Chicken thigh","amount":"600 g","fromPot":null,"kcal":1062,"p":144,"c":0,"f":54,"weighs":null}],"changed":false,"valid":true,"cooks":[{"id":"pot","at":1797836400000,"leftG":1200,"left":4,"of":4,"portion":{"kcal":525.5,"p":41.4,"c":55.99999999999999,"f":14.099999999999998}}]}}}
+{"out":{"type":"screen","id":18,"data":{"id":"bowl","name":"Rice bowl","into":"Lunch","rawG":1400,"about":"cooked 1×","serves":4,"makesG":"","weighed":false,"per":"serving","shown":{"kcal":525.5,"p":41.4,"c":56,"f":14.1},"ingredients":[{"id":"b1","name":"Jasmine rice, cooked","amount":"800 g","fromPot":null,"kcal":1040,"p":21.6,"c":224,"f":2.4,"weighs":null},{"id":"b2","name":"Chicken thigh","amount":"600 g","fromPot":null,"kcal":1062,"p":144,"c":0,"f":54,"weighs":null}],"changed":false,"valid":true,"cooks":[{"id":"pot","at":1797836400000,"leftG":1200,"left":4,"of":4,"portion":{"kcal":525.5,"p":41.4,"c":55.99999999999999,"f":14.099999999999998}}]}}}
 {"in":{"type":"go","event":{"type":"CLOSE"}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"recipe"}}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"},{"id":19,"name":"recipe"}]}}
-{"out":{"type":"screen","id":19,"data":{"id":null,"name":"","into":"Lunch","rawG":0,"about":null,"serves":1,"makesG":"","per":"serving","shown":{"kcal":0,"p":0,"c":0,"f":0},"ingredients":[],"changed":true,"valid":false,"cooks":[]}}}
+{"out":{"type":"screen","id":19,"data":{"id":null,"name":"","into":"Lunch","rawG":0,"about":null,"serves":1,"makesG":"","weighed":false,"per":"serving","shown":{"kcal":0,"p":0,"c":0,"f":0},"ingredients":[],"changed":true,"valid":false,"cooks":[]}}}
 {"in":{"type":"go","event":{"type":"CLOSE"}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"weigh"}}}}

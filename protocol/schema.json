@@ -6480,6 +6480,36 @@
        ],
        "additionalProperties": false
       }
+     },
+     "packless": {
+      "type": "boolean"
+     },
+     "serving": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "packRead": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "base": {
+      "enum": [
+       "g",
+       "ml",
+       "serving"
+      ]
      }
     },
     "required": [
@@ -6496,7 +6526,11 @@
      "reads",
      "valid",
      "busy",
-     "units"
+     "units",
+     "packless",
+     "serving",
+     "packRead",
+     "base"
     ],
     "additionalProperties": false
    },
@@ -6558,6 +6592,32 @@
      "takes": null
     },
     "remove": {
+     "takes": null
+    },
+    "pack": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "is": {
+        "enum": [
+         "can",
+         "pack",
+         "jar",
+         "bottle"
+        ]
+       },
+       "amt": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "is",
+       "amt"
+      ]
+     }
+    },
+    "scanPack": {
      "takes": null
     }
    }
@@ -8187,6 +8247,9 @@
      "makesG": {
       "type": "string"
      },
+     "weighed": {
+      "type": "boolean"
+     },
      "per": {
       "enum": [
        "serving",
@@ -8362,6 +8425,7 @@
      "about",
      "serves",
      "makesG",
+     "weighed",
      "per",
      "shown",
      "ingredients",

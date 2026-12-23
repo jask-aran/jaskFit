@@ -12,7 +12,7 @@ export type ScanRead =
   | { kind: "label"; food: FoodGuess }
   | { kind: "product"; food: FoodGuess; libraryId?: string }
   // Read on the phone: the label's own figures, and whether they agree with each other.
-  | { kind: "figures"; label: Label; sure: boolean; scan?: string; photo?: Blob }
+  | { kind: "figures"; label: Label; sure: boolean; pack?: { amt: number; unit: "g" | "ml" }; scan?: string; photo?: Blob }
   | { kind: "meal"; items: { name: string; g: number; per100: Macros }[] }
   | { kind: "unknown"; note: string; scan?: string; seen?: boolean };
 

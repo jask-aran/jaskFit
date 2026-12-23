@@ -38,6 +38,9 @@ export function entryUnits(e: Entry, foods: Food[], recipes: Recipe[] = []): Uni
     if (f?.base === e.base) available = f.units;
   }
   const units = unitsOf(e.base, available);
+  // A dish nobody weighed can be split by servings, but 100 g of it could be anything: cooking changes what it weighs.
+  // One already in grams keeps them.
+  if (src.kind === "recipe" && e.unit && e.unit !== baseLabel(e.base)) { const r = recipes.find(x => x.id === src.id); if (r && !weighed(r.ingredients, r.yieldG)) units.shift(); }
   if (e.unit && e.unitAmt && e.unit !== baseLabel(e.base)) {
     const i = units.findIndex(u => u.label === e.unit);
     units[i === -1 ? units.length : i] = { label: e.unit, amt: e.unitAmt };
@@ -112,6 +115,8 @@ export const oneItemMeal = (at: number, it: Entry): Meal => ({ id: uid(), kind: 
 // A cook's raw ingredients over its cooked weight give macros per 100 g of what's in the pot.
 // Grams of ingredients given in servings can't be known, so raw weight only counts g and ml entries.
 export const rawG = (es: Entry[]) => es.reduce((s, e) => s + (e.base === "serving" ? 0 : e.amt || 0), 0);
+/** Whether a cooked weight is one somebody took: none, or just the raw ingredients added up, isn't. */
+export const weighed = (ingredients: Entry[], g?: number) => !!g && Math.round(g) !== Math.round(rawG(ingredients));
 export const cookPer100 = (c: { ingredients: Entry[]; cookedG?: number }): Macros => scale(sumOf(c.ingredients), 100 / (c.cookedG || rawG(c.ingredients) || 1));
 
 // Backwards-compatible decoders for callers of the original entry API.

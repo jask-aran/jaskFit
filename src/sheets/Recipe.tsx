@@ -22,7 +22,7 @@ export default function Recipe(p: { recipeId?: string; start?: Starter }) {
         <Btn onClick={() => addIng()}><Plus size={18} />Add ingredient</Btn></>}>
       <Btn small onClick={() => s.act("addToMeal")}>Add to {d().into}</Btn><Btn onClick={() => s.act("cook")}>Cook it</Btn></Show></div>}>
     <Show when={some()}>
-      <section class="pn-sec"><Makeup kcal={d().shown.kcal} m={d().shown}><div class="rc-per"><Seg label="Per" value={d().per} onChange={(what) => s.act("per", { what })} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} />
+      <section class="pn-sec"><Makeup kcal={d().shown.kcal} m={d().shown}><div class="rc-per"><Show when={d().weighed} fallback={<span class="mono">a serving</span>}><Seg label="Per" value={d().per} onChange={(what) => s.act("per", { what })} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Show>
         <span class="rc-serves"><span>Serves</span><Stepper label="servings" value={d().serves ?? 1} onChange={(n) => s.act("serves", { n })} /></span></div></Makeup></section>
       <section class="pn-sec"><div class="rc-head"><span class="lbl">Ingredients · {d().ingredients.length}</span>
           <label><span class="lbl">Cooked weight</span><input {...numberField()} aria-label="Cooked weight" placeholder={fmt(d().rawG)} value={d().makesG} onInput={(e) => s.act("makes", { g: e.currentTarget.value })} /><small class="mono">g</small></label></div>

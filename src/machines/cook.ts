@@ -3,7 +3,7 @@ import { typeKey } from "../domain/amount";
 import { uid } from "../domain/id";
 import { grams, type CookPlan } from "../domain/fridge";
 import type { MealAt } from "../domain/meals";
-import { cloneEntry, rawG } from "../domain/entry";
+import { cloneEntry, rawG, weighed } from "../domain/entry";
 import { nameOf } from "../domain/recipeName";
 import type { Cook, Recipe } from "../domain/types";
 
@@ -129,7 +129,7 @@ export function createCookPlan() {
       ...(draft.serves ? { serves: draft.serves } : {}),
     };
     const template: Recipe | undefined = draft.saveRecipe && recipeId ? {
-      ...source, id: recipeId, name: cook.name, ingredients: cook.ingredients.map(cloneEntry), yieldG: cook.cookedG,
+      ...source, id: recipeId, name: cook.name, ingredients: cook.ingredients.map(cloneEntry), yieldG: weighed(cook.ingredients, cook.cookedG) ? cook.cookedG : undefined,
       ...(draft.serves ? { serves: draft.serves } : {}),
     } : undefined;
     if (!draft.eatNowG) return { cook, template };

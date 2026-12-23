@@ -1,6 +1,6 @@
 // How much: the units an entry can be given in, and what each weighs.
 // Pure; the How much screen and the add buttons read it.
-import { DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, normalAmount, perAmt, recipeYield, withUnit } from "./entry";
+import { DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, normalAmount, perAmt, recipeYield, weighed, withUnit } from "./entry";
 import { cookRemaining } from "./fridge";
 import type { Cook, Entry, Event, Food, Recipe, Unit } from "./types";
 
@@ -18,7 +18,7 @@ export function unitChoices(e: Entry, lib: Lib, own = 0): Unit[] {
   const c = cookOf(e, lib);
   if (c) {
     const p = portionG(c, lib.recipes), left = cookRemaining(c, lib.events) + own;
-    return [...(p ? [{ label: PORTION, amt: p }] : []), ...(left > 0 ? [{ label: ALL, amt: left }] : []), { label: "g", amt: 1 }];
+    return [...(p ? [{ label: PORTION, amt: p }] : []), ...(left > 0 ? [{ label: ALL, amt: left }] : []), ...(p && e.unit && e.unit !== "g" && !weighed(c.ingredients, c.cookedG) ? [] : [{ label: "g", amt: 1 }])];
   }
   return entryUnits(e, lib.foods, lib.recipes);
 }
@@ -75,6 +75,12 @@ export function potEntry(c: Cook, lib: Lib): Entry {
   for (const ev of lib.events) if (ev.kind === "meal") for (const it of ev.items) if (it.src.kind === "cook" && it.src.id === c.id) last = it.amt;
   return fromCook(c, Math.min(left, Math.max(1, Math.round(last ?? c.cookedG / 4))));
 }
+
+/** What a whole one of a bought food comes in, for when its barcode didn't say what it weighs. */
+export const PACKS = ["can", "pack", "jar", "bottle"] as const;
+const WHOLE = new RegExp(`^(${PACKS.join("|")}|packet|tub|tin|carton|box|bag|container|.* (${PACKS.join("|")}))\\b`, "i");
+/** Whether a food is one that comes in a pack, and nobody has said how much is in it. */
+export const packUnknown = (f: Food) => f.base !== "serving" && !!(f.barcode || f.brand) && !f.units.some(u => WHOLE.test(u.label));
 
 /** What was taken from a pot, in its portions where it has them: "all of it" reads as "3 portions", not its grams. */
 export function takenText(e: Entry, lib: Lib) {

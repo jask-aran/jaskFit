@@ -139,3 +139,11 @@ test("an unnamed recipe takes the names of its two biggest ingredients", () => {
   assert.equal(nameOf([f("Oats, raw", 379)]), "Oats");
   assert.equal(nameOf([]), "");
 });
+
+test("a dish nobody weighed is given in servings, never in grams", () => {
+  const rice = { id: "i", name: "Rice, white, uncooked", src: { kind: "food", id: "x" }, base: "g", per: { kcal: 340, p: 7, c: 74, f: 1 }, amt: 300 };
+  const units = yieldG => { const r = { id: "r", name: "Rice", ingredients: [rice], serves: 4, yieldG }; return unitChoices(fromRecipe(r), lib([], [r])).map(u => u.label); };
+  assert.ok(!units(undefined).includes("g") && !units(300).includes("g") && units(undefined).includes("serving")); assert.ok(units(640).includes("g"));
+  const pot = cookedG => ({ id: "c", kind: "cook", at: 0, name: "Rice", cookedG, serves: 4, ingredients: [rice] }), of = g => unitChoices(potEntry(pot(g), lib([pot(g)])), lib([pot(g)])).map(u => u.label);
+  assert.ok(!of(300).includes("g") && of(300).includes("portion")); assert.ok(of(640).includes("g"));
+});

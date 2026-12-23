@@ -9,7 +9,7 @@ export type View = typeof VIEWS[number];
 export type Target = "meal" | "cook" | "log" | "library";
 export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "foods" | "data";
 export type Sheet =
-  | { name: "scan"; target?: Target; label?: { barcode?: string; name0?: string } }
+  | { name: "scan"; target?: Target; label?: { barcode?: string; name0?: string; /** Only how much is in a whole one of this food. */ sizes?: string } }
   | { name: "add"; target: "meal" | "cook"; scan?: boolean }
   | { name: "amount"; entry: Entry; target: "meal" | "cook" | "log"; editing?: boolean }
   | { name: "meal"; mealId: string }
@@ -21,7 +21,7 @@ export type Sheet =
   | { name: "reconcile"; cookId: string }
   | { name: "recipe"; recipeId?: string; start?: Starter }
   | { name: "weigh" } | { name: "goals" } | { name: "settings"; first?: boolean } | { name: "settingsPart"; part: SettingsPart }
-  | { name: "food"; foodId?: string; found?: Food; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob }; scan?: string }
+  | { name: "food"; foodId?: string; found?: Food; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob; pack?: { amt: number; unit: "g" | "ml" } }; scan?: string }
   | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string; planned?: string } | { name: "training" } | { name: "exercisePage"; exercise: string }
   | { name: "pastGoals" } | { name: "goalReview"; goalId: string } | { name: "endGoal" }
   | { name: "movement"; exercise: string } | { name: "newExercise"; workoutId?: string; exercise?: string; of?: string };

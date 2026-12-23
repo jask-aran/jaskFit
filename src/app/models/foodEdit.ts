@@ -14,7 +14,7 @@ import { sure, toast } from "../../port";
 import { quickAdd } from "../../domain/entry";
 import { type Target } from "../../machines/app";
 
-export function foodEditModel(p: { foodId?: string; found?: Food; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob }; scan?: string }) {
+export function foodEditModel(p: { foodId?: string; found?: Food; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob; pack?: { amt: number; unit: "g" | "ml" } }; scan?: string }) {
   const { pickFood, pickEntries } = usePicker();
   const { busy, submit } = createSheetSubmission();
   const orig = p.foodId ? state.foods.find((f) => f.id === p.foodId) : undefined;
@@ -26,7 +26,7 @@ export function foodEditModel(p: { foodId?: string; found?: Food; barcode?: stri
   const k = unit() === "kJ" ? KJ : 1;
   // The figures as the label prints them; saved per 100 g / 100 ml (or per serving) with the serving as a unit.
   const [l, setL] = createStore<Label>(from ? { ...labelOf(from), kcal: Math.round(from.per.kcal * k), p: tidy(from.per.p), c: tidy(from.per.c), f: tidy(from.per.f) } : p.read ? { ...p.read.label, kcal: p.read.label.kcal === undefined ? undefined : Math.round(p.read.label.kcal * k) } : { perUnit: "g", perAmt: 100, servingUnit: "g" });
-  const [servs, setServs] = createSignal<Unit[]>((from?.units ?? []).filter(u => !SERVING.test(u.label)));
+  const [servs, setServs] = createSignal<Unit[]>(from ? from.units.filter(u => !SERVING.test(u.label)) : p.read?.pack ? [{ label: "pack", amt: p.read.pack.amt }] : []);
   const saved = () => toFood(l);
   const base = () => saved().base;
   const ok = () => !busy() && !!name().trim() && labelValid(l);

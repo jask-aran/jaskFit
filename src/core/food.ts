@@ -1,7 +1,7 @@
 import { createMemo } from "solid-js";
 import { cookPer100, mealTitle, mealTotal, ofGrams } from "../domain/calc";
 import { copy, entryUnits, fmtQty, fromFood, isDish, macrosOf, rawG } from "../domain/entry";
-import { amountShort, portionG, potServes, takenText, unitLabel } from "../domain/amount";
+import { PACKS, amountShort, portionG, potServes, takenText, unitLabel } from "../domain/amount";
 import { canFinishCook } from "../machines/cook";
 import { haptic as feel } from "../port";
 import { mealAtTime } from "../app/mealEditor";
@@ -94,9 +94,9 @@ export const add = (s: Of<"add">) => {
 };
 export const amount = (s: Of<"amount">) => {
   const m = amountModel(s);
-  return { show: () => ({ name: m.e().name, about: m.sub() ?? null, into: m.where(), editing: !!s.editing, count: m.n(), unit: m.u().label, reads: m.under(), valid: m.valid(), busy: m.busy(), units: m.chips().map(u => ({ label: u.label, name: unitLabel(u), weighs: m.weighs(u) })), ...macros(m.m()) }),
+  return { show: () => ({ name: m.e().name, about: m.sub() ?? null, into: m.where(), editing: !!s.editing, count: m.n(), unit: m.u().label, reads: m.under(), valid: m.valid(), busy: m.busy(), units: m.chips().map(u => ({ label: u.label, name: unitLabel(u), weighs: m.weighs(u) })), packless: m.packless(), serving: m.serving() ?? null, packRead: m.readPack() ?? null, base: m.e().base, ...macros(m.m()) }),
     acts: { more: act(() => m.step(1)), less: act(() => m.step(-1)), count: act({ to: num }, ({ to }) => m.setN(to)), unit: act({ label: str }, ({ label }) => { const u = m.chips().find(x => x.label === label); if (u) m.pick(u); }),
-      add: act({ more: maybe(bool) }, ({ more }) => m.add(!!more)), save: act(() => m.save()), remove: act(() => m.remove()) } };
+      add: act({ more: maybe(bool) }, ({ more }) => m.add(!!more)), save: act(() => m.save()), remove: act(() => m.remove()), pack: act({ is: one(...PACKS), amt: num }, ({ is, amt }) => m.setPack(is, amt)), scanPack: act(() => m.scanPack()) } };
 };
 /** An ingredient as a row: its amount said short, and what that weighs. */
 const ingredientRow = (e: Entry) => ({ ...foodRow(e), ...amountShort(e, lib()) });
@@ -106,7 +106,7 @@ const ingredientActs = (all: () => Entry[], put: (l: (list: Entry[]) => Entry[])
 });
 export const recipe = (s: Of<"recipe">) => {
   const m = recipeModel(s);
-  return { show: () => ({ id: m.existing()?.id ?? null, name: m.draft.name, into: mealAtTime(logTime()).band, rawG: rawG(m.draft.ingredients) || 0, about: m.sub() ?? null, serves: m.draft.serves ?? null, makesG: m.yieldText(), per: m.per(), shown: macros(m.shown()), ingredients: m.draft.ingredients.map(ingredientRow), changed: m.dirty(), valid: m.ok(),
+  return { show: () => ({ id: m.existing()?.id ?? null, name: m.draft.name, into: mealAtTime(logTime()).band, rawG: rawG(m.draft.ingredients) || 0, about: m.sub() ?? null, serves: m.draft.serves ?? null, makesG: m.yieldText(), weighed: m.byWeight(), per: m.per(), shown: macros(m.shown()), ingredients: m.draft.ingredients.map(ingredientRow), changed: m.dirty(), valid: m.ok(),
       cooks: m.cooks().map(({ c, left }) => { const g = portionG(c, state.recipes) ?? c.cookedG; return { id: c.id, at: c.at, leftG: left, left: left / g, of: potServes(c, state.recipes) ?? 1, portion: macros(ofGrams(cookPer100(c), g)) }; }) }),
     acts: { ...ingredientActs(() => m.draft.ingredients, f => m.setDraft("ingredients", f)), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), makes: act({ g: str }, ({ g }) => m.changeYield(g)), per: act({ what: one("serving", "100g") }, ({ what }) => m.setPer(what)),
       addIngredient: act({ scan: maybe(bool) }, ({ scan }) => m.addIng(!!scan)), save: act({ thenCook: maybe(bool) }, ({ thenCook }) => m.save(thenCook ? "cook" : undefined)), cook: act(() => m.cookIt()), addToMeal: act(() => m.addTo()), delete: act(() => m.del()), leave: act(() => m.leave()) } };
