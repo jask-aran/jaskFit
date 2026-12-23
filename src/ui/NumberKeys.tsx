@@ -1,5 +1,5 @@
+import { haptic } from "../port";
 import { createSignal, onCleanup, onMount } from "solid-js";
-import { haptic } from "@/components/ui/haptics";
 import { typeKey } from "../domain/amount";
 import { KeySheet } from "./KeySheet";
 

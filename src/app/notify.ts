@@ -1,3 +1,4 @@
+import { nextSet } from "./nextSet";
 import { createEffect, createRoot, on as track } from "solid-js";
 import { state } from "../store/store";
 import { budgetDays } from "../store/derived";
@@ -5,9 +6,8 @@ import { dateKey } from "../domain/calendar";
 import { budgetNotice, on, plannedNudges, liveCard, workoutCard, WORKOUT_ID } from "../domain/notify";
 import { exerciseOrder, fill, fmtPair, loggedIds, previousFor, rowsFor, setFromRow, withLayout } from "../domain/training";
 import { clearLive, clearOngoing, hasLive, notifyNow, onLive, onTap, scheduleNudges, showLive, showOngoing } from "../services/notifications";
-import { E, open, sheets, unit } from "../ctx";
+import { E, open, sheets, unit } from "./nav";
 import { current } from "./start";
-import { nextSet } from "../sheets/Workout";
 import { catalog } from "../store/derived";
 import type { Workout } from "../domain/types";
 import { planOf, rest, setRest } from "./plan";

@@ -1,25 +1,18 @@
+import { heroModel, startingModel, homeModel, weightCardModel, energyCardModel, trainingCardModel, habitsCardModel, type View } from "../../app/models/trendsHome";
+import { state } from "../../app/log";
 import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { ChevronRight } from "lucide-solid";
-import { E, unit, today, open, toU } from "../../ctx";
+import { E, unit, today, open, toU } from "../../app/nav";
 import { Seg } from "../../ui/kit";
-import { PRESETS, gramsFromSplit, parseKey, addDays, daysBetween, dateKey } from "../../domain/calc";
+import { parseKey, addDays } from "../../domain/calc";
 import { KCAL_PER_KG } from "../../domain/energy";
-import { delta, macroAverages, perWeek, rolling, streak } from "../../domain/trends";
-import { strengthLine } from "../../domain/periods";
-import { workPerSet } from "../../domain/strength";
-import { prsIn } from "../../domain/progress";
-import { workouts } from "../../domain/workout";
-import { state } from "../../store/store";
-import { catalog, diary, energyOn, trendOn } from "../../store/derived";
-import { lastGoal } from "../../store/goalPeriods";
+import { delta, macroAverages } from "../../domain/trends";
+import { lastGoal } from "../../app/goals";
 import { GoalOver } from "../../sheets/GoalPages";
-import { twoPart } from "../../workout/names";
-import { begin } from "../../workout/start";
-import { area, fmtK, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
+import { begin } from "../../app/start";
+import { line, linear, nice, signed, type Pt } from "../../ui/charts";
 import { PlanChart, type Lane } from "../../ui/PlanChart";
-import { RANGE_DAYS, range, setRange, type Range, current, expenditure, from, ahead, goalPath, habits, periods, projection, rows, stage, standing, strength, timeScale, weightTrend, type Row } from "./data";
-
-export type View = "home" | "weight" | "energy" | "macros" | "training" | "habits";
+import { RANGE_DAYS, range, setRange, type Range, current, from, ahead, goalPath, habits, projection, rows, stage, standing, strength, weightTrend, type Row } from "../../app/trends";
 const fmtK2 = (v: number) => `${(v / 1000).toFixed(2).replace(/0$/, "")}k`;
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 
@@ -27,19 +20,8 @@ const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "nume
 // goal. The same chart plans a goal. Drag to read a day.
 const kgBand = (o: { lo: number; hi: number }) => `${o.lo.toFixed(1)}–${o.hi.toFixed(1)} kg`;
 export function Hero(p: { go: (v: View) => void }) {
-  const W = 340, P = 30, L1: Pt = [16, 114], L3: Pt = [232, 280], H = 298;
+  const { W, P, L1, L3, H, r, x, now, avg7, sWeeks, week, lift, liftNote, regime, liftAim } = heroModel();
   const [day, setDay] = createSignal<string>(), [mode, setMode] = createSignal<"lanes" | "scale">("lanes");
-  const r = rows, x = () => timeScale(W - P).x, now = () => timeScale(W - P).now;
-  const avg7 = createMemo(() => rolling(r().map(d => d.logged ? d.eaten : undefined)));
-  const sWeeks = createMemo(() => strength().filter(w => w.week >= addDays(from(), -6)));
-  const week = (w: string) => w < from() ? from() : w;
-  // Strength's plan: the goal's target from its start to its end.
-  const lift = createMemo(() => { const c = current(); if (!c || !stage().strength) return []; const end = ahead() ?? today(), out: { date: string; mid: number; lo: number; hi: number }[] = [];
-    for (let d = c.g.from > from() ? c.g.from : from(); ; d = addDays(d, 7)) { const at = d > end ? end : d, l = strengthLine(c.g.strength, c.phase, Math.max(0, daysBetween(c.g.from, at)) / 30.44); if (!l) return []; out.push({ date: at, ...l }); if (at === end) return out; } });
-  const liftNote = () => { const l = lift().filter(q => q.date <= today()).at(-1), v = sWeeks().at(-1)?.index; return !l || v === undefined ? "" : v >= l.lo ? "on target" : "below target"; };
-  // The goal you're in, said beside what it's about: the regime and its weight, the day's budget, what strength should do.
-  const regime = () => { const c = current(), kg = c?.g.targetKg; if (!c) return ""; const name = c.phase === "lose" ? "Cut" : c.phase === "gain" ? "Gain" : "Maintain"; return kg === undefined ? name : `${name} ${c.phase === "maintain" ? "at" : "to"} ${kg}`; };
-  const liftAim = () => { const c = current(), z = lift().at(-1); if (!c || !z) return ""; return z.mid === 100 ? "Hold 100" : `Grow to ${z.mid.toFixed(0)}`; };
   const lanes = createMemo((): Lane[] => {
     const i = day() ? r().findIndex(d => d.date === day()) : -1, on = i >= 0, d: Row | undefined = on ? r()[i] : r().at(-1), avg = avg7()[on ? i : r().length - 1], q = standing(), o = projection()?.end, g = goalPath();
     const idx = sWeeks().filter(w => !d || w.week <= d.date).at(-1)?.index, eaten = on ? d?.eaten : avg, gap = eaten !== undefined && d?.budget ? eaten - d.budget : undefined, budget = r().at(-1)?.budget;
@@ -81,21 +63,15 @@ const Head = (p: { l: string; tone: string; go: () => void; name: string; childr
 
 // In place of the timeline until it has two days to draw: what each line needs, and a tap to add to it.
 function Starting() {
-  const lines = () => [["Weight trend", stage().weighIns, 7, "weigh-ins", "var(--c-weight)", () => open({ name: "weigh" })], ["Burn estimate", stage().fed, 7, "days of meals", "var(--c-energy)", () => open({ name: "meal", at: Date.now() })],
-    ["Strength index", stage().trainedWeeks, 2, "weeks of training", "var(--c-train)", () => begin()]] as const;
+  const { lines } = startingModel();
   return <section class="tr-card" aria-label="What your trends need"><span class="lbl">Timeline</span><div><For each={lines()}>{([l, n, of, what, tone, go]) => <button class="tr-start" onClick={go}>
     <span>{l}</span><span class="tr-mono">{Math.min(n, of)} of {of} {what}</span><i class="tr-prog"><b style={{ width: `${Math.min(1, n / of) * 100}%`, background: tone }} /></i></button>}</For></div></section>;
 }
 
 export function Home(p: { go: (v: View) => void }) {
-  const burn = () => expenditure().on(today()), budget = () => rows().at(-1)?.budget, gap = () => budget() !== undefined && burn() ? budget()! - burn()!.kcal : undefined;
-  const between = () => { const s = lastGoal(); return s ? diary().budget(s.g, s.to) : undefined; };
+  const { burn, budget, gap, between, burnNow, fedToday, off, d7, d365, avg } = homeModel();
   // A month's change once there is one; before that, what you weigh.
   const change = () => { const d = delta(weightTrend(), today(), 30), kg = weightTrend().at(-1)?.trend; return !d || stage().early ? { l: "Weight", v: kg === undefined ? undefined : `${kg.toFixed(1)} kg` } : { l: stage().days < 30 ? "Weight since start" : "Weight · 1 month", v: `${signed(d.kg)} kg` }; };
-  // Before a weigh-in the burn is your profile's; without a full day logged, eating is today's so far.
-  const burnNow = () => burn()?.kcal ?? energyOn()(today()).kcal, fedToday = () => rows().at(-1)?.total.kcal ?? 0, off = () => avg() ? avg()!.eaten.kcal - burnNow() : undefined;
-  const d7 = () => delta(weightTrend(), today(), 7), d365 = () => delta(weightTrend(), today(), 364);
-  const week = createMemo(() => rows().slice(-7)), avg = createMemo(() => macroAverages(week().map(d => ({ total: d.total, target: d.target, logged: d.logged }))));
   return <>
     <GoalOver />
     <div class="tr-top">
@@ -121,10 +97,7 @@ export function Home(p: { go: (v: View) => void }) {
 }
 
 function WeightCard(p: { go: () => void }) {
-  const kg = () => rows().at(-1)?.trend, month = () => delta(weightTrend(), today(), 28);
-  const bar = () => { const c = current(), g = goalPath(); if (!c || !g || c.startKg === undefined || kg() === undefined || Math.abs(g.target - c.startKg) < 0.3) return undefined;
-    const at = (v: number) => Math.max(0, Math.min(1, (v - c.startKg!) / (g.target - c.startKg!))) * 100, s = standing(), toward = Math.sign(g.target - c.startKg);
-    return { start: c.startKg, target: g.target, fill: at(kg()!), plan: s ? at(kg()! - s.gap * toward * (s.state === "ahead" ? 1 : s.state === "behind" ? -1 : 0)) : undefined }; };
+  const { kg, month, bar } = weightCardModel();
   return <section class="tr-card" aria-label="Weight and goal summary">
     <Head l="Weight & goal" tone="var(--c-weight)" go={p.go} name="Weight and goal" />
     <Show when={kg() !== undefined} fallback={<button class="tr-none" onClick={() => open({ name: "weigh" })}><span>No weigh-ins yet</span><b>Weigh in</b></button>}><div class="tr-row"><span><span class="tr-big">{kg()!.toFixed(1)}<span class="tr-mono"> kg{stage().weighIns < 7 ? "" : " trend"}</span></span><br /><span class="tr-mono">{month() && !stage().early ? `${signed(month()!.kg / 4, 2)} kg/wk · 4 weeks` : stage().weighIns < 7 ? `${stage().weighIns} of 7 weigh-ins` : ""}</span></span>
@@ -138,16 +111,10 @@ function WeightCard(p: { go: () => void }) {
 }
 
 function EnergyCard(p: { go: (v: View) => void; avg: ReturnType<typeof macroAverages> }) {
-  const [mode, setMode] = createSignal<"eaten" | "left">("eaten"), now = () => rows().at(-1);
+  const { mode, setMode, now, goal, kcal, grams, pace } = energyCardModel(p);
   const M = [["p", "Protein", "var(--c-p)"], ["c", "Carbs", "var(--c-c)"], ["f", "Fat", "var(--c-f)"]] as const;
-  // With no full day in the last week it's today so far, against your budget, or your burn without a goal.
-  const aim = createMemo(() => { const t = now()?.target; if (t) return t; const k = energyOn()(today()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced) }; });
-  const goal = () => p.avg ? p.avg.target.kcal ? p.avg.target : undefined : aim();
-  const kcal = () => mode() === "eaten" ? p.avg?.eaten.kcal ?? now()?.total.kcal ?? 0 : now()?.budget !== undefined ? now()!.budget! - (now()!.eaten ?? 0) : undefined;
-  const grams = (k: "p" | "c" | "f") => mode() === "eaten" ? p.avg?.eaten[k] ?? now()?.total[k] ?? 0 : now()?.target ? now()!.target![k] - now()!.total[k] : undefined;
   const month = createMemo(() => { const d = rows().slice(-30).map(q => q.logged && q.eaten !== undefined && q.burn !== undefined ? q.eaten - q.burn : undefined), v = d.filter((n): n is number => n !== undefined); if (!v.length) return undefined;
     const n = nice(Math.min(0, ...v), Math.max(0, ...v), 250); return { d, lo: n.lo, hi: n.hi, avg: v.reduce((a, b) => a + b, 0) / v.length, y: linear(n.lo, n.hi, 92, 8), step: 300 / d.length }; });
-  const pace = () => delta(weightTrend(), today(), 28);
   return <section class="tr-card" aria-label="Energy summary">
     <Head l="Energy" tone="var(--c-energy)" go={() => p.go("energy")} name="Energy"><Show when={now()?.budget !== undefined}><Seg label="Show" value={mode()} onChange={setMode} options={[{ v: "eaten", label: "Eaten" }, { v: "left", label: "Left" }]} /></Show></Head>
     <span><span class="tr-lbl">{mode() === "left" ? "Left today" : p.avg ? "7-day average" : "Today"}</span><br /><span class="tr-big">{kcal() !== undefined ? E(kcal()!) : "—"}</span> <span class="tr-mono">{mode() === "eaten" && goal() ? `/ ${E(goal()!.kcal)} ` : ""}{unit()}{mode() === "eaten" && p.avg ? "/day" : ""}</span></span>
@@ -165,15 +132,7 @@ function EnergyCard(p: { go: (v: View) => void; avg: ReturnType<typeof macroAver
 }
 
 function TrainingCard(p: { go: () => void }) {
-  const now = () => strength().at(-1), c = () => current(), line = () => c() && now() ? strengthLine(c()!.g.strength, c()!.phase, Math.max(0, daysBetween(c()!.g.from, today())) / 30.44) : undefined;
-  const state4 = () => { const l = line(); return !l || !now() ? undefined : now()!.index >= l.lo ? { good: true, t: c()!.phase === "lose" ? "Holding on the cut" : "On target" } : { good: false, t: "Below target" }; };
-  // Since the goal began: each as a % change, drawn either side of nothing.
-  const since = createMemo(() => { const g = c()?.g; if (!g || daysBetween(g.from, today()) < 14) return [];
-    const a = trendOn()(g.from), b = trendOn()(today()), days = daysBetween(g.from, today()), w = (f: string, t: string) => workPerSet(state.events, f, t, trendOn(), catalog()).headline, w0 = days >= 42 ? w(g.from, addDays(g.from, 27)) : undefined, w1 = w(addDays(today(), -27), today());
-    return [["Bodyweight", a && b ? (b / a - 1) * 100 : undefined, "var(--c-weight)"], ["Strength index", now() ? now()!.index - 100 : undefined, "var(--c-train)"], ["Work per set", w0 && w1 ? (w1 / w0 - 1) * 100 : undefined, "var(--c-train)"]].filter(q => q[1] !== undefined) as [string, number, string][]; });
-  const span = () => Math.max(8, ...since().map(q => Math.abs(q[1])));
-  const prs = createMemo(() => { const from = addDays(today(), -27), out = new Set<string>(); for (const w of workouts(state.events)) if (w.status === "completed" && dateKey(w.at) >= from) for (const x of prsIn(state.events, w)) out.add(twoPart(x.exercise).move); return [...out]; });
-  const sessions = () => perWeek(habits(), "training", 4);
+  const { now, c, state4, since, span, prs, sessions } = trainingCardModel();
   return <section class="tr-card" aria-label="Training summary">
     <Head l="Training" tone="var(--c-train)" go={p.go} name="Training" />
     <Show when={stage().trained} fallback={<><span class="tr-big">0<span class="tr-mono"> sessions in 4 weeks</span></span><button class="tr-none" onClick={() => begin()}><span>{stage().strength ? "Strength index paused" : "No workouts yet"}</span><b>Start a workout</b></button></>}>
@@ -187,12 +146,11 @@ function TrainingCard(p: { go: () => void }) {
 }
 
 function HabitsCard(p: { go: () => void }) {
-  const [h, setH] = createSignal<"food" | "weight" | "training">("food"), TONE = { food: "var(--c-energy)", weight: "var(--c-weight)", training: "var(--c-train)" } as const;
-  const pad = () => { const d = habits(), lead = (parseKey(d[0].date).getDay() + 6) % 7; return [...Array(lead).fill(undefined), ...d]; }, n = () => habits().filter(d => d[h()]).length;
-  const run = () => { const k = h(); return k !== "training" && !n() ? "No streak yet" : k === "training" ? `${perWeek(habits(), k, 12).toFixed(1)} a week` : `${streak(habits(), k)}-day streak`; };
+  const { h, setH, TONE, pad, n, run } = habitsCardModel();
   return <section class="tr-card" aria-label="Habits summary" style={{ "--tone": TONE[h()] }}>
     <Head l="Habits" tone="var(--tone)" go={p.go} name="Habits"><Seg label="Habit" value={h()} onChange={setH} options={[{ v: "food", label: "Food" }, { v: "weight", label: "Weight" }, { v: "training", label: "Training" }]} /></Head>
     <div class="tr-cal" role="img" aria-label="Last 12 weeks"><For each={pad()}>{(d) => <i data-on={d && d[h()] ? "" : undefined} style={{ visibility: d ? "visible" : "hidden" }} />}</For></div>
     <div class="tr-row"><span>{run()}</span><span class="tr-mono">{n()}/{habits().length} days</span></div>
   </section>;
 }
+export { type View } from "../../app/models/trendsHome";

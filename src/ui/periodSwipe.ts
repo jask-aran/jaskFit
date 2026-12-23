@@ -1,4 +1,5 @@
 import { onCleanup } from "solid-js";
+import { haptic } from "../port";
 import { duration, easing, reducedMotion } from "@/components/ui/motion";
 import { swipeBlocked } from "@/components/ui/edge-swipe";
 
@@ -45,6 +46,7 @@ export function periodSwipe(el: HTMLElement, go: (dir: -1 | 1) => void, movingSe
     addEventListener("click", eat, { capture: true, once: true });
     setTimeout(() => removeEventListener("click", eat, { capture: true }), duration("--duration-quick"));
     if (!lands) { slide(dx, 0, "--ease-settle"); return; }
+    haptic("select");
     const dir = dx < 0 ? 1 : -1, w = W();
     slide(dx, -dir * w, "--ease-leave").then(() => { go(dir); slide(dir * w, 0, "--ease-arrive"); });
   };

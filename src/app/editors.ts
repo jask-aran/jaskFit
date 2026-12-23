@@ -1,7 +1,7 @@
 import { createContext, useContext } from "solid-js";
 import type { Sheet } from "../machines/app";
-import { createCookDraft } from "./draft";
-import { createMealEditor } from "./mealDraft";
+import { createCookDraft } from "./cookDraft";
+import { createMealEditor } from "./mealEditor";
 
 type Editors = {
   active: () => boolean;

@@ -1,7 +1,7 @@
+import { toast } from "../port";
 import { saveScannedFood, state } from "../store/store";
-import { logTime, backToEditor, replace } from "../ctx";
+import { logTime, backToEditor, replace } from "./nav";
 import { useEditors } from "./editors";
-import { toast } from "../ui/kit";
 import type { Entry, Food } from "../domain/types";
 import { fromFood } from "../domain/entry";
 import type { Target } from "../machines/app";

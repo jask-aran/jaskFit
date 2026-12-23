@@ -1,5 +1,5 @@
+import { catalog } from "../app/log";
 import { Show, createSignal } from "solid-js";
-import { catalog } from "../store/derived";
 import { figureSlug, findExercise } from "../domain/exercises";
 import type { Movement } from "../domain/catalog";
 import { UPDATE_URL } from "../machines/update";

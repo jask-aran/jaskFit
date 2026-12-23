@@ -1,16 +1,16 @@
 import { createActor } from "xstate";
-import { createSignal } from "solid-js";
-import { appMachine, type AppEvent, type Sheet, type View } from "./machines/app";
-import { state } from "./store/store";
-import { atHour, dateKey, fmtE, mealTotal, KJ } from "./domain/calc";
-import type { Meal } from "./domain/types";
+import { createMemo, createRoot, createSignal } from "solid-js";
+import { appMachine, type AppEvent, type Sheet, type View } from "../machines/app";
+import { state } from "../store/store";
+import { atHour, dateKey, fmtE, mealTotal, KJ } from "../domain/calc";
+import type { Meal } from "../domain/types";
 
 export const app = createActor(appMachine).start();
 const [snap, setSnap] = createSignal(app.getSnapshot());
 app.subscribe((s) => setSnap(s));
 // Expose the actor for the screenshot loop (fixtures drive states directly).
 declare global { interface Window { __app: typeof app } }
-window.__app = app;
+if (typeof window !== "undefined") window.__app = app;
 
 let beforeSettings: View = "day";
 export const send = (e: AppEvent) => {
@@ -20,15 +20,20 @@ export const send = (e: AppEvent) => {
   app.send(e);
 };
 export const backFromSettings = () => send({ type: "VIEW", view: beforeSettings });
-export const view = (): View => snap().value.view;
-export const date = () => snap().context.date;
-export const sheets = () => snap().context.sheets;
+// One memo each: the snapshot is new after every event, and a reader of the day has no business re-running because a
+// screen opened (every hidden tab reads the day).
+const { view, date, sheets, today } = createRoot(() => ({
+  view: createMemo((): View => snap().value.view),
+  date: createMemo(() => snap().context.date),
+  sheets: createMemo(() => snap().context.sheets),
+  today: createMemo(() => snap().context.today),
+}));
+export { view, date, sheets, today };
 export const open = (sheet: Sheet) => send({ type: "OPEN", sheet });
 export const replace = (sheet: Sheet) => send({ type: "REPLACE", sheet });
 export const back = () => send({ type: "BACK" });
 export const close = () => send({ type: "CLOSE" });
 export const backToEditor = () => send({ type: "BACK_TO_EDITOR" });
-export const today = () => snap().context.today;
 
 let midnight: ReturnType<typeof setTimeout>;
 function syncDay() {
@@ -39,12 +44,15 @@ function syncDay() {
   next.setHours(24, 0, 0, 25);
   clearTimeout(midnight);
   midnight = setTimeout(syncDay, next.getTime() - now.getTime());
+  // Nothing to wait up for outside a page.
+  (midnight as { unref?: () => void }).unref?.();
 }
 syncDay();
-document.addEventListener("visibilitychange", syncDay);
+const page = typeof document === "undefined" ? undefined : document;
+page?.addEventListener("visibilitychange", syncDay);
 if (import.meta.hot) import.meta.hot.dispose(() => {
   clearTimeout(midnight);
-  document.removeEventListener("visibilitychange", syncDay);
+  page?.removeEventListener("visibilitychange", syncDay);
   app.stop();
 });
 

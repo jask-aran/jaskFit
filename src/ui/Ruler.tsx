@@ -1,5 +1,5 @@
-import { For, createEffect, createMemo, onCleanup, onMount } from "solid-js";
-import { haptic } from "@/components/ui/haptics";
+import { haptic } from "../port";
+import { For, createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
 
 // A horizontal scale you drag under a fixed needle, like the dial on a bathroom scale. It is a native scroller, so it
 // has the phone's own momentum. `from` marks where you are now; the stretch between it and the needle is coloured.
@@ -12,7 +12,8 @@ export function Ruler(p: { label: string; value: number | undefined; min: number
   // Only move the scale when the value came from somewhere else; a drag is already within half a step of its value.
   const place = () => { if (p.value !== undefined && Number.isFinite(p.value) && Math.abs(el.scrollLeft - at(p.value)) > TICK * 0.6) el.scrollLeft = at(p.value); };
   onMount(() => { const seen = new ResizeObserver(place); seen.observe(el); onCleanup(() => seen.disconnect()); });
-  createEffect(place);
+  // The observer places it once it has a size; placing it here too would lay the whole page out for each ruler.
+  createEffect(on(() => [p.value, p.min, p.max, p.step], place, { defer: true }));
   const read = () => {
     if (!el.clientWidth || p.value === undefined) return;
     const i = Math.round(el.scrollLeft / TICK), was = Math.round(at(p.value) / TICK);

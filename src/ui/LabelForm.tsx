@@ -1,6 +1,6 @@
+import { haptic } from "../port";
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { SelectTrigger } from "@/components/ui/controls";
-import { haptic } from "@/components/ui/haptics";
 import type { Label, LabelUnit } from "../domain/label";
 import { typeKey } from "../domain/amount";
 import { DropMenu, Ring } from "./food";

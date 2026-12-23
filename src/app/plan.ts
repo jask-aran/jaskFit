@@ -1,7 +1,6 @@
+import { haptic, reportSaveError, toast } from "../port";
 import { createMemo, createSignal } from "solid-js";
-import { haptic } from "@/components/ui/haptics";
 import { emptyPlan, type Plan } from "../domain/training";
-import { reportSaveError, toast } from "../ui/kit";
 import { saveSettings, state } from "../store/store";
 
 // The unticked rows of each workout, and the rest timer, live on this device beside the log (domain/training.ts says

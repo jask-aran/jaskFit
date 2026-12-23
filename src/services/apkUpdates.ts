@@ -1,9 +1,9 @@
+import { toast } from "../port";
 import { createSignal } from "solid-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { OFFER_MS, UPDATE_URL, readApkManifest, type ApkManifest } from "../machines/update";
 import { messageOf } from "./host";
-import { toast } from "../ui/kit";
 
 /* App (APK) updates, for what an interface update can't carry: native code, plugins, permissions. scripts/release.sh
    --apk publishes the APK and jaskfit/apk.json; on launch and resume the app reads it, downloads a newer APK in the

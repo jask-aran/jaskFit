@@ -1,29 +1,18 @@
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
-import { haptic } from "@/components/ui/haptics";
+import { ingredientsModel } from "../app/models/ingredients";
+import { state } from "../app/log";
+import { For, Show } from "solid-js";
 import { Plus, ScanBarcode } from "lucide-solid";
-import { matches, queryOf } from "../domain/foodSearch";
-import { deleteFood, saveScannedFood, state } from "../store/store";
-import { staples } from "../domain/starters";
-import { loadFoodDb } from "../services/foods";
 import { fromFood, macrosOf } from "../domain/entry";
-import { back, open, logTime } from "../ctx";
-import { Full, reportSaveError, toast } from "../ui/kit";
+import { back, open, logTime } from "../app/nav";
+import { Full } from "../ui/kit";
 import { Ring } from "../ui/food";
 import { Find, HoldRow, IconAct } from "../ui/kitchen";
-import { mealAtTime } from "./mealDraft";
+import { mealAtTime } from "../app/mealEditor";
 import type { Food } from "../domain/types";
-
-const FEW = 10;
 // Your ingredients, in Settings: every food you've scanned, made or used, to look up, edit or add to. Day to day they
 // are found from Add food.
 export default function Ingredients() {
-  const [q, setQ] = createSignal(""), [db, setDb] = createSignal<Food[]>([]);
-  const foods = createMemo(() => state.foods.filter(f => matches(`${f.name} ${f.brand ?? ""}`, queryOf(q()))).sort((a, b) => a.name.localeCompare(b.name)));
-  // A short list offers staples, from the bundled foods.
-  createEffect(() => { if (state.foods.length < FEW) loadFoodDb().then(setDb).catch(() => {}); });
-  const staple = createMemo(() => { if (state.foods.length >= FEW) return []; const mine = new Set(state.foods.map(f => f.id)); return staples(db()).filter(f => !mine.has(f.id)).slice(0, 8); });
-  const keep = async (f: Food) => { haptic("confirm"); try { await saveScannedFood(f); toast(`${f.name} added`, () => deleteFood(f.id)); } catch (error) { reportSaveError(error); } };
-  const custom = () => open({ name: "food", name0: q().trim() || undefined });
+  const { q, setQ, foods, staple, keep, custom } = ingredientsModel();
   const row = (f: Food) => {
     const e = () => fromFood(f);
     const per = () => f.base === "serving" ? (f.units[0] ? `per ${f.units[0].label}` : "per serving") : `per ${e().amt} ${f.base}`;

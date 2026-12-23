@@ -1,8 +1,8 @@
+import { reportSaveError, toast } from "../port";
 import { addToMeal, state } from "../store/store";
 import { amountText, potEntry } from "../domain/amount";
 import type { Cook, Entry } from "../domain/types";
-import { reportSaveError, toast } from "../ui/kit";
-import { mealAtTime, takeBack } from "./mealDraft";
+import { mealAtTime, takeBack } from "./mealEditor";
 
 // Adding without opening anything: straight into the meal of that time, with Undo.
 export async function addNow(e: Entry, at: number) {

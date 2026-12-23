@@ -1,25 +1,23 @@
-import { backFromSettings } from "../ctx";
+import { settingsModel, aboutYouModel, bodyFatModel, weighingModel, notificationsModel, displayModel, exercisesModel, dataModel, appUpdateRowModel, settingsPageModel, save, importData, restore, copyData, day } from "../app/models/settings";
+import { state, storeStatus, diary, energyOn } from "../app/log";
+import { messageOf, toast, reportSaveError } from "../port";
+import { backFromSettings } from "../app/nav";
 import { Note } from "@/components/ui/state";
 import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { For, Show, createSignal, onCleanup } from "solid-js";
-import { state, saveSettings, saveProfile, importData as mergeBackup, exportData, storeStatus } from "../store/store";
-import { messageOf } from "../services/host";
-import { activeGoal, diary, energyOn, weightTrend } from "../store/derived";
-import { createSettingField, openProfile, type NumericSetting } from "../machines/profile";
+import { For, Show, onCleanup } from "solid-js";
+import { saveProfile } from "../app/settings";
+import { createSettingField, type NumericSetting } from "../machines/profile";
 import Ingredients from "./Ingredients";
 import type { SettingsPart } from "../machines/app";
-import { goals, goalTo, parseKey } from "../domain/calc";
-import { back, close, open, E, unit, today, replace } from "../ctx";
-import { labelsOn, setLabelsOn } from "../services/labelScans";
-import { BUNDLE, applyUpdate, checkWeb, webUpdate } from "../services/updates";
-import { appUpdate, canUpdateApp, installApp, updateApp } from "../services/apkUpdates";
-import { listBackups, restoreBackup, type Backup } from "../services/backups";
-import { Full, NumInput, Seg, Switch, toast, Page, reportSaveError } from "../ui/kit";
-import { createSheetSubmission } from "./submit";
-import type { Activity, BodyFatMethod, GoalPeriod, Settings } from "../domain/types";
-import { startingBodyFat } from "../domain/expenditure";
+import { back, close, open, E, unit, today } from "../app/nav";
+import { setLabelsOn } from "../app/device";
+import { BUNDLE } from "../app/device";
+import { canUpdateApp } from "../app/device";
+import { type Backup } from "../app/device";
+import { Full, NumInput, Seg, Switch, Page } from "../ui/kit";
+import type { Activity, Settings } from "../domain/types";
 import { MEAL_TIMES, on, type Meal } from "../domain/notify";
 import { equipLabel, partLabel } from "../domain/exercises";
 
@@ -27,39 +25,14 @@ const ACT: { v: Activity; t: string; s: string; short: string }[] = [
   { v: 1.2, t: "Desk, little exercise", s: "× 1.2", short: "Desk" }, { v: 1.375, t: "Light: 1–3 sessions a week", s: "× 1.375", short: "Light" },
   { v: 1.55, t: "Moderate: 3–5 a week", s: "× 1.55", short: "Moderate" }, { v: 1.725, t: "Hard: 6–7 a week", s: "× 1.725", short: "Hard" },
   { v: 1.9, t: "Athlete or physical job", s: "× 1.9", short: "Athlete" }];
-const save = (patch: Partial<Settings>) => { saveSettings(patch).catch(reportSaveError); };
-const day = (at: number, year = false) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
-
-// Validate the entire backup before the first write.
-const importData = async (file: File) => {
-  try {
-    const result = await mergeBackup(JSON.parse(await file.text()));
-    toast(`Imported ${result.events} entries, ${result.foods} foods`);
-  } catch (error) { toast("Import failed: " + messageOf(error)); }
-};
-// The copy kept before this update, as the exact saved text.
-const restore = (b: Backup) => {
-  if (confirm(`Replace everything saved since ${day(b.at)} with the copy from before the update?`)) restoreBackup(b);
-};
 const copyBackup = async (b: Backup) => {
   try { await navigator.clipboard.writeText(b.raw); toast("Copied the earlier copy of your log"); }
-  catch (error) { toast("Copy failed: " + messageOf(error)); }
-};
-const copyData = async () => {
-  try { await navigator.clipboard.writeText(exportData()); toast("Copied all data as JSON"); }
   catch (error) { toast("Copy failed: " + messageOf(error)); }
 };
 
 // First run (About you): every field on one screen, saved together with Next.
 export default function Settings(p: { first?: boolean }) {
-  const { busy, submit } = createSheetSubmission();
-  const editor = openProfile(state.events, state.settings, !!p.first);
-  const done = () => submit(() => saveProfile(editor.build()), () => {
-    if (p.first) replace({ name: "goals" });
-    else { back(); toast("Saved"); }
-  });
-  const exit = () => p.first ? submit(() => saveProfile(editor.build("skip")), close) : back();
-  const s = editor.settings, change = editor.change;
+  const { busy, editor, done, exit, s, change } = settingsModel(p);
   return <Full title={p.first ? "About you" : "Settings"} onBack={exit} close={p.first} pane
     foot={<Button variant="primary" size="lg" class="block" disabled={busy() || editor.invalid() || (p.first && !(editor.kg()! > 0))} onClick={done}>{p.first ? !(editor.kg()! > 0) ? "Enter your weight" : "Next: set a goal" : "Done"}</Button>}>
     <div class="grid2">
@@ -100,8 +73,8 @@ function Activity(p: { s: Settings; change: (patch: Partial<Settings>) => unknow
 }
 
 function AboutYou() {
+  const { s } = aboutYouModel();
   const field = numberFields(), age = field("age"), height = field("heightCm");
-  const s = () => state.settings;
   return <>
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
       <Cell label="Sex"><Seg label="Sex" value={s().sex} onChange={(v) => save({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></Cell>
@@ -117,10 +90,7 @@ function AboutYou() {
 // smart-scale reading; the expenditure model holds it as a range and tracks it from there (Expenditure model board).
 const GUIDE = [[10, "Visible abs"], [15, "Some definition"], [20, "Soft outline"], [25, "Little definition"], [30, "Rounder all over"]] as const;
 function BodyFat(p: { s: Settings; change: (patch: Partial<Settings>) => unknown; live?: boolean }) {
-  const [adding, setAdding] = createSignal<{ pct?: number; method: BodyFatMethod }>();
-  const est = () => startingBodyFat(p.s, weightTrend().at(-1)?.trend ?? 75);
-  const addReading = () => { const a = adding(); if (!a?.pct) return;
-    saveSettings({ bodyFatReadings: [...(p.s.bodyFatReadings ?? []), { at: Date.now(), pct: a.pct, method: a.method }] }).then(() => { setAdding(undefined); toast("Reading saved"); }).catch(reportSaveError); };
+  const { adding, setAdding, est, addReading } = bodyFatModel(p);
   return <>
     <Head first={p.live}>Closest description · now about {est().pct.toFixed(0)}% ± {est().sd}</Head>
     <div class="rows">{GUIDE.map(([pct, label]) => <Row element="button" class="jf-row" current={p.s.bodyFatSource === "guide" && p.s.bodyFat === pct} onClick={() => p.change({ bodyFat: pct, bodyFatSource: "guide" })} label={label} meta={`about ${pct}%`} />)}</div>
@@ -141,7 +111,7 @@ function BodyFat(p: { s: Settings; change: (patch: Partial<Settings>) => unknown
 
 // Weigh-ins: your usual wake time tells morning readings from later ones.
 function Weighing() {
-  const s = () => state.settings;
+  const { s } = weighingModel();
   return <>
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
       <Cell label="Usual wake time"><input class="mono jf-time" type="time" aria-label="Usual wake time" value={s().wakeTime ?? "07:00"} onChange={(e) => save({ wakeTime: e.currentTarget.value })} /></Cell>
@@ -155,9 +125,7 @@ function Weighing() {
 // Notifications: each kind is on unless you switch it off. They need the latest app from the site; the web update
 // alone can't show them.
 function Notifications() {
-  const s = () => state.settings, n = () => s().notify ?? {};
-  const set = (patch: NonNullable<Settings["notify"]>) => save({ notify: { ...n(), ...patch } });
-  const time = (m: Meal) => n().mealTimes?.[m] ?? MEAL_TIMES[m];
+  const { s, n, set, time } = notificationsModel();
   const row = (label: string, checked: boolean, change: (v: boolean) => void) =>
     <Row label={label} end={<Switch label={label} checked={checked} onChange={change} />} />;
   return <>
@@ -179,7 +147,7 @@ function Notifications() {
 }
 
 function Display() {
-  const s = () => state.settings;
+  const { s } = displayModel();
   return <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
     <Cell label="Energy"><Seg label="Energy unit" value={s().unit} onChange={(v) => save({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></Cell>
     <Cell label="Similar foods"><Seg label="Similar foods" value={s().groupFoods === false ? "all" : "grouped"} onChange={(v) => save({ groupFoods: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></Cell>
@@ -187,7 +155,7 @@ function Display() {
 }
 
 function Exercises() {
-  const list = () => state.exercises.slice().sort((a, b) => b.createdAt - a.createdAt);
+  const { list } = exercisesModel();
   return <>
     <div class="rows" style={{ "margin-top": "var(--space-md)" }}>
       <For each={list()} fallback={<Row quiet label="None yet" detail="Type a name in Add exercise that isn't listed to add your own." />}>
@@ -199,9 +167,7 @@ function Exercises() {
 }
 
 function Data() {
-  const [send, setSend] = createSignal(labelsOn());
-  const [backups, setBackups] = createSignal<Backup[]>([]);
-  listBackups().then(setBackups);
+  const { send, setSend, backups } = dataModel();
   return <>
     <Note><span>{storeStatus().note ?? (storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Copy it now and then to keep it safe.")}</span></Note>
     <Row label="Send label photos" end={<Switch label="Send label photos" checked={send()} onChange={(v) => { setLabelsOn(v); setSend(v); }} />} />
@@ -235,28 +201,13 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
 // The app itself (APK): check, download and install in place. Android's own installer asks before it replaces the app.
 // One row for both kinds of update: a new app to install, or a new interface to restart into. A new app comes first.
 function AppUpdateRow() {
-  const app = appUpdate, release = () => { const x = app(); return "release" in x ? x.release : undefined; };
-  const busy = () => ["checking", "downloading"].includes(app().phase) || webUpdate() === "checking";
-  const word = () => release() ? { waiting: "Download", downloading: "Downloading…", ready: "Install" }[app().phase as "waiting" | "downloading" | "ready"]
-    : busy() ? "Checking…" : webUpdate() === "ready" ? "Restart" : app().phase === "failed" || webUpdate() === "failed" ? "Try again" : webUpdate() === "current" ? "Up to date" : "Check";
-  const go = async () => {
-    if (app().phase === "ready") return installApp();
-    if (!release() && webUpdate() === "ready") return applyUpdate();
-    await updateApp(); if (!release()) await checkWeb(true);
-  };
+  const { release, busy, word, go } = appUpdateRowModel();
   return <Row element="button" class="jf-row" disabled={busy()} label="App update" detail={release() && (release()!.notes || release()!.version)} meta={word()} onClick={() => void go()} />;
 }
 
 export function SettingsPage() {
-  const all = () => goals(state.events).slice().reverse();
-  const cur = () => activeGoal(today());
-  const s = () => state.settings;
-  const name = (g: GoalPeriod) => g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
-  const go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
+  const { all, cur, s, name, go, bf, notes, mine } = settingsPageModel();
   const chev = () => <ChevronRight size={16} class="faint" />;
-  const bf = () => startingBodyFat(s(), weightTrend().at(-1)?.trend ?? 75);
-  const notes = () => { const n = s().notify ?? {}; const k = [on(n.meals), on(n.workout), on(s().weighNudge?.on), on(n.budget)].filter(Boolean).length; return k === 4 ? "All on" : k ? `${k} of 4 on` : "All off"; };
-  const mine = () => state.exercises.length;
   return <Page title="Settings" onBack={backFromSettings}>
     <div class="set-body">
       <div class="lbl">Goal</div>

@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { barcodeReader, barcodeLatch } from "../services/barcode";
-import { hasNativeCam, openNativeCam } from "../services/nativeCam";
+import { barcodeReader, barcodeLatch } from "../app/device";
+import { hasNativeCam, openNativeCam } from "../app/device";
 
 // A live camera in the page. On the phone it's the phone's own (services/nativeCam.ts), which covers this element, so
 // controls go beside it and not on it. Elsewhere it's Conduit's Viewfinder approach: getUserMedia into a <video>, with barcodes read

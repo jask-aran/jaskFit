@@ -1,9 +1,9 @@
+import { state } from "../app/log";
 import { Show } from "solid-js";
-import { state } from "../store/store";
 import { cookPer100, ofGrams, type fridge } from "../domain/calc";
 import { macrosOf } from "../domain/entry";
 import { fmt, portionG, potEntry, potServes, round2 } from "../domain/amount";
-import { E, unit } from "../ctx";
+import { E, unit } from "../app/nav";
 import { RingPlus } from "./food";
 import { HitBar } from "./kitchen";
 

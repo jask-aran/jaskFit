@@ -19,17 +19,23 @@ type Shown<S, D> = { s: S; d: D; leaving: () => boolean; leave: () => void; host
 
 const xOf = (el: HTMLElement) => new DOMMatrix(getComputedStyle(el).transform).m41;
 const opacityOf = (el: HTMLElement) => Number(getComputedStyle(el).opacity);
-function move(el: HTMLElement | null | undefined, x: number, opacity: number | undefined, how: { ms: number; ease: string }) {
-  if (!el) return Promise.resolve();
-  const fromX = xOf(el), fromO = opacity === undefined ? undefined : opacityOf(el);
-  el.getAnimations().forEach((a) => a.cancel());
-  const rest = x === 0 ? "" : `translateX(${x}px)`;
-  el.style.transform = rest;
-  if (opacity !== undefined) el.style.opacity = String(opacity);
-  if (how.ms <= 0 || (Math.abs(fromX - x) < 0.5 && (fromO === undefined || Math.abs(fromO - (opacity ?? 0)) < 0.01))) return Promise.resolve();
-  const frames: Keyframe[] = [{ transform: `translateX(${fromX}px)` }, { transform: `translateX(${x}px)` }];
-  if (opacity !== undefined) { frames[0].opacity = fromO; frames[1].opacity = opacity; }
-  return el.animate(frames, { duration: how.ms, easing: how.ease }).finished.catch(() => {});
+type Move = { el: HTMLElement | null | undefined; x: number; opacity?: number; how: { ms: number; ease: string }; done?: () => void };
+// Where every layer is now is read first, then all of them are set off: a read after a write makes the browser restyle
+// the page once per layer, in the very frame the move starts.
+function run(moves: Move[]) {
+  const from = moves.map(({ el, opacity }) => el && { x: xOf(el), o: opacity === undefined ? undefined : opacityOf(el), playing: el.getAnimations() });
+  moves.forEach(({ el, x, opacity, how, done }, i) => {
+    const was = from[i]; if (!el || !was) return done?.();
+    const still = Math.abs(was.x - x) < 0.5 && (was.o === undefined || Math.abs(was.o - (opacity ?? 0)) < 0.01);
+    was.playing.forEach((a) => a.cancel());
+    el.style.transform = x === 0 ? "" : `translateX(${x}px)`;
+    if (opacity !== undefined) el.style.opacity = String(opacity);
+    if (how.ms <= 0 || still) return done?.();
+    const frames: Keyframe[] = [{ transform: `translateX(${was.x}px)` }, { transform: `translateX(${x}px)` }];
+    if (opacity !== undefined) { frames[0].opacity = was.o; frames[1].opacity = opacity; }
+    const go = el.animate(frames, { duration: how.ms, easing: how.ease }).finished;
+    void go.catch(() => {}).then(() => done?.());
+  });
 }
 function place(el: HTMLElement | null | undefined, x: number, opacity?: number) {
   if (!el) return;
@@ -59,13 +65,11 @@ export function Stack<S, D = undefined>(p: {
   const timing = (leaving: boolean) => ({ ms: reducedMotion() ? 0 : duration("--duration-gentle"), ease: easing(leaving ? "--ease-leave" : "--ease-arrive") });
 
   function sync() {
-    const W = document.documentElement.clientWidth, u = under() * W, on = live();
-    move(p.base(), on.length ? u : 0, undefined, timing(!on.length));
-    on.forEach((x, i) => { move(screenOf(x), i === on.length - 1 ? 0 : u, undefined, timing(false)); move(scrimOf(x), 0, 1, timing(false)); });
-    for (const x of shown().filter((y) => y.leaving() && y.host)) {
-      move(scrimOf(x), 0, 0, timing(true));
-      move(screenOf(x), W, undefined, timing(true)).then(() => setShown((l) => l.filter((y) => y !== x)));
-    }
+    const W = document.documentElement.clientWidth, u = under() * W, on = live(), come = timing(false), go = timing(true);
+    run([{ el: p.base(), x: on.length ? u : 0, how: on.length ? come : go },
+      ...on.flatMap((x, i): Move[] => [{ el: screenOf(x), x: i === on.length - 1 ? 0 : u, how: come }, { el: scrimOf(x), x: 0, opacity: 1, how: come }]),
+      ...shown().filter((y) => y.leaving() && y.host).flatMap((x): Move[] => [{ el: scrimOf(x), x: 0, opacity: 0, how: go },
+        { el: screenOf(x), x: W, how: go, done: () => setShown((l) => l.filter((y) => y !== x)) }])]);
   }
 
   createEffect(() => {

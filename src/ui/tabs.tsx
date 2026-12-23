@@ -7,12 +7,14 @@ export function Tabs<K extends string>(p: { current: () => K; views: Record<K, (
   const [seen, setSeen] = createSignal<K[]>([]);
   createComputed(() => { const k = p.current(); if (!seen().includes(k)) setSeen([...seen(), k]); });
   // Scroll offsets of a tab's scrollers, kept when it hides and put back when it shows again: display: none drops them.
-  const saved = new Map<K, [Element, number][]>();
+  const saved = new Map<K, Map<Element, number>>();
+  // Noted as they scroll: asking every element where it is on the way out would lay the page out again.
   const slot = (k: K, el: HTMLElement) => {
+    const tops = new Map<Element, number>(); saved.set(k, tops);
+    el.addEventListener("scroll", (e) => { if (p.current() === k && e.target instanceof Element) tops.set(e.target, e.target.scrollTop); }, { capture: true, passive: true });
     createComputed<boolean>((was) => {
       const on = p.current() === k;
-      if (was && !on) saved.set(k, [...el.querySelectorAll("*")].filter((e) => e.scrollTop > 0).map((e) => [e, e.scrollTop]));
-      if (on && !was) requestAnimationFrame(() => { for (const [e, top] of saved.get(k) ?? []) e.scrollTop = top; });
+      if (on && !was) requestAnimationFrame(() => { for (const [e, top] of saved.get(k) ?? []) if (e.isConnected) e.scrollTop = top; });
       return on;
     }, false);
   };

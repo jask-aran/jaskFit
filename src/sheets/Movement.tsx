@@ -1,31 +1,20 @@
-import { For, Show, createMemo } from "solid-js";
-import { state } from "../store/store";
-import { catalog } from "../store/derived";
-import { equipLabel, partLabel, sameName } from "../domain/exercises";
+import { movementPageModel } from "../app/models/movement";
+import { For, Show } from "solid-js";
+import { equipLabel, partLabel } from "../domain/exercises";
 import { musclesOf } from "../domain/catalog";
 import { fmtNum, fmtPair } from "../domain/training";
-import { byDay, prsIn, sessions } from "../domain/progress";
-import { workouts } from "../domain/workout";
-import { back, open } from "../ctx";
+import { back, open } from "../app/nav";
 import { Full } from "../ui/kit";
-import { twoPart } from "../workout/names";
+import { twoPart } from "../app/names";
 import { Figure, Thumb, figureOf } from "../ui/Figure";
 import { Spark } from "../ui/Spark";
 import "../workout/workout.css";
 
 // A movement: what it works, and each variant with its last set, best and shape over time. A variant opens its lift page.
 export default function MovementPage(p: { exercise: string }) {
-  const m = () => catalog().variant(p.exercise).movement;
-  // A typed name nobody lists has itself as its only variant.
-  const variants = createMemo(() => { const v = catalog().variant(p.exercise).variant, all = m().variants; return all.some(x => sameName(x.name, v.name)) ? all : [...all, v]; });
-  const rows = createMemo(() => { const since = Date.now() - 30 * 864e5, recent = workouts(state.events).filter(w => w.status === "completed" && w.at >= since);
-    return variants().map(v => {
-      const list = byDay(sessions(state.events, v.name)), last = list.at(-1), pts = list.map(s => s.e1rm ?? s.km ?? s.most).filter((x): x is number => x !== undefined);
-      return { v, n: list.length, last: last && (last.top ?? last.sets.at(-1)), pts, best: pts.length ? Math.max(...pts) : undefined, pr: list.length > 1 && recent.some(w => prsIn(state.events, w).some(x => sameName(x.exercise, v.name))) };
-    }); });
+  const { m, rows, total } = movementPageModel(p);
   // The variant you came from, or the first that has a figure.
   const shown = () => [p.exercise, ...m().variants.map(v => v.name)].find(figureOf);
-  const total = () => rows().reduce((n, r) => n + r.n, 0);
   return <Full title={m().name} sub={[partLabel(m().region), m().pattern, `${total()} ${total() === 1 ? "session" : "sessions"}`].filter(Boolean).join(" · ")} onBack={back} pane class="wo">
     <Show when={shown() || musclesOf(m()).length}><section class="pn-sec"><Show when={shown()}>{(n) => <Figure name={n()} />}</Show><div class="wo-tags"><For each={musclesOf(m())}>{(x, i) => <span data-main={i() ? undefined : ""}>{x}</span>}</For></div></section></Show>
     <section class="pn-sec"><div class="pn-h"><span class="lbl">Variants</span><span class="lbl">Last · best est. 1RM</span></div>

@@ -1,8 +1,8 @@
+import { state } from "../app/log";
 import { Show, createSignal, onCleanup } from "solid-js";
 import { LiveCam } from "./LiveCam";
 import { Spinner } from "./kit";
-import { state } from "../store/store";
-import { lookupProduct } from "../services/products";
+import { lookupProduct } from "../app/device";
 import type { Food } from "../domain/types";
 
 // The barcode camera on Add food: it looks for a barcode as long as it's open.

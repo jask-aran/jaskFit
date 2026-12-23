@@ -1,50 +1,23 @@
+import { dayModel } from "../app/models/day";
+import { state } from "../app/log";
+import { reportSaveError } from "../port";
 import { tween } from "../ui/tween";
-import { For, Show, createMemo } from "solid-js";
+import { For, Show } from "solid-js";
 import { CalendarDays, Plus, Refrigerator, ScanBarcode } from "lucide-solid";
-import { diary, energyOn, weightTrend } from "../store/derived";
-import { state } from "../store/store";
-import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
-import { date, send, open, E, unit, mealKcal, today } from "../ctx";
-import { Page, reportSaveError } from "../ui/kit";
+import { date, send, open, E, unit, today } from "../app/nav";
+import { Page } from "../ui/kit";
 import { Button } from "@/components/ui/controls";
-import type { Meal, Cook } from "../domain/types";
-import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 import { DropMenu, Ring, holdable } from "../ui/food";
-import { foodMenu } from "../sheets/takeOut";
+import { foodMenu } from "../app/takeOut";
 import { takenText } from "../domain/amount";
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
 
 export default function Day() {
-  const dv = createMemo(() => diary().day(date()));
+  const { dv, d, isToday, kg, lastW, photoUrl, nudge, tr, ref, left, atBand, nowBand, bands } = dayModel();
   const shownKcal = tween(() => dv().total.kcal);
-  const d = () => parseKey(date());
-  const isToday = () => date() === today();
-  const through = () => date() < today() ? date() : today();
-  const history = createMemo(() => weightTrend().filter(w => w.date <= through()));
-  const kg = () => history().at(-1)?.trend;
-  // Only this day's own reading (and its photo): a day without one asks for one, with the trend as of then.
-  const lastW = () => dv().weigh;
-  const photoUrl = createPhotoUrl(() => lastW()?.photos[0]);
-  // The optional morning nudge: before noon today with no morning reading yet, the weight button asks quietly.
-  const nudge = () => state.settings.weighNudge?.on !== false && isToday() && new Date().getHours() < 12 && (!lastW() || (lastW()!.context ?? "wake") !== "wake");
-  const tr = createMemo(() => {
-    const last = history().at(-1);
-    if (!last) return 0;
-    const since = addDays(last.date, -7);
-    return last.trend - (history().find(w => w.date >= since)?.trend ?? last.trend);
-  });
-  // With no goal the day is measured against your maintenance (balanced split), marked as such, so there is always a reference.
-  const ref = createMemo(() => { if (dv().target) return { ...dv().target!, est: false }; const k = energyOn()(through()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced), est: true }; });
-  const left = () => ref().kcal - dv().total.kcal;
-  type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
-  const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
-  const atBand = (name: string) => bandTime(date(), name);
-  // The meal it's time for: its buttons stand out.
-  const nowBand = () => isToday() ? bandOf(Date.now()).name : undefined;
-  const bands = createMemo(() => BANDS.map((b) => { const its = items().filter((i) => bandOf(i.at).name === b.name); return { ...b, items: its, total: its.reduce((s, i) => s + (i.kind === "meal" ? mealKcal(i.m) : 0), 0) }; }));
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
   return <Page class="dayscreen bd" title={d().toLocaleDateString("en-AU", { weekday: "short" })} sub={d().toLocaleDateString("en-AU", { day: "numeric", month: "short" })} right={<Button variant="ghost" size="icon" aria-label="Week and month" onClick={() => send({ type: "VIEW", view: "week" })}><CalendarDays /></Button>}

@@ -1,7 +1,7 @@
+import { messageOf } from "../port";
 import { numberField } from "./NumberKeys";
-import { send, view } from "../ctx";
+import { send, view } from "../app/nav";
 import { periodSwipe } from "./periodSwipe";
-import { messageOf } from "../services/host";
 import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Input, Button } from "@/components/ui/controls";
 import { JSX, Show } from "solid-js";
@@ -71,11 +71,5 @@ export function Sheet(p: { label: string; onClose: () => void; children: JSX.Ele
 }
 export function Spinner() { return <span role="status" aria-label="Working"><CSpinner /></span>; }
 
-// Toasts are Conduit's notifications (DESIGN.md: a toast goes through the notifications adapter). An undo, or any one
-// action, rides on it as its button.
-export const toast = (text: string, undo?: () => void, action = "Undo", ms = 4000) =>
-  ctoast(text, { duration: ms, ...(undo ? { action: { label: action, onClick: async () => {
-    try { await undo(); } catch (error) { reportSaveError(error); }
-  } } } : {}) });
-export const reportSaveError = (error: unknown) => toast("Couldn't save: " + messageOf(error));
+// Where the app's messages (port.ts) show, as Conduit's notifications.
 export const Toast = () => <NotificationToaster />;

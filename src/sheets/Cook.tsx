@@ -1,81 +1,19 @@
-import { sure } from "../ui/sure";
-import { For, Show, createMemo, onMount, type JSX } from "solid-js";
+import { cookModel } from "../app/models/cook";
+import { Show, type JSX } from "solid-js";
 import { ChevronRight } from "lucide-solid";
-import { state, putEvent, deleteEvent, saveCook } from "../store/store";
-import { cookRemaining, grams } from "../domain/calc";
-import { sumOf, cloneEntry } from "../domain/entry";
 import { fmt } from "../domain/amount";
-import { sameJson } from "../domain/parse";
-import { back, close, open, E, unit, logTime } from "../ctx";
-import { createSheetSubmission } from "./submit";
-import { Full, toast, Switch } from "../ui/kit";
+import { close, open, E } from "../app/nav";
+import { Full, Switch } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
 import { AddRow, Keypad, Makeup, PaneName, Parts } from "../ui/kitchen";
 import IngredientList from "./IngredientList";
-import { useEditors } from "./editors";
-import { mealAtTime, takeBack } from "./mealDraft";
-import { canFinishCook, createCookFlow, createCookPlan } from "../machines/cook";
-import type { Cook as CookT } from "../domain/types";
-
-const fmtDay = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+import { canFinishCook } from "../machines/cook";
 
 // A cook (canvas 4, C1–C5, D3, 5): a real pot. Ingredients go in as you cook them, raw, with a running total. Done
 // cooking asks for the pot's weight (food only), then how many portions you eat now; the rest goes to the fridge.
 // A first cook keeps itself as a recipe; a cook from a recipe can update it.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
-  const { kitchen: { draft, setDraft, resetDraft }, meal: { captureMeal, mealAt } } = useEditors();
-  const { busy, submit } = createSheetSubmission();
-  const existing = state.events.find((e): e is CookT => e.kind === "cook" && e.id === p.cookId);
-  const opened = state.recipes.find(r => r.id === (existing?.recipeId ?? p.recipeId));
-  onMount(() => {
-    if (existing) resetDraft({ kind: "cook", cook: existing });
-    else if (opened) resetDraft({ kind: "recipe", recipe: opened });
-    else resetDraft({ kind: "blank", serves: 4 });
-  });
-  const tot = createMemo(() => sumOf(draft.ingredients));
-  const eaten = () => existing ? existing.cookedG - cookRemaining(existing, state.events) : 0;
-  // A cook from a recipe that came out different can update the recipe.
-  const changed = () => { const r = opened; return !!r && !sameJson(r.ingredients.map(i => ({ ...i, id: "" })), draft.ingredients.map(i => ({ ...cloneEntry(i), id: "" }))); };
-  const eatMeal = () => p.forMeal ? mealAt() : mealAtTime(logTime());
-  const plan = createCookPlan();
-
-  const flow = createCookFlow(draft, {
-    busy, taken: eaten, forMeal: p.forMeal, setWeight: g => setDraft("cookedG", g),
-  });
-  const { step, pad, raw, key, serves, goWeigh, previous, portion, eatN, setEatN } = flow;
-  const weighNext = (skip: boolean) => {
-    if (flow.weighNext(skip) === "save") return saveExisting();
-  };
-  function finish() {
-    const input = flow.finish();
-    if (!input) return;
-    const target = p.forMeal ? captureMeal() : undefined;
-    const command = plan(input, opened, target?.at ?? eatMeal());
-    const { cook } = command, portions = eatN();
-    return submit(() => saveCook(command, { recipe: opened }), result => {
-      if (result) target?.committed(result.meal);
-      if (p.forMeal) back(); else close();
-      const rest = grams(cook.cookedG - (result?.item.amt ?? 0));
-      toast(result ? `${cook.name}: ${portions} eaten, ${fmt(rest)} g to the fridge` : `${cook.name} → fridge`,
-        result ? () => takeBack(result.meal.id, [result.item]) : undefined);
-      resetDraft();
-    });
-  }
-  function saveExisting() {
-    const c = existing;
-    if (!c || busy() || !canFinishCook(draft, eaten())) return;
-    const command = plan({ ...draft, saveRecipe: false }, opened);
-    return submit(() => saveCook(command, { cook: c }), () => { close(); toast("Cook updated"); });
-  }
-  const del = async () => {
-    const c = existing;
-    if (c && await sure(`Delete this cook of ${c.name}?`, "Delete")) return submit(() => deleteEvent(c), () => { close(); toast(`Deleted ${c.name}`, () => putEvent(c, "absent")); });
-  };
-  const closeAll = () => { if (!existing) resetDraft(); back(); };
-  const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };
-
-  const title = () => step() === "weigh" ? "Weigh the food" : step() === "portions" ? draft.name || "Cooked" : existing ? "Cook" : "Cooking";
-  const sub = () => step() === "weigh" ? `${fmt(raw())} g raw` : step() === "portions" ? `Cooked · ${fmtDay(draft.at)}` : fmtDay(existing?.at ?? draft.at);
+  const { draft, setDraft, busy, existing, opened, tot, eaten, changed, eatMeal, flow, step, pad, key, serves, goWeigh, previous, portion, eatN, setEatN, weighNext, finish, saveExisting, del, closeAll, addIng, title, sub } = cookModel(p);
   return <Full title={title()} sub={sub()} label={existing ? "Cook" : "Cooking"} onBack={step() === "cook" ? closeAll : previous} close={step() === "cook" && !existing} pane class={`wo kt ${step() === "weigh" ? "kt-weigh" : ""}`}
     action={<Show when={existing && step() === "cook"}><DropMenu label="Cook actions" items={() => [{ label: "Delete cook", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
     foot={<div class="wo-foot"><Step step={step()}

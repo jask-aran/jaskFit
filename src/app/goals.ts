@@ -1,13 +1,13 @@
 import { createMemo } from "solid-js";
-import { state, putEvent, saveGoal } from "./store";
-import { activeGoal, catalog, diary, energyOn, expenditure, goalEnd, strength, trendOn, weightTrend } from "./derived";
+import { state, putEvent, saveGoal } from "../store/store";
+import { activeGoal, catalog, diary, energyOn, expenditure, goalEnd, strength, trendOn, weightTrend } from "../store/derived";
 import { addDays, dateKey, daysBetween, goalHistory, goals, parseKey } from "../domain/calc";
 import { fitStrengthPrior, pathKg, phaseOf, review, spans, strengthLine, type Span } from "../domain/periods";
 import { workouts } from "../domain/workout";
 import { sessions } from "../domain/progress";
 import { weekly } from "../domain/trends";
 import { uid } from "../domain/id";
-import { E, today } from "../ctx";
+import { E, today } from "./nav";
 import { goalSource } from "../machines/goal";
 import type { GoalPeriod, Phase } from "../domain/types";
 
@@ -94,3 +94,6 @@ export async function maintainFromToday(weeks = 12) {
 }
 /** Stop the goal in force today. One that only started today is simply replaced by what comes next. */
 export async function stopGoal() { const g = activeGoal(today()); if (g) await putEvent({ ...g, ended: today() }, g); }
+
+/** One day of a goal's plan: weight, eating, burn and strength, with the weight's likely range. */
+export type PlanPoint = { day: number; kg: number; eat: number; burn: number; lift: number; lo: number; hi: number };

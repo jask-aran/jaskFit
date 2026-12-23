@@ -1,10 +1,10 @@
+import { toast } from "../port";
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 import { App } from "@capacitor/app";
 import { createSignal } from "solid-js";
 import { createUpdater, OFFER_MS, rolledBack, UPDATE_URL, updateReceipt } from "../machines/update";
 import { messageOf } from "./host";
-import { toast } from "../ui/kit";
 import { checkApk } from "./apkUpdates";
 
 declare const __BUNDLE__: string;

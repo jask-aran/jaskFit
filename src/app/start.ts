@@ -1,9 +1,8 @@
-import { state, startWorkout } from "../store/store";
+import { haptic, reportSaveError } from "../port";
+import { state, startWorkout, updateWorkout } from "../store/store";
 import { workouts } from "../domain/workout";
 import { defaultName, planFrom, planFromPreset } from "../domain/training";
-import { haptic } from "@/components/ui/haptics";
-import { open } from "../ctx";
-import { reportSaveError } from "../ui/kit";
+import { open } from "./nav";
 import { seedPlan } from "./plan";
 import type { Preset, Workout } from "../domain/types";
 
@@ -18,3 +17,4 @@ export function begin(from?: Workout | Preset) {
     open({ name: "workout", workoutId: w.id });
   }).catch(reportSaveError);
 }
+export const pauseOrResume = (w: Workout) => updateWorkout(w.id, { type: w.status === "paused" ? "resume" : "pause", at: Date.now() }).catch(reportSaveError);

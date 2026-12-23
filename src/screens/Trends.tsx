@@ -1,6 +1,6 @@
 import { Match, Show, Switch, createSignal } from "solid-js";
 import { Page, Seg } from "../ui/kit";
-import { range, setRange, type Range } from "./trends/data";
+import { range, setRange, type Range } from "../app/trends";
 import { Home, type View } from "./trends/Home";
 import { EnergyView, HabitsView, MacrosView, TrainingView, WeightView } from "./trends/Views";
 import "../ui/trends.css";

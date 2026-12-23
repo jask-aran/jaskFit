@@ -1,9 +1,10 @@
+import { state, storeStatus } from "./app/log";
+import { toast } from "./port";
 import { Show, createEffect } from "solid-js";
 import { Stack } from "./ui/stack";
 import { Tabs } from "./ui/tabs";
-import { createEditors, EditorContext } from "./sheets/editors";
-import { state, storeStatus } from "./store/store";
-import { view, sheets, open, back, send } from "./ctx";
+import { createEditors, EditorContext } from "./app/editors";
+import { view, sheets, open, back, send } from "./app/nav";
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
 import Day from "./screens/Day";
@@ -35,7 +36,7 @@ import Settings, { SettingsPage, SettingsPartPage } from "./sheets/Settings";
 import FoodEdit from "./sheets/FoodEdit";
 import AddFood from "./sheets/AddFood";
 import Amount from "./sheets/Amount";
-import { Toast, Spinner, toast } from "./ui/kit";
+import { Toast, Spinner } from "./ui/kit";
 import type { Sheet } from "./machines/app";
 
 // Android Back does what the top screen's own back button does (so a screen with a step inside it

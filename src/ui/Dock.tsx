@@ -1,17 +1,16 @@
+import { nextSet } from "../app/nextSet";
+import { haptic } from "../port";
+import { reducedMotion } from "@/components/ui/motion";
 import { Pause, Play, SkipForward, Timer, Refrigerator, CalendarDays, TrendingUp, Plus, Dumbbell } from "lucide-solid";
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { plusItems } from "./plus";
-import { send, open, view, sheets } from "../ctx";
+import { send, open, view, sheets } from "../app/nav";
 import { Show, createSignal, onCleanup } from "solid-js";
-import { current } from "../workout/start";
-import { planOf, rest, setRest } from "../workout/plan";
-import { nextSet } from "../sheets/Workout";
+import { current, pauseOrResume } from "../app/start";
+import { planOf, rest, setRest } from "../app/plan";
 import { activeDuration } from "../domain/workout";
 import { exerciseOrder, fmtClock, rowsFor } from "../domain/training";
-import { haptic } from "@/components/ui/haptics";
-import { updateWorkout } from "../store/store";
-import { reportSaveError } from "./kit";
 
 // The dock is a PillBar (ui/pill.tsx): Conduit's frosted page switcher and the plus as a pill button beside it.
 // The plus is each page's own menu (ui/plus.tsx).
@@ -23,12 +22,15 @@ const PAGES = [
 ] as const;
 type Page = (typeof PAGES)[number]["v"];
 
+// Tapping the page you're on takes it back to its top.
+const toTop = () => { for (const e of document.querySelectorAll(".tab-slot:not([hidden]) :is(.page, .dayscroll, .full-pane)")) if (e.scrollTop > 0) e.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }); };
+
 export default function Dock() {
   const page = (): Page | "settings" => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" ? "fridge" : v; };
   // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
   return <div class="dk-layer" inert={sheets().length ? true : undefined}>
     <PillBar label="Pages">
-      <PillTabs label="Page" value={page()} onChange={(v) => send({ type: "VIEW", view: v })} onReselect={(v) => send({ type: "VIEW", view: v })} options={PAGES.map((p) => ({ value: p.v, label: p.label, icon: <p.icon /> }))} />
+      <PillTabs label="Page" value={page()} onChange={(v) => send({ type: "VIEW", view: v })} onReselect={(v) => { if (view() === v) toTop(); else send({ type: "VIEW", view: v }); }} options={PAGES.map((p) => ({ value: p.v, label: p.label, icon: <p.icon /> }))} />
       <DropMenu label="Add" up items={plusItems}
         trigger={(toggle, isOpen) => <PillButton label="Add" icon={<Plus stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} />
       <ActiveBar />
@@ -40,18 +42,19 @@ export default function Dock() {
 // ring that fills as sets are done; a rest takes it over, the ring running down. Tap it to go back to the workout; the
 // button at its end pauses, or skips the rest.
 function ActiveBar() {
-  const [now, setNow] = createSignal(Date.now());
-  const t = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(t));
-  const resting = () => { const r = rest(), w = current(); return r && w && r.workoutId === w.id && r.until > now() ? r : undefined; };
   const R = 15, round = 2 * Math.PI * R;
   return <Show when={current()}>{(w) => {
+    // The clock only runs while there's a workout to time.
+    const [now, setNow] = createSignal(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(t));
+    const resting = () => { const r = rest(); return r && r.workoutId === w().id && r.until > now() ? r : undefined; };
     const plan = () => planOf(w().id), next = () => nextSet(w(), plan()), paused = () => w().status === "paused";
     const all = () => exerciseOrder(w(), plan()).reduce((n, k) => n + rowsFor(w(), plan(), k).length, 0), done = () => w().sets.length;
     const part = () => { const r = resting(); return r ? Math.min(1, (r.until - now()) / (r.total * 1000)) : all() ? Math.min(1, done() / all()) : 0; };
     const setOf = () => { const n = next(); return n && (n.set === "W" ? "Warm-up" : `Set ${n.set} of ${n.of}`); };
     const title = () => resting() ? `Rest ${fmtClock(resting()!.until - now())}` : next()?.move ?? (all() ? "All sets done" : w().name);
     const under = () => resting() ? next() ? `${next()!.move} · ${setOf()!.toLowerCase()}` : "Last set done" : [paused() ? "Paused" : setOf() ?? (all() ? w().name : "No exercises yet"), fmtClock(activeDuration(w(), now()))].join(" · ");
-    const act = () => { haptic("press"); if (resting()) return setRest(undefined); updateWorkout(w().id, { type: paused() ? "resume" : "pause", at: Date.now() }).catch(reportSaveError); };
+    const act = () => { haptic("press"); if (resting()) return setRest(undefined); pauseOrResume(w()); };
     return <div class="wo-bar ui-frost" data-paused={paused() ? "" : undefined} data-rest={resting() ? "" : undefined}>
       <button class="wo-bar-go" onClick={() => open({ name: "workout", workoutId: w().id })} aria-label={`Back to ${w().name}`}>
         <span class="wo-bar-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx={18} cy={18} r={R} /><circle cx={18} cy={18} r={R} data-part="" stroke-dasharray={`${round}`} stroke-dashoffset={round * (1 - part())} /></svg>

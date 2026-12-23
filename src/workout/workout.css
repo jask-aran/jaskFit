@@ -30,7 +30,7 @@
 .wo-finish[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .wo-progress { flex: none; padding-block: var(--space-md) var(--space-xs); }
 .wo-progress i, .wo-under i { display: block; flex: 1; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-faint); overflow: hidden; }
-.wo-progress b, .wo-under b { display: block; height: 100%; border-radius: var(--radius-track); background: var(--c-good); transition: width var(--duration-gentle) linear; }
+.wo-progress b, .wo-under b { display: block; height: 100%; border-radius: var(--radius-track); background: var(--c-good); transform-origin: left; transition: transform var(--duration-gentle) linear; }
 .wo-ex { margin-inline: calc(-1 * var(--gutter)); padding: var(--space-lg) var(--gutter) var(--space-md); border-bottom: var(--hairline) solid var(--line); }
 .wo-exh { display: flex; align-items: center; gap: var(--space-sm); }
 .wo-grip { display: inline-grid; place-items: center; width: var(--icon-lg); height: var(--control-lg); margin-inline-start: calc(-1 * var(--space-xs)); flex: none; color: var(--fg-faint); touch-action: none; cursor: grab; } .wo-grip svg { width: var(--icon-xs); height: var(--icon-xs); }
@@ -73,7 +73,7 @@
 
 /* A rest lives at the foot. It has its own colour: gold is training, green is what's done. */
 .wo-act-rest { display: flex; align-items: center; gap: var(--space-sm); height: var(--pill-size); padding-inline: var(--space-lg); border-radius: var(--radius-round); font-size: var(--text-caption); font-variant-numeric: tabular-nums; } .wo-act-rest.ui-frost { color: var(--c-rest); } .wo-act-rest svg { width: var(--icon-sm); height: var(--icon-sm); }
-.wo-restbar { display: block; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-strong); overflow: hidden; } .wo-restbar b { display: block; height: 100%; border-radius: var(--radius-track); background: var(--c-rest); transition: width 1s linear; }
+.wo-restbar { display: block; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-strong); overflow: hidden; } .wo-restbar b { display: block; height: 100%; border-radius: var(--radius-track); background: var(--c-rest); transform-origin: left; transition: transform 1s linear; }
 .wo-under b { background: var(--c-rest); }
 .wo-rest { display: flex; flex-direction: column; gap: var(--space-lg); padding: var(--space-lg); border-radius: var(--radius-sheet); animation: wo-bar-in var(--duration-quick) var(--ease-arrive); }
 .wo-rest > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); } .wo-rest > div > b { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1; color: var(--c-rest); font-variant-numeric: tabular-nums; }

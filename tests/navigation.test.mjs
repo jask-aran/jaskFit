@@ -5,8 +5,8 @@ import { createSubmission } from "../src/machines/submission.ts";
 import { appMachine, VIEWS } from "../src/machines/app.ts";
 import { addDays } from "../src/domain/calendar.ts";
 import { fromFood } from "../src/domain/entry.ts";
-import { createCookDraft } from "../src/sheets/draft.ts";
-import { createEditors } from "../src/sheets/editors.ts";
+import { createCookDraft } from "../src/app/cookDraft.ts";
+import { createEditors } from "../src/app/editors.ts";
 import { food, recipe, at } from "./fixtures.mjs";
 
 test("all views work independently of the stack, and return to the nearest editor in one transition", t => {

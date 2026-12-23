@@ -736,6 +736,8 @@ async function verifyGutters() {
   const clip = (el, r, self) => { let { left, right } = r; for (let e = self ? el : el.parentElement; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.overflowX !== "visible") { const c = e.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); } } return { left, right }; };
   const check = (where) => {
     const root = top() === document ? fixture.shown(".page") : top();
+    // A page that scrolls sideways, by however little, takes the swipe back and the swipe between days for itself.
+    for (const el of [root, ...root.querySelectorAll("*")]) if (el.clientHeight > innerHeight / 3 && el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX) && !el.closest("[data-bleed]")) bad.push(`${where}: ${el.className} scrolls sideways by ${el.scrollWidth - el.clientWidth}, which blocks swiping`);
     const ink = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) { const t = walker.currentNode; if (!t.textContent.trim()) continue; const r = document.createRange(); r.selectNodeContents(t); ink.push([t.parentElement, r.getBoundingClientRect(), JSON.stringify(t.textContent.trim().slice(0, 24)), true]); }

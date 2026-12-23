@@ -75,3 +75,17 @@ test("the session owns the document planner and storage adapters", () => {
   assert.deepEqual(consumers, ["store/session"]);
   assert.ok(!graph.get("store/session").has("store/store"));
 });
+
+// The layers, bottom up. Everything under app is the app without a face: another UI reads the same models, runs the
+// same actions and connects its own port. Type-only imports count here too, so the logic doesn't even know a UI's types.
+const imports = files.flatMap(f => [...readFileSync(new URL(f, root), "utf8").matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)]
+  .map(([, dep]) => ({ from: moduleName(f), to: dep.startsWith(".") ? posix.normalize(join(dirname(f), dep).replaceAll("\\", "/")) : dep })));
+const isUi = m => /^(ui|sheets|screens)\//.test(m) || m === "App", crossing = (from, to) => imports.filter(i => from(i.from) && to(i.to)).map(i => i.from + " -> " + i.to);
+
+test("the app's logic knows nothing of the UI that shows it", () => {
+  assert.deepEqual(crossing(m => /^(domain|machines|store|services|app|port$)/.test(m), to => isUi(to) || /^(@\/|lucide|solid-js\/web|.*\.css$)/.test(to)), []);
+});
+
+test("the UI reaches saved data and the phone only through app", () => {
+  assert.deepEqual(crossing(isUi, to => /^(store|services)\//.test(to)), []);
+});

@@ -1,12 +1,12 @@
 import { createMemo, createSignal } from "solid-js";
-import { diary, energyOn, expenditure, strength, trendOn, weightTrend, budgetDays, goalEnd, activeGoal } from "../../store/derived";
-import { state } from "../../store/store";
-import { addDays, daysBetween, goals, weighIns, dailyWeights, dateKey, weekStart } from "../../domain/calc";
-import { pathKg, phaseOf } from "../../domain/periods";
-import { delta, habitDays, outlook } from "../../domain/trends";
-import { KCAL_PER_KG } from "../../domain/energy";
-import { today } from "../../ctx";
-import type { GoalPeriod, Macros } from "../../domain/types";
+import { diary, energyOn, expenditure, strength, trendOn, weightTrend, budgetDays, goalEnd, activeGoal } from "../store/derived";
+import { state } from "../store/store";
+import { addDays, daysBetween, goals, weighIns, dailyWeights, dateKey, weekStart } from "../domain/calc";
+import { pathKg, phaseOf } from "../domain/periods";
+import { delta, habitDays, outlook } from "../domain/trends";
+import { KCAL_PER_KG } from "../domain/energy";
+import { today } from "./nav";
+import type { GoalPeriod, Macros } from "../domain/types";
 
 // What every Trends view reads: one row per day in the chosen range, built once per change.
 export type Range = "1M" | "3M" | "6M" | "1Y";

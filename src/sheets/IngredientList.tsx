@@ -1,18 +1,16 @@
+import { ingredientListModel } from "../app/models/ingredientList";
+import { haptic } from "../port";
 import { For } from "solid-js";
-import { haptic } from "@/components/ui/haptics";
-import { state } from "../store/store";
 import { macrosOf } from "../domain/entry";
 import { amountText, stepped } from "../domain/amount";
 import type { Entry } from "../domain/types";
-import { E, open, unit } from "../ctx";
+import { E, open, unit } from "../app/nav";
 import { DropMenu, Ring, holdable, type MenuItem } from "../ui/food";
-import { useEditors } from "./editors";
 
 // What a recipe or a cook is made of, edited where it stands: − and + change an amount, a tap opens How much, a hold
 // offers Remove.
 export default function IngredientList() {
-  const { kitchen: { draft, setDraft } } = useEditors();
-  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
+  const { draft, setDraft, lib } = ingredientListModel();
   return <For each={draft.ingredients}>{(e) => {
     const much = () => open({ name: "amount", entry: e, target: "cook", editing: true });
     const step = (dir: 1 | -1) => { haptic("select"); setDraft("ingredients", x => x.id === e.id, "amt", stepped(e, lib(), dir)); };

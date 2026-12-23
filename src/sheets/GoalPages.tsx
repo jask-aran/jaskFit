@@ -1,17 +1,17 @@
+import { pastGoalsModel, goalReviewPageModel, endGoalModel } from "../app/models/goalPages";
+import { haptic, toast } from "../port";
+import { expenditure } from "../app/log";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { ChevronLeft, ChevronRight } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
-import { haptic } from "@/components/ui/haptics";
-import { activeGoal, expenditure } from "../store/derived";
-import { PHASE, STATUS, dayOf, goalName, howLong, goalSpans, lastGoal, liftChanges, maintainFromToday, phase, reviewOf, spanDates, stopGoal, type GoalReview } from "../store/goalPeriods";
+import { PHASE, STATUS, dayOf, goalName, howLong, goalSpans, lastGoal, liftChanges, maintainFromToday, phase, reviewOf, spanDates, stopGoal, type GoalReview } from "../app/goals";
 import { addDays, daysBetween } from "../domain/calc";
 import { easeToBurn, remindDays, type Span } from "../domain/periods";
-import { twoPart } from "../workout/names";
-import { E, back, close, open, replace, today, toU, unit } from "../ctx";
-import { Full, toast } from "../ui/kit";
+import { twoPart } from "../app/names";
+import { E, back, close, open, replace, today, toU, unit } from "../app/nav";
+import { Full } from "../ui/kit";
 import GoalTimeline, { kgChange } from "../ui/GoalTimeline";
 import { signed } from "../ui/charts";
-import { createSheetSubmission } from "./submit";
 import "../ui/trends.css";
 import "../ui/goal.css";
 import "../workout/workout.css";
@@ -27,7 +27,7 @@ const vsBudget = (r: GoalReview) => r.eating.avgKcal !== undefined ? `${signed(t
 
 /** Every goal on one timeline, then each as a row. */
 export function PastGoals() {
-  const from = () => goalSpans()[0]?.g.from ?? today(), pick = (s: Span) => open({ name: "goalReview", goalId: s.g.id });
+  const { from, pick } = pastGoalsModel();
   return <Full title="Past goals" sub={`${goalSpans().length} ${goalSpans().length === 1 ? "goal" : "goals"} · ${howLong(daysBetween(from(), today()))}`} onBack={back} pane class="wo">
     <Show when={goalSpans().length} fallback={<section class="pn-sec"><span class="lbl">No goals yet</span></section>}>
       <Show when={daysBetween(from(), today()) > 6}><section class="pn-sec"><GoalTimeline spans={goalSpans()} from={from()} to={today()} bands strength onPick={pick} />
@@ -44,8 +44,7 @@ const WHY: Record<Span["status"], (s: Span) => string> = {
 };
 /** One goal, reviewed: weight and eating over its days, the numbers, and what each lift did. */
 export function GoalReviewPage(p: { goalId: string }) {
-  const [id, setId] = createSignal(p.goalId), at = () => goalSpans().findIndex(s => s.g.id === id()), s = () => goalSpans()[at()];
-  const step = (by: number) => { haptic("select"); setId(goalSpans()[at() + by].g.id); };
+  const { at, s, step } = goalReviewPageModel(p);
   return <Show when={s()} fallback={<Full title="Goal" onBack={back} pane><span class="lbl">This goal isn't in your log any more</span></Full>}>{(q) => {
     const r = createMemo(() => reviewOf(q())), lifts = createMemo(() => liftChanges(q())), days = () => daysBetween(q().g.from, q().to) + 1;
     // Ahead means further toward the target than the plan had you.
@@ -71,7 +70,7 @@ export function GoalReviewPage(p: { goalId: string }) {
 
 /** Ending a goal early: where you are, and what comes after. */
 export function EndGoal() {
-  const { busy, submit } = createSheetSubmission(), g = activeGoal(today()), s = goalSpans().find(q => q.g.id === g?.id);
+  const { busy, submit, g, s } = endGoalModel();
   const [after, setAfter] = createSignal<"maintain" | "new">("maintain");
   if (!g || !s) return <Full title="End goal" onBack={back} close pane><span class="lbl">No goal is running</span></Full>;
   const r = reviewOf(s), done = r.startKg !== undefined && r.outcome.endKg !== undefined ? r.outcome.endKg - r.startKg : undefined, whole = g.targetKg !== undefined && r.startKg !== undefined ? g.targetKg - r.startKg : undefined;

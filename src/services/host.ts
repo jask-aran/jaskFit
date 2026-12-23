@@ -11,4 +11,4 @@ export function method(target: unknown, name: string) {
   if (typeof fn !== "function") throw new Error("Missing host method: " + name);
   return (...args: unknown[]): unknown => Reflect.apply(fn, target, args);
 }
-export const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
+export { messageOf } from "../port";

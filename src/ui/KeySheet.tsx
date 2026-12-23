@@ -1,6 +1,6 @@
+import { haptic } from "../port";
 import { createEffect, onCleanup, onMount } from "solid-js";
 import { ChevronDown } from "lucide-solid";
-import { haptic } from "@/components/ui/haptics";
 import { duration, reducedMotion } from "@/components/ui/motion";
 import { Keypad } from "./kitchen";
 

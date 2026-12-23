@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-solid";
 import { Show } from "solid-js";
-import { send, today } from "../ctx";
+import { send, today } from "../app/nav";
 import { Seg } from "./kit";
 
 export function FoodLogPeriod(p: { value: "week" | "month" }) {

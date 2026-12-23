@@ -1,7 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { fmtK, line, linear, nice, signed, dateScale, type Pt } from "./charts";
-import { PHASE, dayOf, goalSeries, phase, planLine } from "../store/goalPeriods";
-import { toU, unit } from "../ctx";
+import { PHASE, dayOf, goalSeries, phase, planLine } from "../app/goals";
+import { toU, unit } from "../app/nav";
 import { strengthLine, type Span } from "../domain/periods";
 import { daysBetween } from "../domain/calendar";
 

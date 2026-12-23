@@ -27,3 +27,6 @@
   .jf-touch-start { margin-inline-start: calc((var(--ink) - var(--size-touch)) / 2) !important; }
   :is(.jf-touch-start, .jf-touch-end) { border-color: transparent !important; border-width: 0 !important; }
 }
+/* A page scrolls up and down only. A highlight reaching past the gutter would otherwise make it a sideways scroller
+   too, and a swipe that starts in one of those is its own, never a swipe between days or back. */
+.page, .dayscroll, .full > .body { overflow-x: hidden; }

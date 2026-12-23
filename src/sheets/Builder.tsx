@@ -1,24 +1,19 @@
+import { itemsModel } from "../app/models/builder";
+import { haptic } from "../port";
 import { numberField } from "../ui/NumberKeys";
-import { haptic } from "@/components/ui/haptics";
-import { Row } from "@/components/ui/row";
-import { For, Show, createSignal, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { X, ChevronLeft } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
-import { E, unit } from "../ctx";
-import { state } from "../store/store";
-import { isDish, macrosOf, entryUnits, qtyOf, withQty, withUnit, perLabel } from "../domain/entry";
-import type { Entry, Macros } from "../domain/types";
+import { E, unit } from "../app/nav";
+import { macrosOf, withQty, withUnit } from "../domain/entry";
+import type { Entry } from "../domain/types";
 
 // Shared pieces of the meal and cook builders, so both read as the same kind of list.
 
 // The item list every builder shares (meal, cook, recipe): a line per item with its name, where it came from, an
 // amount you type in its own unit (g, ml, servings, or % of a recipe), its energy, and remove.
 export function Items(p: { items: Entry[]; onChange: (i: number, e: Entry) => void; onRemove: (i: number) => void; add: () => void; addLabel: string; head: string }) {
-  const amt = (e: Entry) => { const u = entryUnits(e, state.foods, state.recipes); const q = qtyOf(e, u); return { n: q.n, u: q.unit, label: q.unit.label === "% of recipe" ? "%" : q.unit.amt === 1 && q.unit.label === u[0].label ? (e.base === "serving" ? "srv" : e.base) : q.unit.label } };
-  // An entry with more than one unit (g and slice, % and serving) switches unit on a tap: only how it reads changes,
-  // never the amount (rounding into a big unit could otherwise zero it).
-  const units = (e: Entry) => entryUnits(e, state.foods, state.recipes);
-  const from = (e: Entry) => e.src.kind === "recipe" ? "Dish · from a recipe" : e.src.kind === "cook" ? "Dish · from the fridge" : e.src.kind === "food" ? state.foods.find((f) => f.id === (e.src as { id: string }).id)?.brand : e.src.kind === "quick" ? "Estimate" : undefined;
+  const { amt, units, from } = itemsModel();
   return <>
     <div class="lbl it-head"><span>{p.head}</span><span>{unit()}</span></div>
     <div class="it-list">

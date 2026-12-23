@@ -1,12 +1,13 @@
+import type { PlanPoint } from "../app/goals";
 import { createMemo } from "solid-js";
 import { addDays } from "../domain/calc";
-import { E, toU, unit } from "../ctx";
+import { E, toU, unit } from "../app/nav";
 import { signed } from "./charts";
 import { PlanChart, type Lane } from "./PlanChart";
 
 // The goal drawn as Trends draws it, on the same chart: weight, what you eat against what you burn, and strength, the
 // last weeks behind and the plan ahead.
-export type PlanPoint = { day: number; kg: number; eat: number; burn: number; lift: number; lo: number; hi: number };
+export type { PlanPoint };
 export default function GoalChart(p: { points: PlanPoint[]; past: { date: string; trend: number }[]; ate?: { date: string; v: number }[]; from: string; pace: number; tone: string; index: { week: string; index: number }[] }) {
   const last = () => p.points.at(-1)!, days = () => Math.max(7, last().day), start = () => addDays(p.from, -Math.round(days() * 0.25)), to = () => addDays(p.from, days());
   const ahead = (f: (q: PlanPoint) => number) => p.points.map(q => ({ date: addDays(p.from, q.day), v: f(q) }));

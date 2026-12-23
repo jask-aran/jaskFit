@@ -1,6 +1,6 @@
+import { haptic } from "../port";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { Check, ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
-import { haptic } from "@/components/ui/haptics";
 import { ringParts } from "../domain/ring";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
 import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";

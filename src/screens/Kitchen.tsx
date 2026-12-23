@@ -1,46 +1,26 @@
-import { finished } from "../domain/fridge";
+import { kitchenModel } from "../app/models/kitchen";
+import { state } from "../app/log";
 import { PotRow } from "../ui/PotRow";
-import { For, Show, createEffect, createMemo, createSignal, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { Plus } from "lucide-solid";
-import { matches, queryOf } from "../domain/foodSearch";
-import { state } from "../store/store";
 import { starters } from "../domain/starters";
-import { loadFoodDb } from "../services/foods";
-import { dateKey, fridge, byRecent, cookPer100, ofGrams } from "../domain/calc";
-import { fromRecipe, macrosOf, recipeYield } from "../domain/entry";
-import { fmt, portionG } from "../domain/amount";
-import { open, send, E, unit, logTime, today } from "../ctx";
+import { dateKey } from "../domain/calc";
+import { fromRecipe, macrosOf } from "../domain/entry";
+import { open, send, E, unit, logTime, today } from "../app/nav";
 import { Page, Seg } from "../ui/kit";
 import { DropMenu, Ring, holdable } from "../ui/food";
 import { AddRow, Figure, Find, HitBar, IconAct } from "../ui/kitchen";
-import { eatPortion } from "../sheets/oneTap";
-import { mealAtTime } from "../sheets/mealDraft";
-import type { Food, Macros, Recipe } from "../domain/types";
+import { eatPortion } from "../app/oneTap";
+import type { Macros } from "../domain/types";
 
 type KPage = "fridge" | "recipes";
-type Pot = ReturnType<typeof fridge>[number];
 // Kitchen: what's in the fridge and your recipes, a page each, switched in the header. Ingredients are in Settings.
 export default function Kitchen(props: { page: KPage }) {
-  const [q, setQ] = createSignal("");
-  // The oldest first: it's what to eat next.
-  const pots = createMemo(() => fridge(state.events).sort((a, b) => a.cook.at - b.cook.at));
-  const over = createMemo(() => finished(state.events));
-  const mine = createMemo(() => state.recipes.slice().sort(byRecent(state.events)));
-  const recipes = createMemo(() => mine().filter(r => matches(r.name, queryOf(q()))));
-  // With no recipes yet, a few to start from, made of the bundled foods.
-  const [db, setDb] = createSignal<Food[]>([]);
-  createEffect(() => { if (!state.recipes.length) loadFoodDb().then(setDb).catch(() => {}); });
-  const portions = (it: Pot) => { const g = portionG(it.cook, state.recipes); return g ? Math.floor(it.left / g + 1e-6) : 0; };
-  const inFridge = createMemo(() => { const n = new Map<string, number>(); for (const it of pots()) if (it.cook.recipeId) n.set(it.cook.recipeId, (n.get(it.cook.recipeId) ?? 0) + portions(it)); return n; });
-  const makes = (r: Recipe) => r.serves ? `Serves ${r.serves}` : `${fmt(recipeYield(r))} g`;
-
-  const all = createMemo(() => pots().reduce((t, it) => t + ofGrams(cookPer100(it.cook), it.left).kcal, 0));
-  const ready = createMemo(() => pots().reduce((t, it) => t + portions(it), 0));
+  const { q, setQ, pots, over, recipes, db, inFridge, makes, all, ready, recipeMenu } = kitchenModel();
   // A recipe: a serving's energy in its ring, over its name.
   const Card = (c: { name: string; sub: string; stocked?: boolean; m: Macros; on: JSX.ButtonHTMLAttributes<HTMLButtonElement> }) => <button class="kn-idea" aria-label={c.name} {...c.on}>
     <span class="mk-ring"><Ring m={c.m} plus /><span><b>{E(c.m.kcal)}</b></span></span><b>{c.name}</b><small class="mono" data-stocked={c.stocked ? "" : undefined}>{c.sub}</small></button>;
   const starterCards = () => <For each={state.recipes.length ? [] : starters(db())}>{(s) => <Card name={s.name} sub={`Serves ${s.serves}`} m={macrosOf(fromRecipe({ id: "", ...s }))} on={{ onClick: () => open({ name: "recipe", start: s }) }} />}</For>;
-  const recipeMenu = (r: Recipe) => [{ label: "Cook it", run: () => open({ name: "cook", recipeId: r.id }) }, { label: `Add to ${mealAtTime(logTime()).band}`, run: () => open({ name: "amount", entry: fromRecipe(r), target: "log" }) }];
 
   return <Page title="Kitchen" class="kt" right={<Seg label="Kitchen" value={props.page} onChange={(view) => { setQ(""); send({ type: "VIEW", view }); }}
       options={[{ v: "fridge", label: "Fridge" }, { v: "recipes", label: "Recipes" }]} />}>

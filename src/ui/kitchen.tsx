@@ -1,6 +1,6 @@
 import { For, Show, type JSX } from "solid-js";
 import { Plus, Search, X, Delete } from "lucide-solid";
-import { E, unit } from "../ctx";
+import { E, unit } from "../app/nav";
 import { DropMenu, Ring, holdable, type MenuItem } from "./food";
 import "./goal.css";
 import "./trends.css";

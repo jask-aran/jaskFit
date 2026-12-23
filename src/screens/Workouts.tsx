@@ -1,26 +1,18 @@
-import { sure } from "../ui/sure";
+import { workoutsModel, save } from "../app/models/workouts";
+import { state } from "../app/log";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo } from "solid-js";
 import { ChevronRight, Play, Search } from "lucide-solid";
-import { haptic } from "@/components/ui/haptics";
-import { deletePreset, putPreset, state } from "../store/store";
-import { activeGoal, catalog } from "../store/derived";
-import { workouts } from "../domain/workout";
 import { addDays, dateKey } from "../domain/calendar";
-import { parseKey } from "../domain/calc";
-import { fmtDur, fmtNum, presetFrom, working } from "../domain/training";
-import { uid } from "../domain/id";
+import { fmtDur, working } from "../domain/training";
 import { sameName } from "../domain/exercises";
-import { open, today } from "../ctx";
-import { Page, reportSaveError, toast } from "../ui/kit";
+import { open, today } from "../app/nav";
+import { Page } from "../ui/kit";
 import { Btn, DropMenu, holdable } from "../ui/food";
 import { line, linear, signed, type Pt } from "../ui/charts";
-import { planOf } from "../workout/plan";
-import { twoPart } from "../workout/names";
-import { begin, current } from "../workout/start";
+import { twoPart } from "../app/names";
+import { current } from "../app/start";
 import type { Preset, Workout } from "../domain/types";
-import { byDay, doneExercises, lately, prCount, sessions } from "../domain/progress";
-import { dueIn } from "../domain/quick";
 import "../ui/goal.css";
 import "../workout/workout.css";
 
@@ -29,36 +21,14 @@ const day = (at: number) => {
   return k === t ? "Today" : k === addDays(t, -1) ? "Yesterday"
     : new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", ...(k.slice(0, 4) !== t.slice(0, 4) ? { year: "numeric" } : {}) });
 };
-const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-const save = (w: Workout) => {
-  const same = state.presets.find(p => sameName(p.name, w.name));
-  putPreset({ ...presetFrom(w, planOf(w.id), same?.id ?? uid()), ...(same?.days ? { days: same.days } : {}), ...(same?.plan ? { plan: true as const } : {}) }).then(() => toast(same ? `Updated ${w.name}` : `Saved ${w.name}`)).catch(reportSaveError);
-};
 
 // Workouts tab: your templates and an empty start, this week, how each lift is going, then every past workout, any of which
 // starts again from its row. Hold a template or a past workout for its menu.
 export default function Workouts() {
-  const done = createMemo(() => workouts(state.events).filter((w): w is Extract<Workout, { status: "completed" }> => w.status === "completed").sort((a, b) => b.at - a.at));
-  const lastOf = (name: string) => done().find(w => sameName(w.name, name));
-  const prMap = createMemo(() => new Map(done().map(w => [w.id, prCount(state.events, w)])));
-  const planDays = createMemo(() => state.presets.flatMap(p => p.days ?? []));
-  const due = (p: Preset) => dueIn(p, today());
-  const when = (p: Preset) => p.days?.length ? due(p) ? p.days.map(d => WEEKDAY[d]).join(", ") : "Today" : "";
-  const week = createMemo(() => { const t = today(), first = addDays(t, -((parseKey(t).getDay() + 6) % 7)); return ["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const k = addDays(first, i); return { d, plan: planDays().includes(i), n: done().filter(w => dateKey(w.at) === k).length }; }); });
-  const planned = () => state.settings.training?.days.length ?? activeGoal(today())?.sessionsPerWeek;
-  // The next one due first, then the one you've left longest.
-  const templates = createMemo(() => [...state.presets].sort((a, b) => due(a) - due(b) || (lastOf(a.name)?.at ?? 0) - (lastOf(b.name)?.at ?? 0) || a.name.localeCompare(b.name)));
-  // What was done, as sets of each exercise in order: "3 × Bench press".
-  const moves = (xs: { name: string; sets: number }[]) => { const m = new Map<string, number>(); for (const x of xs) { const k = twoPart(x.name).move; m.set(k, (m.get(k) ?? 0) + x.sets); } return [...m].map(([k, n]) => `${n} × ${k}`).join(", "); };
-  const did = (w: Workout) => moves(working(w).map(s => ({ name: s.exercise, sets: 1 })));
-  const go = () => { const w = current(); haptic("confirm"); if (w) open({ name: "workout", workoutId: w.id }); else begin(); };
-  const again = (from: Preset | Workout) => { haptic("confirm"); begin(from); };
-  const presetMenu = (p: Preset) => [{ label: "Start", run: () => again(p) }, { label: "Delete", danger: true, run: () => { void sure(`Delete the ${p.name} template?`, "Delete").then(yes => yes ? deletePreset(p.id).then(() => toast(`Deleted ${p.name}`, () => putPreset(p))) : undefined).catch(reportSaveError); } }];
+  const { done, lastOf, prMap, when, week, planned, templates, moves, did, go, again, presetMenu, lifts, num, over } = workoutsModel();
   // One at a time: with a workout open there's nothing else to start. A press on it is never a hold on its row.
   const Start = (p: { name: string; from: Preset | Workout }) => <Show when={!current()}><button class="pn-ib wo-go" aria-label={`Start ${p.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); again(p.from); }}><Play fill="currentColor" stroke-width={0} /></button></Show>;
-  const lifts = createMemo(() => doneExercises(state.events).slice(0, 6).flatMap(x => { const l = lately(byDay(sessions(state.events, x.name))); return l ? [{ name: x.name, held: catalog().variant(x.name).variant.tracks === "time", ...l }] : []; }));
-  const num = (v: number, unit: string) => fmtNum(unit === "km" ? Math.round(v * 10) / 10 : Math.round(v)), over = (d: number) => d < 14 ? `${d} days` : `${Math.round(d / 7)} wk`;
   return <Page title="Workouts" sub={`${week().reduce((n, x) => n + x.n, 0)} this week${planned() ? ` · plan ${planned()}` : ""}`} class="wo wo-tab"
     right={<Button variant="ghost" size="icon" aria-label="Exercises" onClick={() => open({ name: "exercise" })}><Search /></Button>}>
     <div class="full-pane pn-tab">

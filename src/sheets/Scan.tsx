@@ -1,79 +1,20 @@
+import { scanModel } from "../app/models/scan";
 import { Btn } from "../ui/food";
 import { Makeup } from "../ui/kitchen";
 import { Note } from "@/components/ui/state";
-import { For, Match, Show, Switch, createSignal, createMemo, createEffect, onCleanup } from "solid-js";
-import { createActor } from "xstate";
+import { For, Match, Show, Switch } from "solid-js";
 import { Camera, ImagePlus } from "lucide-solid";
-import { scanMachine } from "../machines/scan";
-import { state } from "../store/store";
-import { decodeBarcode } from "../services/barcode";
-import { lookupBarcode, aiAvailable, type FoodGuess } from "../services/ai";
-import { readFoodPhoto } from "../services/labelReader";
-import { lookupProduct } from "../services/products";
-import { quick } from "../domain/entry";
-import { back, replace, E, unit } from "../ctx";
-import { ofGrams, uid } from "../domain/calc";
-import { createSheetSubmission } from "./submit";
-import { usePicker } from "./pick";
+import { back, E, unit } from "../app/nav";
+import { ofGrams } from "../domain/calc";
 import { PhotoInput } from "./PhotoButton";
 import { LiveCam, type CamHandle } from "../ui/LiveCam";
 import { Full, Spinner, NumInput } from "../ui/kit";
-import type { Food, Macros } from "../domain/types";
-import type { Label } from "../domain/label";
 import type { Target } from "../machines/app";
 
-const toFood = (g: FoodGuess, barcode?: string): Food => ({
-  id: uid(), name: g.name, brand: g.brand, barcode, base: "g", per: g.per100,
-  units: g.servings.map(s => ({ label: s.label, amt: s.g })),
-});
-
-async function webLookup(code: string, signal: AbortSignal): Promise<Food | null> {
-  const found = await lookupProduct(code, signal).catch(() => null);
-  if (found || signal.aborted || !(await aiAvailable()) || signal.aborted) return found;
-  const g = await lookupBarcode(code);
-  return g ? toFood(g, code) : null;
-}
-
 export default function Scan(p: { target?: Target; label?: { barcode?: string; name0?: string } }) {
-  let scan: string | undefined;
-  const { active, pickFood, pickEntries } = usePicker();
-  const { submit } = createSheetSubmission();
-  const target = () => p.target ?? "log";
-  const actor = createActor(scanMachine({
-    decode: decodeBarcode,
-    local: code => state.foods.find(f => f.barcode === code),
-    web: webLookup,
-    async read(photo, code) {
-      const r = await readFoodPhoto(photo, state.foods.map(({ id, name }) => ({ id, name })), code);
-      scan = r.kind === "figures" || r.kind === "unknown" ? r.scan : undefined;
-      if (!active()) throw new Error("Scan closed");
-      if (r.kind === "unknown" && !r.note) throw new Error(r.seen ? "Couldn't make out the figures. Try again from a little further back." : "No nutrition label found in that photo.");
-      if (r.kind === "product" && r.libraryId) {
-        const found = state.foods.find(f => f.id === r.libraryId && (!code || code === f.barcode));
-        if (found) return found;
-      }
-      return r.kind === "label" || r.kind === "product" ? toFood(r.food, code) : r;
-    },
-    async pick(f) { if (active()) await pickFood(f, target()); },
-  })).start();
-  // label: opened from Custom ingredient, for the photo of a label; what it reads goes back into that screen.
-  if (p.label?.barcode) actor.send({ type: "LABEL", code: p.label.barcode });
-  const [s, setS] = createSignal(actor.getSnapshot());
-  const sub = actor.subscribe(setS);
-  onCleanup(() => { sub.unsubscribe(); actor.stop(); });
-  const st = () => s().value;
-  const ctx = () => s().context;
-  const source = createMemo(() => ctx().photo);
-  const url = createMemo(() => {
-    const image = source();
-    if (!image) return;
-    const objectUrl = URL.createObjectURL(image);
-    onCleanup(() => URL.revokeObjectURL(objectUrl));
-    return objectUrl;
-  });
+  const { active, target, actor, st, ctx, url, photo, onCode, items, setItems, mealItems, unknownNote, logPlate, status, busy, plate, ready, found, typeIn } = scanModel(p);
   let cam: CamHandle | undefined;
   let fileIn!: HTMLInputElement;
-  const photo = (f: Blob) => { if (active()) actor.send({ type: "PHOTO", photo: f }); };
   const shoot = async () => {
     if (st() === "adding") return;
     // The last photo is still over the camera: look again before taking another.
@@ -82,36 +23,6 @@ export default function Scan(p: { target?: Target; label?: { barcode?: string; n
     if (!active()) return;
     if (b) photo(b); else fileIn.click();
   };
-  const onCode = (code: string) => {
-    if (active() && ["waiting", "failed", "notFound"].includes(st())) { scan = undefined; actor.send({ type: "CODE", code }); }
-  };
-  const [items, setItems] = createSignal<{ name: string; g: number; per100: Macros }[]>([]);
-  const mealItems = createMemo(() => {
-    const r = ctx().read;
-    return r?.kind === "meal" ? r.items : undefined;
-  });
-  createEffect(() => setItems(mealItems() ?? []));
-  const unknownNote = () => { const r = ctx().read; return r?.kind === "unknown" ? r.note : ""; };
-  const logPlate = () => {
-    const entries = items().filter(i => i.g > 0 && Number.isFinite(i.g)).map(i => quick(i.name, i.per100, i.g));
-    if (entries.length) return submit(() => pickEntries(entries, target()), () => {});
-  };
-  const status = () => {
-    switch (st()) {
-      case "decoding": return "Looking for a barcode…";
-      case "lookup": return `Looking up ${ctx().code}…`;
-      case "reading": return "Reading the label…";
-    }
-  };
-  const busy = () => !!status();
-
-  const plate = () => items().reduce((a, it) => { const m = ofGrams(it.per100, it.g); return { kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
-  const ready = () => st() === "waiting" || (!!p.label && st() === "notFound"), found = () => !ready();
-  const typeIn = (read?: { label: Label; sure: boolean; photo?: Blob }) => { if (p.label) back(); if (read || !p.label) replace({ name: "food", name0: p.label?.name0, barcode: ctx().code ?? p.label?.barcode, then: target() === "library" ? undefined : target(), read, scan }); };
-  // A barcode nobody knows: typed in, or photographed from there.
-  createEffect(() => { if (st() === "notFound" && !p.label) typeIn(); });
-  // A label read on the phone opens as a new ingredient, to check and name.
-  createEffect(() => { const r = ctx().read; if (st() === "read" && r?.kind === "figures") typeIn({ label: r.label, sure: r.sure, photo: r.photo }); });
   // The camera is the card: barcodes are read straight from the picture, the shutter is for labels and plates. What it
   // finds comes up on a card under it.
   return <Full title={p.label ? "Scan the label" : target() === "cook" ? "Scan ingredient" : "Scan food"} label="Scan" onBack={back} pane class={`wo kt scan-full ${found() ? "" : "scan-wait"}`}
