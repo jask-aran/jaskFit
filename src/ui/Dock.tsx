@@ -2,7 +2,7 @@ import { bar } from "../core/bar";
 import { screen } from "./screen";
 import { haptic } from "../port";
 import { reducedMotion } from "@/components/ui/motion";
-import { ArrowDownToLine, Check, TriangleAlert, Pause, Play, SkipForward, Timer, Refrigerator, CalendarDays, TrendingUp, Plus, Dumbbell } from "lucide-solid";
+import { ArrowDownToLine, TriangleAlert, Pause, Play, SkipForward, Timer, Refrigerator, CalendarDays, TrendingUp, Plus, Dumbbell } from "lucide-solid";
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { plusItems } from "./plus";
@@ -42,15 +42,26 @@ export default function Dock() {
 }
 
 // An update waits here, not in a message over the page: a bubble beside the plus, which the bar moves over to fit. A tap
-// says what's new and offers the restart, so a stray one does nothing. One that's just been installed shows for a moment.
-const LOOK = { ready: { icon: ArrowDownToLine, label: "Update ready" }, done: { icon: Check, label: "Updated" }, failed: { icon: TriangleAlert, label: "Update problem" } } as const;
+// says what's new and offers the restart, so a stray one does nothing.
+const LOOK = { ready: { icon: ArrowDownToLine, label: "Update ready" }, failed: { icon: TriangleAlert, label: "Update problem" } } as const;
 function UpdateBubble(p: { s: Bar }) {
   const n = () => p.s.data.update;
-  return <Show when={n()?.kind} keyed>{(kind) => { const look = LOOK[kind];
+  return <Show when={n()?.kind} keyed>{(kind) => { if (kind === "done") return <Installed onGone={() => p.s.act("dismissUpdate")} />;
+    const look = LOOK[kind];
     return <span class="up" data-kind={kind}><DropMenu label={look.label} up head={() => <div class="up-new"><b>{n()?.title}</b><Show when={n()?.notes}><p>{n()!.notes}</p></Show></div>}
       items={() => n()?.action ? [{ label: n()!.action!, run: () => p.s.act("update") }] : [{ label: "OK", run: () => p.s.act("dismissUpdate") }]}
       trigger={(toggle, isOpen) => <PillButton label={look.label} icon={<look.icon stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} /></span>; }}</Show>;
 }
+
+// The one just installed: its ring closes, the tick draws itself, and it goes. There's nothing to tap.
+function Installed(p: { onGone: () => void }) {
+  // The last of its animations is the leaving; with motion off there are none, so a clock sees it out.
+  const t = setTimeout(() => p.onGone(), SHOWN_MS); onCleanup(() => clearTimeout(t));
+  haptic("confirm");
+  return <span class="up" data-kind="done" role="status" aria-label="Updated" onAnimationEnd={(e) => { if (e.animationName === "jf-gone") p.onGone(); }}><span class="up-done ui-frost">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx={12} cy={12} r={10.5} pathLength={1} /><path d="M7 12.5l3.5 3.5 6.5-7.5" pathLength={1} /></svg></span></span>;
+}
+const SHOWN_MS = 4000;
 
 // The workout in progress, under the nav on every tab: a pill as wide as the dock. It leads with what you're on, in a
 // ring that fills as sets are done; a rest takes it over, the ring running down. Tap it to go back to the workout; the

@@ -1,3 +1,4 @@
+import { duration, reducedMotion } from "@/components/ui/motion";
 import * as training from "../core/training";
 import { screen } from "../ui/screen";
 import { haptic } from "../port";
@@ -251,7 +252,7 @@ export default function Workout(p: { workoutId: string }) {
                   <span class="wo-prev">{row().before?.reads ?? "—"}</span>
                   {b.cardio ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
                   {b.cardio ? num("km", "distance in km") : num("reps", b.tracks === "time" ? "seconds" : "reps")}
-                  <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} onClick={() => s.act("tick", at())}><Check stroke-width={2.6} /></button>
+                  <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} onClick={(e) => { if (!row().done && !reducedMotion()) e.currentTarget.animate([{ transform: "scale(1.3)" }, { transform: "none" }], { duration: duration("--duration-gentle"), easing: "ease-out" }); s.act("tick", at()); }}><Check stroke-width={2.6} /></button>
                 </div>
                 <Show when={restHere()}>{(q) => <div class="wo-under" aria-hidden="true"><i><b style={{ transform: `scaleX(${1 - restLeft() / (q().total * 1000)})` }} /></i><span class="mono">{fmtClock(restLeft())} of {restLabel(q().total)}</span></div>}</Show></>;
               }}</Index>

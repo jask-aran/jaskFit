@@ -54,7 +54,7 @@ export function HitBar(p: { n: number; left: number; take?: number; onTake?: (po
 }
 /** A pot's portions, the ones still there lit. on: which of them, counting from the first. */
 export const Parts = (p: { n: number; on: (i: number) => boolean }) =>
-  <div class="kt-parts" aria-hidden="true"><For each={Array.from({ length: Math.min(p.n, 12) })}>{(_, i) => <i data-on={p.on(i()) ? "" : undefined} />}</For></div>;
+  <div class="kt-parts" aria-hidden="true"><For each={Array.from({ length: Math.min(p.n, 12) })}>{(_, i) => <i data-on={p.on(i()) ? "" : undefined} style={{ "--i": i() }} />}</For></div>;
 
 export const Find = (p: { label: string; value: string; onInput: (v: string) => void; end?: JSX.Element; ref?: (el: HTMLInputElement) => void }) => <div class="wo-find"><label><Search />
   <input ref={(el) => p.ref?.(el)} placeholder="Search" aria-label={p.label} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />

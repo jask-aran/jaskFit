@@ -10,7 +10,8 @@
 .kt-k { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); font-variant-numeric: tabular-nums; } .kt-k .mono { font-size: var(--text-label); }
 /* A pot's portions: a segment each, lit while it's still there. */
 .kt-parts { display: flex; gap: var(--space-2xs); height: var(--track-size); margin-top: var(--space-sm); overflow: visible; }
-.kt-parts i { flex: 1; border-radius: var(--radius-track); background: var(--fill-faint); } .kt-parts i[data-on] { background: var(--fg-strong); }
+.kt-parts i { flex: 1; border-radius: var(--radius-track); background: var(--fill-faint); } .kt-parts i { transform-origin: left; transition: background var(--duration-quick) var(--ease); animation: kt-fill var(--duration-gentle) var(--ease-arrive) calc(var(--i) * var(--duration-quick) / 3) backwards; } .kt-parts i[data-on] { background: var(--fg-strong); }
+@keyframes kt-fill { from { transform: scaleX(0); } } @media (prefers-reduced-motion: reduce) { .kt-parts i { animation: none; } }
 .pn-sec > .kt-parts { height: var(--space-md); margin-top: var(--space-xl); }
 .kt-name { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--fg); font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; }
 .kt-name::placeholder { color: var(--faint); }

@@ -1,6 +1,8 @@
 import { haptic } from "../port";
 import { For, Show, createSignal, type JSX } from "solid-js";
-import { Check, ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
+import { ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
+import { swallowClick } from "./swallow";
+import { Tick } from "./Tick";
 import { ringParts } from "../domain/ring";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
 export { DropMenu } from "./Menu";
@@ -32,7 +34,7 @@ export function Ring(p: { m: PCF; plus?: boolean; done?: boolean }) {
 export function RingPlus(p: { m: PCF; label: string; done?: boolean; onClick: () => void }) {
   return <button class="ringplus jf-touch-end" data-done={p.done ? "" : undefined} aria-label={p.done ? `Added ${p.label.replace(/^Add /, "")}` : p.label}
     onClick={(e) => { e.stopPropagation(); haptic("press"); p.onClick(); }}>
-    <Show when={p.done} fallback={<><Ring m={p.m} plus /><Plus size={18} stroke-width={2} /></>}><Check size={18} stroke-width={2.4} /></Show>
+    <Show when={p.done} fallback={<><Ring m={p.m} plus /><Plus size={18} stroke-width={2} /></>}><Tick size={18} /></Show>
   </button>;
 }
 
@@ -56,13 +58,7 @@ const HOLD_MS = 450, HOLD_SLOP = 10;
 export function holdable(onHold: (el: HTMLElement) => void, onTap: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined, x0 = 0, y0 = 0, held = false;
   const stop = () => { clearTimeout(timer); timer = undefined; };
-  // The finger lifting after a hold lands on whatever the hold opened (a menu's scrim): that is not a tap.
-  const swallow = () => {
-    const eat = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
-    addEventListener("click", eat, { capture: true, once: true });
-    addEventListener("pointerdown", () => removeEventListener("click", eat, { capture: true }), { capture: true, once: true });
-  };
-  const fire = (el: HTMLElement, touch = true) => { stop(); if (held) return; held = true; haptic("hold"); if (touch) swallow(); onHold(el); };
+  const fire = (el: HTMLElement, touch = true) => { stop(); if (held) return; held = true; haptic("hold"); if (touch) swallowClick(); onHold(el); };
   return {
     onPointerDown: (e: PointerEvent) => {
       held = false; if (!e.isPrimary || e.button > 0) return;

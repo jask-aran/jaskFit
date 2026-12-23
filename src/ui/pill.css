@@ -26,8 +26,12 @@
 @keyframes jf-make-room { from { transform: translateX(var(--room)); } }
 @keyframes jf-close-up { from { transform: translateX(calc(-1 * var(--room))); } }
 .up { display: inline-flex; animation: jf-bubble var(--duration-gentle) var(--ease-arrive); } @keyframes jf-bubble { from { transform: scale(0); } }
+/* Just installed: it grows in, its ring closes, the tick draws, and it shrinks away. */
+.up[data-kind="done"] { animation: jf-bubble var(--duration-gentle) var(--ease-arrive), jf-gone var(--duration-gentle) var(--ease) calc(var(--duration-gentle) * 7) forwards; pointer-events: none; } @keyframes jf-gone { to { transform: scale(0); opacity: 0; } }
+.up-done { display: grid; place-items: center; width: var(--pill-size); height: var(--pill-size); border-radius: var(--radius-round); color: var(--c-good); }
+.up-done svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } .up-done :is(circle, path) { stroke-dasharray: 1; animation: jf-draw var(--duration-gentle) var(--ease) var(--duration-gentle) backwards; } .up-done circle { transform: rotate(-90deg); transform-origin: center; } .up-done path { animation-delay: calc(var(--duration-gentle) * 2); }
 .up[data-kind="ready"] .ui-pill { color: var(--c-good); } .up[data-kind="failed"] .ui-pill { color: var(--c-warn); }
 .jf-pillbar .up .ui-pill[data-open] svg { transform: none; }
 .up-new { padding: var(--space-md) var(--space-lg); max-width: var(--measure-sm); } .up-new b { font-size: var(--text-row); font-weight: var(--weight-lift); } .up-new p { margin-top: var(--space-xs); color: var(--fg-rest); font-size: var(--text-caption); line-height: var(--leading-text); }
 .jf-pillbar[data-room="open"]:has(> .wo-bar) { grid-template-columns: auto auto auto; }
-@media (prefers-reduced-motion: reduce) { .jf-pillbar > *, .up { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .jf-pillbar > *, .up, .up-done * { animation: none !important; } }

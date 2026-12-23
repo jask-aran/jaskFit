@@ -797,6 +797,9 @@ async function verifyPlus() {
     assert(new Set(got).size === got.length, `${view}: a row twice in ${got.join(", ")}`);
     await shut();
   }
+  // A finger lands on the layer behind the menu, which closes it, and lifts over the plus: that's one tap, not two.
+  await rows(); document.querySelector(".menu-away").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true })); click(byLabel("Add")); await wait(400);
+  assert(!document.querySelector("[role=menu]"), "The tap that closes the plus menu opens it again");
   click(byLabel("Previous day")); await wait(300);
   const day = window.__app.getSnapshot().context.date; await rows();
   assert(!menus().some(m => /^Eat /.test(m.textContent)), "The plus offers to eat from the fridge"); click(menus()[0]);

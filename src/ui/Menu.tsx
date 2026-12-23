@@ -4,6 +4,7 @@ import { Check } from "lucide-solid";
 import { createBack } from "@/components/ui/back";
 import { duration, reducedMotion } from "@/components/ui/motion";
 import { feltSince, haptic } from "../port";
+import { swallowClick } from "./swallow";
 import type { MenuItem } from "./food";
 
 type At = { left?: string; right?: string; top?: string; bottom?: string; "--kb-menu-content-transform-origin": string };
@@ -44,7 +45,7 @@ function Surface(p: { place: At; leaving: boolean; label: string; items: MenuIte
   onMount(() => el.focus({ preventScroll: true }));
   createEffect(() => { if (p.leaving && el.contains(document.activeElement)) was?.focus({ preventScroll: true }); });
   return <>
-    <div class="menu-away" data-leaving={p.leaving ? "" : undefined} onPointerDown={() => p.onClose()} onClick={() => p.onClose()} />
+    <div class="menu-away" data-leaving={p.leaving ? "" : undefined} onPointerDown={() => { swallowClick(); p.onClose(); }} onClick={() => p.onClose()} />
     <div class="ui-frost ui-menu menu" ref={el} role="menu" aria-label={p.label} tabIndex={-1} data-slot={p.leaving ? undefined : "ui-menu-content"} data-surface="frost" data-lift="raised"
       data-expanded={p.leaving ? undefined : ""} data-closed={p.leaving ? "" : undefined} style={p.place as unknown as JSX.CSSProperties} onKeyDown={key}>
       {p.head}
