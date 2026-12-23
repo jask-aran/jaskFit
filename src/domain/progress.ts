@@ -83,3 +83,20 @@ export function byDay(list: readonly Session[]): Session[] {
   for (const s of list) { const k = dateKey(s.at); days.set(k, [...(days.get(k) ?? []), s]); }
   return [...days.values()].map(d => session(d[0].workoutId, d[0].at, d.flatMap(s => s.sets)));
 }
+
+// How an exercise is going, in one figure and its change. The figure is the best of the week up to your latest session
+// (so a light day after a heavy one isn't a loss), against the best of the week ending four weeks before it. With less
+// history than that it's against your first session, over the days there have been.
+export type Lately = { unit: "kg" | "km" | "reps" | "min"; now: number; pts: { at: number; v: number }[]; change?: { by: number; days: number } };
+const DAY = 864e5;
+export function lately(list: readonly Session[]): Lately | undefined {
+  const unit = list.some(s => s.e1rm) ? "kg" as const : list.some(s => s.km) ? "km" as const : list.some(s => s.most) ? "reps" as const : "min" as const;
+  const of = (s: Session) => unit === "kg" ? s.e1rm : unit === "km" ? s.km : unit === "reps" ? s.most : s.min;
+  const pts = list.flatMap(s => { const v = of(s); return v ? [{ at: s.at, v }] : []; }), last = pts.at(-1);
+  if (!last) return undefined;
+  const best = (to: number) => { const w = pts.filter(p => p.at <= to && p.at > to - 7 * DAY); return w.length ? Math.max(...w.map(p => p.v)) : undefined; };
+  const now = best(last.at)!, back = pts.filter(p => p.at <= last.at - 28 * DAY).at(-1);
+  if (back) return { unit, now, pts, change: { by: now - best(back.at)!, days: Math.round((last.at - back.at) / DAY) } };
+  const first = pts[0], days = Math.round((last.at - first.at) / DAY);
+  return { unit, now, pts, ...(days >= 7 ? { change: { by: now - first.v, days } } : {}) };
+}

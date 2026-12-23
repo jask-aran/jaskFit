@@ -558,7 +558,7 @@ async function workoutTab() {
   const { assert, until, byLabel, type, click, button, top, home, events } = fixture;
   await home();
   click(byLabel("Workouts"));
-  click(await until(() => [...document.querySelectorAll("button")].find(b => fixture.visible(b) && ["Empty", "Start workout"].includes(b.textContent.trim())), "the start of an empty workout"));
+  click(await until(() => [...document.querySelectorAll("button")].find(b => fixture.visible(b) && ["Start empty"].includes(b.textContent.trim())), "the start of an empty workout"));
   const id = await until(() => events("workout").find(w => w.status !== "completed")?.id, "a running workout");
   await until(() => top() !== document && button("Add exercise"), "the workout screen");
   click(button("Add exercise"));
@@ -608,10 +608,17 @@ async function workoutTab() {
   click(button("Finish"));
   await until(() => w().status === "completed", "the workout finished");
   await home();
-  assert(await until(() => fixture.shown(`[aria-label="${w().name}"]`), "the workout in History"), "Finished workout missing from History");
+  assert(await until(() => fixture.shown(`[aria-label="${w().name}, Today"]`), "the workout in History"), "Finished workout missing from History");
+  // Its row starts it again, with the same exercises and numbers, without opening the old one.
+  assert(/\d × Bench press/.test(fixture.shown(`[aria-label="${w().name}, Today"]`).innerText), "History doesn't say what was done");
+  click(byLabel(`Start ${w().name} again`));
+  const copy = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from History");
+  await until(() => top() !== document && byLabel("Set 1 weight in kg"), "the copied sets");
+  assert(copy !== id && [byLabel("Set 1 weight in kg").value, byLabel("Set 1 weight in kg").placeholder].includes("60"), "History's numbers didn't come along");
+  click(byLabel("More")); click(await until(() => button("Discard workout"), "Discard workout")); await until(() => !events("workout").some(x => x.id === copy), "the copy discarded"); await home();
   // Long-press the History card: save it as a workout (the untouched second block is left out), then start it.
-  fixture.shown(`[aria-label="${w().name}"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-  click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Save as workout"), "Save as workout in the held card's menu"));
+  fixture.shown(`[aria-label="${w().name}, Today"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Save as template"), "Save as workout in the held card's menu"));
   await until(() => fixture.log().root.presets?.list.filter(p => !p.plan).length === 1, "the saved workout");
   click(await until(() => byLabel(`Start ${w().name}`), "the saved workout on the tab"));
   const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
