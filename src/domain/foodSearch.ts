@@ -4,7 +4,8 @@
 // public/foods-db.json, loaded and validated by services/foods.ts.
 import type { Food } from "./types";
 
-const split = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9%]+/).filter(Boolean);
+const plainText = (s: string) => /^[ -~]*$/.test(s) ? s.toLowerCase() : s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const split = (s: string) => plainText(s).split(/[^a-z0-9%]+/).filter(Boolean);
 // A name is split into words once and kept: search runs on every keystroke over twelve thousand names, which never
 // change. (Callers never mutate the arrays these return.)
 const memo = <T,>(make: (s: string) => T) => { const seen = new Map<string, T>(); return (s: string) => { let v = seen.get(s); if (v === undefined) seen.set(s, v = make(s)); return v; }; };
@@ -29,45 +30,81 @@ const subjectOf = memo((name: string) => {
 });
 const aboutQuery = (name: string, query: string[]) => { const sub = subjectOf(name); return query.some(t => sub.some(w => w.startsWith(t))); };
 
-// Lower is better: the exact name, then a food that is what you typed (its subject), then fewer extra words and
-// fewer qualifiers.
-// What a score needs from a name alone, worked out once per name.
-const shape = memo((name: string) => {
-  const ws = words(name);
-  return { whole: ws.join(" "), first: split(name.split(",")[0]).join(" "), base: (name.match(/,/g) ?? []).length * 40 + ws.length * 8 + name.length * 0.1 };
-});
-function score(name: string, query: string[]) {
-  const { whole, first, base } = shape(name), q = query.join(" ");
-  const lead = whole === q ? -1 : first === q ? -0.5 : aboutQuery(name, query) ? 0 : 1;
-  return lead * 1000 + base;
-}
-
 // The USDA survey foods (FNDDS) are foods as people report eating them; SR Legacy is a lab reference with many rare
 // variants. At an otherwise equal match the survey food comes first. Survey ids are the newer, larger ones.
 const SURVEY_FROM = 2_000_000;
 const lab = (f: Food) => Number(f.id.replace("gen-fdc-", "")) < SURVEY_FROM ? 15 : 0;
 
-// Common foods for a query, best first, at most `limit`. When nothing has every word you typed ("takeaway sushi"),
-// the nearest foods come instead, by how many of your words they have: an analogue to weigh your portion against.
+/* The bundled foods by the words in their names, so a search reads the words that start with what you typed and never
+   the twelve thousand names. Which food is better is mostly settled by its name alone (fewer extra words, fewer
+   qualifiers), so that order is worked out once, and the best few come off the top of it. */
+type Index = {
+  /** Every word there is, in order, and the foods with it: twice the food's place, and one more when the word is what the food is. */
+  words: string[]; has: number[][];
+  /** Foods best first by name alone, each one's place in that, and how good that is (lower is better). */
+  order: number[]; rank: Uint16Array; base: Float64Array;
+  /** Foods by their whole name, and by its first part. */
+  whole: Map<string, number[]>; first: Map<string, number[]>;
+};
+const put = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
+const SLICE = 100;
+function* build(all: Food[]): Generator<void, Index> {
+  const by = new Map<string, number[]>(), whole: Index["whole"] = new Map(), first: Index["first"] = new Map(), base = new Float64Array(all.length);
+  for (const [i, f] of all.entries()) {
+    if (i && i % SLICE === 0) yield;
+    const ws = words(f.name), subject = subjectOf(f.name);
+    base[i] = (f.name.match(/,/g) ?? []).length * 40 + ws.length * 8 + f.name.length * 0.1 + lab(f);
+    for (const w of new Set(ws)) put(by, w, i * 2 + (subject.includes(w) ? 1 : 0));
+    put(whole, ws.join(" "), i); put(first, split(f.name.split(",")[0]).join(" "), i);
+  }
+  yield;
+  const sorted = [...by.keys()].sort((a, b) => a < b ? -1 : 1), has = sorted.map(w => by.get(w)!);
+  yield;
+  const order = all.map((_, i) => i).sort((a, b) => base[a] - base[b] || a - b), rank = new Uint16Array(all.length);
+  order.forEach((i, r) => { rank[i] = r; });
+  return { words: sorted, has, order, rank, base, whole, first };
+}
+const indexes = new WeakMap<Food[], { index?: Index; left: Generator<void, Index> }>();
+/** One more slice of a list's index, for when there's nothing else to do; true once it's whole. */
+export function indexMore(all: Food[]): boolean {
+  let at = indexes.get(all); if (!at) indexes.set(all, at = { left: build(all) });
+  if (!at.index) { const { done, value } = at.left.next(); if (done) at.index = value; }
+  return !!at.index;
+}
+// A search that can't wait finishes what's left of it.
+const indexOf = (all: Food[]) => { while (!indexMore(all)); return indexes.get(all)!.index!; };
+
+// Common foods for a query, best first, at most `limit`: the exact name, then a food whose name starts with exactly
+// that, then one that is what you typed (its subject), then the rest. When nothing has every word you typed ("takeaway
+// sushi"), the nearest foods come instead, by how many of your words they have: an analogue to weigh your portion against.
 // One letter matches thousands of foods and says nothing yet, so common foods start at two.
 export const COMMON_FROM = 2;
-// Typing narrows: a food that has every word of "oil o" has every word of "oil", so each keystroke filters the last
-// one's matches instead of the whole database (when every earlier word is the start of a word now).
-const lastMatch = new WeakMap<Food[], { query: string[]; exact: Food[] }>();
-const narrows = (from: string[], to: string[]) => from.every(t => to.some(u => u.startsWith(t)));
+const MOST_WORDS = 30;   // a bit to each word typed
 export function searchCommon(all: Food[], q: string, limit = 30): { foods: Food[]; exact: boolean } {
-  const query = queryOf(q);
+  const query = queryOf(q).slice(0, MOST_WORDS);
   if (query.join("").length < COMMON_FROM) return { foods: [], exact: true };
-  const pick = (scored: { f: Food; s: number }[]) => scored.sort((a, b) => a.s - b.s).slice(0, limit).map(({ f }) => f);
-  const last = lastMatch.get(all);
-  const exact = (last && narrows(last.query, query) ? last.exact : all).filter(f => matches(f.name, query));
-  lastMatch.set(all, { query, exact });
-  if (exact.length) return { foods: pick(exact.map(f => ({ f, s: score(f.name, query) + lab(f) }))), exact: true };
-  const near = all.map(f => {
-    const hit = query.filter(t => matches(f.name, [t]));
-    return { f, hit, s: (query.length - hit.length) * 10000 + score(f.name, hit.length ? hit : query) + lab(f) };
-  }).filter(x => x.hit.length);
-  return { foods: pick(near), exact: false };
+  const at = indexOf(all), n = all.length, hit = new Int32Array(n), about = new Uint8Array(n), masks = new Set<number>();
+  query.forEach((t, b) => {
+    let lo = 0, hi = at.words.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (at.words[mid] < t) lo = mid + 1; else hi = mid; }
+    for (; lo < at.words.length && at.words[lo].startsWith(t); lo++) for (const x of at.has[lo]) { const r = at.rank[x >> 1]; hit[r] |= 1 << b; if (x & 1) about[r] = 1; }
+  });
+  const every = 2 ** query.length - 1, exact = hit.includes(every);
+  // The best of each kind, down the order: how many of your words it has, and whether it's what the food is.
+  const kinds = new Map<number, number[]>();
+  const count = (mask: number) => { let c = 0; for (; mask; mask &= mask - 1) c++; return c; };
+  for (let r = 0; r < n; r++) {
+    const mask = hit[r]; if (!mask || (exact && mask !== every)) continue;
+    masks.add(mask);
+    const kind = count(mask) * 2 + about[r], l = kinds.get(kind);
+    if (!l) kinds.set(kind, [r]); else if (l.length < limit) l.push(r);
+  }
+  const score = new Map<number, number>();
+  for (const [kind, l] of kinds) for (const r of l) score.set(r, (query.length - (kind >> 1)) * 10000 + (kind & 1 ? 0 : 1000) + at.base[at.order[r]]);
+  for (const mask of masks) {
+    const said = query.filter((_, b) => mask & (1 << b)).join(" "), missing = (query.length - count(mask)) * 10000;
+    for (const [named, lead] of [[at.first, -500], [at.whole, -1000]] as const) for (const i of named.get(said) ?? []) if (hit[at.rank[i]] === mask) score.set(at.rank[i], missing + lead + at.base[i]);
+  }
+  return { foods: [...score].sort((a, b) => a[1] - b[1] || at.order[a[0]] - at.order[b[0]]).slice(0, limit).map(([r]) => all[at.order[r]]), exact };
 }
 
 // Grouping similar foods (an optional view, on by default): the USDA lists many near-identical foods (fourteen oils, a
@@ -84,19 +121,19 @@ const STOP = new Set(["or", "and", "with", "without", "in", "of", "for", "the", 
 const stem = (w: string) => w.length > 3 ? w.replace(/(es|s)$/, "") : w;
 const bag = memo((name: string) => new Set(words(name).filter(w => !STOP.has(w)).map(stem)));
 const overlap = (a: Set<string>, b: Set<string>) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / (a.size + b.size - n || 1); };
-function within(a: Food, b: Food, r: { kcal: number; share: number }) {
-  const ka = a.per.kcal, kb = b.per.kcal;
-  if (ka < 5 || kb < 5) return ka < 5 && kb < 5;
-  if (Math.abs(Math.log(ka / kb)) > r.kcal) return false;
-  const sa = shares(a), sb = shares(b);
-  return sa.every((x, i) => Math.abs(x - sb[i]) <= r.share);
+// What comparing two foods needs, worked out once for each.
+type Made = { kcal: number; p: number; c: number; f: number; name: string };
+const made = new WeakMap<Food, Made>();
+const madeOf = (f: Food) => { let m = made.get(f); if (!m) { const [p, c, fat] = shares(f); made.set(f, m = { kcal: f.per.kcal, p, c, f: fat, name: f.name }); } return m; };
+function within(a: Made, b: Made, r: { kcal: number; share: number }) {
+  if (a.kcal < 5 || b.kcal < 5) return a.kcal < 5 && b.kcal < 5;
+  return Math.abs(a.p - b.p) <= r.share && Math.abs(a.c - b.c) <= r.share && Math.abs(a.f - b.f) <= r.share && Math.abs(Math.log(a.kcal / b.kcal)) <= r.kcal;
 }
 // The tight range compares subjects ("Corn oil" and "Oil, olive, salad or cooking" are both oil); the loose range
-// compares whole names.
+// compares whole names. What isn't in the loose one isn't in the tight one either, and that settles most pairs.
 const subjectBag = memo((name: string) => new Set(subjectOf(name).filter(w => !STOP.has(w)).map(stem)));
-const near = (a: Food, b: Food) =>
-  (within(a, b, TIGHT) && overlap(subjectBag(a.name), subjectBag(b.name)) >= TIGHT.words) ||
-  (within(a, b, LOOSE) && overlap(bag(a.name), bag(b.name)) >= LOOSE.words);
+const near = (a: Made, b: Made) => within(a, b, LOOSE) &&
+  ((within(a, b, TIGHT) && overlap(subjectBag(a.name), subjectBag(b.name)) >= TIGHT.words) || overlap(bag(a.name), bag(b.name)) >= LOOSE.words);
 // Whether a group's members split their energy the same way (each macro's share within a point), so one macro ring
 // stands for all of them.
 export const sameMacros = (members: Food[]) => { const s0 = shares(members[0]); return members.every(m => shares(m).every((x, i) => Math.abs(x - s0[i]) <= 0.01)); };
@@ -131,14 +168,17 @@ function familyOrder(ms: Food[]) {
 export const memberName = (group: string, name: string) => { const rest = name.startsWith(group + ", ") ? name.slice(group.length + 2) : ""; return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : name; };
 export function groupCommon(foods: Food[], q: string, rows = 30): CommonRow[] {
   const query = queryOf(q);
-  const out: ({ food: Food } | { key: string; family?: string; members: Food[] })[] = [], families = new Map<string, Food[]>();
+  type Kin = { key: string; family?: string; members: Food[] };
+  // alike: the groups another food could join, each by its best match.
+  const out: ({ food: Food } | Kin)[] = [], families = new Map<string, Food[]>(), alike: { lead: Made; members: Food[] }[] = [];
   for (const f of foods) {
     const family = familyOf(f.name), kin = families.get(family);
     if (kin) { kin.push(f); continue; }
     if (family) { const members = [f]; families.set(family, members); out.push({ key: f.id, family, members }); continue; }
-    const g = aboutQuery(f.name, query) ? out.find((r): r is { key: string; family?: string; members: Food[] } => "members" in r && !r.family && near(r.members[0], f)) : undefined;
-    if (g) g.members.push(f);
-    else out.push(aboutQuery(f.name, query) ? { key: f.id, members: [f] } : { food: f });
+    if (!aboutQuery(f.name, query)) { out.push({ food: f }); continue; }
+    const m = madeOf(f), g = alike.find(x => near(x.lead, m));
+    if (g) { g.members.push(f); continue; }
+    const members = [f]; alike.push({ lead: m, members }); out.push({ key: f.id, members });
   }
   // Inside a group, survey foods (what people eat) come before lab variants, keeping the search order otherwise.
   const order = (ms: Food[]) => ms.map((f, i) => ({ f, i })).sort((a, b) => lab(a.f) - lab(b.f) || a.i - b.i).map(x => x.f);
