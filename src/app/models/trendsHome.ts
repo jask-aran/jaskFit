@@ -23,7 +23,7 @@ export function heroModel() {
     for (let d = c.g.from > from() ? c.g.from : from(); ; d = addDays(d, 7)) { const at = d > end ? end : d, l = strengthLine(c.g.strength, c.phase, Math.max(0, daysBetween(c.g.from, at)) / 30.44); if (!l) return []; out.push({ date: at, ...l }); if (at === end) return out; } });
   const liftNote = () => { const l = lift().filter(q => q.date <= today()).at(-1), v = sWeeks().at(-1)?.index; return !l || v === undefined ? "" : v >= l.lo ? "on target" : "below target"; };
   // The goal you're in, said beside what it's about: the regime and its weight, the day's budget, what strength should do.
-  const regime = () => { const c = current(), kg = c?.g.targetKg; if (!c) return ""; const name = c.phase === "lose" ? "Cut" : c.phase === "gain" ? "Gain" : "Maintain"; return kg === undefined ? name : `${name} ${c.phase === "maintain" ? "at" : "to"} ${kg}`; };
+  const regime = () => { const c = current(), kg = c?.g.targetKg; if (!c) return ""; const name = c.phase === "lose" ? "Cut" : c.phase === "gain" ? "Gain" : "Maintain"; return kg === undefined ? name : c.phase === "maintain" ? `${name} at ${kg}` : `${name}${c.startKg === undefined ? "" : ` ${c.startKg.toFixed(1)}`} to ${kg}`; };
   const liftAim = () => { const c = current(), z = lift().at(-1); if (!c || !z) return ""; return z.mid === 100 ? "Hold 100" : `Grow to ${z.mid.toFixed(0)}`; };
   return { avg7, sWeeks, lift, liftNote, regime, liftAim };
 }

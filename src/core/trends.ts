@@ -1,7 +1,7 @@
 import { createMemo, createSignal } from "solid-js";
 import { goalOverModel, type Next } from "../app/models/goalPages";
 import { lastGoal } from "../app/goals";
-import { ahead, budgetDays, current, from, goalPath, habits, periods, projection, range, rows, setRange, stage, standing, type Range } from "../app/trends";
+import { budgetDays, chartDays, current, from, goalPath, habits, periods, projection, range, rows, setRange, stage, standing, type Range } from "../app/trends";
 import { energyCardModel, habitsCardModel, heroModel, homeModel, startingModel, trainingCardModel, weightCardModel, type View } from "../app/models/trendsHome";
 import { energyViewModel, habitsViewModel, macrosViewModel, trainingViewModel, weightViewModel } from "../app/models/trendsViews";
 import { act, gaps, macros, named, one, type Act, type Contract } from "./contract";
@@ -12,12 +12,12 @@ const HABIT = one("food", "weight", "training");
 const day = (d: ReturnType<typeof rows>[number]) => ({ date: d.date, kg: d.kg ?? null, trend: d.trend ?? null, eaten: d.eaten ?? null, logged: d.logged, budget: d.budget ?? null, burn: d.burn ?? null, burnLo: d.lo ?? null, burnHi: d.hi ?? null, trained: d.trained });
 export type TrendDay = ReturnType<typeof day>;
 const plan = () => { const c = current(), g = c?.g; return { plan: c && g ? { phase: c.phase, from: g.from, startKg: c.startKg ?? null, targetKg: g.targetKg ?? null, targetDate: g.targetDate ?? null, until: g.until ?? null, kcal: g.kcal } : null,
-  periods: periods().map(p => ({ id: p.g.id, start: p.start, stop: p.stop, phase: p.phase })), path: goalPath() ?? null, projection: projection() ?? null, until: ahead() ?? null, standing: standing() ?? null }; };
+  periods: periods().map(p => ({ id: p.g.id, start: p.start, stop: p.stop, phase: p.phase })), path: goalPath() ?? null, projection: projection() ?? null, standing: standing() ?? null }; };
 
 const home = () => {
   const hero = heroModel(), m = homeModel(), weight = weightCardModel(), training = trainingCardModel(), start = startingModel(), over = goalOverModel(), energy = energyCardModel({ get avg() { return m.avg(); } }), habit = habitsCardModel();
   return {
-    show: () => { const now = rows().at(-1), b = m.balance(); return { stage: stage(), starting: start.lines(), days: rows().map(day), ...plan(), eatenAverage: gaps(hero.avg7()), strength: hero.sWeeks().map(w => ({ week: w.week, index: w.index })), strengthPlan: hero.lift(), aims: { weight: hero.regime(), strength: hero.liftAim(), strengthIs: hero.liftNote() },
+    show: () => { const now = rows().at(-1), b = m.balance(); return { stage: stage(), starting: start.lines(), days: rows().map(day), ...chartDays(r => r.trend !== undefined || r.eaten !== undefined || r.trained), ...plan(), eatenAverage: gaps(hero.avg7()), strength: hero.sWeeks().map(w => ({ week: w.week, index: w.index })), strengthPlan: hero.lift(), aims: { weight: hero.regime(), strength: hero.liftAim(), strengthIs: hero.liftNote() },
       burn: m.burnNow(), burnMeasured: !!m.burn(), budget: m.budget() ?? null, gap: m.gap() ?? null, betweenGoals: !!lastGoal(), betweenBudget: m.between() ?? null, eatenToday: m.fedToday(), offBurn: m.off() ?? null, averages: m.avg() ?? null,
       changeKg: { week: m.d7() ?? null, fourWeeks: weight.month() ?? null, month: m.d30() ?? null, year: m.d365() ?? null }, toGoal: weight.bar() ?? null, energyGoal: energy.goal() ?? null,
       today: { total: macros(now!.total), target: now!.target ? macros(now!.target) : null }, week: m.week().map(d => ({ date: d.date, logged: d.eaten !== undefined, total: { ...macros(d.total), kcal: d.eaten ?? 0 }, target: d.target ? macros(d.target) : null })),
@@ -31,7 +31,7 @@ const home = () => {
 export const TRENDS = {
   home,
   weight: () => { const m = weightViewModel();
-    return { show: () => { const w = m.weighed(), c = m.closer(); return { stage: stage(), days: rows().map(day), ...plan(), spans: m.spans().map(s => ({ name: s.l as string, change: s.d ?? null })), monthChange: m.month() ?? null, planPerWeek: m.planWeek() ?? null, atGoalDate: m.atEnd() ?? null, weighIns: { days: w.length, averageKg: w.length ? w.reduce((n, d) => n + d.kg!, 0) / w.length : null },
+    return { show: () => { const w = m.weighed(), c = m.closer(); return { stage: stage(), days: rows().map(day), ...chartDays(r => r.trend !== undefined), ...plan(), spans: m.spans().map(s => ({ name: s.l as string, change: s.d ?? null })), monthChange: m.month() ?? null, planPerWeek: m.planWeek() ?? null, atGoalDate: m.atEnd() ?? null, weighIns: { days: w.length, averageKg: w.length ? w.reduce((n, d) => n + d.kg!, 0) / w.length : null },
       weekByWeek: c ? { left: c.weeks.map(q => q.left), done: c.done } : null, budgets: budgetDays().map(d => ({ date: d.date, kcal: d.kcal })), budgetChanges: m.changes().map(d => ({ date: d.date, kcal: d.kcal, before: m.before(d.date) ?? null, reason: d.reason as string })) }; }, acts: {} }; },
   energy: () => { const m = energyViewModel(), balance = (b: ReturnType<typeof m.vsBurn>) => ({ weeks: gaps(b.weeks), avg: b.avg ?? null });
     return { show: () => ({ learning: stage().learning, days: rows().map(day), burn: m.ex().map(d => ({ date: d.date, kcal: d.kcal, lo: d.lo, hi: d.hi })), why: (w => w ? { total: w.total, body: w.body, adaptation: w.adaptation, learned: w.learned } : null)(m.why()), againstBudget: m.cmp() ?? null, gapAverage: gaps(m.avgGap()), mean: m.mean() ?? null, balance: { burn: balance(m.vsBurn()), budget: balance(m.vsBudget()) }, logAgainstScale: m.scale().map(q => ({ log: q.log, scale: q.scale ?? null })) }), acts: {} }; },

@@ -83,11 +83,13 @@ export function weighForModel(p: { at: number; context: WeighContext; setContext
     if (w && active()) { close(); toast(`${w.kg.toFixed(1)} kg saved`); }
   };
   // The last 30 days, up to the day being weighed.
-  const from = addDays(editor.date, -30), tr = createMemo(() => weightTrend().filter(w => w.date <= editor.date && w.date <= today()));
+  const tr = createMemo(() => weightTrend().filter(w => w.date <= editor.date && w.date <= today()));
+  // Never earlier than your first.
+  const from = createMemo(() => [addDays(editor.date, -30), [tr()[0]?.date ?? editor.date, addDays(editor.date, -1)].sort()[0]].sort()[1]);
   const hint = () => tr().at(-1)?.kg;
   const overWeek = () => { const last = tr().at(-1); return last && tr().length > 1 ? last.trend - tr().find(x => x.date >= addDays(last.date, -7))!.trend : undefined; };
   // The goal's path over the same days.
-  const plan = createMemo(() => { const g = goal(); return g ? planLine(g).filter(q => q.date >= addDays(from, -6) && q.date <= addDays(editor.date, 6)) : []; });
+  const plan = createMemo(() => { const g = goal(); return g ? planLine(g).filter(q => q.date > addDays(from(), -7) && q.date < addDays(editor.date, 7)) : []; });
   // The day's other readings, each at its own time.
   const others = () => state.events.filter((e): e is WeighIn => e.kind === "weigh" && dateKey(e.at) === editor.date && e.id !== existing?.id).sort((a, b) => a.at - b.at);
   const step = (d: number) => setKg(Math.round(((kg() ?? hint() ?? 70) + d) * 10) / 10);

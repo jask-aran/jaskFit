@@ -70,6 +70,13 @@ export const projection = createMemo(() => {
 });
 // What's ahead on a chart: the goal's date, or where your pace lands once that's passed.
 export const ahead = createMemo(() => { const g = goalPath(); return !g ? undefined : g.end > today() ? g.end : projection()?.reach; });
+/** The days a chart covers, all drawn at one scale so a slope means the same on both sides of today: from the first day
+    there's something to draw, for as long as the range, and always some of what's ahead. arrives: where that reaches the end. */
+export const chartDays = (drawn: (r: Row) => boolean) => {
+  const t = today(), eve = addDays(t, -1), first = rows().find(drawn)?.date ?? eve, since = first < eve ? first : eve, n = RANGE_DAYS[range()], end = ahead();
+  const far = [addDays(since, n), addDays(t, Math.round(n / 3))].sort()[1];
+  return { since, until: !end ? null : end < far ? end : far, arrives: end && end <= far ? end : null };
+};
 // Where the trend sits against the goal's path today: the gap in kg, and whether that's on plan (within 0.15), ahead or behind.
 export const standing = createMemo(() => {
   const p = current(), kg = log.trendOn()(today());

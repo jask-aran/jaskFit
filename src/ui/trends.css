@@ -16,9 +16,8 @@ button.tr-card { cursor: pointer; }
 .tr-svg .g { stroke: var(--border); stroke-width: 1; }
 .tr-svg .ax { fill: var(--muted-foreground); font: 10px var(--font-data); }
 .tr-svg .lane { fill: var(--fg-strong); font: 10px var(--font-data); }
-.tr-svg .w-dot { fill: var(--c-weight); fill-opacity: 0.45; } .tr-svg .w-line { fill: none; stroke: var(--c-weight); stroke-width: 2; stroke-linejoin: round; }
+.tr-svg .w-line { fill: none; stroke: var(--c-weight); stroke-width: 2; stroke-linejoin: round; }
 .tr-svg .plan { fill: none; stroke: var(--c-plan); stroke-width: 1.4; stroke-dasharray: 4 4; }
-.tr-svg .proj { fill: none; stroke: var(--c-weight); stroke-width: 1.4; stroke-dasharray: 3 3; opacity: 0.8; }
 .tr-svg .e-bar { fill: var(--c-energy); fill-opacity: 0.45; } .tr-svg .e-budget { fill: none; stroke: var(--fg-strong); stroke-width: 1.8; stroke-dasharray: 6 4; }
 .tr-svg .e-avg { fill: none; stroke: var(--c-energy); stroke-width: 2; stroke-linejoin: round; } .tr-svg .e-burn { fill: none; stroke: var(--c-burn); stroke-width: 1.6; stroke-dasharray: 2 3; }
 .tr-svg .e-band { fill: var(--c-energy); fill-opacity: 0.16; } .tr-svg .e-line { fill: none; stroke: var(--c-burn); stroke-width: 2; }
@@ -34,7 +33,7 @@ button.tr-card { cursor: pointer; }
 .tr-status { min-height: 1.4em; } .tr-tone[data-tone="good"] { color: var(--c-good); } .tr-tone[data-tone="warn"] { color: var(--c-warn); }
 .tr-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); text-align: left; color: inherit; }
 .tr-facts > span { display: flex; flex-direction: column; gap: var(--space-2xs); } .tr-facts b { font-size: var(--text-row); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; }
-.tr-svg .today { stroke: var(--fg-faint); } .tr-svg .w-dot[data-end] { fill-opacity: 1; }
+.tr-svg .today { stroke: var(--fg-faint); }
 .tr-list { display: flex; flex-direction: column; }
 .tr-list > * { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-sm) 0; border-bottom: 1px solid var(--border); background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; text-align: left; }
 
@@ -70,7 +69,7 @@ button.tr-mac { width: 100%; color: var(--fg); text-align: left; } .tr-mac small
 .tr-names { font-size: var(--text-row); color: var(--fg-rest); line-height: 1.4; }
 
 /* Where your weight is likely to be: the projection's range, the target it's heading for, and today's end of each line. */
-.tr-svg .w-cone { fill: var(--c-weight); fill-opacity: 0.16; } .tr-svg .w-ring { fill: var(--card); stroke: var(--c-weight); stroke-width: 2; } .tr-svg .t-end { stroke: var(--card); stroke-width: 2; }
+.tr-svg .t-end { stroke: var(--card); stroke-width: 2; }
 .tr-key i[data-line] { width: var(--icon-xs); height: var(--stroke); border-radius: var(--radius-track); } .tr-key i[data-bar] { width: var(--space-sm); border-radius: var(--radius-track); } .tr-key i[data-band] { width: var(--icon-xs); background: var(--c-weight); opacity: 0.3; }
 .tr-go { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); } .tr-go button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2xs); min-height: var(--control-lg); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-caption); white-space: nowrap; } .tr-go svg { width: var(--icon-xs); height: var(--icon-xs); color: var(--muted); }
 .tr-by { align-self: center; } .tr-by b { font-size: var(--text-body); font-weight: var(--weight-rest); } .tr-mono[data-tone="good"] { color: var(--c-good); } .tr-mono[data-tone="warn"] { color: var(--c-warn); } .tr-week .mono { text-align: center; line-height: 1.5; } .tr-week .mono b { color: var(--fg-strong); font-weight: var(--weight-rest); }
@@ -88,6 +87,6 @@ button.tr-pill { min-height: var(--control-sm); color: var(--fg); background: va
 .pc-head { display: flex; align-items: baseline; gap: var(--space-md); margin-bottom: var(--space-xs); font-size: var(--text-row); } .pc-head > span { color: var(--tone); font-weight: var(--weight-lift); } .pc-head b { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; } .pc-head small { font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .pc-head i { font-style: normal; font-size: var(--text-caption); color: var(--fg-rest); white-space: nowrap; } .pc-head em { margin-inline-start: auto; font-style: normal; font-size: var(--text-caption); color: var(--fg-rest); white-space: nowrap; } .pc-head em[data-warn] { color: var(--c-warn); }
 .pc .g, .pc-month { stroke: var(--line); stroke-width: 1; } .pc-month { stroke-opacity: 0.6; } .pc .today { stroke: var(--fg-faint); }
 .pc-you, .pc-ahead, .pc-against { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .pc-ahead { stroke-dasharray: 0.1 4.5; stroke-width: 2.2; } .pc-against { stroke: var(--c-burn); stroke-width: 1.6; stroke-dasharray: 0.1 4; }
-.pc-dot { fill: var(--tone); fill-opacity: 0.38; } .pc-range { fill: var(--tone); fill-opacity: 0.14; } .pc-now { fill: var(--tone); stroke: var(--card); stroke-width: 2; } .pc-goal { fill: var(--card); stroke: var(--tone); stroke-width: 2; }
-.tr-svg .pc-end { fill: var(--tone); font: var(--weight-lift) 10px var(--font-data); } .tr-svg .pc-end[data-against] { fill: var(--c-burn); } .tr-svg .ax[data-now] { fill: var(--fg-strong); }
+.pc-dot { fill: var(--tone); fill-opacity: 0.6; } .pc-range { fill: var(--tone); fill-opacity: 0.14; } .pc-start { fill: var(--tone); } .pc-now { fill: var(--tone); stroke: var(--card); stroke-width: 2; } .pc-goal { fill: var(--card); stroke: var(--tone); stroke-width: 2; }
+.tr-svg .pc-end { fill: var(--tone); font: var(--weight-lift) 10px var(--font-data); } .tr-svg .pc-end[data-start] { paint-order: stroke; stroke: var(--card); stroke-width: 3; stroke-linejoin: round; } .tr-svg .pc-end[data-against] { fill: var(--c-burn); } .tr-svg .ax[data-now] { fill: var(--fg-strong); }
 .tr-svg .e-mean { stroke: var(--c-energy); stroke-width: 1.6; stroke-dasharray: 5 4; } .tr-svg .ax[data-mean] { fill: var(--c-energy); }

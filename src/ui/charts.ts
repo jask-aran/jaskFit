@@ -7,11 +7,22 @@ export const dateScale = (from: string, to: string, x0: number, x1: number) => {
   const n = Math.max(1, daysBetween(from, to));
   return (date: string) => x0 + daysBetween(from, date) / n * (x1 - x0);
 };
-/** Days up to today, then what's ahead at the same scale, in just under half the width. With nothing ahead, today is the right edge. */
-export function aheadScale(from: string, today: string, end: string | null, width: number) {
-  const past = Math.max(1, daysBetween(from, today)), now = end ? width * Math.max(0.56, past / (past + daysBetween(today, end))) : width;
-  return { now, x: (d: string) => d <= today || !end ? daysBetween(from, d) / past * now : now + daysBetween(today, d) / Math.max(1, daysBetween(today, end)) * (width - now) };
+/** Round figures for an axis, about `most` spaces of them, none closer than `step`. The first and last hold everything. */
+export function ticks(lo: number, hi: number, step: number, most: number) {
+  let by = step;
+  for (let k = 10 ** Math.floor(Math.log10(step)); ; k *= 10) { const m = [1, 2, 2.5, 5].map(n => n * k).find(n => n >= step && Math.abs(n / step - Math.round(n / step)) < 1e-9 && Math.ceil(hi / n - 1e-9) - Math.floor(lo / n + 1e-9) <= most); if (m) { by = m; break; } }
+  const a = Math.floor(lo / by + 1e-9), b = Math.max(a + 1, Math.ceil(hi / by - 1e-9));
+  return Array.from({ length: b - a + 1 }, (_, i) => +((a + i) * by).toFixed(6));
 }
+/** The part of a line between two days, cut where it crosses them rather than at its nearest point. */
+export function within<T extends { date: string }>(pts: readonly T[], from: string, to: string): T[] {
+  const cut = (a: T, b: T, date: string) => { const k = daysBetween(a.date, date) / daysBetween(a.date, b.date); return Object.fromEntries(Object.entries(a).map(([n, v]) => [n, n === "date" ? date : typeof v === "number" ? v + ((b as Record<string, unknown>)[n] as number - v) * k : v])) as T; };
+  return pts.flatMap((p, i) => { const q = pts[i + 1], out = p.date >= from && p.date <= to ? [p] : [];
+    if (q) for (const edge of [from, to]) if (p.date < edge && q.date > edge) out.push(cut(p, q, edge));
+    return out; });
+}
+/** A weight on an axis: whole kilos, or tenths when the marks are closer than that. */
+export const kgMark = (v: number, step: number) => v.toFixed(step % 1 ? 1 : 0);
 // Round a range out to steps, padding a little so lines don't sit on the edge.
 export function nice(lo: number, hi: number, step: number, pad = 0) {
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { lo: 0, hi: step };

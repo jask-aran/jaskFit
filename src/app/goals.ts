@@ -18,7 +18,7 @@ export const lastGoal = createMemo(() => activeGoal(today()) ? undefined : goalS
 
 export const PHASE: Record<Phase, string> = { lose: "Cut", maintain: "Maintain", gain: "Gain" };
 export const STATUS: Record<Span["status"], string> = { active: "Active", reached: "Reached", finished: "Finished", stopped: "Stopped", replaced: "Replaced" };
-const startKg = (g: GoalPeriod) => g.baseline?.kg ?? trendOn()(g.from);
+export const startKg = (g: GoalPeriod) => g.baseline?.kg ?? trendOn()(g.from);
 export function phase(g: GoalPeriod): Phase {
   const kg = startKg(g);
   if (g.phase) return g.phase;

@@ -95,7 +95,6 @@
 .kt-wait { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-row); } .kt-note { color: var(--muted); font-size: var(--text-row); white-space: normal; }
 /* Weigh-in: the number between its steps, where it lands on your trend, and the day's photos. */
 .wg .pn-sec:has(> .pn-row:only-child) { padding-block: var(--space-xs); }
-.wg-cam { height: var(--measure-md); margin-top: var(--space-md); border-radius: var(--radius-field); overflow: hidden; }
 .wg-photos { display: flex; gap: var(--space-md); margin-top: var(--space-md); overflow-x: auto; scrollbar-width: none; }
 .wg-photo, .wg-add { position: relative; flex: none; width: var(--size-4xl); height: var(--measure-2xs); border-radius: var(--radius-field); overflow: hidden; background: var(--fill-faint); }
 .wg-photo img { width: 100%; height: 100%; object-fit: cover; } .wg-photo > button { position: absolute; top: var(--space-xs); right: var(--space-xs); }

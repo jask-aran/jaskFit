@@ -6,13 +6,15 @@ import { E, unit, today, open, toU } from "../../app/nav";
 import { Seg } from "../../ui/kit";
 import { parseKey, addDays } from "../../domain/calc";
 import { GoalOver } from "../../sheets/GoalPages";
-import { aheadScale, line, linear, nice, signed, type Pt } from "../../ui/charts";
+import { dateScale, kgMark, line, linear, signed, nice, ticks, type Pt } from "../../ui/charts";
 import { PlanChart, type Lane } from "../../ui/PlanChart";
 
 export type View = typeof TREND_PARTS[number];
 export const RANGES = (["1M", "3M", "6M", "1Y"] as const).map(v => ({ v, label: v }));
 export const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-const fmtK2 = (v: number) => `${(v / 1000).toFixed(2).replace(/0$/, "")}k`;
+const fmtK2 = (v: number) => `${(v / 1000).toFixed(2).replace(/\.?0+$/, "")}k`;
+/** Where a weight line's stages began: the goal's start, and the first day drawn. */
+export const weightStarts = (days: { date: string; trend: number | null }[], since: string, plan: { from: string; startKg: number | null } | null) => { const a = days.find(q => q.date >= since && q.trend !== null); return [plan?.startKg != null ? { date: plan.from, v: plan.startKg } : undefined, a && { date: a.date, v: a.trend! }]; };
 const kgBand = (o: { lo: number; hi: number }) => `${o.lo.toFixed(1)}–${o.hi.toFixed(1)} kg`;
 const TONE = { weight: "var(--c-weight)", food: "var(--c-energy)", training: "var(--c-train)" } as const;
 /** A year of days sits in the grid from its own weekday. */
@@ -25,37 +27,37 @@ type S = { s: ReturnType<typeof openHome>; go: (v: View) => void };
 // goal. The same chart plans a goal. Drag to read a day.
 function Hero(p: S & { range: () => JSX.Element }) {
   const W = 340, P = 30, H = 298, TOP = 16, FOOT = 280, d = () => p.s.data, r = () => p.s.line("days"), avg7 = () => p.s.line("eatenAverage"), weeks = () => p.s.line("strength"), lift = () => p.s.line("strengthPlan");
-  const from = () => r()[0].date, ahead = () => d().until ?? undefined, projection = () => p.s.line("projection"), end = () => projection()?.end, week = (w: string) => w < from() ? from() : w;
+  const from = () => d().since, ahead = () => d().until ?? undefined, projection = () => p.s.line("projection"), end = () => projection()?.end, arrives = () => d().arrives, week = (w: string) => w < from() ? from() : w;
   const [day, setDay] = createSignal<string>(), [mode, setMode] = createSignal<"lanes" | "scale">("lanes");
   const lanes = createMemo((): Lane[] => {
     const i = day() ? r().findIndex(q => q.date === day()) : -1, on = i >= 0, at = on ? r()[i] : r().at(-1), avg = avg7()[on ? i : r().length - 1], q = d().standing, o = end(), g = p.s.line("path"), stage = d().stage, aims = d().aims;
     const idx = weeks().filter(w => !at || w.week <= at.date).at(-1)?.index, eaten = on ? at?.eaten ?? undefined : avg ?? undefined, gap = eaten !== undefined && at?.budget ? eaten - at.budget : undefined, budget = r().at(-1)?.budget, to = ahead();
     return [
-      { name: "Weight", tone: "var(--c-weight)", h: 112, step: 1, fmt: String, value: at && at.trend !== null ? at.trend.toFixed(1) : "—", unit: "kg", aim: on ? "" : aims.weight,
+      { name: "Weight", tone: "var(--c-weight)", h: 144, step: 0.5, span: 2, fmt: kgMark, value: at && at.trend !== null ? at.trend.toFixed(1) : "—", unit: "kg", aim: on ? "" : aims.weight,
         note: on ? at && at.kg !== null ? `weighed ${at.kg.toFixed(1)}` : "" : q ? q.state === "on" ? "on plan" : `${q.gap.toFixed(1)} ${q.state === "ahead" ? "ahead of" : "behind"} plan` : stage.weighIns < 7 ? `${stage.weighIns} of 7 weigh-ins` : "", warn: !on && q?.state === "behind",
         you: r().map(x => x.trend === null ? undefined : { date: x.date, v: x.trend }), dots: r().flatMap(x => x.kg === null ? [] : [{ date: x.date, v: x.kg }]),
-        plan: g?.pts.filter(x => x.date >= from()).map(x => ({ date: x.date, v: x.kg })), ahead: o && projection()!.pts.map((x, k) => ({ date: k ? x.date : today(), v: x.kg })),
-        range: o && [{ date: today(), lo: projection()!.pts[0].kg, hi: projection()!.pts[0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && to ? { date: to, v: g.target, label: String(g.target) } : undefined },
+        starts: weightStarts(r(), from(), d().plan), plan: g?.pts.map(x => ({ date: x.date, v: x.kg })), ahead: o && projection()!.pts.map((x, k) => ({ date: k ? x.date : today(), v: x.kg })),
+        range: o && [{ date: today(), lo: projection()!.pts[0].kg, hi: projection()!.pts[0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && arrives() ? { date: arrives()!, v: g.target, label: String(g.target) } : undefined },
       { name: "Eaten", tone: "var(--c-energy)", h: 84, step: 250, span: 1200, fmt: v => fmtK2(toU(v)), value: eaten !== undefined ? E(eaten) : on ? "—" : E(d().eatenToday), unit: unit(), aim: at?.budget ? `Budget ${E(at.budget)}` : "", note: `${on ? "" : avg == null ? "today" : "7-day avg"}${gap !== undefined ? ` ${signed(toU(gap), 0)}` : ""}`.trim(),
         you: r().map((x, k) => { const v = avg7()[k]; return v == null ? undefined : { date: x.date, v }; }), dots: r().flatMap(x => x.logged && x.eaten !== null ? [{ date: x.date, v: x.eaten }] : []),
-        plan: [...r().flatMap(x => x.budget === null ? [] : [{ date: x.date, v: x.budget }]), ...(budget && to ? [{ date: to, v: budget }] : [])], goal: budget && to ? { date: to, v: budget, label: fmtK2(toU(budget)) } : undefined },
+        plan: [...r().flatMap(x => x.budget === null ? [] : [{ date: x.date, v: x.budget }]), ...(budget && to ? [{ date: to, v: budget }] : [])], goal: budget && arrives() ? { date: arrives()!, v: budget, label: fmtK2(toU(budget)) } : undefined },
       { name: "Strength", tone: "var(--c-train)", h: 84, step: 2, span: 8, fmt: String, value: idx !== undefined && stage.strength ? idx.toFixed(1) : "—", aim: on ? "" : aims.strength, note: on ? at?.trained ? "trained" : "" : stage.strength ? stage.trained ? aims.strengthIs : "paused" : `week ${Math.min(1, stage.trainedWeeks)} of 2`,
-        you: stage.strength ? weeks().map(w => ({ date: week(w.week), v: w.index })) : [], plan: lift().map(x => ({ date: x.date, v: x.mid })), range: lift(), goal: lift().length && to ? { date: to, v: lift().at(-1)!.mid, label: lift().at(-1)!.mid.toFixed(0) } : undefined },
+        you: stage.strength ? weeks().map(w => ({ date: week(w.week), v: w.index })) : [], plan: lift().map(x => ({ date: x.date, v: x.mid })), range: lift(), goal: lift().length && arrives() ? { date: arrives()!, v: lift().at(-1)!.mid, label: lift().at(-1)!.mid.toFixed(0) } : undefined },
     ]; });
   // One scale: each line as its % change since the start of the range.
-  const scale = createMemo(() => aheadScale(from(), today(), d().until, W - P));
+  const scale = createMemo(() => dateScale(from(), today(), 0, W - P));
   const share = createMemo(() => {
     const pct = (v: (number | null)[]) => { const base = v.find(n => n !== null); return v.map(n => n === null || !base ? undefined : (n / base - 1) * 100); };
-    const kg = pct(r().map(x => x.trend)), eat = pct(avg7()), at = pct(weeks().map(w => w.index)), all = [...kg, ...eat, ...at].filter((n): n is number => n !== undefined), x = scale().x;
-    const n = nice(Math.min(0, ...all), Math.max(0, ...all), 5), y = linear(n.lo, n.hi, FOOT, TOP);
-    const daily = (v: (number | undefined)[]) => line(v.map((q, i) => q === undefined ? undefined : [x(r()[i].date), y(q)] as Pt));
-    return { ...n, y, kg: daily(kg), eat: daily(eat), s: line(weeks().map((w, i) => at[i] === undefined ? undefined : [x(week(w.week)), y(at[i]!)] as Pt)) };
+    const kg = pct(r().map(x => x.trend)), eat = pct(avg7()), at = pct(weeks().map(w => w.index)), all = [...kg, ...eat, ...at].filter((n): n is number => n !== undefined), x = scale(), on = (date: string) => date >= from();
+    const marks = ticks(Math.min(0, ...all), Math.max(0, ...all), 0.5, 8), y = linear(marks[0], marks.at(-1)!, FOOT, TOP);
+    const daily = (v: (number | undefined)[]) => line(v.map((q, i) => q === undefined || !on(r()[i].date) ? undefined : [x(r()[i].date), y(q)] as Pt));
+    return { marks, y, kg: daily(kg), eat: daily(eat), s: line(weeks().map((w, i) => at[i] === undefined ? undefined : [x(week(w.week)), y(at[i]!)] as Pt)) };
   });
   return <section class="tr-card" aria-label="Weight, goal, intake and training over time">
     <div class="tr-row"><span class="lbl">{day() ? fmtD(day()!) : "Timeline"}</span><Seg label="Scale" value={mode()} onChange={setMode} options={[{ v: "lanes", label: "Stacked" }, { v: "scale", label: "One scale" }]} /></div>
     <Show when={mode() === "lanes"} fallback={<><svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight, intake and strength as their change since the start">
-        <For each={[share().hi, share().lo, 0]}>{(v) => <><line class={v ? "g" : "plan"} x1={0} x2={scale().now} y1={share().y(v)} y2={share().y(v)} /><text class="ax" x={W - P + 4} y={share().y(v) + 3}>{v > 0 ? "+" : v < 0 ? "−" : ""}{Math.abs(v)}%</text></>}</For>
-        <path class="l-line" d={share().eat} /><path class="s-line" d={share().s} /><path class="w-line" d={share().kg} /></svg><div class="tr-key"><span><i data-line style={{ background: "var(--c-weight)" }} />Weight</span><span><i data-line style={{ background: "var(--c-energy)" }} />Eaten</span><span><i data-line style={{ background: "var(--c-train)" }} />Strength</span></div></>}>
+        <For each={share().marks}>{(v) => <><line class={v ? "g" : "plan"} x1={0} x2={W - P} y1={share().y(v)} y2={share().y(v)} /><text class="ax" x={W - P + 4} y={share().y(v) + 3}>{v > 0 ? "+" : v < 0 ? "−" : ""}{Math.abs(v)}%</text></>}</For>
+        <text class="ax" x={0} y={H - 2}>{fmtD(from())}</text><text class="ax" x={W - P} y={H - 2} text-anchor="end">Today</text><path class="l-line" d={share().eat} /><path class="s-line" d={share().s} /><path class="w-line" d={share().kg} /></svg><div class="tr-key"><span><i data-line style={{ background: "var(--c-weight)" }} />Weight</span><span><i data-line style={{ background: "var(--c-energy)" }} />Eaten</span><span><i data-line style={{ background: "var(--c-train)" }} />Strength</span></div></>}>
       <PlanChart from={from()} today={today()} to={ahead()} lanes={lanes()} cursor={day()} onPick={setDay} label="Weight with goal, daily intake with budget, and strength, stacked on one timeline" />
       <Show when={p.s.line("path")}><div class="tr-key"><span><i data-dash style={{ color: "var(--c-plan)" }} />Plan</span><Show when={end()}>{(o) => <><span><i data-dash style={{ color: "var(--c-weight)" }} />At this pace</span><span><i data-band />{kgBand(o())}</span></>}</Show></div></Show></Show>
     {p.range()}
@@ -76,11 +78,11 @@ export function Home(p: { go: (v: View) => void; range: () => JSX.Element }) {
   const s = openHome(), d = () => s.data, stage = () => d().stage, goal = () => d().plan;
   const weighIn = () => open({ name: "weigh" }), week = () => d().changeKg.week, year = () => d().changeKg.year, between = () => d().betweenBudget;
   // A month's change once there is one; before that, what you weigh.
-  const change = () => { const m = d().changeKg.month, kg = s.line("days").filter(q => q.trend !== null).at(-1)?.trend; return !m || stage().early ? { l: "Weight", v: kg == null ? undefined : `${kg.toFixed(1)} kg` } : { l: stage().days < 30 ? "Weight since start" : "Weight · 1 month", v: `${signed(m.kg)} kg` }; };
+  const change = () => { const m = d().changeKg.month, kg = s.line("days").filter(q => q.trend !== null).at(-1)?.trend; return !m || kg == null || stage().early ? { l: "Weight", v: kg == null ? undefined : `${kg.toFixed(1)} kg` } : { l: stage().days < 30 ? "Weight since start" : "Weight · 1 month", v: `${signed(m.kg)} kg`, was: `${(kg - m.kg).toFixed(1)} → ${kg.toFixed(1)}` }; };
   return <>
     <GoalOver over={d().goalOver} onNext={(is) => s.act("next", { is })} onGo={() => s.act("goOn")} />
     <div class="tr-top">
-      <span><span class="lbl">{change().l}</span><Show when={change().v} fallback={<button class="tr-big" onClick={weighIn}>Weigh in</button>}><b class="tr-big">{change().v}</b></Show></span>
+      <span><span class="lbl">{change().l}</span><Show when={change().v} fallback={<button class="tr-big" onClick={weighIn}>Weigh in</button>}><b class="tr-big">{change().v}</b></Show><Show when={change().was}><span class="tr-mono">{change().was}</span></Show></span>
       <span><Show when={d().standing} fallback={<Show when={goal()} fallback={<Show when={!d().betweenGoals}><button class="tr-pill mono" onClick={() => open({ name: "goals" })}>Set goal</button></Show>}>{(c) =>
           <span class="tr-pill mono">{c().targetKg !== null ? `${c().targetKg} kg by ${fmtD(c().targetDate!)}` : `${PHASE[c().phase]}${c().until ? ` to ${fmtD(c().until!)}` : ""}`}</span>}</Show>}>{(q) =>
           <span class="tr-pill mono" data-tone={q().state === "behind" ? "warn" : "good"}>{planWord(q())}</span>}</Show>

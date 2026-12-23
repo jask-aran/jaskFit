@@ -15,7 +15,7 @@ import type { Sheet } from "../machines/app";
 import { resolvePhoto } from "../services/photos";
 import { state } from "../app/log";
 import { date, logTime, open, today, unit } from "../app/nav";
-import { phase } from "../app/goals";
+import { phase, startKg } from "../app/goals";
 import { takeOut } from "../app/takeOut";
 import { addFoodModel, type Pick } from "../app/models/addFood";
 import { amountModel } from "../app/models/amount";
@@ -150,7 +150,7 @@ export const weigh = () => {
   return { show: () => { const m = inner(), goal = m.goal(), g = goal?.g; return { date: m.editor.date, isToday: m.editor.date === today(), at: m.existing?.at ?? null, context: w.context(), kg: m.kg() ?? null, hintKg: m.hint() ?? null, canSave: m.editor.canSave(), saving: m.uploading(),
       // A photo added here has no id until it's saved.
       photos: m.photos().map((p, i) => ({ i, id: typeof p === "string" ? p : null })), others: m.others().map(x => ({ context: x.context ?? "wake", at: x.at, kg: x.kg })),
-      from: m.from, trend: m.tr().filter(x => x.date >= m.from).map(x => ({ date: x.date, kg: x.kg, trend: x.trend })), trendKg: m.tr().at(-1)?.trend ?? null, weekKg: m.overWeek() ?? null, plan: m.plan(), goal: g ? { phase: phase(g), kg: g.targetKg ?? null, date: g.targetDate ?? null } : null }; },
+      from: m.from(), trend: m.tr().filter(x => x.date >= m.from()).map(x => ({ date: x.date, kg: x.kg, trend: x.trend })), trendKg: m.tr().at(-1)?.trend ?? null, weekKg: m.overWeek() ?? null, plan: m.plan(), goal: g ? { phase: phase(g), from: g.from, startKg: startKg(g) ?? null, kg: g.targetKg ?? null, date: g.targetDate ?? null } : null }; },
     acts: { context: act({ is: CONTEXT }, ({ is }) => w.setContext(is)), kg: act({ to: maybe(num) }, ({ to }) => inner().setKg(orUndefined(to))), more: act(() => inner().step(0.1)), less: act(() => inner().step(-0.1)), addPhoto: act({ dataUrl: picture }, ({ dataUrl }) => inner().add(blobOf(dataUrl))), removePhoto: act({ i: int }, ({ i }) => { const p = inner().photos()[i]; if (p) inner().editor.remove(p); }), save: act(() => inner().save()) } };
 };
 export const ingredients = () => {

@@ -2361,16 +2361,6 @@
          }
         ]
        },
-       "until": {
-        "anyOf": [
-         {
-          "type": "null"
-         },
-         {
-          "type": "string"
-         }
-        ]
-       },
        "standing": {
         "anyOf": [
          {
@@ -2399,6 +2389,29 @@
            "state"
           ],
           "additionalProperties": false
+         }
+        ]
+       },
+       "since": {
+        "type": "string"
+       },
+       "until": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "arrives": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
          }
         ]
        },
@@ -2581,8 +2594,10 @@
        "periods",
        "path",
        "projection",
-       "until",
        "standing",
+       "since",
+       "until",
+       "arrives",
        "stage",
        "days",
        "part",
@@ -4784,16 +4799,6 @@
          }
         ]
        },
-       "until": {
-        "anyOf": [
-         {
-          "type": "null"
-         },
-         {
-          "type": "string"
-         }
-        ]
-       },
        "standing": {
         "anyOf": [
          {
@@ -4822,6 +4827,29 @@
            "state"
           ],
           "additionalProperties": false
+         }
+        ]
+       },
+       "since": {
+        "type": "string"
+       },
+       "until": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "arrives": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
          }
         ]
        },
@@ -5116,8 +5144,10 @@
        "periods",
        "path",
        "projection",
-       "until",
        "standing",
+       "since",
+       "until",
+       "arrives",
        "stage",
        "starting",
        "days",
@@ -8910,6 +8940,19 @@
            "gain"
           ]
          },
+         "from": {
+          "type": "string"
+         },
+         "startKg": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         },
          "kg": {
           "anyOf": [
            {
@@ -8933,6 +8976,8 @@
         },
         "required": [
          "phase",
+         "from",
+         "startKg",
          "kg",
          "date"
         ],

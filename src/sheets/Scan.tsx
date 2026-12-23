@@ -34,7 +34,7 @@ export default function Scan(p: { target?: Target; label?: { barcode?: string; n
       <Show when={d().hasPhoto && url() && !ready()}><img class="scan-shot" src={url()} alt="Your photo" style={{ opacity: d().busy ? 0.55 : 1 }} /></Show>
     </LiveCam>
       <Show when={ready()}><div class="scan-ctl">
-        <PhotoInput label="Choose from library" capture={false} onPhoto={photo}><ImagePlus /></PhotoInput>
+        <PhotoInput label="Choose from library" onPhoto={photo}><ImagePlus /></PhotoInput>
         <button class="scan-shutter" aria-label="Take a photo" onClick={shoot}><span><Camera size={22} /></span></button>
         <span style={{ width: "var(--pill-size)" }} />
       </div></Show>

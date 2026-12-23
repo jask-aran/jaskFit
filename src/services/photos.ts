@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { uid } from "../domain/id";
 import { identifier } from "../domain/parse";
 import { member, method } from "./host";
+import { shrink } from "./barcode";
 
 // Durable local blobs are separate from the JSON log and its storage quota.
 // Existing hosted asset ids and old blob: references retain their meaning.
@@ -38,7 +39,8 @@ export async function savePhoto(blob: Blob): Promise<string> {
     return identifier(member(response, "id"));
   }
   const id = PREFIX + uid();
-  await localPhoto(id, blob);
+  // A camera app's photo can be 50 megapixels and 20 MB; this is still finer than the screen, so there's room to zoom.
+  await localPhoto(id, blob.size > 2e6 ? await shrink(blob, 3200).catch(() => blob) : blob);
   return id;
 }
 

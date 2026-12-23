@@ -5,8 +5,9 @@ import { E, unit, today, open, toU } from "../../app/nav";
 import { fmtNum } from "../../domain/training";
 import { Spark } from "../../ui/Spark";
 import { Seg } from "../../ui/kit";
-import { area, aheadScale, dateScale, fmtK, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
-import { HABITS, fmtD, fromMonday } from "./Home";
+import { PlanChart, type Lane } from "../../ui/PlanChart";
+import { area, dateScale, fmtK, kgMark, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
+import { HABITS, fmtD, fromMonday, weightStarts } from "./Home";
 import "../../workout/workout.css";
 
 const W = 340, P = 30;
@@ -19,10 +20,12 @@ const Key = (p: { items: [string, string][] }) => <div class="tr-key"><For each=
 
 // ---- Weight & goal: weigh-ins, trend, the goal's path and the projection, the changes, and the budget's history.
 export function WeightView() {
-  const H = 200, q = screen(TRENDS.weight(), "days", "path", "projection", "weekByWeek", "budgets"), d = () => q.data, rows = () => q.line("days"), path = () => q.line("path"), projection = () => q.line("projection"), budgetDays = () => q.line("budgets"), from = () => rows()[0].date, ahead = () => d().until;
-  const scale = createMemo(() => aheadScale(from(), today(), ahead(), W - P)), x = () => scale().x;
-  const s = createMemo(() => { const vs = rows().flatMap(d => [d.kg, d.trend]).filter(v => v !== null); const g = path()?.target; if (g !== undefined) vs.push(g); const o = projection()?.end; if (o) vs.push(o.lo, o.hi);
-    const n = nice(Math.min(...vs), Math.max(...vs), 0.5, 0.2); return { ...n, y: linear(n.lo, n.hi, H - 18, 8) }; });
+  const q = screen(TRENDS.weight(), "days", "path", "projection", "weekByWeek", "budgets"), d = () => q.data, rows = () => q.line("days"), path = () => q.line("path"), projection = () => q.line("projection"), budgetDays = () => q.line("budgets");
+  const kg = () => rows().at(-1)?.trend ?? 0;
+  const lanes = createMemo((): Lane[] => { const o = projection()?.end, g = path(), pts = projection()?.pts;
+    return [{ name: "Trend", tone: "var(--c-weight)", h: 200, step: 0.5, span: 2, fmt: kgMark, value: rows().at(-1)!.trend?.toFixed(1) ?? "—", unit: "kg", note: projection()?.reach ? `Goal at this pace ${fmtD(projection()!.reach!)}` : "",
+      you: rows().map(x => x.trend === null ? undefined : { date: x.date, v: x.trend }), dots: rows().flatMap(x => x.kg === null ? [] : [{ date: x.date, v: x.kg }]), starts: weightStarts(rows(), d().since, d().plan), plan: g?.pts.map(x => ({ date: x.date, v: x.kg })),
+      ahead: o && pts!.map((x, k) => ({ date: k ? x.date : today(), v: x.kg })), range: o && [{ date: today(), lo: pts![0].kg, hi: pts![0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && d().arrives ? { date: d().arrives!, v: g.target, label: String(g.target) } : undefined }]; });
   const closer = createMemo(() => {
     const c = q.line("weekByWeek"); if (!c) return undefined; const pts = c.left, total = Math.max(...pts), left = pts.at(-1)!, n = pts.length + 1, step = (W - P) / n, w = step * 0.7, y = linear(0, total, 132, 8);
     const bars = [{ x: 0, w, a: 0, b: pts[0], fill: "var(--c-plan)", o: 0.6 }, ...pts.slice(1).map((v, i) => ({ x: (i + 1) * step, w, a: pts[i], b: v, fill: v <= pts[i] ? "var(--c-weight)" : "var(--c-warn)", o: 1 })), { x: (n - 1) * step, w, a: 0, b: left, fill: "var(--c-plan)", o: 0.35 }];
@@ -32,18 +35,7 @@ export function WeightView() {
   const REASON: Record<string, string> = { burn: "Burn estimate moved", ahead: "Ahead of the path", behind: "Behind the path", adaptation: "Adaptation larger than planned", floor: "Held at the floor", hold: "Held: not enough evidence", reached: "Target reached", start: "Goal started" };
   return <Show when={d().stage.weighIns} fallback={<section class="tr-card" aria-label="No weigh-ins"><span class="tr-big">—<span class="tr-mono"> kg trend</span></span><button class="tr-none" onClick={() => open({ name: "weigh" })}><span>No weigh-ins yet</span><b>Weigh in</b></button></section>}>
     <section class="tr-card">
-      <div class="tr-row"><span class="tr-big">{rows().at(-1)!.trend?.toFixed(1) ?? "—"}<span class="tr-mono"> kg trend</span></span>
-        <Show when={projection()?.reach}><span class="tr-mono">Goal at this pace {fmtD(projection()!.reach!)}</span></Show></div>
-      <svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight trend, weigh-ins and the projection to your goal">
-        <For each={[s().lo, (s().lo + s().hi) / 2, s().hi]}>{(v) => <><line class="g" x1={0} x2={W - P} y1={s().y(v)} y2={s().y(v)} /><text class="ax" x={W - P + 4} y={s().y(v) + 3}>{v.toFixed(1)}</text></>}</For>
-        <Show when={path()}>{(g) => <path class="plan" d={line(g().pts.filter(q => q.date >= from()).map(q => [x()(q.date), s().y(q.kg)] as Pt))} />}</Show>
-        <For each={rows().filter(d => d.kg !== null)}>{(d) => <circle class="w-dot" cx={x()(d.date)} cy={s().y(d.kg!)} r={2} />}</For>
-        <Show when={d().stage.weighIns >= 7}><path class="w-line" d={line(rows().map(d => d.trend === null ? undefined : [x()(d.date), s().y(d.trend)] as Pt))} /></Show>
-        <Show when={projection()?.end}>{(o) => <path class="w-cone" d={area([[scale().now, s().y(projection()!.pts[0].kg)], [x()(o().date), s().y(o().hi)]], [[scale().now, s().y(projection()!.pts[0].kg)], [x()(o().date), s().y(o().lo)]])} />}</Show>
-        <Show when={projection() && projection()!.pts.length > 1}><path class="proj" d={line(projection()!.pts.map(q => [x()(q.date), s().y(q.kg)] as Pt))} /></Show>
-        <Show when={ahead()}><line class="today" x1={scale().now} x2={scale().now} y1={2} y2={H - 14} /></Show>
-        <text class="ax" x={0} y={H - 2}>{fmtD(from())}</text><text class="ax" x={scale().now} y={H - 2} text-anchor={ahead() ? "middle" : "end"}>Today</text><Show when={ahead()}><text class="ax" x={W} y={H - 2} text-anchor="end">{fmtD(ahead()!)}</text></Show>
-      </svg>
+      <PlanChart from={d().since} today={today()} to={d().until ?? undefined} lanes={lanes()} label="Weight trend, weigh-ins, the plan and where this pace leads" />
     </section>
     <div class="tr-grid">
       <Tile l="Last 4 weeks" v={d().monthChange && !d().stage.early ? `${signed(d().monthChange!.kg / 4, 2)} kg/wk` : "—"} s={d().planPerWeek !== null ? `plan ${signed(d().planPerWeek!, 2)}` : undefined} />
@@ -63,7 +55,7 @@ export function WeightView() {
       <Key items={[["Week closer", "var(--c-weight)"], ["Week further", "var(--c-warn)"]]} />
     </section>}</Show>
     <section class="tr-card"><span class="tr-lbl">Change in trend weight</span>
-      <div class="tr-list"><For each={d().spans}>{(d) => <div><span>{d.name}<Show when={d.change && !d.change.full}><span class="tr-mono"> · since {fmtD(d.change!.since)}</span></Show></span><span class="mono">{d.change ? signed(d.change.kg) : "—"} kg</span></div>}</For></div>
+      <div class="tr-list"><For each={d().spans}>{(d) => <div><span>{d.name}<Show when={d.change && !d.change.full}><span class="tr-mono"> · since {fmtD(d.change!.since)}</span></Show></span><span class="mono"><Show when={d.change}>{(c) => <span class="tr-mono">{(kg() - c().kg).toFixed(1)} → {kg().toFixed(1)}  </span>}</Show>{d.change ? signed(d.change.kg) : "—"} kg</span></div>}</For></div>
     </section>
     <Show when={budgetDays().length}>
       <section class="tr-card" aria-label="Budget adjustments"><div class="tr-row"><span class="tr-lbl">Daily budget</span><span class="tr-mono">{E(budgetDays().at(-1)!.kcal)} {unit()}</span></div>

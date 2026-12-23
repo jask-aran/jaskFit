@@ -514,8 +514,8 @@ async function weigh() {
   await until(() => byLabel("Weight in kg")?.value, "the morning reading");
   assert(byLabel("Weight in kg").value === "81.2", "Previously observed weight lost");
   type("Weight in kg", "81.3");
-  click(byLabel("Add progress photo"));
-  const input = byLabel("Choose from gallery").closest(".ui-pill").nextElementSibling;
+  assert(byLabel("Take photo").nextElementSibling.getAttribute("capture") === "environment", "Take photo doesn't ask for the back camera");
+  const input = byLabel("Choose from gallery").nextElementSibling;
   const files = new DataTransfer();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
