@@ -1,4 +1,6 @@
-import { reconcileModel, weighModel, weighForModel } from "../app/models/small";
+import * as kitchen from "../core/kitchen";
+import { screen } from "../ui/screen";
+import { weighModel, weighForModel } from "../app/models/small";
 import { numberField } from "../ui/NumberKeys";
 import { PillButton } from "@/components/ui/pill";
 import { Note } from "@/components/ui/state";
@@ -19,24 +21,21 @@ import type { WeighContext } from "../domain/types";
 
 // After not tracking exactly: weigh what's actually left, then say where the difference went.
 export function Reconcile(p: { cookId: string }) {
-  const { cook, thinks, actual, setActual, choice, setChoice, day, setDay, ate, setAte, days, dayName, gone, valid, apply, label, sub } = reconcileModel(p);
-  return <Full title="Weigh what's left" sub={cook()?.name} onBack={close} pane class="wo kt" foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
-    <section class="pn-sec"><label class="fline"><span>Actually left</span><input class="quiet" {...numberField()} aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label>
-      <div class="fline"><span>By the log</span><span class="quiet">{fmt(thinks())} g</span></div></section>
-    <Show when={actual() !== undefined && gone() > 0}><section class="pn-sec">
-      <span class="lbl">{fmt(gone())} g gone</span>
-      <div class="rc-pick">
-        <button aria-pressed={choice().kind === "ate"} onClick={() => setChoice({ kind: "ate", day: day() })}>I ate it</button>
-        <button aria-pressed={choice().kind === "threw"} onClick={() => setChoice({ kind: "threw" })}>Threw out</button>
-        <button aria-pressed={choice().kind === "split"} onClick={() => setAte(ate())}>Some of each</button>
-      </div>
-      <Show when={choice().kind !== "threw"}>
+  const s = screen(kitchen.reconcile({ name: "reconcile", ...p })), d = () => s.data, grams = (v: string) => v === "" ? null : Number(v);
+  return <Full title="Weigh what's left" sub={d().name ?? undefined} onBack={close} pane class="wo kt" foot={<Commit onClick={() => s.act("apply")} disabled={!d().valid} label={d().will} sub={d().note ?? undefined} />}><Show when={d().name !== null}>
+    <section class="pn-sec"><label class="fline"><span>Actually left</span><input class="quiet" {...numberField()} aria-label="Actually left" autofocus value={d().leftG ?? ""} placeholder={String(d().expectedG)} onInput={(e) => s.act("left", { g: grams(e.currentTarget.value) })} /><span class="muted">g</span></label>
+      <div class="fline"><span>By the log</span><span class="quiet">{fmt(d().expectedG)} g</span></div></section>
+    <Show when={d().leftG !== null && d().goneG > 0}><section class="pn-sec">
+      <span class="lbl">{fmt(d().goneG)} g gone</span>
+      <div class="rc-pick"><For each={[["ate", "I ate it"], ["threw", "Threw out"], ["split", "Some of each"]] as const}>{([how, label]) =>
+        <button aria-pressed={d().went === how} onClick={() => s.act("went", { how })}>{label}</button>}</For></div>
+      <Show when={d().went !== "threw"}>
         <div class="lbl" style={{ margin: "var(--space-xl) 0 var(--space-md)" }}>Eaten on</div>
-        <Seg label="Day" value={day()} onChange={setDay} options={days().map((k) => ({ v: k, label: dayName(k) }))} />
+        <Seg label="Day" value={d().day} onChange={(date) => s.act("day", { date })} options={d().days.map((x) => ({ v: x.date, label: x.name }))} />
       </Show>
-      <Show when={choice().kind === "split"}><label class="fline" style={{ "margin-top": "var(--space-md)" }}><span>I ate</span><input class="quiet" {...numberField()} aria-label="Ate grams" value={ate() ?? ""} placeholder="0" onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label></Show>
+      <Show when={d().went === "split"}><label class="fline" style={{ "margin-top": "var(--space-md)" }}><span>I ate</span><input class="quiet" {...numberField()} aria-label="Ate grams" value={d().eatenG ?? ""} placeholder="0" onInput={(e) => s.act("eaten", { g: grams(e.currentTarget.value) })} /><span class="muted">g</span></label></Show>
     </section></Show>
-    <Show when={actual() !== undefined && actual()! > thinks()}><section class="pn-sec"><Note>More than the log has. Edit the cook's weight instead.</Note></section></Show>
+    <Show when={d().leftG !== null && d().leftG! > d().expectedG}><section class="pn-sec"><Note>More than the log has. Edit the cook's weight instead.</Note></section></Show>
   </Show></Full>;
 }
 

@@ -126,10 +126,11 @@ export function workoutModel(p: { workoutId: string }) {
   const remove = async () => { const x = w(); if (x && await sure(`Delete ${x.name}?`, "Delete")) deleteEvent(x).then(() => { close(); toast(`${x.name} deleted`, () => putEvent(x, "absent")); }).catch(reportSaveError); };
   const pauseResume = () => { const x = w(); if (!x || !live()) return; haptic("press");
     save(x, { type: x.status === "running" ? "pause" : "resume", at: Date.now() }); if (x.status === "running" && rest()?.workoutId === x.id) setRest(undefined); };
+  const doAgain = () => { const x = w(); if (x) { close(); begin(x); } };
   const menu = (): MenuItem[] => {
     const x = w(); if (!x) return [];
     return live()
-      ? [{ label: "Discard workout", danger: true, run: discard }] : [{ label: "Do again", run: () => { close(); begin(x); } }, { label: "Delete", danger: true, run: remove }];
+      ? [{ label: "Discard workout", danger: true, run: discard }] : [{ label: "Do again", run: doAgain }, { label: "Delete", danger: true, run: remove }];
   };
   const when = () => { const x = w(); return x ? new Date(x.at).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""; };
   const restLeft = () => { const r = rest(); return r && r.workoutId === p.workoutId ? Math.max(0, r.until - now()) : 0; };
@@ -147,5 +148,5 @@ export function workoutModel(p: { workoutId: string }) {
   createEffect(() => { if (!resting()) setRestOpen(false); });
   const sub = () => { const x = w(); if (!x) return ""; const { done, all } = counts();
     return live() ? `${[x.status === "paused" ? "Paused" : "", saved() ? fmtClock(activeDuration(x, now())) : "", all ? `${done} of ${all} sets` : ""].filter(Boolean).join(" · ") || x.name}` : `${when()} · ${fmtDur(x.status === "completed" ? x.activeMs : 0)}`; };
-  return { w, now, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, move, setRestFor, restNow, finish, discard, pauseResume, menu, restLeft, counts, next, saved, recent, resting, nudge, skipRest, restOpen, setRestOpen, sub };
+  return { w, now, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, move, setRestFor, restNow, finish, discard, pauseResume, menu, restLeft, counts, next, saved, recent, resting, nudge, skipRest, restOpen, setRestOpen, sub, remove, doAgain };
 }

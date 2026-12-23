@@ -77,5 +77,5 @@ export function mealModel(p: { mealId?: string; items?: Entry[]; at?: number }) 
   ];
   const from = (e: Entry) => isEstimate(e) ? e.name.startsWith("Estimated ") ? "" : "Estimate" : ({ recipe: "Recipe", cook: "Fridge", quick: "Quick add", food: "" })[e.src.kind];
   const add = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "meal", scan }); };
-  return { mealAt, busy, meal, items, tot, lib, dayLabel, yesterday, addAll, often, addNow, menu, from, add };
+  return { mealAt, busy, meal, items, tot, lib, dayLabel, yesterday, addAll, often, addNow, menu, from, add, moveTo, again, asRecipe, del };
 }

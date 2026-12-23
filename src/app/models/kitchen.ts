@@ -6,9 +6,7 @@ import { matches, queryOf } from "../../domain/foodSearch";
 import { type Food, type Recipe } from "../../domain/types";
 import { loadFoodDb } from "../../services/foods";
 import { fmt, portionG } from "../../domain/amount";
-import { fromRecipe, recipeYield } from "../../domain/entry";
-import { logTime, open } from "../nav";
-import { mealAtTime } from "../mealEditor";
+import { recipeYield } from "../../domain/entry";
 
 export type Pot = ReturnType<typeof fridge>[number];
 
@@ -27,6 +25,5 @@ export function kitchenModel() {
   const makes = (r: Recipe) => r.serves ? `Serves ${r.serves}` : `${fmt(recipeYield(r))} g`;
   const all = createMemo(() => pots().reduce((t, it) => t + ofGrams(cookPer100(it.cook), it.left).kcal, 0));
   const ready = createMemo(() => pots().reduce((t, it) => t + portions(it), 0));
-  const recipeMenu = (r: Recipe) => [{ label: "Cook it", run: () => open({ name: "cook", recipeId: r.id }) }, { label: `Add to ${mealAtTime(logTime()).band}`, run: () => open({ name: "amount", entry: fromRecipe(r), target: "log" }) }];
-  return { q, setQ, pots, over, recipes, db, inFridge, makes, all, ready, recipeMenu };
+  return { q, setQ, pots, over, recipes, db, inFridge, makes, all, ready };
 }

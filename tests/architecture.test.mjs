@@ -83,7 +83,7 @@ const imports = files.flatMap(f => [...readFileSync(new URL(f, root), "utf8").ma
 const isUi = m => /^(ui|sheets|screens)\//.test(m) || m === "App", crossing = (from, to) => imports.filter(i => from(i.from) && to(i.to)).map(i => i.from + " -> " + i.to);
 
 test("the app's logic knows nothing of the UI that shows it", () => {
-  assert.deepEqual(crossing(m => /^(domain|machines|store|services|app|port$)/.test(m), to => isUi(to) || /^(@\/|lucide|solid-js\/web|.*\.css$)/.test(to)), []);
+  assert.deepEqual(crossing(m => /^(domain|machines|store|services|app|core|port$)/.test(m), to => isUi(to) || /^(@\/|lucide|solid-js\/web|.*\.css$)/.test(to)), []);
 });
 
 test("the UI reaches saved data and the phone only through app", () => {

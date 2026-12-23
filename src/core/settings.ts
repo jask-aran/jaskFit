@@ -1,0 +1,44 @@
+import { activeGoal, diary, energyOn, state, storeStatus } from "../app/log";
+import { today } from "../app/nav";
+import { BUNDLE, setLabelsOn, updateNotice } from "../app/device";
+import { exportData } from "../store/store";
+import { MEAL_TIMES, on } from "../domain/notify";
+import type { Activity, BodyFatMethod, Settings } from "../domain/types";
+import type { Sheet, SettingsPart } from "../machines/app";
+import { aboutYouModel, appUpdateRowModel, bodyFatModel, dataModel, exercisesModel, importData, notificationsModel, restore, save, settingsModel, settingsPageModel } from "../app/models/settings";
+import { ingredients } from "./food";
+import { act, bool, check, gives, maybe, num, one, orUndefined, str, type Contract } from "./contract";
+
+const M = maybe(num), ACTIVITY = check<Activity>({ enum: [1.2, 1.375, 1.55, 1.725, 1.9] }, v => [1.2, 1.375, 1.55, 1.725, 1.9].includes(v as number)), TIME = check<string>({ type: "string", pattern: "^\\d\\d:\\d\\d$" }, v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
+const METHOD = one<Exclude<BodyFatMethod, "guide" | "formula">>("dexa", "scale", "tape");
+const you = (s: Settings) => ({ sex: s.sex, age: s.age ?? null, heightCm: s.heightCm ?? null, activity: s.activity, unit: s.unit });
+type Change = (patch: Partial<Settings>) => unknown;
+const youActs = (change: Change) => ({ you: act({ sex: maybe(one("m", "f")), age: M, heightCm: M, activity: maybe(ACTIVITY), unit: maybe(one("kcal", "kJ")) }, v => change(Object.fromEntries(Object.entries(v).filter(([, x]) => x != null)) as Partial<Settings>)) });
+const fat = (s: () => Settings, change: Change) => { const m = bodyFatModel({ get s() { return s(); }, change, live: true });
+  return { show: () => ({ about: m.est().pct, give: m.est().sd, from: s().bodyFatSource ?? null, pct: s().bodyFat ?? null, waistCm: s().waistCm ?? null, readings: s().bodyFatReadings ?? [] }),
+    acts: { bodyFat: act({ pct: num }, ({ pct }) => change({ bodyFat: pct, bodyFatSource: "guide" })), waist: act({ cm: M }, ({ cm }) => change({ waistCm: orUndefined(cm) })), reading: act({ pct: num, method: METHOD }, ({ pct, method }) => { m.setAdding({ pct, method }); return m.addReading(); }) } }; };
+
+/** The first run: about you, kept together until Next. */
+export const settings = (s: Extract<Sheet, { name: "settings" }>) => {
+  const m = settingsModel(s), f = fat(m.s, m.change);
+  return { show: () => ({ first: !!s.first, busy: m.busy(), ...you(m.s()), weightKg: m.editor.kg() ?? null, bodyFat: f.show(), canGoOn: !m.busy() && !m.editor.invalid() && (!s.first || m.editor.kg()! > 0) }),
+    acts: { ...youActs(m.change), bodyFat: f.acts.bodyFat, waist: f.acts.waist, weight: act({ kg: M }, ({ kg }) => m.editor.measure(orUndefined(kg))), done: act(() => m.done()), leave: act(() => m.exit()) } };
+};
+const PARTS = {
+  you: () => { const m = aboutYouModel(); return { show: () => ({ ...you(m.s()), burn: energyOn()(today()).kcal }), acts: youActs(save) }; },
+  body: () => fat(() => state.settings, save),
+  weighing: () => ({ show: () => ({ wakeTime: state.settings.wakeTime ?? "07:00", reminder: on(state.settings.weighNudge?.on) }), acts: { wake: act({ at: TIME }, ({ at }) => save({ wakeTime: at })), reminder: act({ on: bool }, v => save({ weighNudge: { ...state.settings.weighNudge, on: v.on } })) } }),
+  notifications: () => { const m = notificationsModel(), KIND = one("meals", "workout", "budget"), MEAL = one("Breakfast", "Lunch", "Dinner");
+    return { show: () => ({ meals: on(m.n().meals), workout: on(m.n().workout), budget: on(m.n().budget), weighIn: on(m.s().weighNudge?.on), mealTimes: Object.fromEntries((Object.keys(MEAL_TIMES) as (keyof typeof MEAL_TIMES)[]).map(k => [k, m.time(k)])) }),
+      acts: { notify: act({ of: KIND, on: bool }, v => m.set({ [v.of]: v.on })), reminder: act({ on: bool }, v => save({ weighNudge: { ...m.s().weighNudge, on: v.on } })), mealTime: act({ meal: MEAL, at: TIME }, ({ meal, at }) => m.set({ mealTimes: { ...m.n().mealTimes, [meal]: at } })) } }; },
+  display: () => ({ show: () => ({ unit: state.settings.unit, groupFoods: state.settings.groupFoods !== false }), acts: { unit: act({ is: one("kcal", "kJ") }, ({ is }) => save({ unit: is })), groupFoods: act({ on: bool }, v => save({ groupFoods: v.on })) } }),
+  exercises: () => { const m = exercisesModel(); return { show: () => ({ exercises: m.list().map(e => ({ name: e.name, part: e.part, gear: e.gear ?? e.equip, sent: !!e.submittedAt })) }), acts: {} }; },
+  foods: ingredients,
+  data: () => { const m = dataModel(); return { show: () => ({ kept: storeStatus().backend, note: storeStatus().note ?? null, sendsLabels: m.send(), earlier: m.backups()[0] ? { at: m.backups()[0].at } : null }),
+    acts: { sendLabels: act({ on: bool }, v => { setLabelsOn(v.on); m.setSend(v.on); }), export: gives(act(() => ({ json: exportData() }))), import: act({ json: str }, ({ json }) => importData({ text: async () => json })), exportEarlier: gives(act(() => ({ json: m.backups()[0]?.raw ?? null }))), restoreEarlier: act(() => m.backups()[0] && restore(m.backups()[0])) } }; },
+} satisfies Record<SettingsPart, () => Contract>;
+export const SETTINGS_PARTS = Object.keys(PARTS) as SettingsPart[];
+export const settingsPart = (s: { part: SettingsPart }) => { const c = PARTS[s.part](); return { show: () => ({ part: s.part, ...c.show() }), acts: c.acts as Contract["acts"] }; };
+export const settingsTab = () => { const m = settingsPageModel(), up = appUpdateRowModel();
+  return { show: () => ({ goal: m.cur() ? { name: m.name(m.cur()!), today: diary().budget(m.cur()!, today()), split: m.cur()!.split } : null, goals: m.all().length, you: you(m.s()), bodyFat: m.bf().pct, notifications: m.notes(), exercises: m.mine(), foods: state.foods.length, version: BUNDLE, update: { busy: up.busy(), offers: up.word(), notes: up.release()?.notes ?? updateNotice()?.notes ?? null }, hasGoal: !!activeGoal(today()) }),
+    acts: { update: act(() => up.go()) } }; };

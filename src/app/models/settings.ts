@@ -3,7 +3,7 @@ import { openProfile } from "../../machines/profile";
 import { activeGoal, state, weightTrend } from "../log";
 import { exportData, importData as mergeBackup, saveProfile, saveSettings } from "../../store/store";
 import { E, back, close, open, replace, today, unit } from "../nav";
-import { messageOf, reportSaveError, toast } from "../../port";
+import { messageOf, reportSaveError, sure, toast } from "../../port";
 import { createSignal } from "solid-js";
 import { type BodyFatMethod, type GoalPeriod, type Settings } from "../../domain/types";
 import { startingBodyFat } from "../../domain/expenditure";
@@ -18,15 +18,15 @@ import { type SettingsPart } from "../../machines/app";
 export const save = (patch: Partial<Settings>) => { saveSettings(patch).catch(reportSaveError); };
 export const day = (at: number, year = false) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 // Validate the entire backup before the first write.
-export const importData = async (file: File) => {
+export const importData = async (file: { text(): Promise<string> }) => {
   try {
     const result = await mergeBackup(JSON.parse(await file.text()));
     toast(`Imported ${result.events} entries, ${result.foods} foods`);
   } catch (error) { toast("Import failed: " + messageOf(error)); }
 };
 // The copy kept before this update, as the exact saved text.
-export const restore = (b: Backup) => {
-  if (confirm(`Replace everything saved since ${day(b.at)} with the copy from before the update?`)) restoreBackup(b);
+export const restore = async (b: Backup) => {
+  if (await sure(`Replace everything saved since ${day(b.at)} with the copy from before the update?`, "Replace")) restoreBackup(b);
 };
 export const copyData = async () => {
   try { await navigator.clipboard.writeText(exportData()); toast("Copied all data as JSON"); }

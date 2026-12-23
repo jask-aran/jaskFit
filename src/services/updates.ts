@@ -8,7 +8,7 @@ import { messageOf } from "./host";
 import { checkApk } from "./apkUpdates";
 
 declare const __BUNDLE__: string;
-export const BUNDLE = __BUNDLE__;
+export const BUNDLE = typeof __BUNDLE__ === "undefined" ? "dev" : __BUNDLE__;
 const DONE_MS = 12000;
 const RECEIPT = "jf.updating", REJECTED = "jf.update.rejected";
 

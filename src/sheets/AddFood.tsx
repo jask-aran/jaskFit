@@ -1,6 +1,7 @@
 import { addFoodModel, type Tab, type Pick } from "../app/models/addFood";
 import { reportSaveError } from "../port";
 import { PotRow } from "../ui/PotRow";
+import { potOf } from "../core/kitchen";
 import { For, Show, createDeferred, createMemo, createSignal, type JSX } from "solid-js";
 import { duration } from "@/components/ui/motion";
 import { progressive } from "../ui/progressive";
@@ -36,7 +37,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const generic = createMemo(() => commonRows().flatMap(r => "food" in r ? [foodRow(r.food)] : r.members.map(foodRow)));
   const commonLabel = () => common().exact ? "Common foods" : "Nearest";
 
-  const row = (x: Pick) => { if (x.pot) return <PotRow it={x.pot} label={x.label} done={done(x)} eat={`Add ${x.label}`} onOpen={() => open({ name: "eatCook", cookId: x.key, target: p.target })} onEat={() => quickPut(x)} />; const m = () => macrosOf(x.entry()); return <PaneRow name={x.name} sub={x.sub} kcal={m().kcal} m={m()} onClick={() => openAmount(x)} label={x.label ?? x.name}
+  const row = (x: Pick) => { if (x.pot) { const it = potOf(x.pot); return <PotRow it={it} label={x.label} done={done(x)} eat={`Add ${x.label}`} onOpen={() => open({ name: "eatCook", cookId: x.key, target: p.target })} onEat={() => quickPut(x)} />; } const m = () => macrosOf(x.entry()); return <PaneRow name={x.name} sub={x.sub} kcal={m().kcal} m={m()} onClick={() => openAmount(x)} label={x.label ?? x.name}
     end={<RingPlus m={m()} label={`Add ${x.label ?? x.name}`} done={done(x)} onClick={() => quickPut(x)} />} />; };
   // A group of near-identical common foods: one row named by what they share; tap it to show them all.
   const groupRow = (g: Extract<CommonRow, { members: Food[] }>) => { const lead = foodRow(g.members[0]), m = () => macrosOf(lead.entry()), on = () => openGroups().includes(g.key);

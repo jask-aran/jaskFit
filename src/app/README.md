@@ -11,8 +11,6 @@
 
 ## A native UI
 
-A Swift or Kotlin UI can't call the models, so `core.ts` puts them behind lines of JSON. `startCore(out)` runs in a script engine with no page (it needs `localStorage`, timers, `fetch` and `crypto` from its host), sends out where the app is and what's on each screen, and takes back navigation and named actions. Nothing that crosses is a function.
+`src/core/` puts all of this behind lines of JSON, for a UI in Swift or Kotlin. `protocol/` at the top of the repo is that boundary written down, apart from any code; start with its README.
 
-Each screen needs a contract there: `show()`, its content as plain data, and `acts`, what can be done on it. **Day, Fridge and the pot have one; the rest don't yet** and arrive as `data: null`. Write one per screen as the native UI gets to it, and `tests/core.test.mjs` shows the conversation.
-
-The rules are tests (`tests/architecture.test.mjs`): nothing here or below imports a UI module, and the UI never imports `store` or `services`. `tests/headless.test.mjs` runs the kitchen with only a port.
+`src/core/screens.ts` lists every screen. Each is a contract: `show()`, what's on it as plain data, and `acts`, what can be done on it by name. A screen without one doesn't compile. `src/ui/screen.ts` gives this UI the same contracts: `screen(kitchen.fridge())` has `data` and `act("eat", { pot })`. **Fridge, Recipes, the pot and Weigh what's left are drawn that way; the other screens still call their models**, so what their contracts say is tested but not yet drawn by anything. Move a screen over when you next work on it.

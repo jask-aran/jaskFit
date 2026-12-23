@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs --test --test-isolation=none tests/*.test.mjs",
+    "test": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs --test --test-isolation=none tests/*.test.mjs tests/protocol/*.test.mjs",
+    "test:protocol": "node --test tests/protocol/replay.test.mjs",
+    "protocol": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs scripts/protocol-schema.mjs && node tests/protocol/record.mjs",
     "test:performance": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs tests/performance.mjs",
     "test:accuracy": "node --max-old-space-size=4096 --import ./tests/register.mjs tests/accuracy.mjs",
     "test:recovery": "node --max-old-space-size=4096 tests/recovery.mjs",

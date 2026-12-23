@@ -1,14 +1,13 @@
-import { pastGoalsModel, goalReviewPageModel, endGoalModel } from "../app/models/goalPages";
-import { haptic, toast } from "../port";
-import { expenditure } from "../app/log";
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { goalOverModel, pastGoalsModel, goalReviewPageModel, endGoalModel } from "../app/models/goalPages";
+import { haptic } from "../port";
+import { For, Show, createMemo } from "solid-js";
 import { ChevronLeft, ChevronRight } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
-import { PHASE, STATUS, dayOf, goalName, howLong, goalSpans, lastGoal, liftChanges, maintainFromToday, phase, reviewOf, spanDates, stopGoal, type GoalReview } from "../app/goals";
-import { addDays, daysBetween } from "../domain/calc";
-import { easeToBurn, remindDays, type Span } from "../domain/periods";
+import { PHASE, STATUS, dayOf, goalName, howLong, goalSpans, lastGoal, liftChanges, phase, reviewOf, spanDates, type GoalReview } from "../app/goals";
+import { daysBetween } from "../domain/calc";
+import type { Span } from "../domain/periods";
 import { twoPart } from "../app/names";
-import { E, back, close, open, replace, today, toU, unit } from "../app/nav";
+import { E, back, open, today, toU, unit } from "../app/nav";
 import { Full } from "../ui/kit";
 import GoalTimeline, { kgChange } from "../ui/GoalTimeline";
 import { signed } from "../ui/charts";
@@ -70,14 +69,10 @@ export function GoalReviewPage(p: { goalId: string }) {
 
 /** Ending a goal early: where you are, and what comes after. */
 export function EndGoal() {
-  const { busy, submit, g, s } = endGoalModel();
-  const [after, setAfter] = createSignal<"maintain" | "new">("maintain");
+  const { busy, g, s, after, setAfter, end } = endGoalModel();
   if (!g || !s) return <Full title="End goal" onBack={back} close pane><span class="lbl">No goal is running</span></Full>;
   const r = reviewOf(s), done = r.startKg !== undefined && r.outcome.endKg !== undefined ? r.outcome.endKg - r.startKg : undefined, whole = g.targetKg !== undefined && r.startKg !== undefined ? g.targetKg - r.startKg : undefined;
   const total = g.targetDate ?? g.until;
-  // A goal that started today has nothing to keep: what comes next takes its place.
-  const end = () => submit(async () => { if (g.from < today()) await stopGoal(); if (after() === "maintain") await maintainFromToday(); }, () => {
-    haptic("confirm"); if (after() === "new") replace({ name: "goals" }); else { close(); toast("Goal ended, maintaining from today"); } });
   return <Full title="End goal" sub={`${goalName(g)} · week ${Math.max(1, Math.ceil(r.weeks))}${total ? ` of ${Math.max(1, Math.ceil(daysBetween(g.from, total) / 7))}` : ""}`} onBack={back} close pane class="wo">
     <section class="pn-sec"><div class="pn-tiles"><Tile l="Weight" v={r.outcome.endKg !== undefined ? `${r.outcome.endKg.toFixed(1)} kg` : "—"} s={done !== undefined && whole ? `${Math.max(0, done * Math.sign(whole)).toFixed(1)} of ${Math.abs(whole).toFixed(1)} kg` : undefined} />{strengthTile(r)}</div></section>
     <section class="pn-sec"><span class="lbl">After today</span><Choice label="After today" value={after()} pick={setAfter} options={[["maintain", "Maintain from today"], ["new", "Start a new goal"]]} /></section>
@@ -85,26 +80,11 @@ export function EndGoal() {
   </Full>;
 }
 
-// "Remind me later" is kept on this phone: which goal, when to show the card again, and how many times it's been put off.
-const LATER = "jf.goalreminder.v1";
-type Later = { goalId: string; until: string; times: number };
-const readLater = (): Later | undefined => { try { const v = JSON.parse(localStorage.getItem(LATER) ?? "null"); return v && typeof v.goalId === "string" && typeof v.until === "string" ? { goalId: v.goalId, until: v.until, times: +v.times || 1 } : undefined; } catch { return undefined; } };
-
 /** On Trends once a goal is over, until the next one: how it went and what to do next. Put off, it's one quiet line. */
 export function GoalOver() {
-  const [later, setLater] = createSignal(readLater()), [next, setNext] = createSignal<"new" | "maintain" | "later">("new"), [busy, setBusy] = createSignal(false);
+  const m = goalOverModel(), { next, setNext, busy, off, since, early, burn, title, easing, go } = m;
   return <Show when={lastGoal()}>{(s) => {
-    const r = createMemo(() => reviewOf(s())), g = () => s().g, off = () => { const l = later(); return l?.goalId === g().id && l.until > today(); };
-    const since = () => Math.max(0, daysBetween(s().to, today())), early = () => g().targetDate ? daysBetween(s().to, g().targetDate!) : 0;
-    const burn = () => expenditure().liveOn(today())?.kcal, title = () => { const kg = r().outcome.endKg, what = PHASE[phase(g())]; return kg === undefined ? `${what} finished` : `${what} finished at ${+kg.toFixed(1)} kg`; };
-    // The budget walks from the goal's last one to your burn, at most 150 a week: where it starts, next week, where it ends.
-    const easing = () => { const a = r().budgets[1], b = burn()!, week = easeToBurn(a, b, 7); return Math.abs(b - a) < 25 ? [b] : Math.abs(b - week) < 25 ? [a, b] : [a, week, b]; };
-    const go = async () => {
-      if (next() === "new") return open({ name: "goals" });
-      if (next() === "maintain") { setBusy(true); try { await maintainFromToday(); toast("Maintaining from today"); } catch (e) { toast("Couldn't save: " + (e as Error).message); } finally { setBusy(false); } return; }
-      const times = (later()?.goalId === g().id ? later()!.times : 0) + 1, l = { goalId: g().id, until: addDays(today(), remindDays(times)), times };
-      try { localStorage.setItem(LATER, JSON.stringify(l)); } catch { /* it asks again next time */ } setLater(l);
-    };
+    const r = () => m.r()!, g = () => s().g;
     return <Show when={!off()} fallback={<section class="tr-card goal-none" aria-label="No goal"><span class="pn-two"><b>No goal</b><span class="tr-mono">easing to maintenance · day {since()}</span></span><Button variant="secondary" onClick={() => open({ name: "goals" })}>Set goal</Button></section>}>
       <section class="tr-card goal-over" aria-label="Goal finished">
         <span class="lbl" data-good={s().status === "reached" ? "" : undefined}>{s().status === "reached" ? "Goal reached" : s().status === "stopped" ? "Goal ended" : "Goal finished"}</span>

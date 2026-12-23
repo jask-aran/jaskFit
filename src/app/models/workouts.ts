@@ -38,8 +38,9 @@ export function workoutsModel() {
   const did = (w: Workout) => moves(working(w).map(s => ({ name: s.exercise, sets: 1 })));
   const go = () => { const w = current(); haptic("confirm"); if (w) open({ name: "workout", workoutId: w.id }); else begin(); };
   const again = (from: Preset | Workout) => { haptic("confirm"); begin(from); };
-  const presetMenu = (p: Preset) => [{ label: "Start", run: () => again(p) }, { label: "Delete", danger: true, run: () => { void sure(`Delete the ${p.name} template?`, "Delete").then(yes => yes ? deletePreset(p.id).then(() => toast(`Deleted ${p.name}`, () => putPreset(p))) : undefined).catch(reportSaveError); } }];
+  const presetMenu = (p: Preset) => [{ label: "Start", run: () => again(p) }, { label: "Delete", danger: true, run: () => { void dropPreset(p); } }];
+  const dropPreset = (p: Preset) => sure(`Delete the ${p.name} template?`, "Delete").then(yes => yes ? deletePreset(p.id).then(() => toast(`Deleted ${p.name}`, () => putPreset(p))) : undefined).catch(reportSaveError);
   const lifts = createMemo(() => doneExercises(state.events).slice(0, 6).flatMap(x => { const l = lately(byDay(sessions(state.events, x.name))); return l ? [{ name: x.name, held: catalog().variant(x.name).variant.tracks === "time", ...l }] : []; }));
   const num = (v: number, unit: string) => fmtNum(unit === "km" ? Math.round(v * 10) / 10 : Math.round(v)), over = (d: number) => d < 14 ? `${d} days` : `${Math.round(d / 7)} wk`;
-  return { done, lastOf, prMap, when, week, planned, templates, moves, did, go, again, presetMenu, lifts, num, over };
+  return { done, lastOf, prMap, when, week, planned, templates, moves, did, go, again, presetMenu, lifts, num, over, dropPreset };
 }

@@ -83,5 +83,5 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
     ? [{ v: "all" as Tab, label: "All" }, { v: "fridge" as Tab, label: "Fridge" }, { v: "recipes" as Tab, label: "Recipes" }, { v: "foods" as Tab, label: "Ingredients" }]
     : [{ v: "all" as Tab, label: "All" }, { v: "foods" as Tab, label: "Ingredients" }, { v: "recipes" as Tab, label: "Recipes" }];
   const title = () => forMeal ? "Add food" : "Add ingredient";
-  return { forMeal, q, setQ, scanning, setScanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, grouping, savedFoods, openGroups, toggleGroup, inList, already, done, quickPut, openAmount, scanned, custom, tabs, title };
+  return { forMeal, q, setQ, scanning, setScanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, grouping, savedFoods, openGroups, toggleGroup, inList, already, done, quickPut, openAmount, scanned, custom, tabs, title, where };
 }
