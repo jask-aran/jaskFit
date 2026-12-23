@@ -12,7 +12,7 @@ import type { Entry, Food, Macros, WeighContext } from "../domain/types";
 import type { Sheet } from "../machines/app";
 import { resolvePhoto } from "../services/photos";
 import { state } from "../app/log";
-import { date, logTime, open, today, unit } from "../app/nav";
+import { building, date, logTime, open, today, unit } from "../app/nav";
 import { phase, startKg } from "../app/goals";
 import { takeOut } from "../app/takeOut";
 import { addFoodModel, type Pick } from "../app/models/addFood";
@@ -82,7 +82,7 @@ export const add = (s: Of<"add">) => {
   const inRecipe = rows(m.inList), foods = rows(m.foods), recipes = rows(m.recipes), pots = createMemo(() => m.pots().map(pick => ({ pick, says: potOf(pick.pot!) })));
   const find = (id: string): Pick | undefined => [...m.inList(), ...m.pots(), ...m.foods(), ...m.recipes()].find(x => x.key === id) ?? (f => f && m.foodRow(f))(m.db().find(f => f.id === id));
   return {
-    show: () => ({ forMeal: m.forMeal, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || (m.cookDraft.recipeId ? "the recipe" : "a new recipe"), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,
+    show: () => ({ forMeal: m.forMeal, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || building(), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,
       inRecipe: inRecipe().map(ticked), pots: pots().map(({ pick, says }) => ({ ...says, added: !!m.done(pick) })), foods: foods().map(x => ({ ...ticked(x), cookedWith: m.cookedWith().has(x.pick.key) })), recipes: recipes().map(ticked),
       common: { exact: common().exact, rows: common().rows.map(ticked) } }),
     acts: {

@@ -81,6 +81,11 @@ export const CONVERSATIONS = {
     await a.act("estimate", "by", { way: "weight" }); await a.act("estimate", "like", { dish: e().likes[0].name }); await a.act("estimate", "size", { to: 400 }); await a.act("estimate", "split", { p: 30, c: 40, f: 30 }); assert.equal(e().split.p, 30);
     await a.act("estimate", "by", { way: "hands" }); await a.act("estimate", "hands", { palm: 2, cup: 1 }); assert.equal(e().hands.palm, 2); await a.act("estimate", "add"); assert.equal(a.data("meal").foods.length, 1);
   },
+  async "a-cook-with-no-name"(a) {
+    await start(a); await a.open({ name: "cook" }); const c = () => a.data("cook"); await a.act("cook", "addIngredient"); assert.equal(a.data("add").into, "the pot");
+    await a.act("add", "open", { id: "rice" }); await a.act("amount", "unit", { label: "cup" }); assert.equal(a.data("amount").count, 1); await a.act("amount", "count", { to: 2 }); await a.act("amount", "unit", { label: "g" }); assert.ok(a.data("amount").count > 100); await a.act("amount", "add");
+    assert.equal(c().name, ""); assert.ok(c().canWeigh); await a.act("cook", "weigh"); await a.act("cook", "next", { skip: true }); assert.equal(c().title, "Rice"); await a.act("cook", "finish"); await a.view("fridge"); assert.ok(JSON.stringify(a.data("fridge")).includes('"Rice"'));
+  },
   async "recipes"(a) {
     await start(a); await a.view("recipes"); await a.act("recipes", "search", { text: "rice" }); assert.equal(a.data("recipes").recipes.length, 1); await a.act("recipes", "addToMeal", { recipe: "bowl" }); await a.act("amount", "add"); await a.view("recipes");
     await a.open({ name: "recipe" }); const r = () => a.data("recipe"); await a.act("recipe", "addIngredient"); await a.act("add", "add", { id: "rice" }); await a.back(); await a.act("recipe", "name", { text: "Plain bowl" }); await a.act("recipe", "serves", { n: 2 }); await a.act("recipe", "makes", { g: "700" }); await a.act("recipe", "per", { what: "100g" });

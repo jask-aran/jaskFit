@@ -226,7 +226,7 @@ export function SettingsPage() {
       <div class="rows">
         <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={d().version} />
-        <Row quiet label="Food data" detail="AUSNUT 2023 © Food Standards Australia New Zealand, CC BY" />
+        <Row quiet label="Food data: AUSNUT 2023" detail="© Food Standards Australia New Zealand, CC BY" />
         <Show when={d().canUpdate}><Row element="button" class="jf-row" disabled={d().update.busy} label="App update" detail={d().update.notes ?? undefined} meta={d().update.offers} onClick={() => s.act("update")} /></Show>
       </div>
     </div>

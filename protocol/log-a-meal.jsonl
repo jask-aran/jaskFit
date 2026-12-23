@@ -38,7 +38,7 @@
 {"out":{"type":"screen","id":7,"data":{"name":"Jasmine rice, cooked","about":null,"into":"Lunch","editing":false,"count":100,"unit":"g","reads":"0.63 cups","valid":true,"busy":false,"units":[{"label":"cup","name":"cup","weighs":"160 g"},{"label":"g","name":"g","weighs":""}],"kcal":130,"p":2.7,"c":28,"f":0.3}}}
 {"in":{"type":"act","screen":7,"name":"unit","args":{"label":"cup"}}}
 {"out":{"type":"feel","kind":"select"}}
-{"out":{"type":"screen","id":7,"data":{"name":"Jasmine rice, cooked","about":null,"into":"Lunch","editing":false,"count":0.63,"unit":"cup","reads":"100 g","valid":true,"busy":false,"units":[{"label":"cup","name":"cup","weighs":"160 g"},{"label":"g","name":"g","weighs":""}],"kcal":130,"p":2.7,"c":28,"f":0.3}}}
+{"out":{"type":"screen","id":7,"data":{"name":"Jasmine rice, cooked","about":null,"into":"Lunch","editing":false,"count":1,"unit":"cup","reads":"160 g","valid":true,"busy":false,"units":[{"label":"cup","name":"cup","weighs":"160 g"},{"label":"g","name":"g","weighs":""}],"kcal":208,"p":4.32,"c":44.800000000000004,"f":0.48}}}
 {"in":{"type":"act","screen":7,"name":"count","args":{"to":1.5}}}
 {"out":{"type":"screen","id":7,"data":{"name":"Jasmine rice, cooked","about":null,"into":"Lunch","editing":false,"count":1.5,"unit":"cup","reads":"240 g","valid":true,"busy":false,"units":[{"label":"cup","name":"cup","weighs":"160 g"},{"label":"g","name":"g","weighs":""}],"kcal":312,"p":6.48,"c":67.2,"f":0.72}}}
 {"in":{"type":"act","screen":7,"name":"add"}}

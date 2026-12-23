@@ -9,7 +9,7 @@ import { haptic, reportSaveError, toast } from "../../port";
 import { cookRemaining } from "../../domain/fridge";
 import { isEstimate } from "../../domain/estimate";
 import { mealAtTime, takeBack } from "../mealEditor";
-import { back, backToEditor, close, logTime } from "../nav";
+import { back, backToEditor, building, close, logTime } from "../nav";
 import { addToMeal, changeMealItems, removeFromMeal } from "../../store/store";
 
 export type AmountTarget = "meal" | "cook" | "log";
@@ -24,11 +24,14 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
   const units = createMemo(() => unitChoices(e(), lib(), own));
   const u = () => currentUnit(e(), units());
   const n = () => round2(e().amt / u().amt);
-  const setN = (v: number) => setE({ ...e(), amt: Math.max(0, v) * u().amt });
+  // Until an amount is chosen, a unit starts at one of it: an egg, not the 1.96 of them in 100 g.
+  let chosen = !!p.editing || p.entry.src.kind !== "food" || !!p.entry.unit;
+  const setN = (v: number) => { chosen = true; setE({ ...e(), amt: Math.max(0, v) * u().amt }); };
   const step = (dir: 1 | -1) => { haptic("select"); const s = stepOf(e(), u(), units()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
   const pick = (x: Unit) => {
     haptic("select");
     if (x.label === ALL) return setE({ ...e(), amt: x.amt, unit: undefined, unitAmt: undefined });
+    if (!chosen) return setE({ ...setUnit(e(), x), amt: x.amt === 1 ? p.entry.amt : x.amt });
     // Changing the unit never changes the amount, only how it reads (220 g is 2 medium).
     setE(setUnit(e(), x));
   };
@@ -51,7 +54,7 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
   const chips = createMemo(() => { const base = (x: Unit) => x.amt === 1 && e().base !== "serving"; return [...units().filter(x => !base(x)), ...units().filter(base)]; });
   const weighs = (x: Unit) => e().base === "serving" || x.amt === 1 || /\d ?(g|ml)\b/.test(x.label) ? "" : `${fmt(x.amt)} ${e().base === "ml" ? "ml" : "g"}`;
   const valid = () => !busy() && Number.isFinite(e().amt) && e().amt > 0 && (left() === undefined || e().amt <= left()! + 1e-6);
-  const where = () => p.target === "cook" ? (draft.name.trim() || (draft.recipeId ? "Recipe" : "New recipe")) : p.target === "meal" ? mealAt().band : mealAtTime(logTime()).band;
+  const where = () => p.target === "cook" ? (draft.name.trim() || building()) : p.target === "meal" ? mealAt().band : mealAtTime(logTime()).band;
   // The list this amount goes into, and how to take it back out.
   async function put(entry: Entry): Promise<() => Promise<unknown>> {
     if (p.target === "cook") {

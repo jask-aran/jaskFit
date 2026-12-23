@@ -4,6 +4,7 @@ import { uid } from "../domain/id";
 import { grams, type CookPlan } from "../domain/fridge";
 import type { MealAt } from "../domain/meals";
 import { cloneEntry, rawG } from "../domain/entry";
+import { nameOf } from "../domain/recipeName";
 import type { Cook, Recipe } from "../domain/types";
 
 // A picker edits the draft belonging to the editor below it. All entry
@@ -33,10 +34,13 @@ export function makeDraft(source: Start): Draft {
   }
 }
 
+/** A cook left unnamed is called by what's in it, as a recipe is. */
+export const cookName = (d: Pick<Draft, "name" | "ingredients">) => d.name.trim() || nameOf(d.ingredients);
+
 type CookInput = Draft & { eatNowG?: number };
 
 function hasIngredients(draft: Draft) {
-  return !!draft.name.trim() && draft.ingredients.length > 0 &&
+  return draft.ingredients.length > 0 &&
     draft.ingredients.every(i => Number.isFinite(i.amt) && i.amt > 0) &&
     (draft.serves === undefined || (Number.isFinite(draft.serves) && draft.serves > 0));
 }
@@ -120,7 +124,7 @@ export function createCookPlan() {
     if (!canFinishCook(draft) || !draft.cookedG) throw new Error("Incomplete cook");
     const recipeId = draft.recipeId ?? (draft.saveRecipe ? templateId : undefined);
     const cook: Cook = {
-      id: draft.id ?? potId, at: draft.at, kind: "cook", name: draft.name.trim(),
+      id: draft.id ?? potId, at: draft.at, kind: "cook", name: cookName(draft),
       recipeId, ingredients: draft.ingredients.map(cloneEntry), cookedG: draft.cookedG,
       ...(draft.serves ? { serves: draft.serves } : {}),
     };

@@ -30,6 +30,8 @@ const { view, dayInView, sheets, today } = createRoot(() => ({
   today: createMemo(() => snap().context.today),
 }));
 export { view, dayInView, sheets, today };
+/** What an ingredient goes into, when it has no name yet. */
+export const building = () => sheets().filter(s => s.name === "cook" || s.name === "recipe").at(-1)?.name === "cook" ? "the pot" : "the recipe";
 /** The day in view, or for a page that's hidden the day it last showed (log.ts). */
 export const date = () => (useContext(HeldLog)?.date ?? dayInView)();
 export const open = (sheet: Sheet) => send({ type: "OPEN", sheet });

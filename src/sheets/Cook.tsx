@@ -1,12 +1,12 @@
 import * as core from "../core/food";
 import { screen } from "../ui/screen";
 import { Show, type JSX } from "solid-js";
-import { ChevronRight, CookingPot } from "lucide-solid";
+import { ChevronRight, CookingPot, Plus } from "lucide-solid";
 import { fmt } from "../domain/amount";
 import { E } from "../app/nav";
 import { Full, Switch } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
-import { AddRow, Keypad, Makeup, Parts } from "../ui/kitchen";
+import { Keypad, Makeup, Parts } from "../ui/kitchen";
 import IngredientList from "./IngredientList";
 
 // A cook (canvas 4, C1–C5, D3, 5): a real pot. Ingredients go in as you cook them, raw, with a running total. Done
@@ -14,23 +14,24 @@ import IngredientList from "./IngredientList";
 // A first cook keeps itself as a recipe; a cook from a recipe can update it.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
   const s = screen(core.cook({ name: "cook", ...p })), d = () => s.data, step = () => d().step, existing = () => d().id !== null, serves = () => d().serves, rest = () => serves() - d().eating, changed = () => !!d().recipe?.changed, pad = () => d().weight;
-  const weigh = () => s.act("weigh"), saveRecipe = (on: boolean) => s.act("saveRecipe", { on });
+  const weigh = () => s.act("weigh"), addIng = () => s.act("addIngredient"), some = () => d().ingredients.length > 0, saveRecipe = (on: boolean) => s.act("saveRecipe", { on });
   return <Full title={d().title} name={step() === "cook" ? { label: "Cook name", value: d().name, icon: <CookingPot aria-hidden="true" />, onInput: (text) => s.act("name", { text }) } : undefined} sub={d().about} label={existing() ? "Cook" : "Cooking"} onBack={() => s.act(step() === "cook" ? "leave" : "back")} close={step() === "cook" && !existing()} pane class={`wo kt ${step() === "weigh" ? "kt-weigh" : ""}`}
     action={<Show when={existing() && step() === "cook"}><DropMenu label="Cook actions" items={() => [{ label: "Delete cook", danger: true, run: () => s.act("delete") }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
     foot={<div class="wo-foot"><Step step={step()}
-      cook={<Show when={existing()} fallback={<Btn onClick={weigh} disabled={!d().canWeigh}>Done cooking</Btn>}><Btn onClick={() => s.act("save")} disabled={!d().canSave}>Save</Btn></Show>}
+      cook={<Show when={some()} fallback={<Btn onClick={addIng}><Plus size={18} />Add ingredient</Btn>}><Btn small onClick={addIng}><Plus size={18} />Add ingredient</Btn>
+        <Show when={existing()} fallback={<Btn onClick={weigh} disabled={!d().canWeigh}>Done cooking</Btn>}><Btn onClick={() => s.act("save")} disabled={!d().canSave}>Save</Btn></Show></Show>}
       weigh={<><Btn small onClick={() => s.act("next", { skip: true })} disabled={!d().canSkip}>Skip</Btn><Btn onClick={() => s.act("next", {})} disabled={!d().canGoOn}>{existing() ? "Save" : "Next"}</Btn></>}
       portions={<Btn onClick={() => s.act("finish")} disabled={d().busy}>{d().eating ? (rest() ? `Eat ${d().eating}, fridge ${rest()}` : `Eat all ${d().eating}`) : "All to the fridge"}</Btn>} /></div>}>
     <Step step={step()} cook={<>
-      <section class="pn-sec"><Makeup kcal={d().total.kcal} m={d().total}><Show when={d().ingredients.length}><span class="mono">{E(d().total.kcal / serves())} a portion</span></Show></Makeup></section>
-      <section class="pn-sec"><span class="lbl">{changed() ? "Ingredients · as you made it" : `Ingredients · ${d().ingredients.length}`}</span>
-        <IngredientList of={d().ingredients} onOpen={(id) => s.act("openIngredient", { id })} onRemove={(id) => s.act("removeIngredient", { id })} />
-        <AddRow onClick={() => s.act("addIngredient")}>Add ingredient</AddRow></section>
-      <section class="pn-sec"><span class="lbl">Makes</span>
-        <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} onChange={(n) => s.act("serves", { n })} /></div>
-        <button class="pn-row" onClick={weigh} disabled={!d().canWeigh}><span>Cooked weight</span><span class="pn-lead pn-quiet">{d().cookedG ? `${fmt(d().cookedG!)} g` : "Weigh"}<ChevronRight /></span></button>
-        <Show when={changed() && !existing()}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={d().savesRecipe} onChange={saveRecipe} /></label></Show>
-        <Show when={existing() && d().goneG > 0}><div class="fline"><span>Already gone</span><span class="quiet">{fmt(d().goneG)} g</span></div></Show></section>
+      <Show when={some()}>
+        <section class="pn-sec"><Makeup kcal={d().total.kcal} m={d().total}><div class="rc-per"><span class="mono">{E(d().total.kcal / serves())} a portion</span>
+          <span class="rc-serves"><span>Serves</span><Stepper label="servings" value={serves()} onChange={(n) => s.act("serves", { n })} /></span></div></Makeup></section>
+        <section class="pn-sec"><div class="rc-head"><span class="lbl">Ingredients · {d().ingredients.length}</span>
+            <button onClick={weigh} disabled={!d().canWeigh}><span class="lbl">Cooked weight</span>{d().cookedG ? `${fmt(d().cookedG!)} g` : "Weigh"}<ChevronRight aria-hidden="true" /></button></div>
+          <IngredientList of={d().ingredients} onOpen={(id) => s.act("openIngredient", { id })} onRemove={(id) => s.act("removeIngredient", { id })} /></section>
+        <Show when={changed() && !existing() || existing() && d().goneG > 0}><section class="pn-sec">
+          <Show when={changed() && !existing()}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={d().savesRecipe} onChange={saveRecipe} /></label></Show>
+          <Show when={existing() && d().goneG > 0}><div class="fline"><span>Already gone</span><span class="quiet">{fmt(d().goneG)} g</span></div></Show></section></Show></Show>
     </>} weigh={<>
       <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(d().cookedG ?? 0)}</b><span>g</span></div></div>
       <Keypad label="Cooked weight" onKey={(key) => s.act("weight", { key })} />

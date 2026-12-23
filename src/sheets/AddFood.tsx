@@ -43,9 +43,9 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const commonRows = createDeferred<Common[]>(() => [...d().common.rows], { timeoutMs: duration("--duration-quick") }), commonShown = progressive(commonRows);
   const commonSec = () => <Show when={commonRows().length}><section class="pn-sec"><span class="lbl">{d().common.exact ? "Common foods" : "Nearest"}</span><For each={commonShown()}>{(r) => row(r)}</For></section></Show>;
   const sec = <T,>(title: string, list: T[], draw: (x: T) => JSX.Element, max?: number): JSX.Element => <Show when={list.length}><section class="pn-sec"><span class="lbl">{title}</span><For each={max ? list.slice(0, max) : list}>{(x) => draw(x)}</For></section></Show>;
-  const nothing = () => !d().pots.length && !d().recipes.length && !d().foods.length && !d().common.rows.length && !d().inRecipe.length;
+  const nothing = () => !d().pots.length && !d().recipes.length && !d().foods.length && !d().common.rows.length && (!!found() || !d().inRecipe.length);
 
-  return <Full title={forMeal ? "Add food" : "Add ingredient"} label={forMeal ? "Add food" : "Add ingredient"} sub={forMeal ? undefined : `To ${d().into}${d().inRecipe.length ? ` · ${d().inRecipe.length}` : ""}`} onBack={back} pane class="wo kt"
+  return <Full title={forMeal ? "Add food" : "Add ingredient"} label={forMeal ? "Add food" : "Add ingredient"} sub={forMeal ? undefined : `To ${d().into}${d().inRecipe.length ? ` · ${d().inRecipe.length}` : ""}`} onBack={back} pane class="wo kt kt-pick"
     action={<Show when={forMeal}><DropMenu label="Meal" items={() => BANDS.map(b => ({ label: b.name, on: b.name === d().into, run: () => s.act("meal", { name: b.name }) }))}
       trigger={(o) => <Chip menu onClick={o} label={`Meal: ${d().into}`}>{d().into}</Chip>} /></Show>}
     under={<div class="kt-find">
@@ -62,7 +62,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
         {commonSec()}
       </Show>
       <Show when={tab() === "fridge"}>{sec(`Pots · ${d().pots.length}`, d().pots, pot)}<Show when={!d().pots.length && !nothing()}><section class="pn-sec"><div class="pn-row pn-quiet">{found() ? "Not in the fridge" : "Nothing cooked"}</div></section></Show></Show>
-      <Show when={tab() === "recipes"}>{sec(`Recipes · ${d().recipes.length}`, d().recipes, row)}</Show>
+      <Show when={tab() === "recipes"}>{sec(`Recipes · ${d().recipes.length}`, d().recipes, row)}<Show when={!d().recipes.length && !nothing()}><section class="pn-sec"><div class="pn-row pn-quiet">{found() ? `No recipe called “${found()}”` : "No recipes yet"}</div></section></Show></Show>
       <Show when={tab() === "foods"}>{sec(`Ingredients · ${d().foods.length}`, d().foods, row)}{commonSec()}</Show>
       <Show when={nothing() && (forMeal || found())}><section class="pn-sec"><div class="pn-row pn-quiet">{found() ? `Nothing called “${found()}”` : "Nothing saved yet"}</div></section></Show>
     </>

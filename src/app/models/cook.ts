@@ -8,7 +8,7 @@ import { cookRemaining, grams } from "../../domain/calc";
 import { sameJson } from "../../domain/parse";
 import { mealAtTime, takeBack } from "../mealEditor";
 import { back, close, logTime, open } from "../nav";
-import { canFinishCook, createCookFlow, createCookPlan } from "../../machines/cook";
+import { canFinishCook, cookName, createCookFlow, createCookPlan } from "../../machines/cook";
 import { deleteEvent, putEvent, saveCook } from "../../store/store";
 import { sure, toast } from "../../port";
 import { fmt } from "../../domain/amount";
@@ -65,7 +65,7 @@ export function cookModel(p: { cookId?: string; recipeId?: string; forMeal?: boo
   };
   const closeAll = () => { if (!existing) resetDraft(); back(); };
   const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };
-  const title = () => step() === "weigh" ? "Weigh the food" : step() === "portions" ? draft.name || "Cooked" : existing ? "Cook" : "Cooking";
+  const title = () => step() === "weigh" ? "Weigh the food" : step() === "portions" ? cookName(draft) : existing ? "Cook" : "Cooking";
   const sub = () => step() === "weigh" ? `${fmt(raw())} g raw` : step() === "portions" ? `Cooked · ${fmtDay(draft.at)}` : fmtDay(existing?.at ?? draft.at);
   return { draft, setDraft, busy, existing, opened, tot, eaten, changed, eatMeal, flow, step, pad, key, serves, goWeigh, previous, portion, eatN, setEatN, weighNext, finish, saveExisting, del, closeAll, addIng, title, sub };
 }
