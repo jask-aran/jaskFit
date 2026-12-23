@@ -96,14 +96,6 @@ body:has(.sheet-host:not([data-leaving]) .wo-foot) .ui-notifications[data-sonner
 .ui-notifications :is(.ui-toast-icon, .ui-toast-close) { display: none; }
 .ui-notifications .ui-toast > .ui-button[data-outline] { border-color: transparent; background: none; font-weight: var(--weight-strong); color: var(--fg); }
 
-/* A group of near-identical common foods: a chevron where the ring would be, and its members indented beneath it. */
-/* The chevron sits where the ring button would, inside the macro ring when every member has the same macros. */
-.fgroup-x { --ink: var(--ring-add); width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; color: var(--muted); flex: none; }
-.fgroup-x > * { grid-area: 1 / 1; }
-.fgroup-chev { width: var(--icon-lg); height: var(--icon-lg); transition: transform var(--duration-quick) var(--ease); }
-.fgroup-x:has(.mring) { color: var(--fg); }
-.fgroup-x[data-open] .fgroup-chev { transform: rotate(180deg); }
-.fgroup { margin-left: var(--space-xl); border-left: var(--hairline) solid var(--line); animation: fade-in var(--duration-quick) var(--ease); }
 /* LabelForm: the unit beside a number is a quiet menu, sized like the unit text it replaces. */
 /* An add row reads as one more row of the panel, not a stray button. */
 /* DropMenu uses Conduit's Frost surface and MenuRow with the app's action tokens. */

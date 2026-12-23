@@ -62,7 +62,7 @@
 {"out":{"type":"say","id":9,"text":"Goal ended, maintaining from today","action":null,"ms":4000}}
 {"in":{"type":"go","event":{"type":"VIEW","view":"settings"}}}
 {"out":{"type":"at","view":"settings","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"settings"}]}}
-{"out":{"type":"screen","id":10,"data":{"goal":{"name":"2,419 kcal a day","today":2419,"split":{"p":35,"c":37,"f":28}},"goals":2,"you":{"sex":"m","age":30,"heightCm":180,"activity":1.55,"unit":"kcal"},"bodyFat":21.220615866919708,"bodyFatFrom":null,"wakeTime":"07:00","weighReminder":true,"groupFoods":true,"notifications":"All on","exercises":0,"foods":3,"kept":"local","version":"dev","canUpdate":false,"update":{"busy":false,"offers":"Check","notes":null},"hasGoal":true}}}
+{"out":{"type":"screen","id":10,"data":{"goal":{"name":"2,419 kcal a day","today":2419,"split":{"p":35,"c":37,"f":28}},"goals":2,"you":{"sex":"m","age":30,"heightCm":180,"activity":1.55,"unit":"kcal"},"bodyFat":21.220615866919708,"bodyFatFrom":null,"wakeTime":"07:00","weighReminder":true,"notifications":"All on","exercises":0,"foods":3,"kept":"local","version":"dev","canUpdate":false,"update":{"busy":false,"offers":"Check","notes":null},"hasGoal":true}}}
 {"in":{"type":"go","event":{"type":"VIEW","view":"trends"}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":11,"name":"trends"}]}}
 {"out":{"type":"screen","id":0,"data":{"plus":[{"label":"Weigh in","icon":"weigh","detail":"82.4 kg"},{"label":"Start Push","icon":"workout","detail":"Today"},{"label":"Add to Lunch","icon":"food","detail":"2,419 left"},{"label":"Scan food","icon":"scan","detail":null}],"workout":null,"update":null}}}

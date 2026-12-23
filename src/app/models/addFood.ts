@@ -17,7 +17,7 @@ import { open } from "../nav";
 export type Pick = { pot?: ReturnType<typeof fridge>[number]; key: string; name: string; label?: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
 
 export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
-  const forMeal = p.target === "meal";
+  const forMeal = p.target === "meal", srcId = (e: Entry) => e.src.kind === "quick" ? e.id : e.src.id;
   const [q, setQ] = createSignal("");
   const [scanning, setScanning] = createSignal(!!p.scan);
   const { active, meal: { mealAt, setMealAt, captureMeal, addItems }, kitchen: { draft: cookDraft, setDraft } } = useEditors();
@@ -32,24 +32,22 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   const recipeRow = (r: Recipe): Pick => ({ key: r.id, name: r.name, entry: () => fromRecipe(r),
     sub: r.serves ? `Serves ${r.serves} · 1 serving` : `${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}` });
   const recipes = createMemo(() => state.recipes.filter(r => !excluded().has(r.id) && has(r.name)).sort(byRecent(state.events)).map(recipeRow));
-  const foodRow = (f: Food): Pick => ({ key: f.id, name: f.name, food: f, entry: () => fromFood(f),
+  // A food that's in the recipe already is that ingredient, at its amount there: a tap changes it, never adds another.
+  const foodRow = (f: Food): Pick => { const there = forMeal ? undefined : cookDraft.ingredients.find(e => srcId(e) === f.id); return there ? { ...inRecipe(there), key: f.id } : newRow(f); };
+  const inRecipe = (e: Entry): Pick => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true });
+  const newRow = (f: Food): Pick => ({ key: f.id, name: f.name, food: f, entry: () => fromFood(f),
     sub: [f.brand, amountText(fromFood(f), lib())].filter(Boolean).join(" · ") });
   const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).map(foodRow));
   // Common foods once you type, leaving out the ones you already saved.
   const [db, setDb] = createSignal<Food[]>([]);
   createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
-  const grouping = () => state.settings.groupFoods !== false;
   const savedFoods = createMemo(() => new Set(state.foods.map(f => f.id)));
-  const [openGroups, setOpenGroups] = createSignal<string[]>([]);
-  const toggleGroup = (key: string) => { haptic("select"); setOpenGroups(l => l.includes(key) ? l.filter(k => k !== key) : [...l, key]); };
-  const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(e => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true })));
-  // What was in the recipe already is listed above the recents, not again in them.
-  const already = new Set(forMeal ? [] : cookDraft.ingredients.map(e => e.src.kind === "quick" ? e.id : e.src.id));
+  const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(inRecipe));
+  // What you've put in a recipe or a pot before: what a new one is likely to need, unlike what you ate last.
+  const cookedWith = createMemo(() => new Set(forMeal ? [] : [...state.recipes, ...state.events.filter(e => e.kind === "cook")].flatMap(r => r.ingredients.map(srcId))));
   // Ticks: what went in on this trip (a meal), or what's already in the recipe.
   const [added, setAdded] = createSignal<string[]>([]);
-  const srcId = (e: Entry) => e.src.kind === "quick" ? e.id : e.src.id;
   const done = (x: Pick) => x.inList || added().includes(x.key) || (!forMeal && cookDraft.ingredients.some(e => srcId(e) === x.key));
-  const where = () => forMeal ? mealAt().band : (cookDraft.name.trim() || "the recipe");
   const unAdd = (key: string) => setAdded(l => { const i = l.lastIndexOf(key); return i < 0 ? l : [...l.slice(0, i), ...l.slice(i + 1)]; });
   const saveGeneric = async (food?: Food) => { if (food && food.id.startsWith("gen-") && !savedFoods().has(food.id)) await saveScannedFood(food); };
   // A ring tap is a finished decision: it lands even if the screen is left before a common food's first save ends.
@@ -58,7 +56,6 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
     setAdded(l => [...l, key]);
     if (!forMeal) {
       setDraft("ingredients", l => [...l, e]);
-      toast(`${e.name} added to ${where()}`, () => { setDraft("ingredients", l => l.filter(x => x.id !== e.id)); unAdd(key); });
       return saveGeneric(food);
     }
     try {
@@ -75,7 +72,7 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
     if (active()) open({ name: "amount", entry: x.entry(), target: p.target });
   };
   // What a barcode turned up is kept, as any scanned food is, and opens How much.
-  const scanned = async (f: Food) => { const saved = await saveScannedFood(f); if (!active()) return; setScanning(false); open({ name: "amount", entry: foodRow(saved).entry(), target: p.target }); };
+  const scanned = async (f: Food) => { const saved = await saveScannedFood(f); if (!active()) return; setScanning(false); open({ name: "amount", entry: newRow(saved).entry(), target: p.target }); };
   // A barcode the camera read: one you have, one the shared list knows, or its own screen to fill in. The last one read wins.
   const [looking, setLooking] = createSignal<string>();
   let ask: AbortController | undefined;
@@ -91,5 +88,5 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   // What no list has, or a barcode nobody knows: its own screen.
   const custom = (barcode?: string) => { setScan(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
   const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
-  return { forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, grouping, savedFoods, openGroups, toggleGroup, inList, already, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan, where };
+  return { forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, savedFoods, inList, cookedWith, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan };
 }

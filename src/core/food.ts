@@ -1,13 +1,11 @@
 import { createMemo } from "solid-js";
 import { cookPer100, mealTitle, mealTotal, ofGrams } from "../domain/calc";
 import { copy, entryUnits, fmtQty, fromFood, isDish, macrosOf, rawG } from "../domain/entry";
-import { portionG, potServes, stepped, takenText, unitLabel } from "../domain/amount";
-import { nameOf } from "../domain/recipeName";
+import { amountShort, portionG, potServes, takenText, unitLabel } from "../domain/amount";
 import { canFinishCook } from "../machines/cook";
 import { haptic as feel } from "../port";
 import { mealAtTime } from "../app/mealEditor";
-import { COMMON_FROM, groupCommon, matches, memberName, queryOf, sameMacros, searchCommon } from "../domain/foodSearch";
-import { everyday } from "../domain/starters";
+import { searchCommon } from "../domain/foodSearch";
 import { HANDS, LIKE, per100Of } from "../domain/estimate";
 import type { Label } from "../domain/label";
 import type { Entry, Food, Macros, WeighContext } from "../domain/types";
@@ -76,11 +74,8 @@ export const meal = (s: Of<"meal">) => {
 };
 export const add = (s: Of<"add">) => {
   const m = addFoodModel(s);
-  // The bundled foods that match, leaving out the ones you've saved; the plain everyday one you typed ("Egg") comes
-  // before the many kinds of it.
-  const common = createMemo(() => { const q = m.q(), hit = searchCommon(m.db(), q, m.grouping() ? 400 : 30), plain = queryOf(q).join("").length < COMMON_FROM ? [] : everyday(m.db()).filter(f => !m.savedFoods().has(f.id) && matches(f.name, queryOf(q))), top = new Set(plain.map(f => f.id));
-    const rest = hit.foods.filter(f => !m.savedFoods().has(f.id) && !top.has(f.id)), rows = [...plain.map(food => ({ food })), ...(m.grouping() ? groupCommon(rest, q) : rest.map(food => ({ food })))];
-    return { exact: hit.exact, rows: rows.map(r => "food" in r ? { row: rowOf(m.foodRow(r.food)) } : { id: r.key, name: r.name, foods: r.members, first: rowOf(m.foodRow(r.members[0])), alike: sameMacros(r.members) }) }; });
+  // The bundled foods that match, leaving out the ones you've saved.
+  const common = createMemo(() => { const hit = searchCommon(m.db(), m.q(), 40, !m.forMeal); return { exact: hit.exact, rows: hit.foods.filter(f => !m.savedFoods().has(f.id)).map(f => rowOf(m.foodRow(f))) }; });
   // What a row says is worked out once; only its tick changes after.
   const rowOf = (x: Pick) => ({ pick: x, says: { id: x.key, name: x.name, detail: x.sub ?? "", ...macros(macrosOf(x.entry())) } });
   const ticked = ({ pick, says }: ReturnType<typeof rowOf>) => ({ ...says, added: !!m.done(pick) }), rows = (of: () => Pick[]) => createMemo(() => of().map(rowOf));
@@ -88,13 +83,12 @@ export const add = (s: Of<"add">) => {
   const find = (id: string): Pick | undefined => [...m.inList(), ...m.pots(), ...m.foods(), ...m.recipes()].find(x => x.key === id) ?? (f => f && m.foodRow(f))(m.db().find(f => f.id === id));
   return {
     show: () => ({ forMeal: m.forMeal, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || (m.cookDraft.recipeId ? "the recipe" : "a new recipe"), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,
-      inRecipe: inRecipe().map(ticked), pots: pots().map(({ pick, says }) => ({ ...says, added: !!m.done(pick) })), foods: foods().map(x => ({ ...ticked(x), listed: m.already.has(x.pick.key) })), recipes: recipes().map(ticked),
-      common: { exact: common().exact, rows: common().rows.map(r => r.row ? { kind: "food" as const, ...ticked(r.row) }
-        : { kind: "group" as const, ...r.first.says, id: r.id, name: r.name, kinds: r.foods.length, alike: r.alike, members: m.openGroups().includes(r.id) ? r.foods.map(f => ({ ...ticked(rowOf(m.foodRow(f))), short: memberName(r.name, f.name) })) : null }) } }),
+      inRecipe: inRecipe().map(ticked), pots: pots().map(({ pick, says }) => ({ ...says, added: !!m.done(pick) })), foods: foods().map(x => ({ ...ticked(x), cookedWith: m.cookedWith().has(x.pick.key) })), recipes: recipes().map(ticked),
+      common: { exact: common().exact, rows: common().rows.map(ticked) } }),
     acts: {
       search: act({ text: str }, ({ text }) => m.setQ(text)), scan: act({ on: bool }, ({ on }) => m.setScan(on)), barcode: act({ code: str }, ({ code }) => m.barcode(code)), meal: act({ name: BAND }, ({ name }) => m.setMealAt({ day: m.mealAt().day, band: name })),
       add: act({ id: str }, ({ id }) => { const x = find(id); return x && m.quickPut(x); }), open: act({ id: str }, ({ id }) => { const x = find(id); if (x?.pot) return open({ name: "eatCook", cookId: x.key, target: s.target }); return x && m.openAmount(x); }),
-      openGroup: act({ id: str }, ({ id }) => m.toggleGroup(id)), custom: act(() => m.custom()),
+      custom: act(() => m.custom()),
     },
   };
 };
@@ -104,21 +98,22 @@ export const amount = (s: Of<"amount">) => {
     acts: { more: act(() => m.step(1)), less: act(() => m.step(-1)), count: act({ to: num }, ({ to }) => m.setN(to)), unit: act({ label: str }, ({ label }) => { const u = m.chips().find(x => x.label === label); if (u) m.pick(u); }),
       add: act({ more: maybe(bool) }, ({ more }) => m.add(!!more)), save: act(() => m.save()), remove: act(() => m.remove()) } };
 };
+/** An ingredient as a row: its amount said short, and what that weighs. */
+const ingredientRow = (e: Entry) => ({ ...foodRow(e), ...amountShort(e, lib()) });
 const ingredientActs = (all: () => Entry[], put: (l: (list: Entry[]) => Entry[]) => void) => ({
   openIngredient: act({ id: str }, ({ id }) => { const e = all().find(x => x.id === id); if (e) open({ name: "amount", entry: e, target: "cook", editing: true }); }),
-  stepIngredient: act({ id: str, by: one("more", "less") }, ({ id, by }) => { feel("select"); put(l => l.map(x => x.id === id ? { ...x, amt: stepped(x, lib(), by === "more" ? 1 : -1) } : x)); }),
   removeIngredient: act({ id: str }, ({ id }) => put(l => l.filter(x => x.id !== id))),
 });
 export const recipe = (s: Of<"recipe">) => {
   const m = recipeModel(s);
-  return { show: () => ({ id: m.existing()?.id ?? null, name: m.draft.name, suggested: nameOf(m.draft.ingredients) || null, into: mealAtTime(logTime()).band, rawG: rawG(m.draft.ingredients) || 0, about: m.sub() ?? null, serves: m.draft.serves ?? null, makesG: m.yieldText(), per: m.per(), shown: macros(m.shown()), ingredients: m.draft.ingredients.map(foodRow), changed: m.dirty(), valid: m.ok(), offers: m.offers().map(foodOf),
+  return { show: () => ({ id: m.existing()?.id ?? null, name: m.draft.name, into: mealAtTime(logTime()).band, rawG: rawG(m.draft.ingredients) || 0, about: m.sub() ?? null, serves: m.draft.serves ?? null, makesG: m.yieldText(), per: m.per(), shown: macros(m.shown()), ingredients: m.draft.ingredients.map(ingredientRow), changed: m.dirty(), valid: m.ok(),
       cooks: m.cooks().map(({ c, left }) => { const g = portionG(c, state.recipes) ?? c.cookedG; return { id: c.id, at: c.at, leftG: left, left: left / g, of: potServes(c, state.recipes) ?? 1, portion: macros(ofGrams(cookPer100(c), g)) }; }) }),
     acts: { ...ingredientActs(() => m.draft.ingredients, f => m.setDraft("ingredients", f)), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), makes: act({ g: str }, ({ g }) => m.changeYield(g)), per: act({ what: one("serving", "100g") }, ({ what }) => m.setPer(what)),
-      addIngredient: act({ scan: maybe(bool) }, ({ scan }) => m.addIng(!!scan)), addOffered: act({ food: str }, ({ food }) => { const f = m.offers().find(x => x.id === food); return f && m.put(f); }), save: act({ thenCook: maybe(bool) }, ({ thenCook }) => m.save(thenCook ? "cook" : undefined)), cook: act(() => m.cookIt()), addToMeal: act(() => m.addTo()), delete: act(() => m.del()), leave: act(() => m.leave()) } };
+      addIngredient: act({ scan: maybe(bool) }, ({ scan }) => m.addIng(!!scan)), save: act({ thenCook: maybe(bool) }, ({ thenCook }) => m.save(thenCook ? "cook" : undefined)), cook: act(() => m.cookIt()), addToMeal: act(() => m.addTo()), delete: act(() => m.del()), leave: act(() => m.leave()) } };
 };
 export const cook = (s: Of<"cook">) => {
   const m = cookModel(s);
-  return { show: () => ({ id: m.existing?.id ?? null, title: m.title(), about: m.sub(), step: m.step(), name: m.draft.name, serves: m.serves(), total: macros(m.tot()), ingredients: m.draft.ingredients.map(foodRow), rawG: m.flow.raw(), weight: m.pad(), cookedG: m.draft.cookedG ?? null, portionG: m.portion(), eating: m.eatN(), into: m.eatMeal().band, busy: m.busy(),
+  return { show: () => ({ id: m.existing?.id ?? null, title: m.title(), about: m.sub(), step: m.step(), name: m.draft.name, serves: m.serves(), total: macros(m.tot()), ingredients: m.draft.ingredients.map(ingredientRow), rawG: m.flow.raw(), weight: m.pad(), cookedG: m.draft.cookedG ?? null, portionG: m.portion(), eating: m.eatN(), into: m.eatMeal().band, busy: m.busy(),
       recipe: m.opened ? { id: m.opened.id, name: m.opened.name, changed: m.changed() } : null, goneG: m.eaten(), savesRecipe: !!m.draft.saveRecipe, canWeigh: m.flow.canWeigh(), canGoOn: m.flow.canAdvance(false), canSkip: m.flow.canAdvance(true), canSave: !m.busy() && canFinishCook(m.draft, m.eaten()) }),
     acts: { ...ingredientActs(() => m.draft.ingredients, f => m.setDraft("ingredients", f)), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), saveRecipe: act({ on: bool }, ({ on }) => m.setDraft("saveRecipe", on)), addIngredient: act(() => m.addIng()),
       weigh: act(() => m.goWeigh()), weight: act({ key: str }, ({ key }) => m.key(key)), next: act({ skip: maybe(bool) }, ({ skip }) => m.weighNext(!!skip)), back: act(() => m.previous()), eating: act({ portions: num }, ({ portions }) => m.setEatN(portions)), finish: act(() => m.finish()), save: act(() => m.saveExisting()), delete: act(() => m.del()), leave: act(() => m.closeAll()) } };

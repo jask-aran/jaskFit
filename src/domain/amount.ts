@@ -31,14 +31,6 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 // The −/+ step: a tenth of the food's normal amount in grams (1 g for oil, 10 g for rice), one serving, or half a unit.
 export const stepOf = (e: Entry, u: Unit, units: Unit[] = []) => u.label === ALL ? 1 : u.amt === 1 && e.base !== "serving" ? normalAmount(e.per.kcal / perAmt(e.base), units.filter(x => x.amt !== 1)) / 10 : u.label === baseLabel(e.base) ? 1 : 0.5;
 
-// An amount after one press of − or + in a list: a step of its unit, landing on a round one. A big weight moves by five steps.
-export function stepped(e: Entry, lib: Lib, dir: 1 | -1): number {
-  const units = unitChoices(e, lib, e.amt), u = currentUnit(e, units), n = e.amt / u.amt, one = stepOf(e, u, units);
-  if (u.label === ALL) return e.amt;
-  const s = u.amt === 1 && e.base !== "serving" && n / one >= 20 ? one * 5 : one;
-  return Math.max(one, (dir > 0 ? Math.floor(n / s + 1e-9) + 1 : Math.ceil(n / s - 1e-9) - 1) * s) * u.amt;
-}
-
 // "220 g" under a count, or the count under grams ("1.5 pots"): the other way of reading the same amount.
 export function otherReading(e: Entry, units: Unit[]): string {
   const u = currentUnit(e, units);
@@ -64,6 +56,15 @@ export function amountText(e: Entry, lib: Lib) {
   if (u.label === DISH_PCT) return `${n}%`;
   if (u.label === ALL) return ALL;
   return u.amt === 1 && e.base !== "serving" ? `${fmt(e.amt)} ${e.base}` : `${n} ${plural(u.label, n)}`;
+}
+
+/** The same for a narrow column: the count without what its label adds ("3.2 servings", "2 cups"), and what that weighs
+    when it says so ("240 g"). */
+export function amountShort(e: Entry, lib: Lib): { amount: string; weighs: string | null } {
+  const full = amountText(e, lib), u = currentUnit(e, unitChoices(e, lib, e.amt)), short = u.label.split(/[,(]/)[0].trim();
+  if (!short || u.label === ALL || u.label === DISH_PCT || u.amt === 1 && e.base !== "serving") return { amount: full, weighs: null };
+  const n = round2(e.amt / u.amt), each = /\((\d+(?:\.\d+)?) ?(g|ml)\)/.exec(u.label);
+  return { amount: `${n} ${plural(short, n)}`, weighs: e.base !== "serving" ? `${fmt(e.amt)} ${e.base}` : each ? `${fmt(Number(each[1]) * n)} ${each[2]}` : null };
 }
 
 // A pot goes in as one portion when it has portions, else what you last had of it, else a quarter; never more than is left.

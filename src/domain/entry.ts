@@ -64,7 +64,7 @@ export function withUnit(e: Entry, u: Unit): Entry {
 
 // Constructors: the only ways an entry is made.
 // The amount a food is shown and added in, in grams (or ml): the round number of grams (1, 10 or 100) nearest a typical
-// portion's energy (PORTION_KCAL, measured from the USDA data). Oil comes out at 10 g, a sushi roll or a banana at 100 g.
+// portion's energy (PORTION_KCAL, measured from the food data). Oil comes out at 10 g, a sushi roll or a banana at 100 g.
 // A food with no energy (salt, water) goes by its own named portions instead, a pack aside.
 export function normalAmount(kcalPerUnit: number, units: Unit[] = []): number {
   const logs = units.filter(u => u.amt > 0 && !/^pack\b/i.test(u.label)).map(u => Math.log10(u.amt));

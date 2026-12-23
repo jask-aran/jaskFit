@@ -65,7 +65,8 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
     if (!valid()) return;
     const entry = e();
     return submit(() => put(entry), (undo) => {
-      toast(`${entry.name} added to ${where()}`, undo);
+      // A recipe or a pot lists it, with its amount to change and Remove on a hold; a meal says so and offers Undo.
+      if (p.target !== "cook") toast(`${entry.name} added to ${where()}`, undo);
       if (p.target === "log") close(); else if (more) back(); else backToEditor();
     });
   };

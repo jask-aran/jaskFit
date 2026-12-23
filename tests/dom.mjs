@@ -295,9 +295,9 @@ async function recipes() {
   type("Recipe name", "Porridge");
   click(button("Add ingredient"));
   await sheet("Add ingredient");
-  type("Search", "oats raw");
-  click(await until(() => top().querySelector('[role=button][aria-label="Oats, raw"]'), "Oats, raw in common foods"));
-  await sheet("How much Oats, raw");
+  type("Search", "oats");
+  click(await until(() => top().querySelector('[role=button][aria-label="Oats, rolled, uncooked"]'), "Oats, rolled, uncooked in common foods"));
+  await sheet("How much Oats, rolled, uncooked");
   click(byLabel("Unit: g"));
   for (const k of ["1", "0", "0"]) click(byLabel(k));
   assert(byLabel("Amount").value === "100", "The keys typed " + byLabel("Amount").value);
@@ -311,7 +311,7 @@ async function recipes() {
   await sheet("Recipe");
   assert(Object.keys(log().recipes).length === 1, "Duplicate recipe");
   const r = Object.values(log().recipes)[0];
-  assert(r.ingredients[0].per.kcal === 379 && r.ingredients[0].amt === 100 && r.serves === 2, "Incorrect recipe");
+  assert(r.ingredients[0].per.kcal === 374 && r.ingredients[0].amt === 100 && r.serves === 2, "Incorrect recipe");
   click(await until(() => button("Cook it"), "Cook it on a saved recipe"));
   await sheet("Cooking");
   assert(byLabel("Cook name").value === "Porridge", "Lost recipe on Cook it");
@@ -327,7 +327,7 @@ async function recipes() {
   const cook = events("cook")[0];
   const portion = events("meal").flatMap(m => m.items).find(e => e.src.id === cook.id);
   assert(cook.cookedG === 400 && cook.serves === 2 && portion.amt === 200, "Pot/meal save failed");
-  assert(portion.per.kcal === 94.75, "Incorrect cooked portion");
+  assert(portion.per.kcal === 93.5, "Incorrect cooked portion");
   open({ name: "reconcile", cookId: cook.id });
   await sheet("Weigh what's left");
   type("Actually left", "175.5");
@@ -377,12 +377,12 @@ async function mixedMeal() {
   click(button("Add food"));
   await sheet("Add food");
   click(await until(() => top().querySelector('[aria-label^="Add Porridge · "]'), "Porridge pot under In the fridge"));
-  type("Search", "oats raw");
-  click(await until(() => byLabel("Add Oats, raw"), "ring on oats"));
+  type("Search", "oats");
+  click(await until(() => byLabel("Add Oats, rolled, uncooked"), "ring on oats"));
   type("Search", "porridge");
   click(await until(() => byLabel("Add Porridge"), "Porridge recipe"));
   const dinner = () => events("meal").find(m => m.id === dinnerId);
-  const dinnerId = await until(() => events("meal").find(m => m.items.some(i => i.name === "Oats, raw" && i.src.kind === "food") && m.items.some(i => i.src.kind === "recipe"))?.id, "the recipe serving in Dinner");
+  const dinnerId = await until(() => events("meal").find(m => m.items.some(i => i.name === "Oats, rolled, uncooked" && i.src.kind === "food") && m.items.some(i => i.src.kind === "recipe"))?.id, "the recipe serving in Dinner");
   const added = dinner().items.filter(i => !before.has(i.id));
   const kinds = added.map(i => i.src.kind).sort().join();
   assert(kinds === "cook,food,recipe", "Dinner gained: " + JSON.stringify(added.map(i => [i.name, i.src.kind, i.amt])));
@@ -390,7 +390,7 @@ async function mixedMeal() {
   assert(eaten > 0 && eaten <= leftBefore + 1e-9, `Took ${eaten} g from a pot with ${leftBefore} g left`);
   click(byLabel("Back"));
   await sheet("Dinner");
-  for (const name of ["Porridge", "Oats, raw"]) assert(await until(() => itemRow(name), name + " in Dinner"), name + " missing");
+  for (const name of ["Porridge", "Oats, rolled, uncooked"]) assert(await until(() => itemRow(name), name + " in Dinner"), name + " missing");
   const recipesBefore = Object.keys(log().recipes).length, n = dinner().items.length;
   click(byLabel("More"));
   click(await until(() => button("Save as recipe"), "Save as recipe"));
@@ -411,8 +411,8 @@ async function cookForMeal() {
   type("Cook name", "Meal prep");
   click(button("Add ingredient"));
   await sheet("Add ingredient");
-  type("Search", "oats raw");
-  click(await until(() => byLabel("Add Oats, raw"), "ring on oats"));
+  type("Search", "oats");
+  click(await until(() => byLabel("Add Oats, rolled, uncooked"), "ring on oats"));
   click(byLabel("Back"));
   await sheet("Cooking");
   click(button("Done cooking"));
@@ -693,7 +693,7 @@ async function removeFoods() {
 
 // A bare kitchen's offers work: a staple goes into your ingredients and comes back out with Undo, and a starter recipe opens filled in, unsaved.
 async function starterKitchen() {
-  const { assert, until, byLabel, click, button, sheet, top, log } = fixture;
+  const { assert, until, byLabel, type, click, button, sheet, top, log } = fixture;
   window.__app.send({ type: "OPEN", sheet: { name: "settingsPart", part: "foods" } }); await sheet("Ingredients");
   const before = Object.keys(log().foods).length;
   const chip = await until(() => fixture.shown(".kn-staples button"), "Staples"), name = chip.getAttribute("aria-label");
@@ -710,15 +710,15 @@ async function starterKitchen() {
   await until(() => top() === document, "Kitchen again");
   // A recipe of your own: a food tapped in, its amount nudged, named by what's in it, and kept by Undo when closed unsaved.
   fixture.open({ name: "recipe" }); await sheet("New recipe");
-  const offer = await until(() => top().querySelector('.kn-staples [aria-label="Put in Banana"]'), "Foods to put in"); click(offer);
-  const row = await until(() => fixture.itemRow("Banana"), "Banana in the recipe"), had = row.getAttribute("aria-label");
-  click(byLabel("More Banana")); await until(() => fixture.itemRow("Banana").getAttribute("aria-label") !== had, "Banana's amount up");
-  const now = fixture.itemRow("Banana").getAttribute("aria-label");
-  assert(byLabel("Recipe name").placeholder === "Banana" && !button("Save").disabled, "An unnamed recipe cannot be saved");
+  click(button("Add ingredient")); await sheet("Add ingredient"); type("Search", "banana"); click(await until(() => byLabel("Add Banana, cavendish, peeled, raw"), "ring on a banana"));
+  await until(() => byLabel("Search").value === "", "the search ready for the next one"); assert(top().textContent.includes("In the recipe"), "The recipe's own list is missing");
+  click(byLabel("Back")); await sheet("New recipe"); await until(() => fixture.itemRow("Banana, cavendish, peeled, raw"), "Banana in the recipe");
+  const now = fixture.itemRow("Banana, cavendish, peeled, raw").getAttribute("aria-label");
+  assert(byLabel("Recipe name").placeholder === "New recipe" && !button("Save").disabled, "An unnamed recipe cannot be saved");
   click(byLabel("Close")); await until(() => top() === document, "Kitchen after leaving");
   click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes("Recipe not saved"))?.querySelector("button"), "Undo for leaving"));
   await sheet("New recipe");
-  assert(fixture.itemRow("Banana")?.getAttribute("aria-label") === now, "Undo did not bring the recipe back as it was");
+  assert(fixture.itemRow("Banana, cavendish, peeled, raw")?.getAttribute("aria-label") === now, "Undo did not bring the recipe back as it was");
   assert(!Object.keys(log().recipes).length, "An unsaved recipe was stored");
   click(byLabel("Close")); await until(() => top() === document, "Kitchen at the end");
   window.__app.send({ type: "VIEW", view: "day" }); await fixture.home();
@@ -769,8 +769,7 @@ async function verifyGutters() {
   for (const [name, s] of sheets) { open(s); await settle(); check(name); }
   const search = top().querySelector("input[aria-label=Search]");
   search.value = "oil"; search.dispatchEvent(new Event("input", { bubbles: true }));
-  await until(() => top().querySelector(".fgroup-x"), "grouped oils"); await settle(); check("add: oil");
-  top().querySelector(".fgroup-x").closest("[role=button]").click(); await settle(); check("add: oil opened");
+  await until(() => top().querySelector('[role=button][aria-label="Oil, olive"]'), "oils"); await settle(); check("add: oil");
   top().querySelectorAll(".kt-row b")[1].click(); await settle(); check("amount");
   for (let i = 0; i < 4 && top() !== document; i++) { send({ type: "BACK" }); await settle(); }
   for (const [name, s] of [["recipe", { name: "recipe" }], ["cook", { name: "cook" }], ["goals", { name: "goals" }], ["estimate", { name: "estimate" }], ["food", { name: "food" }], ["weigh", { name: "weigh" }],

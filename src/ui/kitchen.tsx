@@ -56,8 +56,8 @@ export function HitBar(p: { n: number; left: number; take?: number; onTake?: (po
 export const Parts = (p: { n: number; on: (i: number) => boolean }) =>
   <div class="kt-parts" aria-hidden="true"><For each={Array.from({ length: Math.min(p.n, 12) })}>{(_, i) => <i data-on={p.on(i()) ? "" : undefined} />}</For></div>;
 
-export const Find = (p: { label: string; value: string; onInput: (v: string) => void; end?: JSX.Element }) => <div class="wo-find"><label><Search />
-  <input placeholder="Search" aria-label={p.label} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />
+export const Find = (p: { label: string; value: string; onInput: (v: string) => void; end?: JSX.Element; ref?: (el: HTMLInputElement) => void }) => <div class="wo-find"><label><Search />
+  <input ref={(el) => p.ref?.(el)} placeholder="Search" aria-label={p.label} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />
   <Show when={p.value} fallback={p.end}><button aria-label="Clear search" onClick={() => p.onInput("")}><X /></button></Show></label></div>;
 
 export const PaneName = (p: { label: string; value: string; onInput: (v: string) => void; placeholder?: string }) =>

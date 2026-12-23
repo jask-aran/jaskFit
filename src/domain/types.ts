@@ -114,7 +114,7 @@ export type BodyFatMethod = "guide" | "formula" | "dexa" | "scale" | "tape";
 export type BodyFatReading = { at: number; pct: number; method: BodyFatMethod };
 export type Settings = Profile & {
   unit: "kcal" | "kJ"; onboarded: boolean;
-  // Search folds near-identical common foods into one row you can open (absent: on).
+  // No longer used: search once folded near-identical foods. Kept so an older log still reads and writes back whole.
   groupFoods?: boolean;
   // Your rest for each exercise, in seconds, by its name in lower case.
   rest?: Record<string, number>;

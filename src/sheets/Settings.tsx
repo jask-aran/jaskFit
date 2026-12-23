@@ -145,8 +145,7 @@ function Notifications() {
 function Display() {
   const s = screen(parts.display());
   return <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-    <Cell label="Energy"><Seg label="Energy unit" value={s.data.unit} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Cell>
-    <Cell label="Similar foods"><Seg label="Similar foods" value={s.data.groupFoods ? "grouped" : "all"} onChange={(v) => s.act("groupFoods", { on: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></Cell>
+    <Cell label="Energy"><Seg label="Energy unit" value={s.data.energy} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Cell>
   </div>;
 }
 
@@ -186,7 +185,7 @@ const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () =>
   body: { title: "Body fat", body: () => <BodyFatPart /> },
   weighing: { title: "Weigh-ins", body: () => <Weighing /> },
   notifications: { title: "Notifications", body: () => <Notifications /> },
-  display: { title: "Units and lists", body: () => <Display /> },
+  display: { title: "Units", body: () => <Display /> },
   exercises: { title: "Your exercises", body: () => <Exercises /> },
   data: { title: "Data and backup", body: () => <Data /> },
 };
@@ -219,7 +218,7 @@ export function SettingsPage() {
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>App</div>
       <div class="rows">
         <Row element="button" onClick={go("notifications")} label="Notifications" detail={d().notifications} end={chev()} />
-        <Row element="button" onClick={go("display")} label="Units and lists" detail={`${you().unit} · similar foods ${d().groupFoods ? "grouped" : "all shown"}`} end={chev()} />
+        <Row element="button" onClick={go("display")} label="Units" detail={you().unit} end={chev()} />
         <Row element="button" onClick={go("exercises")} label="Your exercises" detail={d().exercises ? `${d().exercises} added` : "None yet"} end={chev()} />
         <Row element="button" onClick={go("foods")} label="Ingredients" detail={d().foods ? `${d().foods} saved` : "None yet"} end={chev()} />
       </div>
@@ -227,6 +226,7 @@ export function SettingsPage() {
       <div class="rows">
         <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={d().version} />
+        <Row quiet label="Food data" detail="AUSNUT 2023 © Food Standards Australia New Zealand, CC BY" />
         <Show when={d().canUpdate}><Row element="button" class="jf-row" disabled={d().update.busy} label="App update" detail={d().update.notes ?? undefined} meta={d().update.offers} onClick={() => s.act("update")} /></Show>
       </div>
     </div>

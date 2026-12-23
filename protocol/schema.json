@@ -5687,9 +5687,6 @@
      "weighReminder": {
       "type": "boolean"
      },
-     "groupFoods": {
-      "type": "boolean"
-     },
      "notifications": {
       "type": "string"
      },
@@ -5751,7 +5748,6 @@
      "bodyFatFrom",
      "wakeTime",
      "weighReminder",
-     "groupFoods",
      "notifications",
      "exercises",
      "foods",
@@ -6161,7 +6157,7 @@
       "items": {
        "type": "object",
        "properties": {
-        "listed": {
+        "cookedWith": {
          "type": "boolean"
         },
         "added": {
@@ -6190,7 +6186,7 @@
         }
        },
        "required": [
-        "listed",
+        "cookedWith",
         "added",
         "kcal",
         "p",
@@ -6255,159 +6251,44 @@
        "rows": {
         "type": "array",
         "items": {
-         "anyOf": [
-          {
-           "type": "object",
-           "properties": {
-            "added": {
-             "type": "boolean"
-            },
-            "kcal": {
-             "type": "number"
-            },
-            "p": {
-             "type": "number"
-            },
-            "c": {
-             "type": "number"
-            },
-            "f": {
-             "type": "number"
-            },
-            "id": {
-             "type": "string"
-            },
-            "name": {
-             "type": "string"
-            },
-            "detail": {
-             "type": "string"
-            },
-            "kind": {
-             "enum": [
-              "food"
-             ]
-            }
-           },
-           "required": [
-            "added",
-            "kcal",
-            "p",
-            "c",
-            "f",
-            "id",
-            "name",
-            "detail",
-            "kind"
-           ],
-           "additionalProperties": false
+         "type": "object",
+         "properties": {
+          "added": {
+           "type": "boolean"
           },
-          {
-           "type": "object",
-           "properties": {
-            "id": {
-             "type": "string"
-            },
-            "name": {
-             "type": "string"
-            },
-            "kinds": {
-             "type": "number"
-            },
-            "alike": {
-             "type": "boolean"
-            },
-            "members": {
-             "anyOf": [
-              {
-               "type": "null"
-              },
-              {
-               "type": "array",
-               "items": {
-                "type": "object",
-                "properties": {
-                 "short": {
-                  "type": "string"
-                 },
-                 "added": {
-                  "type": "boolean"
-                 },
-                 "kcal": {
-                  "type": "number"
-                 },
-                 "p": {
-                  "type": "number"
-                 },
-                 "c": {
-                  "type": "number"
-                 },
-                 "f": {
-                  "type": "number"
-                 },
-                 "id": {
-                  "type": "string"
-                 },
-                 "name": {
-                  "type": "string"
-                 },
-                 "detail": {
-                  "type": "string"
-                 }
-                },
-                "required": [
-                 "short",
-                 "added",
-                 "kcal",
-                 "p",
-                 "c",
-                 "f",
-                 "id",
-                 "name",
-                 "detail"
-                ],
-                "additionalProperties": false
-               }
-              }
-             ]
-            },
-            "kcal": {
-             "type": "number"
-            },
-            "p": {
-             "type": "number"
-            },
-            "c": {
-             "type": "number"
-            },
-            "f": {
-             "type": "number"
-            },
-            "detail": {
-             "type": "string"
-            },
-            "kind": {
-             "enum": [
-              "group"
-             ]
-            }
-           },
-           "required": [
-            "id",
-            "name",
-            "kinds",
-            "alike",
-            "members",
-            "kcal",
-            "p",
-            "c",
-            "f",
-            "detail",
-            "kind"
-           ],
-           "additionalProperties": false
+          "kcal": {
+           "type": "number"
+          },
+          "p": {
+           "type": "number"
+          },
+          "c": {
+           "type": "number"
+          },
+          "f": {
+           "type": "number"
+          },
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "detail": {
+           "type": "string"
           }
-         ]
+         },
+         "required": [
+          "added",
+          "kcal",
+          "p",
+          "c",
+          "f",
+          "id",
+          "name",
+          "detail"
+         ],
+         "additionalProperties": false
         }
        }
       },
@@ -6509,20 +6390,6 @@
      }
     },
     "open": {
-     "takes": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-       "id": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id"
-      ]
-     }
-    },
-    "openGroup": {
      "takes": {
       "type": "object",
       "additionalProperties": false,
@@ -7447,6 +7314,19 @@
       "items": {
        "type": "object",
        "properties": {
+        "amount": {
+         "type": "string"
+        },
+        "weighs": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
         "kcal": {
          "type": "number"
         },
@@ -7463,9 +7343,6 @@
          "type": "string"
         },
         "name": {
-         "type": "string"
-        },
-        "amount": {
          "type": "string"
         },
         "fromPot": {
@@ -7493,13 +7370,14 @@
         }
        },
        "required": [
+        "amount",
+        "weighs",
         "kcal",
         "p",
         "c",
         "f",
         "id",
         "name",
-        "amount",
         "fromPot"
        ],
        "additionalProperties": false
@@ -7617,27 +7495,6 @@
       },
       "required": [
        "id"
-      ]
-     }
-    },
-    "stepIngredient": {
-     "takes": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "by": {
-        "enum": [
-         "more",
-         "less"
-        ]
-       }
-      },
-      "required": [
-       "id",
-       "by"
       ]
      }
     },
@@ -8301,16 +8158,6 @@
      "name": {
       "type": "string"
      },
-     "suggested": {
-      "anyOf": [
-       {
-        "type": "null"
-       },
-       {
-        "type": "string"
-       }
-      ]
-     },
      "into": {
       "type": "string"
      },
@@ -8375,6 +8222,19 @@
       "items": {
        "type": "object",
        "properties": {
+        "amount": {
+         "type": "string"
+        },
+        "weighs": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
         "kcal": {
          "type": "number"
         },
@@ -8391,9 +8251,6 @@
          "type": "string"
         },
         "name": {
-         "type": "string"
-        },
-        "amount": {
          "type": "string"
         },
         "fromPot": {
@@ -8421,13 +8278,14 @@
         }
        },
        "required": [
+        "amount",
+        "weighs",
         "kcal",
         "p",
         "c",
         "f",
         "id",
         "name",
-        "amount",
         "fromPot"
        ],
        "additionalProperties": false
@@ -8438,70 +8296,6 @@
      },
      "valid": {
       "type": "boolean"
-     },
-     "offers": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "kcal": {
-         "type": "number"
-        },
-        "p": {
-         "type": "number"
-        },
-        "c": {
-         "type": "number"
-        },
-        "f": {
-         "type": "number"
-        },
-        "id": {
-         "type": "string"
-        },
-        "name": {
-         "type": "string"
-        },
-        "brand": {
-         "anyOf": [
-          {
-           "type": "null"
-          },
-          {
-           "type": "string"
-          }
-         ]
-        },
-        "from": {
-         "anyOf": [
-          {
-           "enum": [
-            "common",
-            "scanned"
-           ]
-          },
-          {
-           "type": "null"
-          }
-         ]
-        },
-        "per": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "kcal",
-        "p",
-        "c",
-        "f",
-        "id",
-        "name",
-        "brand",
-        "from",
-        "per"
-       ],
-       "additionalProperties": false
-      }
      },
      "cooks": {
       "type": "array",
@@ -8563,7 +8357,6 @@
     "required": [
      "id",
      "name",
-     "suggested",
      "into",
      "rawG",
      "about",
@@ -8574,7 +8367,6 @@
      "ingredients",
      "changed",
      "valid",
-     "offers",
      "cooks"
     ],
     "additionalProperties": false
@@ -8591,27 +8383,6 @@
       },
       "required": [
        "id"
-      ]
-     }
-    },
-    "stepIngredient": {
-     "takes": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "by": {
-        "enum": [
-         "more",
-         "less"
-        ]
-       }
-      },
-      "required": [
-       "id",
-       "by"
       ]
      }
     },
@@ -8705,20 +8476,6 @@
        }
       },
       "required": []
-     }
-    },
-    "addOffered": {
-     "takes": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-       "food": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "food"
-      ]
      }
     },
     "save": {
@@ -12239,14 +11996,11 @@
      {
       "type": "object",
       "properties": {
-       "unit": {
+       "energy": {
         "enum": [
          "kcal",
          "kJ"
         ]
-       },
-       "groupFoods": {
-        "type": "boolean"
        },
        "part": {
         "enum": [
@@ -12262,8 +12016,7 @@
        }
       },
       "required": [
-       "unit",
-       "groupFoods",
+       "energy",
        "part"
       ],
       "additionalProperties": false
@@ -12752,20 +12505,6 @@
       },
       "required": [
        "is"
-      ]
-     }
-    },
-    "groupFoods": {
-     "takes": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-       "on": {
-        "type": "boolean"
-       }
-      },
-      "required": [
-       "on"
       ]
      }
     },

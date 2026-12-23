@@ -69,7 +69,7 @@ export const CONVERSATIONS = {
     await start(a); const lunch = () => a.data("meal").foods;
     await a.act("day", "scanInto", { name: "Lunch" }); await a.act("add", "scan", { on: false }); await a.act("add", "meal", { name: "Snack" }); await a.act("add", "meal", { name: "Lunch" });
     await a.act("add", "add", { id: "rice" }); await a.act("add", "add", { id: "chicken" }); await a.act("add", "search", { text: "egg" });
-    const group = a.data("add").common.rows.find(r => r.kind === "group"); await a.act("add", "openGroup", { id: group.id }); assert.ok(a.data("add").common.rows.find(r => r.id === group.id).members.length); await a.back(); assert.equal(lunch().length, 2);
+    assert.ok(a.data("add").common.rows.length); await a.back(); assert.equal(lunch().length, 2);
     await a.act("meal", "remove", { food: lunch()[0].id }); await a.undo(); assert.equal(lunch().length, 2);
     await a.act("meal", "changeAmount", { food: lunch()[0].id }); await a.act("amount", "less"); await a.act("amount", "remove"); assert.equal(lunch().length, 1); await a.act("meal", "logAgain"); await a.view("day");
     const f = a.data("day").meals.flatMap(m => m.items)[0]; await a.act("day", "changeAmount", { meal: f.meal, food: f.id }); await a.act("amount", "count", { to: 220 }); await a.act("amount", "save"); await a.close();
@@ -83,14 +83,14 @@ export const CONVERSATIONS = {
   },
   async "recipes"(a) {
     await start(a); await a.view("recipes"); await a.act("recipes", "search", { text: "rice" }); assert.equal(a.data("recipes").recipes.length, 1); await a.act("recipes", "addToMeal", { recipe: "bowl" }); await a.act("amount", "add"); await a.view("recipes");
-    await a.open({ name: "recipe" }); const r = () => a.data("recipe"); await a.act("recipe", "addOffered", { food: r().offers[0].id }); await a.act("recipe", "name", { text: "Plain bowl" }); await a.act("recipe", "serves", { n: 2 }); await a.act("recipe", "makes", { g: "700" }); await a.act("recipe", "per", { what: "100g" });
-    await a.act("recipe", "addIngredient", { scan: false }); await a.act("add", "add", { id: "oats" }); await a.back(); assert.equal(r().ingredients.length, 2); await a.act("recipe", "openIngredient", { id: r().ingredients[1].id }); await a.act("amount", "more"); await a.act("amount", "save"); await a.act("recipe", "stepIngredient", { id: r().ingredients[1].id, by: "more" }); await a.act("recipe", "removeIngredient", { id: r().ingredients[1].id });
+    await a.open({ name: "recipe" }); const r = () => a.data("recipe"); await a.act("recipe", "addIngredient"); await a.act("add", "add", { id: "rice" }); await a.back(); await a.act("recipe", "name", { text: "Plain bowl" }); await a.act("recipe", "serves", { n: 2 }); await a.act("recipe", "makes", { g: "700" }); await a.act("recipe", "per", { what: "100g" });
+    await a.act("recipe", "addIngredient", { scan: false }); await a.act("add", "add", { id: "oats" }); await a.back(); assert.equal(r().ingredients.length, 2); await a.act("recipe", "openIngredient", { id: r().ingredients[1].id }); await a.act("amount", "more"); await a.act("amount", "save"); await a.act("recipe", "removeIngredient", { id: r().ingredients[1].id });
     await a.act("recipe", "save"); assert.equal(r().changed, false); await a.act("recipe", "addToMeal"); await a.back(); await a.act("recipe", "delete"); await a.answer(true); await a.undo(); assert.equal(a.data("recipes").recipes.length, 1);
     await a.open({ name: "recipe", recipeId: "bowl" }); await a.act("recipe", "name", { text: "Changed" }); await a.act("recipe", "leave"); await a.undo(); assert.equal(r().name, "Changed"); await a.close(); await a.open({ name: "recipe", recipeId: "bowl" }); await a.act("recipe", "cook"); assert.equal(a.data("cook").step, "cook");
   },
   async "a-pot-start-to-finish"(a) {
     await start(a); await a.view("fridge"); await a.open({ name: "cook", recipeId: "bowl" }); const c = () => a.data("cook");
-    await a.act("cook", "name", { text: "Big bowls" }); await a.act("cook", "serves", { n: 5 }); await a.act("cook", "saveRecipe", { on: true }); await a.act("cook", "addIngredient"); await a.act("add", "add", { id: "oats" }); await a.back(); await a.act("cook", "openIngredient", { id: c().ingredients[0].id }); await a.back(); await a.act("cook", "stepIngredient", { id: c().ingredients[2].id, by: "less" }); await a.act("cook", "removeIngredient", { id: c().ingredients[2].id });
+    await a.act("cook", "name", { text: "Big bowls" }); await a.act("cook", "serves", { n: 5 }); await a.act("cook", "saveRecipe", { on: true }); await a.act("cook", "addIngredient"); await a.act("add", "add", { id: "oats" }); await a.back(); await a.act("cook", "openIngredient", { id: c().ingredients[0].id }); await a.back(); await a.act("cook", "removeIngredient", { id: c().ingredients[2].id });
     await a.act("cook", "weigh"); await a.act("cook", "back"); await a.act("cook", "weigh"); await a.act("cook", "next", { skip: true }); await a.act("cook", "finish"); const pot = a.data("fridge").pots.find(p => p.name === "Big bowls"); assert.equal(pot.left, 5);
     await a.open({ name: "cook", cookId: pot.id }); await a.act("cook", "name", { text: "Bigger bowls" }); await a.act("cook", "save"); await a.close();
     await a.open({ name: "eatCook", cookId: pot.id }); await a.act("eatCook", "portions", { to: 2 }); await a.act("eatCook", "less"); await a.act("eatCook", "unit", { label: "g" }); await a.act("eatCook", "count", { to: 150 }); assert.equal(a.data("eatCook").taking.g, 150); await a.close();
@@ -128,7 +128,7 @@ export const CONVERSATIONS = {
     await part("you"); await a.act(s, "you", { age: 31, activity: 1.375 }); assert.equal(now().age, 31); await a.close();
     await part("body"); await a.act(s, "bodyFat", { pct: 20 }); await a.act(s, "waist", { cm: 88 }); await a.act(s, "reading", { pct: 18.5, method: "dexa" }); assert.equal(now().readings.length, 1); await a.close();
     await part("weighing"); await a.act(s, "wake", { at: "06:15" }); await a.act(s, "reminder", { on: false }); assert.equal(now().wakeTime, "06:15"); await a.close(); await part("notifications"); await a.act(s, "notify", { of: "budget", on: false }); await a.act(s, "mealTime", { meal: "Lunch", at: "13:00" }); assert.equal(now().mealTimes.find(m => m.meal === "Lunch").at, "13:00"); await a.close();
-    await part("display"); await a.act(s, "unit", { is: "kJ" }); assert.equal(a.last("at").unit, "kJ"); await a.act(s, "groupFoods", { on: false }); await a.close(); await part("data"); await a.act(s, "sendLabels", { on: false }); await a.act(s, "exportEarlier"); await a.close();
+    await part("display"); await a.act(s, "unit", { is: "kJ" }); assert.equal(a.last("at").unit, "kJ"); await a.close(); await part("data"); await a.act(s, "sendLabels", { on: false }); await a.act(s, "exportEarlier"); await a.close();
     await a.act("bar", "openPlus"); const plus = a.data("bar").plus[0].label; await a.act("bar", "plus", { label: plus }); await a.close();
   },
   async "first-run"(a) {

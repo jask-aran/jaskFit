@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nameOf } from "../src/domain/recipeName.ts";
 import { fromFood, fromRecipe, normalAmount } from "../src/domain/entry.ts";
-import { amountText, otherReading, potEntry, unitChoices, currentUnit, stepOf, stepped, typeKey } from "../src/domain/amount.ts";
+import { amountShort, amountText, otherReading, potEntry, unitChoices, currentUnit, stepOf, typeKey } from "../src/domain/amount.ts";
 import { at } from "./fixtures.mjs";
 import { readFile } from "node:fs/promises";
 import { readFood } from "../src/domain/codec.ts";
@@ -56,7 +56,7 @@ test("a recipe goes in as one serving", () => {
   assert.equal(amountText(e, lib([], [r])), "1 serving");
 });
 
-test("every food in the shipped database is valid to save, including the zero-weight tablet row", async t => {
+test("every food in the shipped database is valid to save", async t => {
   const all = await loadFoodDb();
   assert.ok(Object.isFrozen(all));
   let count = 0;
@@ -68,15 +68,13 @@ test("every food in the shipped database is valid to save, including the zero-we
     count += f.units.length;
   }
   t.diagnostic(all.length + " foods, " + count + " named units");
-  const powder = all.find(f => f.id === "gen-fdc-2710269");
-  assert.ok(powder.units.some(u => u.label === "individual packet"));
-  assert.ok(powder.units.every(u => u.amt > 0));
+  assert.ok(all.every(f => f.units.every(u => u.amt > 0)));
 });
 
 test("a broken database fails before publication and concurrent requests share the next retry", async () => {
-  const valid = [11, "Oats", 395, 12, 65, 7, [["cup", 100]]];
-  for (const foods of [[], [valid, valid], [[1, "bad"]], [[1, "bad", 0, -3, 0, 0]],
-    [[-1, "bad", 0, 0, 0, 0]], [[1, "bad", 0, 0, 0, 0, [["cup", -1]]]]]) {
+  const valid = ["F000011", "Oats", 395, 12, 65, 7, [["cup", 100]]];
+  for (const foods of [[], [valid, valid], [["F000001", "bad"]], [["F000001", "bad", 0, -3, 0, 0]],
+    [["11", "bad", 0, 0, 0, 0]], [["F000001", "bad", 0, 0, 0, 0, [["cup", -1]]]]]) {
     assert.throws(() => readFoodDb({ foods }));
   }
   let attempts = 0;
@@ -90,7 +88,7 @@ test("a broken database fails before publication and concurrent requests share t
   await assert.rejects(load(), /Duplicate/);
   const [a, b] = await Promise.all([load(), load()]);
   assert.equal(a, b);
-  assert.equal(a[0].id, "gen-fdc-11");
+  assert.equal(a[0].id, "gen-F000011");
   assert.equal(attempts, 3);
 });
 
@@ -99,28 +97,13 @@ test("search matches word starts, ranks plain names first, and offers the neares
   assert.equal(matches("Potato, boiled", queryOf("oil")), false);
   assert.equal(matches("Chicken thigh, cooked", queryOf("chick thi")), true);
   const db = await loadFoodDb();
-  assert.ok(db.length > 10000);
+  assert.ok(db.length > 3000);
   const oil = searchCommon(db, "oil").foods.map(f => f.name);
   assert.ok(!oil.some(n => /boiled/i.test(n)) && oil.some(n => /olive/i.test(n)) && oil.some(n => /canola/i.test(n)), oil.join(" | "));
   const sushi = searchCommon(db, "sushi");
   assert.ok(sushi.exact && sushi.foods.length >= 5 && sushi.foods[0].units.some(u => u.label === "piece"), sushi.foods.map(f => f.name).join(" | "));
   const takeaway = searchCommon(db, "takeaway sushi");
   assert.ok(!takeaway.exact && /sushi/i.test(takeaway.foods[0].name), takeaway.foods.slice(0, 3).map(f => f.name).join(" | "));
-});
-
-test("similar common foods fold into one row; different foods stay apart", async () => {
-  const { searchCommon, groupCommon } = await import("../src/domain/foodSearch.ts");
-  const db = await loadFoodDb();
-  const show = (rows) => rows.map(r => "members" in r ? `[${r.name} · ${r.members.length}]` : r.food.name).join(" | ");
-  const oil = groupCommon(searchCommon(db, "oil", 400).foods, "oil");
-  const oils = oil.find(r => "members" in r && r.name === "Oil");
-  assert.ok(oils && oils.members.length > 20 && oils.members.some(m => /canola/i.test(m.name)) && oils.members.some(m => /olive/i.test(m.name)), show(oil));
-  assert.ok(!oils.members.some(m => /margarine|spread|dressing|plantain/i.test(m.name)), oils.members.map(m => m.name).join(" | "));
-  const rice = groupCommon(searchCommon(db, "rice", 400).foods, "rice");
-  for (const r of rice) if ("members" in r) assert.ok(!(r.members.some(m => /^rice cake/i.test(m.name)) && r.members.some(m => /flour/i.test(m.name))), show(rice));
-  const banana = groupCommon(searchCommon(db, "banana", 400).foods, "banana");
-  assert.ok(banana.some(r => "members" in r && r.members.some(m => m.name === "Banana, raw")), show(banana));
-  assert.ok(!banana.some(r => "members" in r && r.members.some(m => /split/i.test(m.name)) && r.members.some(m => /raw/i.test(m.name))), show(banana));
 });
 
 test("typing letter by letter finds what a fresh search finds, forwards and back", async () => {
@@ -143,12 +126,11 @@ test("the number pad types six characters at most, with one point and no leading
   assert.equal(type("12⌫⌫⌫"), "");
 });
 
-test("a press of + or - in a list lands on a round amount, by more once it's big, and never reaches zero", () => {
-  const rice = { id: "r", name: "Rice", base: "g", per: { kcal: 130, p: 3, c: 28, f: 0 }, units: [] }, l = { foods: [rice], recipes: [], events: [] };
-  const go = (amt, dir) => stepped({ ...fromFood(rice), amt }, l, dir);
-  assert.deepEqual([go(100, 1), go(100, -1), go(104, 1), go(104, -1)], [110, 90, 110, 100]);
-  assert.deepEqual([go(900, 1), go(900, -1), go(1530, 1)], [950, 850, 1550]);
-  assert.equal(go(10, -1), 10);
+test("a row says its amount short, with what that weighs beside it", () => {
+  const of = (base, label, amt, n) => amountShort({ ...fromFood({ id: "r", name: "X", base, per: { kcal: 130, p: 3, c: 28, f: 0 }, units: [{ label, amt }] }), amt: n * amt, unit: label, unitAmt: amt }, lib());
+  assert.deepEqual(of("g", "cup, cooked", 158, 2), { amount: "2 cups", weighs: "316 g" });
+  assert.deepEqual(of("serving", "serving (75 g)", 1, 3.2), { amount: "3.2 servings", weighs: "240 g" });
+  assert.deepEqual(amountShort({ ...fromFood(yog), amt: 50 }, lib()), { amount: "50 g", weighs: null });
 });
 
 test("an unnamed recipe takes the names of its two biggest ingredients", () => {

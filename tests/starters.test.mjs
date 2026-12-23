@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { STAPLES, everyday, staples, starters } from "../src/domain/starters.ts";
+import { STAPLES, staples, starters } from "../src/domain/starters.ts";
 import { fromRecipe, macrosOf } from "../src/domain/entry.ts";
-import { groupCommon, memberName, searchCommon } from "../src/domain/foodSearch.ts";
 import { ringParts } from "../src/domain/ring.ts";
 import { readFoodDb } from "../src/services/foods.ts";
 
@@ -19,23 +18,6 @@ test("every staple and starter recipe is in the bundled foods", () => {
 });
 
 test("a starter whose foods aren't all there is left out", () => assert.deepEqual(starters([]), []));
-
-test("everyday foods have plain names", () => {
-  const names = everyday(db).map(f => f.name);
-  assert.ok(names.includes("Egg") && names.includes("Olive oil"));
-});
-
-test("a dish listed by every filling and fat is one row, plainest first, its kinds named by what sets them apart", () => {
-  const rows = groupCommon(searchCommon(db, "omelet", 400).foods, "omelet"), dish = rows.filter(r => "members" in r && r.name === "Egg omelet or scrambled egg");
-  assert.equal(dish.length, 1);
-  const { name, members } = dish[0], short = members.map(m => memberName(name, m.name));
-  assert.equal(members[0].name, name);
-  assert.ok(short.slice(0, 8).includes("Made with oil") && short.slice(0, 8).includes("No added fat"));
-  assert.ok(!short.some(n => /NS as to/.test(n)) && new Set(short).size === short.length);
-  assert.ok(!rows.some(r => "food" in r && /as ingredient in/.test(r.food.name)));
-  // One-word foods keep their separate groups: beef isn't one row.
-  assert.ok(groupCommon(searchCommon(db, "beef", 400).foods, "beef").length > 5);
-});
 
 test("the gaps in a ring have parallel edges, one width from the inner rim to the outer", () => {
   const ends = ringParts([30, 50, 20], 12, 10, 2.2, 1.2).map(d => d.match(/-?[\d.]+ -?[\d.]+(?=[ALZ])/g).map(p => p.split(" ").map(Number)));

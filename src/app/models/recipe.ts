@@ -1,21 +1,19 @@
 import { useEditors } from "../editors";
 import { createSheetSubmission } from "../submit";
 import { state } from "../log";
-import { createEffect, createMemo, createSignal, onMount } from "solid-js";
-import { cloneEntry, cookPer100, fromFood, fromRecipe, rawG, scale, sumOf } from "../../domain/entry";
-import { staples, type Starter } from "../../domain/starters";
+import { createMemo, createSignal, onMount } from "solid-js";
+import { cloneEntry, cookPer100, fromRecipe, rawG, scale, sumOf } from "../../domain/entry";
+import { type Starter } from "../../domain/starters";
 import { close, open, replace } from "../nav";
-import { haptic, reportSaveError, sure, toast } from "../../port";
-import { byRecent, cookRemaining, uid } from "../../domain/calc";
-import { type Cook, type Food, type Recipe as R } from "../../domain/types";
+import { sure, toast } from "../../port";
+import { cookRemaining, uid } from "../../domain/calc";
+import { type Cook, type Recipe as R } from "../../domain/types";
 import { nameOf } from "../../domain/recipeName";
 import { sameJson } from "../../domain/parse";
 import { deleteRecipe, putRecipe, saveScannedFood } from "../../store/store";
-import { loadFoodDb } from "../../services/foods";
 
 // A recipe (canvas B2, B6, B7): a name, its ingredients raw, and what it makes (servings, and optionally the cooked
 // weight). The big number is a serving, or 100 g. You don't have to cook to make one; Cook it starts a pot from it.
-export const OFFERS = 8;
 
 export function recipeModel(p: { recipeId?: string; start?: Starter }) {
   const { draft, setDraft, resetDraft } = useEditors().kitchen;
@@ -64,7 +62,6 @@ export function recipeModel(p: { recipeId?: string; start?: Starter }) {
       await putRecipe(r, old ?? "absent");
     }, () => {
       setExisting(r); setDraft("name", r.name); before = JSON.stringify(now());
-      toast(`${r.name} saved`);
       if (then) replace({ name: "cook", recipeId: r.id }); else if (!old) replace({ name: "recipe", recipeId: r.id });
     });
   };
@@ -84,14 +81,8 @@ export function recipeModel(p: { recipeId?: string; start?: Starter }) {
   };
   const cooks = createMemo(() => opened ? state.events.filter((e): e is Cook => e.kind === "cook" && e.recipeId === opened.id && e.done !== false).map(c => ({ c, left: cookRemaining(c, state.events) })).sort((a, b) => b.c.at - a.c.at) : []);
   const cooked = () => opened ? state.events.filter((e) => e.kind === "cook" && e.recipeId === opened.id).length : 0;
-  const sub = () => existing() ? [draft.serves ? `serves ${draft.serves}` : "", cooked() ? `cooked ${cooked()}×` : ""].filter(Boolean).join(" · ") : undefined;
+  const sub = () => existing() ? (cooked() ? `cooked ${cooked()}×` : undefined) : undefined;
   const addIng = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "cook", scan }); };
-  // A new recipe offers what you use most, then staples: a tap puts one in at its usual amount.
-  const [db, setDb] = createSignal<Food[]>([]);
-  createEffect(() => { if (!existing() && state.foods.length < OFFERS) loadFoodDb().then(setDb).catch(() => {}); });
-  const offers = createMemo(() => { if (existing()) return []; const used = new Set(draft.ingredients.map(i => i.src.kind === "food" ? i.src.id : "")), seen = new Set<string>();
-    return [...state.foods.slice().sort(byRecent(state.events)), ...staples(db())].filter(f => !used.has(f.id) && !seen.has(f.id) && !!seen.add(f.id)).slice(0, OFFERS); });
-  const put = async (f: Food) => { haptic("confirm"); setDraft("ingredients", l => [...l, fromFood(f)]); if (!state.foods.some(x => x.id === f.id)) try { await saveScannedFood(f); } catch (error) { reportSaveError(error); } };
   const some = () => draft.ingredients.length > 0;
-  return { draft, setDraft, existing, yieldText, changeYield, leave, per, setPer, shown, dirty, ok, save, cookIt, addTo, del, cooks, sub, addIng, offers, put, some };
+  return { draft, setDraft, existing, yieldText, changeYield, leave, per, setPer, shown, dirty, ok, save, cookIt, addTo, del, cooks, sub, addIng, some };
 }
