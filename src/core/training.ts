@@ -1,22 +1,23 @@
 import { createMemo, createSignal, mapArray } from "solid-js";
-import { EQUIPS, PARTS, equipLabel, sameName, type Equip, type Part } from "../domain/exercises";
-import { blockName, fmtPair, isCardio, previousFor, restFor, rowFromSet, sameBlock, working, type PlanRow } from "../domain/training";
+import { EQUIPS, PARTS, equipLabel, partLabel, sameName, type Equip, type Part } from "../domain/exercises";
+import { blockName, exerciseOrder, fmtPair, isCardio, previousFor, restFor, rowFromSet, rowsFor, sameBlock, working, type PlanRow } from "../domain/training";
 import { FOCUS_SETS, GROUPS, HOLD_SETS, MAX_SETS, SPLITS, SPREAD, type Group, type Split } from "../domain/program";
 import { LIFT, goalName, growBy, phase } from "../app/goals";
 import { activeDuration } from "../domain/workout";
-import type { Movement } from "../domain/catalog";
+import { musclesOf, patternOf, type Movement } from "../domain/catalog";
 import type { Session } from "../domain/progress";
 import type { Workout } from "../domain/types";
 import type { Sheet } from "../machines/app";
 import { catalog, state } from "../app/log";
 import { open } from "../app/nav";
-import { addExercises } from "../app/names";
+import { addExercises, figureOf } from "../app/names";
+import { nextSet } from "../app/nextSet";
 import { current } from "../app/start";
-import { rest, restDefaults, setRest } from "../app/plan";
+import { planOf, rest, restDefaults, setRest } from "../app/plan";
 import { exerciseModel } from "../app/models/exercise";
 import { MEASURE, RANGES, exercisePageModel, type Measure } from "../app/models/exercisePage";
 import { movementPageModel } from "../app/models/movement";
-import { GEAR, TRACKS, newExerciseModel, type Tracks } from "../app/models/newExercise";
+import { GEAR, GRIPS, TRACKS, newExerciseModel, type Tracks } from "../app/models/newExercise";
 import { trainingModel } from "../app/models/training";
 import { workoutModel } from "../app/models/workout";
 import { save as saveTemplate, workoutsModel } from "../app/models/workouts";
@@ -63,25 +64,36 @@ export const workout = (s: Of<"workout">) => {
 };
 export const exercise = (s: Of<"exercise">) => {
   const m = exerciseModel(s), [opened, setOpened] = createSignal<string>();
-  const variant = (v: Movement["variants"][number]) => ({ ...named(v.name), gear: v.gear ?? equipLabel(v.equipment), grip: v.grip ?? null, picked: m.isPicked(v.name), last: m.last(v.name) });
+  const row = (v: Movement["variants"][number], last: boolean) => ({ ...named(v.name), gear: v.gear ?? equipLabel(v.equipment), grip: v.grip ?? null, last: last ? m.last(v.name) : null }), tick = <T extends { exercise: string }>(x: T) => ({ ...x, picked: m.isPicked(x.exercise) });
+  // Read from the log once; only what's ticked changes as you pick. A movement's variants come once it's opened, or once
+  // something is searched for; one with a single variant is that variant.
+  const recent = createMemo(() => m.recentShown().map(n => ({ ...named(n), last: m.browse() ? m.last(n) : null })));
+  const parts = createMemo(() => PARTS.map(p => ({ id: p.v, name: p.label, movements: catalog().movements.filter(x => x.region === p.v && x.variants.some(m.fits)).map(x => { const vs = x.variants.filter(m.fits), open = vs.length > 1 && (opened() === x.id || !!m.q());
+    return { id: x.id, name: x.name, pattern: x.pattern ?? null, figure: x.variants.map(v => figureOf(v.name)).find(f => f) ?? null, count: vs.length, only: vs.length === 1 ? row(vs[0], m.browse()) : null, variants: open ? vs.map(v => row(v, true)) : null }; }) })).filter(p => p.movements.length));
   return {
-    show: () => ({ browsing: m.browse(), into: m.browse() ? null : m.to(), search: m.q(), gear: m.equip(), gears: EQUIPS.map(e => ({ gear: e, name: equipLabel(e) })), canCreate: m.typed() && !m.known() ? m.typed() : null, picked: m.picked(), recent: m.recentShown().map(n => ({ ...named(n), picked: m.isPicked(n), last: m.last(n) })),
-      // A movement's variants come once it's opened, or once something is searched for.
-      parts: PARTS.map(p => ({ part: p.v, name: p.label, movements: catalog().movements.filter(x => x.region === p.v && x.variants.some(m.fits)).map(x => { const vs = x.variants.filter(m.fits); return { id: x.id, name: x.name, pattern: x.pattern ?? null, count: vs.length, only: vs.length === 1 ? vs[0].name : null, variants: opened() === x.id || m.q() ? vs.map(variant) : null }; }) })).filter(p => p.movements.length) }),
+    show: () => ({ browsing: m.browse(), done: m.recent().length, into: m.browse() ? null : m.to(), search: m.q(), gear: m.equip(), gears: EQUIPS.map(e => ({ gear: e, name: equipLabel(e) })), canCreate: m.typed() && !m.known() ? m.typed() : null, picked: m.picked(), recent: recent().map(tick),
+      parts: parts().map(p => ({ ...p, movements: p.movements.map(x => ({ ...x, only: x.only && tick(x.only), variants: x.variants?.map(tick) ?? null })) })) }),
     acts: { search: act({ text: str }, ({ text }) => m.setQ(text)), gear: act({ is: one<Equip | "all">("all", ...EQUIPS) }, ({ is }) => m.setEquip(is)), openMovement: act({ id: maybe(str) }, ({ id }) => setOpened(orUndefined(id))), pick: act({ exercise: str }, ({ exercise: n }) => m.pick(n)), add: act(() => m.add()), create: act({ variantOf: maybe(str) }, ({ variantOf }) => m.make(orUndefined(variantOf))) },
   };
 };
 export const newExercise = (s: Of<"newExercise">) => {
   const m = newExerciseModel(s);
-  return { show: () => ({ name: m.name(), full: m.full(), taken: m.taken(), canSave: !!m.clean() && !m.taken() && !m.busy(), variantOf: m.of() ?? null, near: m.near().map(x => x.name), part: m.part(), parts: PARTS.map(p => ({ part: p.v, name: p.label })), gear: m.gear(), gears: GEAR.map(g => g.label), grip: m.grip() ?? null, tracks: m.tracking(), oneSide: m.uni(), muscles: m.worked(), musclesListed: m.listed() }),
-    acts: { name: act({ text: str }, ({ text }) => m.setName(text)), variantOf: act({ movement: maybe(str) }, ({ movement }) => m.setOf(movement ? m.find(movement)?.name : undefined)), part: act({ is: one<Part>(...PARTS.map(p => p.v)) }, ({ is }) => m.setPart(is)), gear: act({ is: one(...GEAR.map(g => g.label)) }, ({ is }) => m.setGear(is)), grip: act({ is: maybe(str) }, ({ is }) => m.setGrip(orUndefined(is))),
+  return { show: () => ({ name: m.name(), full: m.full(), into: s.workoutId ? m.w()?.name ?? "workout" : null, taken: !!m.clean() && m.taken(), canSave: !!m.clean() && !m.taken() && !m.busy(), variantOf: m.of() ?? null, near: m.near().map(x => x.name), part: m.part(), parts: PARTS.map(p => ({ part: p.v, name: p.label })), pattern: patternOf(m.full(), m.part()) ?? null, gear: m.gear(), gears: GEAR.map(g => g.label), grip: m.grip() ?? null, grips: GRIPS,
+      tracks: m.tracking(), tracksAre: TRACKS.map(([tracks, name]) => ({ tracks, name })), oneSide: m.uni(), muscles: m.worked(), musclesListed: m.listed() }),
+    acts: { name: act({ text: str }, ({ text }) => m.setName(text)), variantOf: act({ movement: maybe(str) }, ({ movement }) => m.variantOf(orUndefined(movement))), part: act({ is: one<Part>(...PARTS.map(p => p.v)) }, ({ is }) => m.works(is)), gear: act({ is: one(...GEAR.map(g => g.label)) }, ({ is }) => m.setGear(is)), grip: act({ is: maybe(str) }, ({ is }) => m.setGrip(orUndefined(is))),
       tracks: act({ is: one<Tracks>(...TRACKS.map(t => t[0])) }, ({ is }) => m.setTracks(is)), oneSide: act({ on: bool }, ({ on }) => m.setUni(on)), muscles: act({ are: list(str) }, ({ are }) => m.setMuscles(are)), save: act(() => m.save()) } };
 };
 export const movement = (s: Of<"movement">) => { const m = movementPageModel(s);
-  return { show: () => ({ name: m.m().name, part: m.m().region, sessions: m.total(), variants: m.rows().map(r => ({ ...named(r.v.name), sessions: r.n, best: r.best ?? null, points: r.pts, last: r.last ? row(rowFromSet({ ...r.last, id: "" })) : null, record: r.pr })) }), acts: {} }; };
+  return { show: () => ({ name: m.m().name, part: partLabel(m.m().region), pattern: m.m().pattern ?? null, muscles: musclesOf(m.m()), sessions: m.total(),
+      // The drawing is of the variant you came from, or the first that has one.
+      figure: [s.exercise, ...m.m().variants.map(v => v.name)].map(figureOf).find(f => f) ?? null,
+      variants: m.rows().map(r => ({ id: r.v.name, ...named(r.v.name), gear: r.v.gear ?? equipLabel(r.v.equipment), grip: r.v.grip ?? null, sessions: r.n, best: r.best ?? null, points: r.pts, last: r.last ? { ...row(rowFromSet({ ...r.last, id: "" })), reads: fmtPair(r.last, r.v.tracks) } : null, record: r.pr })) }), acts: {} }; };
 export const exercisePage = (s: Of<"exercisePage">) => {
-  const m = exercisePageModel(s), point = (x: Session) => ({ at: x.at, workout: x.workoutId, value: m.value(x) ?? null, record: m.isPR(x), sets: x.sets.map(y => row(rowFromSet({ ...y, id: "" }))) });
-  return { show: () => { const top = m.top(); return { ...named(s.exercise), muscles: m.muscles(), tracks: m.tracks(), sessions: m.list().length, measure: m.measure(), measures: m.options().map(k => ({ measure: k, name: MEASURE[k].label })), label: m.label(), unit: m.units(), range: m.range(), points: m.inRange().map(point), now: m.now() ? m.value(m.now()!) ?? null : null, change: m.change() ?? null, best: top ? { value: top.value, at: top.at } : null, history: m.days().slice(-30).reverse().map(point) }; },
+  const m = exercisePageModel(s), point = (x: Session) => ({ at: x.at, value: m.value(x) ?? null, record: m.isPR(x) });
+  return { show: () => { const top = m.top(), now = m.now(); return { ...named(s.exercise), muscles: m.muscles(), tracks: m.tracks(), measure: m.measure(), measures: m.options().map(k => ({ measure: k, name: MEASURE[k].label })), label: m.label(), unit: m.units(), places: MEASURE[m.measure()].dp, range: m.range(), points: m.inRange().map(point), now: now ? { value: m.value(now)!, at: now.at } : null, change: m.change() ?? null, best: top ? { value: top.value, at: top.at } : null,
+      repMaxes: m.held() ? [] : m.rec().repMaxes.map(r => ({ reps: r.reps, kg: r.value, at: r.at })),
+      // Every session, the latest first, without its warm-ups.
+      history: [...m.days()].reverse().map(x => ({ ...point(x), workout: x.workoutId, sets: x.sets.filter(y => y.kind === "cardio" || !y.warmup).map(y => ({ ...row(rowFromSet({ ...y, id: "" })), reads: fmtPair(y, m.tracks()) })) })) }; },
     acts: { measure: act({ is: one<Measure>(...Object.keys(MEASURE) as Measure[]) }, ({ is }) => m.setPicked(is)), range: act({ days: one(...RANGES.map(r => r.v)) }, ({ days }) => m.setRange(days)) } };
 };
 export const training = () => {
@@ -94,5 +106,6 @@ export const training = () => {
   };
 };
 /** The workout in progress, for whatever a UI keeps on every page. */
-export const inProgress = (w: Workout | undefined) => { if (!w) return null; const r = rest(); return { id: w.id, name: w.name, status: w.status, ...clock(w), rest: r?.workoutId === w.id ? { until: r.until, total: r.total } : null }; };
+export const inProgress = (w: Workout | undefined) => { if (!w) return null; const r = rest(), plan = planOf(w.id), next = nextSet(w, plan);
+  return { id: w.id, name: w.name, status: w.status, ...clock(w), sets: { done: w.sets.length, all: exerciseOrder(w, plan).reduce((n, k) => n + rowsFor(w, plan, k).length, 0) }, next: next ? { move: next.move, set: next.set, of: next.of } : null, rest: r?.workoutId === w.id ? { until: r.until, total: r.total } : null }; };
 export const skipRest = () => setRest(undefined);

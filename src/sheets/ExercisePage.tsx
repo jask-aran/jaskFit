@@ -1,16 +1,17 @@
-import { exercisePageModel, MEASURE, RANGES } from "../app/models/exercisePage";
+import * as core from "../core/training";
+import { screen } from "../ui/screen";
 import { For, Show, createMemo } from "solid-js";
-import { fmtNum, fmtPair } from "../domain/training";
+import { fmtNum } from "../domain/training";
 import { type PRKind } from "../domain/progress";
 import { back, open } from "../app/nav";
-import { Figure, figureOf } from "../ui/Figure";
+import { Figure } from "../ui/Figure";
 import { Full, Seg } from "../ui/kit";
-import { twoPart } from "../app/names";
 import { line, linear, type Pt } from "../ui/charts";
 import "../ui/trends.css";
 import "../ui/goal.css";
 import "../workout/workout.css";
 
+const RANGES = [{ v: "30", label: "1M" }, { v: "91", label: "3M" }, { v: "182", label: "6M" }, { v: "365", label: "1Y" }] as const;
 const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
 const short = (at: number) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: "2-digit" }) });
 export const PR_LABEL: Record<PRKind, string> = { e1rm: "1RM", heaviest: "Weight", volume: "Volume", reps: "Reps", km: "Distance", min: "Time" };
@@ -18,26 +19,27 @@ export const PR_LABEL: Record<PRKind, string> = { e1rm: "1RM", heaviest: "Weight
 // A lift (Trends' "how is this lift moving?"): one measure over a range with its records marked, your bests, the
 // heaviest weight at each rep count, then every session. A session opens its workout.
 export default function ExercisePage(p: { exercise: string }) {
-  const { muscles, list, days, rec, setPicked, range, setRange, tracks, held, options, measure, value, show, inRange, isPR, now, change, label, units, top } = exercisePageModel(p);
-  return <Full title={twoPart(p.exercise).move} sub={twoPart(p.exercise).variant} label={p.exercise} onBack={back} pane class="wo">
-    <Show when={figureOf(p.exercise) || muscles().length}><section class="pn-sec"><Figure name={p.exercise} /><Show when={muscles().length}><div class="wo-tags"><For each={muscles()}>{(x, i) => <span data-main={i() ? undefined : ""}>{x}</span>}</For></div></Show></section></Show>
-    <Show when={list().length} fallback={<section class="pn-sec"><span class="lbl">No sessions yet</span></section>}>
+  const s = screen(core.exercisePage({ name: "exercisePage", ...p }), "points", "history"), d = () => s.data, points = () => s.line("points"), days = () => s.line("history"), change = () => d().change, top = () => d().best;
+  const show = (n: number) => fmtNum(+n.toFixed(d().places));
+  return <Full title={d().move} sub={d().variant} label={p.exercise} onBack={back} pane class="wo">
+    <Show when={d().figure || d().muscles.length}><section class="pn-sec"><Figure name={p.exercise} figure={d().figure} /><Show when={d().muscles.length}><div class="wo-tags"><For each={d().muscles}>{(x, i) => <span data-main={i() ? undefined : ""}>{x}</span>}</For></div></Show></section></Show>
+    <Show when={days().length} fallback={<section class="pn-sec"><span class="lbl">No sessions yet</span></section>}>
       <section class="pn-sec xp-hero">
-        <Show when={options().length > 1} fallback={<span class="lbl">{label()}</span>}><Seg class="jf-fill" label="Measure" value={measure()} onChange={setPicked} options={options().map(v => ({ v, label: MEASURE[v].label }))} /></Show>
-        <div><span class="goal-fig">{now() ? show(value(now()!)!) : "—"} <small>{units()}</small></span>
-          <span class="mono pn-meta">{change() !== undefined ? `${change()! > 0 ? "+" : change()! < 0 ? "−" : "±"}${show(Math.abs(change()!))} since ${short(inRange()[0].at)}` : now() ? short(now()!.at) : "None in this range"}</span></div>
-        <Show when={inRange().length > 2}><LiftChart points={inRange().map(s => ({ at: s.at, v: value(s)!, pr: isPR(s) }))} show={show} /></Show>
-        <Seg class="jf-fill" label="Range" value={range()} onChange={setRange} options={[...RANGES]} />
+        <Show when={d().measures.length > 1} fallback={<span class="lbl">{d().label}</span>}><Seg class="jf-fill" label="Measure" value={d().measure} onChange={(is) => s.act("measure", { is })} options={d().measures.map(m => ({ v: m.measure, label: m.name }))} /></Show>
+        <div><span class="goal-fig">{d().now ? show(d().now!.value) : "—"} <small>{d().unit}</small></span>
+          <span class="mono pn-meta">{change() !== null ? `${change()! > 0 ? "+" : change()! < 0 ? "−" : "±"}${show(Math.abs(change()!))} since ${short(points()[0].at)}` : d().now ? short(d().now!.at) : "None in this range"}</span></div>
+        <Show when={points().length > 2}><LiftChart points={points().map(q => ({ at: q.at, v: q.value!, pr: q.record }))} show={show} /></Show>
+        <Seg class="jf-fill" label="Range" value={d().range} onChange={(days) => s.act("range", { days })} options={[...RANGES]} />
       </section>
       <section class="pn-sec xp-recs"><div class="pn-tiles">
-        <div class="pn-tile"><span class="lbl">{options().length > 1 ? "Best " : ""}{label()}</span><b class="mono">{top() ? show(top()!.value) : "—"} {units()}</b><span class="mono">{top() ? short(top()!.at) : ""}</span></div>
-        <div class="pn-tile"><span class="lbl">PRs in range</span><b class="mono">{inRange().filter(isPR).length}</b></div></div></section>
-      <Show when={!held() && rec().repMaxes.some(r => r.value > 0)}><section class="pn-sec"><span class="lbl">Heaviest weight for each rep count</span>
-        <div class="pn-tiles" data-four><For each={rec().repMaxes}>{(r) => <div class="pn-tile"><span class="mono">{r.reps} {r.reps === 1 ? "rep" : "reps"}</span><b class="mono">{fmtNum(r.value)}</b><span class="mono">{short(r.at)}</span></div>}</For></div></section></Show>
+        <div class="pn-tile"><span class="lbl">{d().measures.length > 1 ? "Best " : ""}{d().label}</span><b class="mono">{top() ? show(top()!.value) : "—"} {d().unit}</b><span class="mono">{top() ? short(top()!.at) : ""}</span></div>
+        <div class="pn-tile"><span class="lbl">PRs in range</span><b class="mono">{points().filter(q => q.record).length}</b></div></div></section>
+      <Show when={d().repMaxes.some(r => r.kg > 0)}><section class="pn-sec"><span class="lbl">Heaviest weight for each rep count</span>
+        <div class="pn-tiles" data-four><For each={d().repMaxes}>{(r) => <div class="pn-tile"><span class="mono">{r.reps} {r.reps === 1 ? "rep" : "reps"}</span><b class="mono">{fmtNum(r.kg)}</b><span class="mono">{short(r.at)}</span></div>}</For></div></section></Show>
       <section class="pn-sec"><span class="lbl">Sessions · {days().length}</span>
-        <For each={[...days()].reverse()}>{(s) => <button class="pn-row" aria-label={`Session ${day(s.at)}`} onClick={() => open({ name: "workout", workoutId: s.workoutId })}>
-          <span class="pn-two"><b>{day(s.at)}<Show when={isPR(s)}><em> PR</em></Show></b><span class="mono">{s.sets.filter(x => x.kind === "cardio" || !x.warmup).map(x => fmtPair(x, tracks()).replaceAll(" × ", "×")).join("  ")}</span></span>
-          <span class="mono">{value(s) ? show(value(s)!) : "—"}</span></button>}</For></section>
+        <For each={days()}>{(q) => <button class="pn-row" aria-label={`Session ${day(q.at)}`} onClick={() => open({ name: "workout", workoutId: q.workout })}>
+          <span class="pn-two"><b>{day(q.at)}<Show when={q.record}><em> PR</em></Show></b><span class="mono">{q.sets.map(x => x.reads.replaceAll(" × ", "×")).join("  ")}</span></span>
+          <span class="mono">{q.value ? show(q.value) : "—"}</span></button>}</For></section>
     </Show>
   </Full>;
 }

@@ -36,6 +36,5 @@ export function exerciseModel(p: { workoutId?: string; planned?: string }) {
   };
   const add = () => { if (!picked().length) return; haptic("confirm"); if (p.planned) addToPlan(p.planned, picked()); else if (p.workoutId) addExercises(p.workoutId, picked()); back(); };
   const make = (of?: string) => open({ name: "newExercise", workoutId: p.workoutId, exercise: known() ? undefined : typed() || undefined, of });
-  const name = (n: string) => browse() ? n : `${isPicked(n) ? "Remove" : "Add"} ${n}`;
-  return { browse, to, q, setQ, equip, setEquip, fits, recent, recentShown, typed, known, last, picked, isPicked, pick, add, make, name };
+  return { browse, to, q, setQ, equip, setEquip, fits, recent, recentShown, typed, known, last, picked, isPicked, pick, add, make };
 }

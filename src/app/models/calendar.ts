@@ -1,13 +1,13 @@
 import { PRESETS, addDays, dateKey, daysBetween, goalTo, goals, gramsFromSplit, parseKey, type DayView, weekStart, weighIns } from "../../domain/calc";
-import { E, date, send, today } from "../nav";
+import type { GoalPeriod } from "../../domain/types";
+import { date, send, today } from "../nav";
 import { createMemo } from "solid-js";
 import { diary, energyOn, state } from "../log";
 
 export function weekModel() {
   const from = () => weekStart(date());
   const days = createMemo(() => diary().range(from(), 7));
-  const range = () => new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" }).formatRange(parseKey(from()), parseKey(addDays(from(), 6)));
-  return { from, days, range };
+  return { from, days };
 }
 
 export function monthModel() {
@@ -20,12 +20,12 @@ export function monthModel() {
   const photoDays = createMemo(() => new Set(weighIns(state.events).filter((w) => w.photos?.length).map((w) => dateKey(w.at))));
   const sel = createMemo(() => diary().day(date()));
   const spans = createMemo(() => {
-    const out: { r: number; c0: number; c1: number; label: string; cur: boolean }[] = []; const end = addDays(gridFrom(), rows() * 7 - 1);
+    const out: { r: number; c0: number; c1: number; goal: GoalPeriod; budget?: number; cur: boolean }[] = []; const end = addDays(gridFrom(), rows() * 7 - 1);
     for (const g of goals(state.events)) {
       const to = goalTo(state.events, g); const a = g.from > gridFrom() ? g.from : gridFrom(); const b0 = to ? addDays(to, -1) : end; const b = b0 < end ? b0 : end;
       if (a > b) continue; let i = daysBetween(gridFrom(), a); const j = daysBetween(gridFrom(), b); let firstSeg = true;
       while (i <= j) { const r = Math.floor(i / 7); const c1 = Math.min(j, r * 7 + 6) % 7;
-        out.push({ r, c0: i % 7, c1, label: (g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} / day`) + (firstSeg && g.targetKg ? ` · ${E(diary().budget(g, a)).replace(/ .*/, "")}` : ""), cur: !to || to > today() });
+        out.push({ r, c0: i % 7, c1, goal: g, ...(firstSeg && g.targetKg ? { budget: diary().budget(g, a) } : {}), cur: !to || to > today() });
         firstSeg = false; i = r * 7 + 7; }
     }
     return out;

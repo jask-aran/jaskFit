@@ -1,48 +1,49 @@
-import { cookModel } from "../app/models/cook";
+import * as core from "../core/food";
+import { screen } from "../ui/screen";
 import { Show, type JSX } from "solid-js";
 import { ChevronRight } from "lucide-solid";
 import { fmt } from "../domain/amount";
-import { close, open, E } from "../app/nav";
+import { E } from "../app/nav";
 import { Full, Switch } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, Stepper } from "../ui/food";
 import { AddRow, Keypad, Makeup, PaneName, Parts } from "../ui/kitchen";
 import IngredientList from "./IngredientList";
-import { canFinishCook } from "../machines/cook";
 
 // A cook (canvas 4, C1–C5, D3, 5): a real pot. Ingredients go in as you cook them, raw, with a running total. Done
 // cooking asks for the pot's weight (food only), then how many portions you eat now; the rest goes to the fridge.
 // A first cook keeps itself as a recipe; a cook from a recipe can update it.
 export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: boolean }) {
-  const { draft, setDraft, busy, existing, opened, tot, eaten, changed, eatMeal, flow, step, pad, key, serves, goWeigh, previous, portion, eatN, setEatN, weighNext, finish, saveExisting, del, closeAll, addIng, title, sub } = cookModel(p);
-  return <Full title={title()} sub={sub()} label={existing ? "Cook" : "Cooking"} onBack={step() === "cook" ? closeAll : previous} close={step() === "cook" && !existing} pane class={`wo kt ${step() === "weigh" ? "kt-weigh" : ""}`}
-    action={<Show when={existing && step() === "cook"}><DropMenu label="Cook actions" items={() => [{ label: "Delete cook", danger: true, run: del }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
+  const s = screen(core.cook({ name: "cook", ...p })), d = () => s.data, step = () => d().step, existing = () => d().id !== null, serves = () => d().serves, rest = () => serves() - d().eating, changed = () => !!d().recipe?.changed, pad = () => d().weight;
+  const weigh = () => s.act("weigh"), saveRecipe = (on: boolean) => s.act("saveRecipe", { on });
+  return <Full title={d().title} sub={d().about} label={existing() ? "Cook" : "Cooking"} onBack={() => s.act(step() === "cook" ? "leave" : "back")} close={step() === "cook" && !existing()} pane class={`wo kt ${step() === "weigh" ? "kt-weigh" : ""}`}
+    action={<Show when={existing() && step() === "cook"}><DropMenu label="Cook actions" items={() => [{ label: "Delete cook", danger: true, run: () => s.act("delete") }]} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></Show>}
     foot={<div class="wo-foot"><Step step={step()}
-      cook={<Show when={existing} fallback={<Btn onClick={goWeigh} disabled={!flow.canWeigh()}>Done cooking</Btn>}><Btn onClick={saveExisting} disabled={busy() || !canFinishCook(draft, eaten())}>Save</Btn></Show>}
-      weigh={<><Btn small onClick={() => weighNext(true)} disabled={!flow.canAdvance(true)}>Skip</Btn><Btn onClick={() => weighNext(false)} disabled={!flow.canAdvance(false)}>{existing ? "Save" : "Next"}</Btn></>}
-      portions={<Btn onClick={finish} disabled={busy()}>{eatN() ? (serves() - eatN() ? `Eat ${eatN()}, fridge ${serves() - eatN()}` : `Eat all ${eatN()}`) : "All to the fridge"}</Btn>} /></div>}>
+      cook={<Show when={existing()} fallback={<Btn onClick={weigh} disabled={!d().canWeigh}>Done cooking</Btn>}><Btn onClick={() => s.act("save")} disabled={!d().canSave}>Save</Btn></Show>}
+      weigh={<><Btn small onClick={() => s.act("next", { skip: true })} disabled={!d().canSkip}>Skip</Btn><Btn onClick={() => s.act("next", {})} disabled={!d().canGoOn}>{existing() ? "Save" : "Next"}</Btn></>}
+      portions={<Btn onClick={() => s.act("finish")} disabled={d().busy}>{d().eating ? (rest() ? `Eat ${d().eating}, fridge ${rest()}` : `Eat all ${d().eating}`) : "All to the fridge"}</Btn>} /></div>}>
     <Step step={step()} cook={<>
-      <section class="pn-sec"><PaneName label="Cook name" value={draft.name} onInput={(v) => setDraft("name", v)} />
-        <Makeup kcal={tot().kcal} m={tot()}><Show when={draft.ingredients.length}><span class="mono">{E(tot().kcal / serves())} a portion</span></Show></Makeup></section>
-      <section class="pn-sec"><span class="lbl">{opened && changed() ? "Ingredients · as you made it" : `Ingredients · ${draft.ingredients.length}`}</span>
-        <IngredientList />
-        <AddRow onClick={addIng}>Add ingredient</AddRow></section>
+      <section class="pn-sec"><PaneName label="Cook name" value={d().name} onInput={(text) => s.act("name", { text })} />
+        <Makeup kcal={d().total.kcal} m={d().total}><Show when={d().ingredients.length}><span class="mono">{E(d().total.kcal / serves())} a portion</span></Show></Makeup></section>
+      <section class="pn-sec"><span class="lbl">{changed() ? "Ingredients · as you made it" : `Ingredients · ${d().ingredients.length}`}</span>
+        <IngredientList of={d().ingredients} onOpen={(id) => s.act("openIngredient", { id })} onStep={(id, by) => s.act("stepIngredient", { id, by })} onRemove={(id) => s.act("removeIngredient", { id })} />
+        <AddRow onClick={() => s.act("addIngredient")}>Add ingredient</AddRow></section>
       <section class="pn-sec"><span class="lbl">Makes</span>
-        <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
-        <button class="pn-row" onClick={goWeigh} disabled={!flow.canWeigh()}><span>Cooked weight</span><span class="pn-lead pn-quiet">{draft.cookedG ? `${fmt(draft.cookedG)} g` : "Weigh"}<ChevronRight /></span></button>
-        <Show when={opened && changed() && !existing}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></Show>
-        <Show when={existing && eaten() > 0}><div class="fline"><span>Already gone</span><span class="quiet">{fmt(eaten())} g</span></div></Show></section>
+        <div class="fline"><span>Serves</span><Stepper label="servings" value={serves()} onChange={(n) => s.act("serves", { n })} /></div>
+        <button class="pn-row" onClick={weigh} disabled={!d().canWeigh}><span>Cooked weight</span><span class="pn-lead pn-quiet">{d().cookedG ? `${fmt(d().cookedG!)} g` : "Weigh"}<ChevronRight /></span></button>
+        <Show when={changed() && !existing()}><label class="fline"><span>Update the recipe too</span><Switch label="Update the recipe too" checked={d().savesRecipe} onChange={saveRecipe} /></label></Show>
+        <Show when={existing() && d().goneG > 0}><div class="fline"><span>Already gone</span><span class="quiet">{fmt(d().goneG)} g</span></div></Show></section>
     </>} weigh={<>
-      <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(draft.cookedG ?? 0)}</b><span>g</span></div></div>
-      <Keypad label="Cooked weight" onKey={key} />
+      <div class="weigh-n"><div><b style={{ color: pad() ? undefined : "var(--faint)" }}>{pad() ? Number(pad()).toLocaleString("en-AU", { maximumFractionDigits: 1 }) + (pad().endsWith(".") ? "." : "") : fmt(d().cookedG ?? 0)}</b><span>g</span></div></div>
+      <Keypad label="Cooked weight" onKey={(key) => s.act("weight", { key })} />
     </>} portions={<>
-      <section class="pn-sec"><Makeup kcal={tot().kcal} m={tot()}><span class="mono">{fmt(draft.cookedG ?? 0)} g · {serves()} × {fmt(portion())} g</span></Makeup></section>
+      <section class="pn-sec"><Makeup kcal={d().total.kcal} m={d().total}><span class="mono">{fmt(d().cookedG ?? 0)} g · {serves()} × {fmt(d().portionG)} g</span></Makeup></section>
       <section class="pn-sec"><span class="lbl">Portions · {serves()}</span>
-        <Parts n={serves()} on={(i) => i >= eatN()} />
+        <Parts n={serves()} on={(i) => i >= d().eating} />
         <div class="kt-split">
-          <div class="pn-tile"><span class="lbl">{eatMeal().band}</span><Stepper label="now" min={0} value={eatN()} onChange={setEatN} /><span class="mono">{fmt(eatN() * portion())} g</span></div>
-          <div class="pn-tile"><span class="lbl">Fridge</span><b>{serves() - eatN()}</b><span class="mono">{fmt((serves() - eatN()) * portion())} g</span></div>
+          <div class="pn-tile"><span class="lbl">{d().into}</span><Stepper label="now" min={0} value={d().eating} onChange={(portions) => s.act("eating", { portions })} /><span class="mono">{fmt(d().eating * d().portionG)} g</span></div>
+          <div class="pn-tile"><span class="lbl">Fridge</span><b>{rest()}</b><span class="mono">{fmt(rest() * d().portionG)} g</span></div>
         </div></section>
-      <Show when={!opened}><section class="pn-sec"><label class="fline"><span>Keep as a recipe</span><Switch label="Keep as a recipe" checked={draft.saveRecipe} onChange={(v) => setDraft("saveRecipe", v)} /></label></section></Show>
+      <Show when={!d().recipe}><section class="pn-sec"><label class="fline"><span>Keep as a recipe</span><Switch label="Keep as a recipe" checked={d().savesRecipe} onChange={saveRecipe} /></label></section></Show>
     </>} />
   </Full>;
 }

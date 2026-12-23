@@ -68,13 +68,8 @@ export const projection = createMemo(() => {
   const to = g.end > t ? g.end : reach, n = to ? daysBetween(b.date, to) : 0, at = (k: number) => b.trend + (mid + k * spread) / 7 * n, ends = [at(-1), at(1)].sort((p, q) => p - q);
   return { pts: [{ date: b.date, kg: b.trend }, ...(to && n > 0 ? [{ date: to, kg: at(0) }] : [])], perDay, reach, ...(to && n > 0 ? { end: { date: to, kg: at(0), lo: ends[0], hi: ends[1] } } : {}) };
 });
-// The chart's time axis: the range up to today, then what's ahead (the goal's date, or where your pace lands once that's
-// passed) at the same scale, up to just under half the width. With nothing ahead, today is the right edge.
+// What's ahead on a chart: the goal's date, or where your pace lands once that's passed.
 export const ahead = createMemo(() => { const g = goalPath(); return !g ? undefined : g.end > today() ? g.end : projection()?.reach; });
-export function timeScale(width: number) {
-  const f = from(), t = today(), end = ahead(), past = Math.max(1, daysBetween(f, t)), now = end ? width * Math.max(0.56, past / (past + daysBetween(t, end))) : width;
-  return { now, x: (d: string) => d <= t || !end ? daysBetween(f, d) / past * now : now + daysBetween(t, d) / Math.max(1, daysBetween(t, end)) * (width - now) };
-}
 // Where the trend sits against the goal's path today: the gap in kg, and whether that's on plan (within 0.15), ahead or behind.
 export const standing = createMemo(() => {
   const p = current(), kg = log.trendOn()(today());

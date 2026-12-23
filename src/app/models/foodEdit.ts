@@ -32,6 +32,8 @@ export function foodEditModel(p: { foodId?: string; found?: Food; barcode?: stri
   const ok = () => !busy() && !!name().trim() && labelValid(l);
   const per100 = () => scaleMacros(l, saved().scale);
   const over = () => { const m = per100(); return m.p + m.c + m.f; };
+  // The label's own energy against what its macros come to, in kcal, when they're too far apart to be right.
+  const disagree = () => { if (!ok() || l.p === undefined || l.c === undefined || l.f === undefined) return undefined; const says = l.kcal! / k, macros = l.p * 4 + l.c * 4 + l.f * 9; return Math.abs(macros - says) > Math.max(25, says * 0.15) ? { macros, says } : undefined; };
   const save = () => {
     if (!ok()) return;
     const m = per100();
@@ -53,5 +55,5 @@ export function foodEditModel(p: { foodId?: string; found?: Food; barcode?: stri
   const del = async () => {
     if (orig && await sure(`Delete ${orig.name}?`, "Delete")) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
-  return { orig, from, name, setName, brand, setBrand, barcode, setBarcode, k, l, setL, servs, setServs, saved, base, ok, per100, over, save, once, canOnce, addOnce, scanLabel, del };
+  return { orig, from, name, setName, brand, setBrand, barcode, setBarcode, k, l, setL, servs, setServs, saved, base, ok, per100, over, disagree, save, once, canOnce, addOnce, scanLabel, del };
 }

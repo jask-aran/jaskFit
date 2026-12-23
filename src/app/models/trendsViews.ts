@@ -1,7 +1,8 @@
 import { createMemo, createSignal } from "solid-js";
-import { budgetDays, expenditure, from, goalPath, habits, projection, rows, strength, timeScale, weightTrend, yearHabits } from "../trends";
-import { delta, logVsScale, longest, macroAverages, macroDays, perWeek, rolling, streak, vsBudget } from "../../domain/trends";
+import { budgetDays, current, expenditure, from, goalPath, habits, projection, rows, strength, weightTrend, yearHabits } from "../trends";
+import { byWeekday, delta, goalWeeks, logVsScale, longest, macroAverages, macroDays, perWeek, rolling, streak, vsBudget, weekly } from "../../domain/trends";
 import { today } from "../nav";
+import { strengthLine } from "../../domain/periods";
 import { addDays, dateKey, daysBetween, parseKey, weekStart } from "../../domain/calc";
 import { whyItMoved } from "../../domain/expenditure";
 import { KCAL_PER_KG } from "../../domain/energy";
@@ -12,10 +13,7 @@ import { workChange, workPerSet } from "../../domain/strength";
 import { fmtPair } from "../../domain/training";
 import { PARTS, sameName } from "../../domain/exercises";
 
-export const W = 340, P = 30;
-
 export function weightViewModel() {
-  const H = 200, scale = createMemo(() => timeScale(W - P)), x = () => scale().x;
   const deltas = () => [["7 days", 7], ["14 days", 14], ["30 days", 30], ["90 days", 90], ["1 year", 364]].map(([l, n]) => ({ l, d: delta(weightTrend(), today(), n as number) }));
   const changes = createMemo(() => { const b = budgetDays(); return b.filter((d, i) => i && d.kcal !== b[i - 1].kcal).slice(-6).reverse(); });
   const month = () => delta(weightTrend(), today(), 28), weighed = () => rows().filter(d => d.kg !== undefined);
@@ -25,28 +23,31 @@ export function weightViewModel() {
   const before = (date: string) => budgetDays().filter(d => d.date < date).at(-1)?.kcal;
   // Changes over spans you've logged for; in your first week, just the one since you started.
   const spans = () => { const all = deltas(), full = all.filter(q => q.d?.full); return full.length ? full : all[0].d ? [{ l: "Since start", d: all[0].d }] : []; };
-  return { H, scale, x, changes, month, weighed, planWeek, atEnd, before, spans };
+  // What was left to go at the start of the goal and at the end of each week since.
+  const closer = createMemo(() => { const c = current(), target = c?.g.targetKg; if (!c || target === undefined || c.startKg === undefined || Math.abs(c.startKg - target) < 0.3) return undefined;
+    const weeks = goalWeeks(trendOn(), c.g.from, c.startKg, target, today()); return weeks.length < 2 ? undefined : { weeks, done: Math.max(0, Math.min(1, 1 - weeks.at(-1)!.left / weeks[0].left)) }; });
+  return { changes, month, weighed, planWeek, atEnd, before, spans, closer };
 }
 
 export function energyViewModel() {
   const ex = createMemo(() => expenditure().smooth.filter(d => d.date >= from() && d.date <= today()));
   const why = createMemo(() => ex().length > 1 ? whyItMoved(ex()[0], ex().at(-1)!) : undefined);
-  const now = () => ex().at(-1);
-  const bars = () => { const w = why(); if (!w) return []; const m = Math.max(1, ...[w.body, w.adaptation, w.learned].map(Math.abs));
-    return ([["Body weight", w.body, "var(--c-weight)"], ["Adaptation", w.adaptation, "var(--c-energy)"], ["Learned from your log", w.learned, "var(--muted)"]] as const).map(([l, v, c]) => ({ l, v, c, w: `${Math.abs(v) / m * 100}%` })); };
-  const H2 = 170, cmp = createMemo(() => vsBudget(rows().map(d => ({ kcal: d.logged ? d.eaten : undefined, budget: d.budget }))));
+  const cmp = createMemo(() => vsBudget(rows().map(d => ({ kcal: d.logged ? d.eaten : undefined, budget: d.budget }))));
   const avgGap = createMemo(() => rolling(rows().map(d => d.logged && d.eaten !== undefined && d.budget !== undefined ? d.eaten - d.budget : undefined)));
-  const bw = () => Math.max(1, (W - P) / rows().length * 0.62);
   // What you ate on logged days, whether or not a goal set a budget for them.
   const mean = () => { const d = rows().filter(q => q.logged && q.eaten !== undefined); return d.length ? d.reduce((n, q) => n + q.eaten!, 0) / d.length : undefined; };
   const scale = createMemo(() => { const q = logVsScale(rows(), KCAL_PER_KG); return q.some(d => d.scale !== undefined) ? q : []; });
-  return { ex, why, now, bars, H2, cmp, avgGap, bw, mean, scale };
+  // Eaten less what you burned, or less the budget: each week's average, and the range's.
+  const balance = (against: "burn" | "budget") => createMemo(() => { const days = rows().map(d => d.logged && d.eaten !== undefined && d[against] !== undefined ? d.eaten - d[against]! : undefined), v = days.filter((n): n is number => n !== undefined);
+    return { weeks: weekly(days).map(w => w.v), avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined }; });
+  return { ex, why, cmp, avgGap, mean, scale, vsBurn: balance("burn"), vsBudget: balance("budget") };
 }
 
 export function macrosViewModel() {
   const avg = createMemo(() => macroAverages(rows().map(d => ({ total: d.total, target: d.target, logged: d.logged }))));
   const onTarget = createMemo(() => macroDays(rows()));
-  return { avg, onTarget };
+  const weeks = createMemo(() => { const g = (k: "p" | "c" | "f") => weekly(rows().map(d => d.logged ? d.total[k] : undefined)), [p, c, f] = [g("p"), g("c"), g("f")]; return p.map((q, i) => ({ p: q.v ?? 0, c: c[i].v ?? 0, f: f[i].v ?? 0 })); });
+  return { avg, onTarget, weeks };
 }
 
 export function trainingViewModel() {
@@ -68,14 +69,14 @@ export function trainingViewModel() {
     for (const w of workouts(state.events)) if (w.status === "completed" && dateKey(w.at) >= since) for (const x of w.sets) if (x.kind === "strength" && !x.warmup) { const r = catalog().variant(x.exercise).movement.region; n.set(r, (n.get(r) ?? 0) + 0.25); }
     return PARTS.filter(p => n.has(p.v)).map(p => ({ l: p.label, n: n.get(p.v)! })).sort((a, b) => b.n - a.n); });
   const sessions = () => perWeek(habits(), "training", 4);
-  const now = () => weeks().at(-1);
-  return { weeks, prWeeks, work, change, lifts, groups, regions, sessions, now };
+  // Where the goal says strength should be, each week of it.
+  const target = createMemo(() => { const c = current(); return !c ? [] : weeks().filter(w => w.week >= c.g.from).flatMap(w => { const l = strengthLine(c.g.strength, c.phase, daysBetween(c.g.from, w.week) / 30.44); return l ? [{ week: w.week, lo: l.lo, hi: l.hi }] : []; }); });
+  return { weeks, prWeeks, work, change, lifts, groups, regions, sessions, target };
 }
 
 export function habitsViewModel() {
   const [h, setH] = createSignal<"food" | "weight" | "training">("food");
-  const pad = () => { const d = habits(); const lead = (parseKey(d[0].date).getDay() + 6) % 7; return [...Array(lead).fill(undefined), ...d]; };
   const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
   const facts = () => [["Current streak", h() === "training" ? undefined : days(streak(yearHabits(), h() as "food" | "weight"))], ["Longest streak", h() === "training" ? undefined : days(longest(yearHabits(), h()))], ["Last 12 months", days(yearHabits().filter(d => d[h()]).length)], ["A week", days(+perWeek(habits(), h(), 12).toFixed(1))]].filter(f => f[1]) as [string, string][];
-  return { h, setH, pad, facts };
+  return { h, setH, facts, byDay: () => byWeekday(yearHabits(), h()) };
 }

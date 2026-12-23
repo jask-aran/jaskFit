@@ -1,6 +1,7 @@
 import * as foods from "../core/food";
 import { screen } from "../ui/screen";
 import { createPhotoUrl } from "../app/device";
+import { fmt } from "../domain/amount";
 import { parseKey } from "../domain/calc";
 import { tween } from "../ui/tween";
 import { For, Show } from "solid-js";
@@ -49,7 +50,7 @@ export default function Day() {
                 trigger={(menu) => <button class="dl-row jf-row" {...holdable(menu, () => open({ name: "meal", mealId: e.meal }))}>
                 <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={e.amount}><span class="dl-q">{e.fromPot ? <span class="from-pot"><Refrigerator aria-label="From the fridge" />{e.amount}</span> : e.amount}</span></Show></span>
                 <span class="mono dl-k">{E(e.kcal)}</span><Ring m={e} /></button>} />
-            : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: e.id })}><span class="dl-n"><span class="dl-title">{e.name} → fridge</span></span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
+            : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: e.id })}><span class="dl-n"><span class="dl-title">{e.name}</span><span class="dl-q"><span class="from-pot"><Refrigerator aria-hidden="true" />Cooked · {e.portions ? `${e.portions} ${e.portions === 1 ? "portion" : "portions"}` : `${fmt(e.cookedG)} g`}</span></span></span></button>}</For>
         </div></Show>
       </div>; }}</For>
     </div>

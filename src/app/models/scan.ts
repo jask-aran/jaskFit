@@ -55,14 +55,6 @@ export function scanModel(p: { target?: Target; label?: { barcode?: string; name
   onCleanup(() => { sub.unsubscribe(); actor.stop(); });
   const st = () => s().value;
   const ctx = () => s().context;
-  const source = createMemo(() => ctx().photo);
-  const url = createMemo(() => {
-    const image = source();
-    if (!image) return;
-    const objectUrl = URL.createObjectURL(image);
-    onCleanup(() => URL.revokeObjectURL(objectUrl));
-    return objectUrl;
-  });
   const photo = (f: Blob) => { if (active()) actor.send({ type: "PHOTO", photo: f }); };
   const onCode = (code: string) => {
     if (active() && ["waiting", "failed", "notFound"].includes(st())) { scan = undefined; actor.send({ type: "CODE", code }); }
@@ -87,11 +79,11 @@ export function scanModel(p: { target?: Target; label?: { barcode?: string; name
   };
   const busy = () => !!status();
   const plate = () => items().reduce((a, it) => { const m = ofGrams(it.per100, it.g); return { kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }; }, { kcal: 0, p: 0, c: 0, f: 0 });
-  const ready = () => st() === "waiting" || (!!p.label && st() === "notFound"), found = () => !ready();
+  const ready = () => st() === "waiting" || (!!p.label && st() === "notFound");
   const typeIn = (read?: { label: Label; sure: boolean; photo?: Blob }) => { if (p.label) back(); if (read || !p.label) replace({ name: "food", name0: p.label?.name0, barcode: ctx().code ?? p.label?.barcode, then: target() === "library" ? undefined : target(), read, scan }); };
   // A barcode nobody knows: typed in, or photographed from there.
   createEffect(() => { if (st() === "notFound" && !p.label) typeIn(); });
   // A label read on the phone opens as a new ingredient, to check and name.
   createEffect(() => { const r = ctx().read; if (st() === "read" && r?.kind === "figures") typeIn({ label: r.label, sure: r.sure, photo: r.photo }); });
-  return { active, target, actor, st, ctx, url, photo, onCode, items, setItems, mealItems, unknownNote, logPlate, status, busy, plate, ready, found, typeIn };
+  return { active, target, actor, st, ctx, photo, onCode, items, setItems, mealItems, unknownNote, logPlate, status, busy, plate, ready, typeIn };
 }

@@ -7,6 +7,7 @@ import { E, close, logTime, today } from "../nav";
 import { deleteEvents, reconcileCook, saveWeighIn } from "../../store/store";
 import { toast } from "../../port";
 import { useEditors } from "../editors";
+import { goalSpans, planLine } from "../goals";
 import { createWeighIn } from "../../machines/weigh";
 import { savePhoto } from "../../services/photos";
 
@@ -71,30 +72,24 @@ export function weighModel() {
 export function weighForModel(p: { at: number; context: WeighContext; setContext: (c: WeighContext) => void }) {
   const { active } = useEditors();
   const at = p.at;
-  const existing = state.events.filter((e): e is WeighIn => e.kind === "weigh" && dateKey(e.at) === dateKey(at) && (e.context ?? "wake") === p.context).sort((a, b) => b.at - a.at)[0];
+  const existing = state.events.filter((e): e is WeighIn => e.kind === "weigh" && dateKey(e.at) === dateKey(at) && (e.context ?? "wake") === p.context).sort((a, b) => b.at - a.at).at(0);
   const editor = createWeighIn({ at: existing?.at ?? at, existing, context: p.context, today, savePhoto, save: saveWeighIn });
   const { kg, measure: setKg, photos, attach: add } = editor;
   const uploading = () => editor.phase() === "saving";
-  const goal = () => goalOn(state.events, editor.date);
+  const goal = () => goalSpans().find(q => q.g.id === goalOn(state.events, editor.date)?.id);
   const save = async () => {
     if (!active()) return;
     const w = await editor.save();
     if (w && active()) { close(); toast(`${w.kg.toFixed(1)} kg saved`); }
   };
-  const tr = createMemo(() => weightTrend().filter(w => w.date <= editor.date && w.date <= today()));
+  // The last 30 days, up to the day being weighed.
+  const from = addDays(editor.date, -30), tr = createMemo(() => weightTrend().filter(w => w.date <= editor.date && w.date <= today()));
   const hint = () => tr().at(-1)?.kg;
-  const dl = (days: number) => {
-    const last = tr().at(-1);
-    if (!last) return 0;
-    const since = addDays(last.date, -days);
-    const first = tr().find(x => x.date >= since);
-    return last.trend - (first?.trend ?? last.trend);
-  };
+  const overWeek = () => { const last = tr().at(-1); return last && tr().length > 1 ? last.trend - tr().find(x => x.date >= addDays(last.date, -7))!.trend : undefined; };
+  // The goal's path over the same days.
+  const plan = createMemo(() => { const g = goal(); return g ? planLine(g).filter(q => q.date >= addDays(from, -6) && q.date <= addDays(editor.date, 6)) : []; });
+  // The day's other readings, each at its own time.
+  const others = () => state.events.filter((e): e is WeighIn => e.kind === "weigh" && dateKey(e.at) === editor.date && e.id !== existing?.id).sort((a, b) => a.at - b.at);
   const step = (d: number) => setKg(Math.round(((kg() ?? hint() ?? 70) + d) * 10) / 10);
-  // A change is good when it heads toward the goal weight (down when losing, up when gaining); otherwise plain.
-  const good = (d: number) => { const t = goal()?.targetKg, now = tr()[tr().length - 1]?.trend; return t === undefined || now === undefined || Math.abs(d) < 0.05 ? undefined : (t < now ? d < 0 : d > 0) ? "" : undefined; };
-  const fmtDay = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-  // The last 30 days, with the number being entered at the end, so an odd reading shows before it's saved.
-  const from = addDays(editor.date, -30), W = 340, H = 96;
-  return { active, editor, kg, setKg, photos, add, uploading, goal, save, tr, hint, dl, step, good, fmtDay, from, W, H };
+  return { existing, editor, kg, setKg, photos, add, uploading, goal, save, tr, hint, overWeek, plan, others, step, from };
 }

@@ -298,6 +298,49 @@
        {
         "type": "object",
         "properties": {
+         "sets": {
+          "type": "object",
+          "properties": {
+           "done": {
+            "type": "number"
+           },
+           "all": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "done",
+           "all"
+          ],
+          "additionalProperties": false
+         },
+         "next": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "move": {
+              "type": "string"
+             },
+             "set": {
+              "type": "string"
+             },
+             "of": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "move",
+             "set",
+             "of"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         },
          "rest": {
           "anyOf": [
            {
@@ -342,6 +385,8 @@
          }
         },
         "required": [
+         "sets",
+         "next",
          "rest",
          "since",
          "activeMs",
@@ -354,6 +399,49 @@
        {
         "type": "object",
         "properties": {
+         "sets": {
+          "type": "object",
+          "properties": {
+           "done": {
+            "type": "number"
+           },
+           "all": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "done",
+           "all"
+          ],
+          "additionalProperties": false
+         },
+         "next": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "move": {
+              "type": "string"
+             },
+             "set": {
+              "type": "string"
+             },
+             "of": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "move",
+             "set",
+             "of"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         },
          "rest": {
           "anyOf": [
            {
@@ -398,6 +486,8 @@
          }
         },
         "required": [
+         "sets",
+         "next",
          "rest",
          "since",
          "activeMs",
@@ -467,6 +557,9 @@
     "additionalProperties": false
    },
    "acts": {
+    "openPlus": {
+     "takes": null
+    },
     "plus": {
      "takes": {
       "type": "object",
@@ -656,12 +749,27 @@
              },
              "name": {
               "type": "string"
+             },
+             "portions": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             },
+             "cookedG": {
+              "type": "number"
              }
             },
             "required": [
              "kind",
              "id",
-             "name"
+             "name",
+             "portions",
+             "cookedG"
             ],
             "additionalProperties": false
            },
@@ -854,9 +962,6 @@
      "from": {
       "type": "string"
      },
-     "label": {
-      "type": "string"
-     },
      "days": {
       "type": "array",
       "items": {
@@ -923,6 +1028,12 @@
         "logged": {
          "type": "boolean"
         },
+        "meals": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
         "trained": {
          "type": "boolean"
         },
@@ -942,6 +1053,7 @@
         "eaten",
         "target",
         "logged",
+        "meals",
         "trained",
         "weighedKg"
        ],
@@ -1029,7 +1141,6 @@
     },
     "required": [
      "from",
-     "label",
      "days",
      "average"
     ],
@@ -1116,6 +1227,12 @@
         "logged": {
          "type": "boolean"
         },
+        "meals": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
         "trained": {
          "type": "boolean"
         },
@@ -1137,6 +1254,7 @@
         "eaten",
         "target",
         "logged",
+        "meals",
         "trained",
         "weighedKg"
        ],
@@ -1235,8 +1353,38 @@
         "to": {
          "type": "number"
         },
-        "label": {
-         "type": "string"
+        "targetKg": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "targetDate": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "kcal": {
+         "type": "number"
+        },
+        "budget": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
         },
         "running": {
          "type": "boolean"
@@ -1246,7 +1394,10 @@
         "row",
         "from",
         "to",
-        "label",
+        "targetKg",
+        "targetDate",
+        "kcal",
+        "budget",
         "running"
        ],
        "additionalProperties": false
@@ -1261,6 +1412,39 @@
        "kcal": {
         "type": "number"
        },
+       "targetKcal": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "weighIn": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "at": {
+            "type": "number"
+           },
+           "kg": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "at",
+           "kg"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
        "meals": {
         "type": "array",
         "items": {
@@ -1272,74 +1456,49 @@
           "at": {
            "type": "number"
           },
+          "name": {
+           "type": "string"
+          },
           "foods": {
-           "type": "array",
-           "items": {
-            "type": "object",
-            "properties": {
-             "kcal": {
-              "type": "number"
-             },
-             "p": {
-              "type": "number"
-             },
-             "c": {
-              "type": "number"
-             },
-             "f": {
-              "type": "number"
-             },
-             "id": {
-              "type": "string"
-             },
-             "name": {
-              "type": "string"
-             },
-             "amount": {
-              "type": "string"
-             },
-             "fromPot": {
-              "anyOf": [
-               {
-                "type": "null"
-               },
-               {
-                "type": "object",
-                "properties": {
-                 "id": {
-                  "type": "string"
-                 },
-                 "there": {
-                  "type": "boolean"
-                 }
-                },
-                "required": [
-                 "id",
-                 "there"
-                ],
-                "additionalProperties": false
-               }
-              ]
-             }
-            },
-            "required": [
-             "kcal",
-             "p",
-             "c",
-             "f",
-             "id",
-             "name",
-             "amount",
-             "fromPot"
-            ],
-            "additionalProperties": false
-           }
+           "type": "number"
+          },
+          "kcal": {
+           "type": "number"
           }
          },
          "required": [
           "id",
           "at",
-          "foods"
+          "name",
+          "foods",
+          "kcal"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "cooks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "at": {
+           "type": "number"
+          },
+          "name": {
+           "type": "string"
+          },
+          "cookedG": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "id",
+          "at",
+          "name",
+          "cookedG"
          ],
          "additionalProperties": false
         }
@@ -1348,7 +1507,10 @@
       "required": [
        "date",
        "kcal",
-       "meals"
+       "targetKcal",
+       "weighIn",
+       "meals",
+       "cooks"
       ],
       "additionalProperties": false
      }
@@ -1777,14 +1939,7 @@
          "type": "object",
          "properties": {
           "name": {
-           "anyOf": [
-            {
-             "type": "string"
-            },
-            {
-             "type": "number"
-            }
-           ]
+           "type": "string"
           },
           "change": {
            "anyOf": [
@@ -1889,6 +2044,74 @@
          }
         ]
        },
+       "weighIns": {
+        "type": "object",
+        "properties": {
+         "days": {
+          "type": "number"
+         },
+         "averageKg": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         }
+        },
+        "required": [
+         "days",
+         "averageKg"
+        ],
+        "additionalProperties": false
+       },
+       "weekByWeek": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "left": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "done": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "left",
+           "done"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
+       "budgets": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          },
+          "kcal": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "date",
+          "kcal"
+         ],
+         "additionalProperties": false
+        }
+       },
        "budgetChanges": {
         "type": "array",
         "items": {
@@ -1909,17 +2132,21 @@
              "type": "number"
             }
            ]
+          },
+          "reason": {
+           "type": "string"
           }
          },
          "required": [
           "date",
           "kcal",
-          "before"
+          "before",
+          "reason"
          ],
          "additionalProperties": false
         }
        },
-       "now": {
+       "plan": {
         "anyOf": [
          {
           "type": "null"
@@ -1934,6 +2161,9 @@
              "gain"
             ]
            },
+           "from": {
+            "type": "string"
+           },
            "startKg": {
             "anyOf": [
              {
@@ -1943,11 +2173,49 @@
               "type": "number"
              }
             ]
+           },
+           "targetKg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "targetDate": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "until": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "kcal": {
+            "type": "number"
            }
           },
           "required": [
            "phase",
-           "startKg"
+           "from",
+           "startKg",
+           "targetKg",
+           "targetDate",
+           "until",
+           "kcal"
           ],
           "additionalProperties": false
          }
@@ -2134,6 +2402,50 @@
          }
         ]
        },
+       "stage": {
+        "type": "object",
+        "properties": {
+         "weighIns": {
+          "type": "number"
+         },
+         "fed": {
+          "type": "number"
+         },
+         "trainedWeeks": {
+          "type": "number"
+         },
+         "any": {
+          "type": "boolean"
+         },
+         "early": {
+          "type": "boolean"
+         },
+         "days": {
+          "type": "number"
+         },
+         "learning": {
+          "type": "boolean"
+         },
+         "trained": {
+          "type": "boolean"
+         },
+         "strength": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "weighIns",
+         "fed",
+         "trainedWeeks",
+         "any",
+         "early",
+         "days",
+         "learning",
+         "trained",
+         "strength"
+        ],
+        "additionalProperties": false
+       },
        "days": {
         "type": "array",
         "items": {
@@ -2261,13 +2573,17 @@
        "monthChange",
        "planPerWeek",
        "atGoalDate",
+       "weighIns",
+       "weekByWeek",
+       "budgets",
        "budgetChanges",
-       "now",
+       "plan",
        "periods",
        "path",
        "projection",
        "until",
        "standing",
+       "stage",
        "days",
        "part",
        "range",
@@ -2278,6 +2594,9 @@
      {
       "type": "object",
       "properties": {
+       "learning": {
+        "type": "boolean"
+       },
        "days": {
         "type": "array",
         "items": {
@@ -2494,6 +2813,82 @@
          }
         ]
        },
+       "balance": {
+        "type": "object",
+        "properties": {
+         "burn": {
+          "type": "object",
+          "properties": {
+           "weeks": {
+            "type": "array",
+            "items": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "number"
+              }
+             ]
+            }
+           },
+           "avg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           }
+          },
+          "required": [
+           "weeks",
+           "avg"
+          ],
+          "additionalProperties": false
+         },
+         "budget": {
+          "type": "object",
+          "properties": {
+           "weeks": {
+            "type": "array",
+            "items": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "number"
+              }
+             ]
+            }
+           },
+           "avg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           }
+          },
+          "required": [
+           "weeks",
+           "avg"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "burn",
+         "budget"
+        ],
+        "additionalProperties": false
+       },
        "logAgainstScale": {
         "type": "array",
         "items": {
@@ -2503,11 +2898,19 @@
            "type": "number"
           },
           "scale": {
-           "type": "number"
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "number"
+            }
+           ]
           }
          },
          "required": [
-          "log"
+          "log",
+          "scale"
          ],
          "additionalProperties": false
         }
@@ -2535,12 +2938,14 @@
        }
       },
       "required": [
+       "learning",
        "days",
        "burn",
        "why",
        "againstBudget",
        "gapAverage",
        "mean",
+       "balance",
        "logAgainstScale",
        "part",
        "range",
@@ -2558,6 +2963,9 @@
          "properties": {
           "date": {
            "type": "string"
+          },
+          "any": {
+           "type": "boolean"
           },
           "logged": {
            "type": "boolean"
@@ -2620,9 +3028,33 @@
          },
          "required": [
           "date",
+          "any",
           "logged",
           "total",
           "target"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "weeks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "p": {
+           "type": "number"
+          },
+          "c": {
+           "type": "number"
+          },
+          "f": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "p",
+          "c",
+          "f"
          ],
          "additionalProperties": false
         }
@@ -2748,6 +3180,7 @@
       },
       "required": [
        "days",
+       "weeks",
        "averages",
        "onTarget",
        "part",
@@ -2759,6 +3192,53 @@
      {
       "type": "object",
       "properties": {
+       "from": {
+        "type": "string"
+       },
+       "stage": {
+        "type": "object",
+        "properties": {
+         "weighIns": {
+          "type": "number"
+         },
+         "fed": {
+          "type": "number"
+         },
+         "trainedWeeks": {
+          "type": "number"
+         },
+         "any": {
+          "type": "boolean"
+         },
+         "early": {
+          "type": "boolean"
+         },
+         "days": {
+          "type": "number"
+         },
+         "learning": {
+          "type": "boolean"
+         },
+         "trained": {
+          "type": "boolean"
+         },
+         "strength": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "weighIns",
+         "fed",
+         "trainedWeeks",
+         "any",
+         "early",
+         "days",
+         "learning",
+         "trained",
+         "strength"
+        ],
+        "additionalProperties": false
+       },
        "strength": {
         "type": "array",
         "items": {
@@ -2770,6 +3250,15 @@
           "index": {
            "type": "number"
           },
+          "lo": {
+           "type": "number"
+          },
+          "hi": {
+           "type": "number"
+          },
+          "lifts": {
+           "type": "number"
+          },
           "records": {
            "type": "boolean"
           }
@@ -2777,7 +3266,33 @@
          "required": [
           "week",
           "index",
+          "lo",
+          "hi",
+          "lifts",
           "records"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "target": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "week": {
+           "type": "string"
+          },
+          "lo": {
+           "type": "number"
+          },
+          "hi": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "week",
+          "lo",
+          "hi"
          ],
          "additionalProperties": false
         }
@@ -2845,9 +3360,6 @@
         "items": {
          "type": "object",
          "properties": {
-          "exercise": {
-           "type": "string"
-          },
           "best": {
            "type": "string"
           },
@@ -2859,13 +3371,35 @@
           },
           "records": {
            "type": "number"
+          },
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
+          },
+          "move": {
+           "type": "string"
+          },
+          "variant": {
+           "type": "string"
+          },
+          "exercise": {
+           "type": "string"
           }
          },
          "required": [
-          "exercise",
           "best",
           "points",
-          "records"
+          "records",
+          "figure",
+          "move",
+          "variant",
+          "exercise"
          ],
          "additionalProperties": false
         }
@@ -2925,6 +3459,16 @@
        "sessionsPerWeek": {
         "type": "number"
        },
+       "sessionsPlanned": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
        "part": {
         "enum": [
          "training",
@@ -2942,22 +3486,22 @@
          "6M",
          "1Y"
         ]
-       },
-       "from": {
-        "type": "string"
        }
       },
       "required": [
+       "from",
+       "stage",
        "strength",
+       "target",
        "work",
        "change",
        "lifts",
        "patterns",
        "parts",
        "sessionsPerWeek",
+       "sessionsPlanned",
        "part",
-       "range",
-       "from"
+       "range"
       ],
       "additionalProperties": false
      },
@@ -3017,6 +3561,12 @@
          "additionalProperties": false
         }
        },
+       "byWeekday": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
        "part": {
         "enum": [
          "training",
@@ -3043,6 +3593,7 @@
        "of",
        "days",
        "facts",
+       "byWeekday",
        "part",
        "range",
        "from"
@@ -3134,6 +3685,9 @@
        "burn": {
         "type": "number"
        },
+       "burnMeasured": {
+        "type": "boolean"
+       },
        "budget": {
         "anyOf": [
          {
@@ -3145,6 +3699,19 @@
         ]
        },
        "gap": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "betweenGoals": {
+        "type": "boolean"
+       },
+       "betweenBudget": {
         "anyOf": [
          {
           "type": "null"
@@ -3270,6 +3837,33 @@
            }
           ]
          },
+         "fourWeeks": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "kg": {
+              "type": "number"
+             },
+             "since": {
+              "type": "string"
+             },
+             "full": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "kg",
+             "since",
+             "full"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         },
          "month": {
           "anyOf": [
            {
@@ -3327,6 +3921,7 @@
         },
         "required": [
          "week",
+         "fourWeeks",
          "month",
          "year"
         ],
@@ -3388,6 +3983,184 @@
            "p",
            "c",
            "f"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
+       "today": {
+        "type": "object",
+        "properties": {
+         "total": {
+          "type": "object",
+          "properties": {
+           "kcal": {
+            "type": "number"
+           },
+           "p": {
+            "type": "number"
+           },
+           "c": {
+            "type": "number"
+           },
+           "f": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "kcal",
+           "p",
+           "c",
+           "f"
+          ],
+          "additionalProperties": false
+         },
+         "target": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "kcal": {
+              "type": "number"
+             },
+             "p": {
+              "type": "number"
+             },
+             "c": {
+              "type": "number"
+             },
+             "f": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "kcal",
+             "p",
+             "c",
+             "f"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         }
+        },
+        "required": [
+         "total",
+         "target"
+        ],
+        "additionalProperties": false
+       },
+       "week": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          },
+          "logged": {
+           "type": "boolean"
+          },
+          "total": {
+           "type": "object",
+           "properties": {
+            "kcal": {
+             "type": "number"
+            },
+            "p": {
+             "type": "number"
+            },
+            "c": {
+             "type": "number"
+            },
+            "f": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "kcal",
+            "p",
+            "c",
+            "f"
+           ],
+           "additionalProperties": false
+          },
+          "target": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "object",
+             "properties": {
+              "kcal": {
+               "type": "number"
+              },
+              "p": {
+               "type": "number"
+              },
+              "c": {
+               "type": "number"
+              },
+              "f": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "kcal",
+              "p",
+              "c",
+              "f"
+             ],
+             "additionalProperties": false
+            }
+           ]
+          }
+         },
+         "required": [
+          "date",
+          "logged",
+          "total",
+          "target"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "balance": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "days": {
+            "type": "array",
+            "items": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "number"
+              }
+             ]
+            }
+           },
+           "avg": {
+            "type": "number"
+           },
+           "kgPerWeek": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "days",
+           "avg",
+           "kgPerWeek"
           ],
           "additionalProperties": false
          }
@@ -3477,33 +4250,6 @@
            "weight"
           ]
          },
-         "days": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "date": {
-             "type": "string"
-            },
-            "food": {
-             "type": "boolean"
-            },
-            "weight": {
-             "type": "boolean"
-            },
-            "training": {
-             "type": "boolean"
-            }
-           },
-           "required": [
-            "date",
-            "food",
-            "weight",
-            "training"
-           ],
-           "additionalProperties": false
-          }
-         },
          "count": {
           "type": "number"
          },
@@ -3513,11 +4259,37 @@
         },
         "required": [
          "of",
-         "days",
          "count",
          "run"
         ],
         "additionalProperties": false
+       },
+       "habitDays": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          },
+          "food": {
+           "type": "boolean"
+          },
+          "weight": {
+           "type": "boolean"
+          },
+          "training": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "date",
+          "food",
+          "weight",
+          "training"
+         ],
+         "additionalProperties": false
+        }
        },
        "goalOver": {
         "anyOf": [
@@ -3527,20 +4299,8 @@
          {
           "type": "object",
           "properties": {
-           "id": {
-            "type": "string"
-           },
            "title": {
             "type": "string"
-           },
-           "status": {
-            "enum": [
-             "reached",
-             "active",
-             "stopped",
-             "finished",
-             "replaced"
-            ]
            },
            "putOff": {
             "type": "boolean"
@@ -3573,24 +4333,243 @@
            },
            "busy": {
             "type": "boolean"
+           },
+           "weeks": {
+            "type": "number"
+           },
+           "startKg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "endKg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "planKg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "eating": {
+            "type": "object",
+            "properties": {
+             "avgKcal": {
+              "type": "number"
+             },
+             "avgBudget": {
+              "type": "number"
+             },
+             "withinDays": {
+              "type": "number"
+             },
+             "loggedDays": {
+              "type": "number"
+             },
+             "days": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "withinDays",
+             "loggedDays",
+             "days"
+            ],
+            "additionalProperties": false
+           },
+           "budgets": {
+            "type": "array",
+            "prefixItems": [
+             {
+              "type": "number"
+             },
+             {
+              "type": "number"
+             }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+           },
+           "budgetMoves": {
+            "type": "number"
+           },
+           "sessions": {
+            "type": "object",
+            "properties": {
+             "perWeek": {
+              "type": "number"
+             },
+             "target": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             }
+            },
+            "required": [
+             "perWeek",
+             "target"
+            ],
+            "additionalProperties": false
+           },
+           "strength": {
+            "type": "object",
+            "properties": {
+             "index": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             },
+             "target": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "mid": {
+                  "type": "number"
+                 },
+                 "lo": {
+                  "type": "number"
+                 },
+                 "hi": {
+                  "type": "number"
+                 }
+                },
+                "required": [
+                 "mid",
+                 "lo",
+                 "hi"
+                ],
+                "additionalProperties": false
+               }
+              ]
+             }
+            },
+            "required": [
+             "index",
+             "target"
+            ],
+            "additionalProperties": false
+           },
+           "id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "phase": {
+            "enum": [
+             "maintain",
+             "lose",
+             "gain"
+            ]
+           },
+           "from": {
+            "type": "string"
+           },
+           "to": {
+            "type": "string"
+           },
+           "status": {
+            "enum": [
+             "reached",
+             "active",
+             "stopped",
+             "finished",
+             "replaced"
+            ]
+           },
+           "targetKg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "targetDate": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "until": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
            }
           },
           "required": [
-           "id",
            "title",
-           "status",
            "putOff",
            "daysSince",
            "daysEarly",
            "easing",
            "next",
-           "busy"
+           "busy",
+           "weeks",
+           "startKg",
+           "endKg",
+           "planKg",
+           "eating",
+           "budgets",
+           "budgetMoves",
+           "sessions",
+           "strength",
+           "id",
+           "name",
+           "phase",
+           "from",
+           "to",
+           "status",
+           "targetKg",
+           "targetDate",
+           "until"
           ],
           "additionalProperties": false
          }
         ]
        },
-       "now": {
+       "plan": {
         "anyOf": [
          {
           "type": "null"
@@ -3605,6 +4584,9 @@
              "gain"
             ]
            },
+           "from": {
+            "type": "string"
+           },
            "startKg": {
             "anyOf": [
              {
@@ -3614,11 +4596,49 @@
               "type": "number"
              }
             ]
+           },
+           "targetKg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "targetDate": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "until": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "kcal": {
+            "type": "number"
            }
           },
           "required": [
            "phase",
-           "startKg"
+           "from",
+           "startKg",
+           "targetKg",
+           "targetDate",
+           "until",
+           "kcal"
           ],
           "additionalProperties": false
          }
@@ -3852,39 +4872,98 @@
        "starting": {
         "type": "array",
         "items": {
-         "type": "object",
-         "properties": {
-          "what": {
-           "enum": [
-            "Weight trend",
-            "Burn estimate",
-            "Strength index"
-           ]
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "of": {
+             "enum": [
+              "weight"
+             ]
+            },
+            "what": {
+             "type": "string"
+            },
+            "have": {
+             "type": "number"
+            },
+            "need": {
+             "type": "number"
+            },
+            "unit": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "of",
+            "what",
+            "have",
+            "need",
+            "unit"
+           ],
+           "additionalProperties": false
           },
-          "have": {
-           "type": "number"
+          {
+           "type": "object",
+           "properties": {
+            "of": {
+             "enum": [
+              "food"
+             ]
+            },
+            "what": {
+             "type": "string"
+            },
+            "have": {
+             "type": "number"
+            },
+            "need": {
+             "type": "number"
+            },
+            "unit": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "of",
+            "what",
+            "have",
+            "need",
+            "unit"
+           ],
+           "additionalProperties": false
           },
-          "need": {
-           "enum": [
-            2,
-            7
-           ]
-          },
-          "unit": {
-           "enum": [
-            "weigh-ins",
-            "days of meals",
-            "weeks of training"
-           ]
+          {
+           "type": "object",
+           "properties": {
+            "of": {
+             "enum": [
+              "training"
+             ]
+            },
+            "what": {
+             "type": "string"
+            },
+            "have": {
+             "type": "number"
+            },
+            "need": {
+             "type": "number"
+            },
+            "unit": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "of",
+            "what",
+            "have",
+            "need",
+            "unit"
+           ],
+           "additionalProperties": false
           }
-         },
-         "required": [
-          "what",
-          "have",
-          "need",
-          "unit"
-         ],
-         "additionalProperties": false
+         ]
         }
        },
        "days": {
@@ -4015,18 +5094,25 @@
        "strengthPlan",
        "aims",
        "burn",
+       "burnMeasured",
        "budget",
        "gap",
+       "betweenGoals",
+       "betweenBudget",
        "eatenToday",
        "offBurn",
        "averages",
        "changeKg",
        "toGoal",
        "energyGoal",
+       "today",
+       "week",
+       "balance",
        "training",
        "habit",
+       "habitDays",
        "goalOver",
-       "now",
+       "plan",
        "periods",
        "path",
        "projection",
@@ -4305,13 +5391,23 @@
           }
          ]
         },
-        "exercise": {
-         "type": "string"
+        "figure": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         },
         "move": {
          "type": "string"
         },
         "variant": {
+         "type": "string"
+        },
+        "exercise": {
          "type": "string"
         }
        },
@@ -4321,9 +5417,10 @@
         "now",
         "points",
         "change",
-        "exercise",
+        "figure",
         "move",
-        "variant"
+        "variant",
+        "exercise"
        ],
        "additionalProperties": false
       }
@@ -4541,6 +5638,28 @@
      "bodyFat": {
       "type": "number"
      },
+     "bodyFatFrom": {
+      "anyOf": [
+       {
+        "enum": [
+         "guide",
+         "reading"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "wakeTime": {
+      "type": "string"
+     },
+     "weighReminder": {
+      "type": "boolean"
+     },
+     "groupFoods": {
+      "type": "boolean"
+     },
      "notifications": {
       "type": "string"
      },
@@ -4550,8 +5669,18 @@
      "foods": {
       "type": "number"
      },
+     "kept": {
+      "enum": [
+       "starting",
+       "claude-db",
+       "local"
+      ]
+     },
      "version": {
       "type": "string"
+     },
+     "canUpdate": {
+      "type": "boolean"
      },
      "update": {
       "type": "object",
@@ -4589,10 +5718,16 @@
      "goals",
      "you",
      "bodyFat",
+     "bodyFatFrom",
+     "wakeTime",
+     "weighReminder",
+     "groupFoods",
      "notifications",
      "exercises",
      "foods",
+     "kept",
      "version",
+     "canUpdate",
      "update",
      "hasGoal"
     ],
@@ -4636,6 +5771,32 @@
         "type": "string"
        }
       ]
+     },
+     "adding": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "hasPhoto": {
+      "type": "boolean"
+     },
+     "unknown": {
+      "type": "boolean"
      },
      "note": {
       "type": "string"
@@ -4726,6 +5887,10 @@
      "busy",
      "status",
      "code",
+     "adding",
+     "error",
+     "hasPhoto",
+     "unknown",
      "note",
      "forLabel",
      "plate"
@@ -4753,13 +5918,17 @@
       "additionalProperties": false,
       "properties": {
        "dataUrl": {
-        "type": "string"
+        "type": "string",
+        "pattern": "^data:"
        }
       },
       "required": [
        "dataUrl"
       ]
      }
+    },
+    "again": {
+     "takes": null
     },
     "plateAmount": {
      "takes": {
@@ -5400,12 +6569,16 @@
         "label": {
          "type": "string"
         },
+        "name": {
+         "type": "string"
+        },
         "weighs": {
          "type": "string"
         }
        },
        "required": [
         "label",
+        "name",
         "weighs"
        ],
        "additionalProperties": false
@@ -5887,7 +7060,41 @@
      "likes": {
       "type": "array",
       "items": {
-       "type": "string"
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "per100": {
+         "type": "object",
+         "properties": {
+          "kcal": {
+           "type": "number"
+          },
+          "p": {
+           "type": "number"
+          },
+          "c": {
+           "type": "number"
+          },
+          "f": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "kcal",
+          "p",
+          "c",
+          "f"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "name",
+        "per100"
+       ],
+       "additionalProperties": false
       }
      },
      "size": {
@@ -5926,12 +7133,39 @@
      "handsAre": {
       "type": "array",
       "items": {
-       "enum": [
-        "palm",
-        "cup",
-        "thumb",
-        "fist"
-       ]
+       "type": "object",
+       "properties": {
+        "hand": {
+         "enum": [
+          "palm",
+          "cup",
+          "thumb",
+          "fist"
+         ]
+        },
+        "name": {
+         "enum": [
+          "Palms",
+          "Cupped hands",
+          "Thumbs",
+          "Fists"
+         ]
+        },
+        "of": {
+         "enum": [
+          "Meat, fish, eggs",
+          "Rice, pasta, bread",
+          "Oil, sauce, cheese",
+          "Vegetables"
+         ]
+        }
+       },
+       "required": [
+        "hand",
+        "name",
+        "of"
+       ],
+       "additionalProperties": false
       }
      },
      "split": {
@@ -6296,6 +7530,9 @@
        }
       ]
      },
+     "goneG": {
+      "type": "number"
+     },
      "savesRecipe": {
       "type": "boolean"
      },
@@ -6303,6 +7540,12 @@
       "type": "boolean"
      },
      "canGoOn": {
+      "type": "boolean"
+     },
+     "canSkip": {
+      "type": "boolean"
+     },
+     "canSave": {
       "type": "boolean"
      }
     },
@@ -6323,9 +7566,12 @@
      "into",
      "busy",
      "recipe",
+     "goneG",
      "savesRecipe",
      "canWeigh",
-     "canGoOn"
+     "canGoOn",
+     "canSkip",
+     "canSave"
     ],
     "additionalProperties": false
    },
@@ -6341,6 +7587,27 @@
       },
       "required": [
        "id"
+      ]
+     }
+    },
+    "stepIngredient": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "by": {
+        "enum": [
+         "more",
+         "less"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "by"
       ]
      }
     },
@@ -7004,6 +8271,22 @@
      "name": {
       "type": "string"
      },
+     "suggested": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "into": {
+      "type": "string"
+     },
+     "rawG": {
+      "type": "number"
+     },
      "about": {
       "anyOf": [
        {
@@ -7131,6 +8414,18 @@
       "items": {
        "type": "object",
        "properties": {
+        "kcal": {
+         "type": "number"
+        },
+        "p": {
+         "type": "number"
+        },
+        "c": {
+         "type": "number"
+        },
+        "f": {
+         "type": "number"
+        },
         "id": {
          "type": "string"
         },
@@ -7147,14 +8442,58 @@
           }
          ]
         },
-        "base": {
-         "enum": [
-          "g",
-          "ml",
-          "serving"
+        "from": {
+         "anyOf": [
+          {
+           "enum": [
+            "common",
+            "scanned"
+           ]
+          },
+          {
+           "type": "null"
+          }
          ]
         },
         "per": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "kcal",
+        "p",
+        "c",
+        "f",
+        "id",
+        "name",
+        "brand",
+        "from",
+        "per"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "cooks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "at": {
+         "type": "number"
+        },
+        "leftG": {
+         "type": "number"
+        },
+        "left": {
+         "type": "number"
+        },
+        "of": {
+         "type": "number"
+        },
+        "portion": {
          "type": "object",
          "properties": {
           "kcal": {
@@ -7177,57 +8516,15 @@
           "f"
          ],
          "additionalProperties": false
-        },
-        "units": {
-         "type": "array",
-         "items": {
-          "type": "object",
-          "properties": {
-           "label": {
-            "type": "string"
-           },
-           "amt": {
-            "type": "number"
-           }
-          },
-          "required": [
-           "label",
-           "amt"
-          ],
-          "additionalProperties": false
-         }
-        }
-       },
-       "required": [
-        "id",
-        "name",
-        "brand",
-        "base",
-        "per",
-        "units"
-       ],
-       "additionalProperties": false
-      }
-     },
-     "cooks": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "id": {
-         "type": "string"
-        },
-        "at": {
-         "type": "number"
-        },
-        "leftG": {
-         "type": "number"
         }
        },
        "required": [
         "id",
         "at",
-        "leftG"
+        "leftG",
+        "left",
+        "of",
+        "portion"
        ],
        "additionalProperties": false
       }
@@ -7236,6 +8533,9 @@
     "required": [
      "id",
      "name",
+     "suggested",
+     "into",
+     "rawG",
      "about",
      "serves",
      "makesG",
@@ -7261,6 +8561,27 @@
       },
       "required": [
        "id"
+      ]
+     }
+    },
+    "stepIngredient": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "by": {
+        "enum": [
+         "more",
+         "less"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "by"
       ]
      }
     },
@@ -7413,6 +8734,16 @@
      "isToday": {
       "type": "boolean"
      },
+     "at": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
      "context": {
       "enum": [
        "day",
@@ -7472,6 +8803,36 @@
        "additionalProperties": false
       }
      },
+     "others": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "context": {
+         "enum": [
+          "day",
+          "wake",
+          "bed"
+         ]
+        },
+        "at": {
+         "type": "number"
+        },
+        "kg": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "context",
+        "at",
+        "kg"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "from": {
+      "type": "string"
+     },
      "trend": {
       "type": "array",
       "items": {
@@ -7495,21 +8856,44 @@
        "additionalProperties": false
       }
      },
-     "changeKg": {
-      "type": "object",
-      "properties": {
-       "week": {
-        "type": "number"
+     "trendKg": {
+      "anyOf": [
+       {
+        "type": "null"
        },
-       "month": {
+       {
         "type": "number"
        }
-      },
-      "required": [
-       "week",
-       "month"
-      ],
-      "additionalProperties": false
+      ]
+     },
+     "weekKg": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "plan": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "date": {
+         "type": "string"
+        },
+        "kg": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "date",
+        "kg"
+       ],
+       "additionalProperties": false
+      }
      },
      "goal": {
       "anyOf": [
@@ -7519,14 +8903,36 @@
        {
         "type": "object",
         "properties": {
+         "phase": {
+          "enum": [
+           "maintain",
+           "lose",
+           "gain"
+          ]
+         },
          "kg": {
-          "type": "number"
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
          },
          "date": {
-          "type": "string"
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "string"
+           }
+          ]
          }
         },
         "required": [
+         "phase",
          "kg",
          "date"
         ],
@@ -7538,14 +8944,19 @@
     "required": [
      "date",
      "isToday",
+     "at",
      "context",
      "kg",
      "hintKg",
      "canSave",
      "saving",
      "photos",
+     "others",
+     "from",
      "trend",
-     "changeKg",
+     "trendKg",
+     "weekKg",
+     "plan",
      "goal"
     ],
     "additionalProperties": false
@@ -7600,7 +9011,8 @@
       "additionalProperties": false,
       "properties": {
        "dataUrl": {
-        "type": "string"
+        "type": "string",
+        "pattern": "^data:"
        }
       },
       "required": [
@@ -7710,6 +9122,19 @@
        "additionalProperties": false
       }
      },
+     "energyIn": {
+      "enum": [
+       "kcal",
+       "kJ"
+      ]
+     },
+     "base": {
+      "enum": [
+       "g",
+       "ml",
+       "serving"
+      ]
+     },
      "per100": {
       "type": "object",
       "properties": {
@@ -7735,7 +9160,37 @@
       "additionalProperties": false
      },
      "over": {
-      "type": "boolean"
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "disagree": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "macros": {
+          "type": "number"
+         },
+         "says": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "macros",
+         "says"
+        ],
+        "additionalProperties": false
+       }
+      ]
      },
      "unconfirmed": {
       "type": "boolean"
@@ -7760,6 +9215,12 @@
       ]
      },
      "valid": {
+      "type": "boolean"
+     },
+     "saved": {
+      "type": "boolean"
+     },
+     "adds": {
       "type": "boolean"
      },
      "once": {
@@ -7805,11 +9266,16 @@
      "barcode",
      "label",
      "servings",
+     "energyIn",
+     "base",
      "per100",
      "over",
+     "disagree",
      "unconfirmed",
      "fromLabel",
      "valid",
+     "saved",
+     "adds",
      "once"
     ],
     "additionalProperties": false
@@ -8462,22 +9928,33 @@
           "growsTo": {
            "type": "number"
           },
-          "exercise": {
-           "type": "string"
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
           },
           "move": {
            "type": "string"
           },
           "variant": {
            "type": "string"
+          },
+          "exercise": {
+           "type": "string"
           }
          },
          "required": [
           "best",
           "growsTo",
-          "exercise",
+          "figure",
           "move",
-          "variant"
+          "variant",
+          "exercise"
          ],
          "additionalProperties": false
         }
@@ -9419,22 +10896,33 @@
           "pct": {
            "type": "number"
           },
-          "exercise": {
-           "type": "string"
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
           },
           "move": {
            "type": "string"
           },
           "variant": {
            "type": "string"
+          },
+          "exercise": {
+           "type": "string"
           }
          },
          "required": [
           "kg",
           "pct",
-          "exercise",
+          "figure",
           "move",
-          "variant"
+          "variant",
+          "exercise"
          ],
          "additionalProperties": false
         }
@@ -10183,6 +11671,9 @@
        }
       ]
      },
+     "needsWeight": {
+      "type": "boolean"
+     },
      "bodyFat": {
       "type": "object",
       "properties": {
@@ -10307,6 +11798,7 @@
     },
     "required": [
      "weightKg",
+     "needsWeight",
      "bodyFat",
      "canGoOn",
      "sex",
@@ -10654,11 +12146,26 @@
         "type": "boolean"
        },
        "mealTimes": {
-        "type": "object",
-        "properties": {},
-        "required": [],
-        "additionalProperties": {
-         "type": "string"
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "meal": {
+           "enum": [
+            "Breakfast",
+            "Lunch",
+            "Dinner"
+           ]
+          },
+          "at": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "meal",
+          "at"
+         ],
+         "additionalProperties": false
         }
        },
        "part": {
@@ -10728,16 +12235,7 @@
            "type": "string"
           },
           "part": {
-           "enum": [
-            "chest",
-            "back",
-            "legs",
-            "shoulders",
-            "arms",
-            "core",
-            "cardio",
-            "other"
-           ]
+           "type": "string"
           },
           "gear": {
            "type": "string"
@@ -10847,11 +12345,29 @@
        "search": {
         "type": "string"
        },
+       "count": {
+        "type": "number"
+       },
+       "into": {
+        "type": "string"
+       },
        "foods": {
         "type": "array",
         "items": {
          "type": "object",
          "properties": {
+          "kcal": {
+           "type": "number"
+          },
+          "p": {
+           "type": "number"
+          },
+          "c": {
+           "type": "number"
+          },
+          "f": {
+           "type": "number"
+          },
           "id": {
            "type": "string"
           },
@@ -10868,64 +12384,33 @@
             }
            ]
           },
-          "base": {
-           "enum": [
-            "g",
-            "ml",
-            "serving"
+          "from": {
+           "anyOf": [
+            {
+             "enum": [
+              "common",
+              "scanned"
+             ]
+            },
+            {
+             "type": "null"
+            }
            ]
           },
           "per": {
-           "type": "object",
-           "properties": {
-            "kcal": {
-             "type": "number"
-            },
-            "p": {
-             "type": "number"
-            },
-            "c": {
-             "type": "number"
-            },
-            "f": {
-             "type": "number"
-            }
-           },
-           "required": [
-            "kcal",
-            "p",
-            "c",
-            "f"
-           ],
-           "additionalProperties": false
-          },
-          "units": {
-           "type": "array",
-           "items": {
-            "type": "object",
-            "properties": {
-             "label": {
-              "type": "string"
-             },
-             "amt": {
-              "type": "number"
-             }
-            },
-            "required": [
-             "label",
-             "amt"
-            ],
-            "additionalProperties": false
-           }
+           "type": "string"
           }
          },
          "required": [
+          "kcal",
+          "p",
+          "c",
+          "f",
           "id",
           "name",
           "brand",
-          "base",
-          "per",
-          "units"
+          "from",
+          "per"
          ],
          "additionalProperties": false
         }
@@ -10935,6 +12420,18 @@
         "items": {
          "type": "object",
          "properties": {
+          "kcal": {
+           "type": "number"
+          },
+          "p": {
+           "type": "number"
+          },
+          "c": {
+           "type": "number"
+          },
+          "f": {
+           "type": "number"
+          },
           "id": {
            "type": "string"
           },
@@ -10951,64 +12448,33 @@
             }
            ]
           },
-          "base": {
-           "enum": [
-            "g",
-            "ml",
-            "serving"
+          "from": {
+           "anyOf": [
+            {
+             "enum": [
+              "common",
+              "scanned"
+             ]
+            },
+            {
+             "type": "null"
+            }
            ]
           },
           "per": {
-           "type": "object",
-           "properties": {
-            "kcal": {
-             "type": "number"
-            },
-            "p": {
-             "type": "number"
-            },
-            "c": {
-             "type": "number"
-            },
-            "f": {
-             "type": "number"
-            }
-           },
-           "required": [
-            "kcal",
-            "p",
-            "c",
-            "f"
-           ],
-           "additionalProperties": false
-          },
-          "units": {
-           "type": "array",
-           "items": {
-            "type": "object",
-            "properties": {
-             "label": {
-              "type": "string"
-             },
-             "amt": {
-              "type": "number"
-             }
-            },
-            "required": [
-             "label",
-             "amt"
-            ],
-            "additionalProperties": false
-           }
+           "type": "string"
           }
          },
          "required": [
+          "kcal",
+          "p",
+          "c",
+          "f",
           "id",
           "name",
           "brand",
-          "base",
-          "per",
-          "units"
+          "from",
+          "per"
          ],
          "additionalProperties": false
         }
@@ -11017,6 +12483,8 @@
       "required": [
        "part",
        "search",
+       "count",
+       "into",
        "foods",
        "offers"
       ],
@@ -11287,6 +12755,20 @@
     "custom": {
      "takes": null
     },
+    "addToMeal": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "food": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "food"
+      ]
+     }
+    },
     "sendLabels": {
      "takes": {
       "type": "object",
@@ -11419,20 +12901,31 @@
         "items": {
          "type": "object",
          "properties": {
-          "exercise": {
-           "type": "string"
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
           },
           "move": {
            "type": "string"
           },
           "variant": {
            "type": "string"
+          },
+          "exercise": {
+           "type": "string"
           }
          },
          "required": [
-          "exercise",
+          "figure",
           "move",
-          "variant"
+          "variant",
+          "exercise"
          ],
          "additionalProperties": false
         }
@@ -11620,13 +13113,23 @@
             "additionalProperties": false
            }
           },
-          "exercise": {
-           "type": "string"
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
           },
           "move": {
            "type": "string"
           },
           "variant": {
+           "type": "string"
+          },
+          "exercise": {
            "type": "string"
           },
           "id": {
@@ -11639,9 +13142,10 @@
           "restSecs",
           "records",
           "sets",
-          "exercise",
+          "figure",
           "move",
           "variant",
+          "exercise",
           "id"
          ],
          "additionalProperties": false
@@ -11771,20 +13275,31 @@
         "items": {
          "type": "object",
          "properties": {
-          "exercise": {
-           "type": "string"
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
           },
           "move": {
            "type": "string"
           },
           "variant": {
            "type": "string"
+          },
+          "exercise": {
+           "type": "string"
           }
          },
          "required": [
-          "exercise",
+          "figure",
           "move",
-          "variant"
+          "variant",
+          "exercise"
          ],
          "additionalProperties": false
         }
@@ -11972,13 +13487,23 @@
             "additionalProperties": false
            }
           },
-          "exercise": {
-           "type": "string"
+          "figure": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
           },
           "move": {
            "type": "string"
           },
           "variant": {
+           "type": "string"
+          },
+          "exercise": {
            "type": "string"
           },
           "id": {
@@ -11991,9 +13516,10 @@
           "restSecs",
           "records",
           "sets",
-          "exercise",
+          "figure",
           "move",
           "variant",
+          "exercise",
           "id"
          ],
          "additionalProperties": false
@@ -12319,6 +13845,9 @@
      "browsing": {
       "type": "boolean"
      },
+     "done": {
+      "type": "number"
+     },
      "into": {
       "anyOf": [
        {
@@ -12392,28 +13921,46 @@
       "items": {
        "type": "object",
        "properties": {
-        "picked": {
-         "type": "boolean"
-        },
         "last": {
-         "type": "string"
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         },
-        "exercise": {
-         "type": "string"
+        "figure": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         },
         "move": {
          "type": "string"
         },
         "variant": {
          "type": "string"
+        },
+        "exercise": {
+         "type": "string"
+        },
+        "picked": {
+         "type": "boolean"
         }
        },
        "required": [
-        "picked",
         "last",
-        "exercise",
+        "figure",
         "move",
-        "variant"
+        "variant",
+        "exercise",
+        "picked"
        ],
        "additionalProperties": false
       }
@@ -12423,60 +13970,76 @@
       "items": {
        "type": "object",
        "properties": {
-        "part": {
-         "enum": [
-          "chest",
-          "back",
-          "legs",
-          "shoulders",
-          "arms",
-          "core",
-          "cardio",
-          "other"
-         ]
-        },
-        "name": {
-         "type": "string"
-        },
         "movements": {
          "type": "array",
          "items": {
           "type": "object",
           "properties": {
-           "id": {
-            "type": "string"
-           },
-           "name": {
-            "type": "string"
-           },
-           "pattern": {
-            "anyOf": [
-             {
-              "enum": [
-               "push",
-               "legs",
-               "core",
-               "cardio",
-               "pull",
-               "hinge",
-               "carry"
-              ]
-             },
-             {
-              "type": "null"
-             }
-            ]
-           },
-           "count": {
-            "type": "number"
-           },
            "only": {
             "anyOf": [
              {
               "type": "null"
              },
              {
-              "type": "string"
+              "type": "object",
+              "properties": {
+               "gear": {
+                "type": "string"
+               },
+               "grip": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "last": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "figure": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "string"
+                 }
+                ]
+               },
+               "move": {
+                "type": "string"
+               },
+               "variant": {
+                "type": "string"
+               },
+               "exercise": {
+                "type": "string"
+               },
+               "picked": {
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "gear",
+               "grip",
+               "last",
+               "figure",
+               "move",
+               "variant",
+               "exercise",
+               "picked"
+              ],
+              "additionalProperties": false
              }
             ]
            },
@@ -12503,53 +14066,124 @@
                   }
                  ]
                 },
-                "picked": {
-                 "type": "boolean"
-                },
                 "last": {
-                 "type": "string"
+                 "anyOf": [
+                  {
+                   "type": "null"
+                  },
+                  {
+                   "type": "string"
+                  }
+                 ]
                 },
-                "exercise": {
-                 "type": "string"
+                "figure": {
+                 "anyOf": [
+                  {
+                   "type": "null"
+                  },
+                  {
+                   "type": "string"
+                  }
+                 ]
                 },
                 "move": {
                  "type": "string"
                 },
                 "variant": {
                  "type": "string"
+                },
+                "exercise": {
+                 "type": "string"
+                },
+                "picked": {
+                 "type": "boolean"
                 }
                },
                "required": [
                 "gear",
                 "grip",
-                "picked",
                 "last",
-                "exercise",
+                "figure",
                 "move",
-                "variant"
+                "variant",
+                "exercise",
+                "picked"
                ],
                "additionalProperties": false
               }
              }
             ]
+           },
+           "id": {
+            "type": "string"
+           },
+           "name": {
+            "type": "string"
+           },
+           "pattern": {
+            "anyOf": [
+             {
+              "enum": [
+               "push",
+               "legs",
+               "core",
+               "cardio",
+               "pull",
+               "hinge",
+               "carry"
+              ]
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "figure": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "count": {
+            "type": "number"
            }
           },
           "required": [
+           "only",
+           "variants",
            "id",
            "name",
            "pattern",
-           "count",
-           "only",
-           "variants"
+           "figure",
+           "count"
           ],
           "additionalProperties": false
          }
+        },
+        "id": {
+         "enum": [
+          "chest",
+          "back",
+          "legs",
+          "shoulders",
+          "arms",
+          "core",
+          "cardio",
+          "other"
+         ]
+        },
+        "name": {
+         "type": "string"
         }
        },
        "required": [
-        "part",
-        "name",
-        "movements"
+        "movements",
+        "id",
+        "name"
        ],
        "additionalProperties": false
       }
@@ -12557,6 +14191,7 @@
     },
     "required": [
      "browsing",
+     "done",
      "into",
      "search",
      "gear",
@@ -12862,22 +14497,33 @@
          "growsTo": {
           "type": "number"
          },
-         "exercise": {
-          "type": "string"
+         "figure": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "string"
+           }
+          ]
          },
          "move": {
           "type": "string"
          },
          "variant": {
           "type": "string"
+         },
+         "exercise": {
+          "type": "string"
          }
         },
         "required": [
          "best",
          "growsTo",
-         "exercise",
+         "figure",
          "move",
-         "variant"
+         "variant",
+         "exercise"
         ],
         "additionalProperties": false
        }
@@ -12964,21 +14610,32 @@
            "sets": {
             "type": "number"
            },
-           "exercise": {
-            "type": "string"
+           "figure": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
            },
            "move": {
             "type": "string"
            },
            "variant": {
             "type": "string"
+           },
+           "exercise": {
+            "type": "string"
            }
           },
           "required": [
            "sets",
-           "exercise",
+           "figure",
            "move",
-           "variant"
+           "variant",
+           "exercise"
           ],
           "additionalProperties": false
          }
@@ -13166,9 +14823,6 @@
        "distance"
       ]
      },
-     "sessions": {
-      "type": "number"
-     },
      "measure": {
       "enum": [
        "e1rm",
@@ -13211,6 +14865,9 @@
      "unit": {
       "type": "string"
      },
+     "places": {
+      "type": "number"
+     },
      "range": {
       "enum": [
        "30",
@@ -13227,9 +14884,6 @@
         "at": {
          "type": "number"
         },
-        "workout": {
-         "type": "string"
-        },
         "value": {
          "anyOf": [
           {
@@ -13242,69 +14896,12 @@
         },
         "record": {
          "type": "boolean"
-        },
-        "sets": {
-         "type": "array",
-         "items": {
-          "type": "object",
-          "properties": {
-           "kg": {
-            "anyOf": [
-             {
-              "type": "null"
-             },
-             {
-              "type": "number"
-             }
-            ]
-           },
-           "reps": {
-            "anyOf": [
-             {
-              "type": "null"
-             },
-             {
-              "type": "number"
-             }
-            ]
-           },
-           "min": {
-            "anyOf": [
-             {
-              "type": "null"
-             },
-             {
-              "type": "number"
-             }
-            ]
-           },
-           "km": {
-            "anyOf": [
-             {
-              "type": "null"
-             },
-             {
-              "type": "number"
-             }
-            ]
-           }
-          },
-          "required": [
-           "kg",
-           "reps",
-           "min",
-           "km"
-          ],
-          "additionalProperties": false
-         }
         }
        },
        "required": [
         "at",
-        "workout",
         "value",
-        "record",
-        "sets"
+        "record"
        ],
        "additionalProperties": false
       }
@@ -13315,7 +14912,20 @@
         "type": "null"
        },
        {
-        "type": "number"
+        "type": "object",
+        "properties": {
+         "value": {
+          "type": "number"
+         },
+         "at": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "value",
+         "at"
+        ],
+        "additionalProperties": false
        }
       ]
      },
@@ -13352,35 +14962,44 @@
        }
       ]
      },
+     "repMaxes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "reps": {
+         "type": "number"
+        },
+        "kg": {
+         "type": "number"
+        },
+        "at": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "kg",
+        "at"
+       ],
+       "additionalProperties": false
+      }
+     },
      "history": {
       "type": "array",
       "items": {
        "type": "object",
        "properties": {
-        "at": {
-         "type": "number"
-        },
         "workout": {
          "type": "string"
-        },
-        "value": {
-         "anyOf": [
-          {
-           "type": "null"
-          },
-          {
-           "type": "number"
-          }
-         ]
-        },
-        "record": {
-         "type": "boolean"
         },
         "sets": {
          "type": "array",
          "items": {
           "type": "object",
           "properties": {
+           "reads": {
+            "type": "string"
+           },
            "kg": {
             "anyOf": [
              {
@@ -13423,6 +15042,7 @@
            }
           },
           "required": [
+           "reads",
            "kg",
            "reps",
            "min",
@@ -13430,45 +15050,73 @@
           ],
           "additionalProperties": false
          }
+        },
+        "at": {
+         "type": "number"
+        },
+        "value": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "record": {
+         "type": "boolean"
         }
        },
        "required": [
-        "at",
         "workout",
+        "sets",
+        "at",
         "value",
-        "record",
-        "sets"
+        "record"
        ],
        "additionalProperties": false
       }
      },
-     "exercise": {
-      "type": "string"
+     "figure": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
      },
      "move": {
       "type": "string"
      },
      "variant": {
       "type": "string"
+     },
+     "exercise": {
+      "type": "string"
      }
     },
     "required": [
      "muscles",
      "tracks",
-     "sessions",
      "measure",
      "measures",
      "label",
      "unit",
+     "places",
      "range",
      "points",
      "now",
      "change",
      "best",
+     "repMaxes",
      "history",
-     "exercise",
+     "figure",
      "move",
-     "variant"
+     "variant",
+     "exercise"
     ],
     "additionalProperties": false
    },
@@ -13523,25 +15171,63 @@
       "type": "string"
      },
      "part": {
-      "enum": [
-       "chest",
-       "back",
-       "legs",
-       "shoulders",
-       "arms",
-       "core",
-       "cardio",
-       "other"
+      "type": "string"
+     },
+     "pattern": {
+      "anyOf": [
+       {
+        "enum": [
+         "push",
+         "legs",
+         "core",
+         "cardio",
+         "pull",
+         "hinge",
+         "carry"
+        ]
+       },
+       {
+        "type": "null"
+       }
       ]
+     },
+     "muscles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
      },
      "sessions": {
       "type": "number"
+     },
+     "figure": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
      },
      "variants": {
       "type": "array",
       "items": {
        "type": "object",
        "properties": {
+        "gear": {
+         "type": "string"
+        },
+        "grip": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
         "sessions": {
          "type": "number"
         },
@@ -13569,6 +15255,9 @@
           {
            "type": "object",
            "properties": {
+            "reads": {
+             "type": "string"
+            },
             "kg": {
              "anyOf": [
               {
@@ -13611,6 +15300,7 @@
             }
            },
            "required": [
+            "reads",
             "kg",
             "reps",
             "min",
@@ -13623,25 +15313,42 @@
         "record": {
          "type": "boolean"
         },
-        "exercise": {
-         "type": "string"
+        "figure": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         },
         "move": {
          "type": "string"
         },
         "variant": {
          "type": "string"
+        },
+        "exercise": {
+         "type": "string"
+        },
+        "id": {
+         "type": "string"
         }
        },
        "required": [
+        "gear",
+        "grip",
         "sessions",
         "best",
         "points",
         "last",
         "record",
-        "exercise",
+        "figure",
         "move",
-        "variant"
+        "variant",
+        "exercise",
+        "id"
        ],
        "additionalProperties": false
       }
@@ -13650,7 +15357,10 @@
     "required": [
      "name",
      "part",
+     "pattern",
+     "muscles",
      "sessions",
+     "figure",
      "variants"
     ],
     "additionalProperties": false
@@ -13666,6 +15376,16 @@
      },
      "full": {
       "type": "string"
+     },
+     "into": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
      },
      "taken": {
       "type": "boolean"
@@ -13729,6 +15449,24 @@
        "additionalProperties": false
       }
      },
+     "pattern": {
+      "anyOf": [
+       {
+        "enum": [
+         "push",
+         "legs",
+         "core",
+         "cardio",
+         "pull",
+         "hinge",
+         "carry"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "gear": {
       "type": "string"
      },
@@ -13748,6 +15486,38 @@
        }
       ]
      },
+     "grips": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "enum": [
+         "Neutral"
+        ]
+       },
+       {
+        "enum": [
+         "Overhand"
+        ]
+       },
+       {
+        "enum": [
+         "Underhand"
+        ]
+       },
+       {
+        "enum": [
+         "Wide"
+        ]
+       },
+       {
+        "enum": [
+         "Close"
+        ]
+       }
+      ],
+      "minItems": 5,
+      "maxItems": 5
+     },
      "tracks": {
       "enum": [
        "load",
@@ -13757,6 +15527,39 @@
        "time",
        "distance"
       ]
+     },
+     "tracksAre": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tracks": {
+         "enum": [
+          "load",
+          "bodyweight",
+          "assisted",
+          "reps",
+          "time",
+          "distance"
+         ]
+        },
+        "name": {
+         "enum": [
+          "Weight × reps",
+          "Bodyweight + kg",
+          "Assisted",
+          "Reps only",
+          "Time",
+          "Distance + time"
+         ]
+        }
+       },
+       "required": [
+        "tracks",
+        "name"
+       ],
+       "additionalProperties": false
+      }
      },
      "oneSide": {
       "type": "boolean"
@@ -13777,16 +15580,20 @@
     "required": [
      "name",
      "full",
+     "into",
      "taken",
      "canSave",
      "variantOf",
      "near",
      "part",
      "parts",
+     "pattern",
      "gear",
      "gears",
      "grip",
+     "grips",
      "tracks",
+     "tracksAre",
      "oneSide",
      "muscles",
      "musclesListed"

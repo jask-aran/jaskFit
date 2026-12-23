@@ -499,18 +499,18 @@ async function cookForMeal() {
 }
 
 async function weigh() {
-  const { assert, until, byLabel, click, type, sheet, home, top, events } = fixture;
+  const { assert, until, byLabel, button, click, type, sheet, home, top, events } = fixture;
   click(byLabel("Previous day"));
   click(byLabel("Weight"));
   await sheet("Weight in kg");
-  assert(!byLabel("Weight in kg").value && top().querySelector(".commit").disabled, "A hint counted as a measurement");
+  assert(!byLabel("Weight in kg").value && button("Save").disabled, "A hint counted as a measurement");
   click(byLabel("Back"));
   await home();
   click(byLabel("Next day"));
   click(byLabel("Weight"));
   await sheet("Weight in kg");
-  // The sheet guesses the reading from the clock; this one is the morning's.
-  click([...top().querySelectorAll("[role=radio]")].find(b => b.textContent.trim() === "Morning"));
+  // Later in the day it opens a new reading, with the morning's listed to go back to.
+  const morning = [...top().querySelectorAll(".pn-row")].find(b => b.textContent.includes("81.2 kg")); if (morning) click(morning);
   await until(() => byLabel("Weight in kg")?.value, "the morning reading");
   assert(byLabel("Weight in kg").value === "81.2", "Previously observed weight lost");
   type("Weight in kg", "81.3");
@@ -524,7 +524,7 @@ async function weigh() {
   input.files = files.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
   await until(() => top().querySelector("img[alt='Progress photo']"), "Draft photo");
-  click(top().querySelector(".commit"));
+  click(button("Save"));
   await home();
   const w = events("weigh")[0];
   assert(w.kg === 81.3 && w.photos[0].startsWith("local-photo:"), "Missing local photo ref");

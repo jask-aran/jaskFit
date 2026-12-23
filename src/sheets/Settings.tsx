@@ -1,49 +1,42 @@
-import { settingsModel, aboutYouModel, bodyFatModel, weighingModel, notificationsModel, displayModel, exercisesModel, dataModel, appUpdateRowModel, settingsPageModel, save, importData, restore, copyData, day } from "../app/models/settings";
-import { state, storeStatus, diary, energyOn } from "../app/log";
-import { messageOf, toast, reportSaveError } from "../port";
-import { backFromSettings } from "../app/nav";
+import * as core from "../core/settings";
+import { screen } from "../ui/screen";
+import { messageOf, toast } from "../port";
+import { back, backFromSettings, open, E, unit } from "../app/nav";
 import { Note } from "@/components/ui/state";
 import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
-import { For, Show, onCleanup } from "solid-js";
-import { saveProfile } from "../app/settings";
+import { For, Show, createSignal, onCleanup } from "solid-js";
 import { createSettingField, type NumericSetting } from "../machines/profile";
 import Ingredients from "./Ingredients";
 import type { SettingsPart } from "../machines/app";
-import { back, close, open, E, unit, today } from "../app/nav";
-import { setLabelsOn } from "../app/device";
-import { BUNDLE } from "../app/device";
-import { canUpdateApp } from "../app/device";
-import { type Backup } from "../app/device";
 import { Full, NumInput, Seg, Switch, Page } from "../ui/kit";
 import type { Activity, Settings } from "../domain/types";
-import { MEAL_TIMES, on, type Meal } from "../domain/notify";
-import { equipLabel, partLabel } from "../domain/exercises";
 
 const ACT: { v: Activity; t: string; s: string; short: string }[] = [
   { v: 1.2, t: "Desk, little exercise", s: "× 1.2", short: "Desk" }, { v: 1.375, t: "Light: 1–3 sessions a week", s: "× 1.375", short: "Light" },
   { v: 1.55, t: "Moderate: 3–5 a week", s: "× 1.55", short: "Moderate" }, { v: 1.725, t: "Hard: 6–7 a week", s: "× 1.725", short: "Hard" },
   { v: 1.9, t: "Athlete or physical job", s: "× 1.9", short: "Athlete" }];
-const copyBackup = async (b: Backup) => {
-  try { await navigator.clipboard.writeText(b.raw); toast("Copied the earlier copy of your log"); }
-  catch (error) { toast("Copy failed: " + messageOf(error)); }
-};
+const parts = core.settingsParts;
+const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+type You = ReturnType<ReturnType<typeof parts.you>["show"]>;
+type Fat = ReturnType<ReturnType<typeof parts.body>["show"]>;
+const SEXES = [{ v: "m", label: "Male" }, { v: "f", label: "Female" }] as const, UNITS = [{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }] as const, METHODS = [{ v: "dexa", label: "DEXA" }, { v: "scale", label: "Scale" }, { v: "tape", label: "Tape" }] as const;
 
 // First run (About you): every field on one screen, saved together with Next.
 export default function Settings(p: { first?: boolean }) {
-  const { busy, editor, done, exit, s, change } = settingsModel(p);
-  return <Full title={p.first ? "About you" : "Settings"} onBack={exit} close={p.first} pane
-    foot={<Button variant="primary" size="lg" class="block" disabled={busy() || editor.invalid() || (p.first && !(editor.kg()! > 0))} onClick={done}>{p.first ? !(editor.kg()! > 0) ? "Enter your weight" : "Next: set a goal" : "Done"}</Button>}>
+  const s = screen(core.settings({ name: "settings", ...p })), d = () => s.data;
+  return <Full title={p.first ? "About you" : "Settings"} onBack={() => s.act("leave")} close={p.first} pane
+    foot={<Button variant="primary" size="lg" class="block" disabled={!d().canGoOn} onClick={() => s.act("done")}>{p.first ? d().needsWeight ? "Enter your weight" : "Next: set a goal" : "Done"}</Button>}>
     <div class="grid2">
-      <Cell label="Sex"><Seg label="Sex" value={s().sex} onChange={(v) => change({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></Cell>
-      <Cell label="Age"><NumInput label="Age" value={s().age} onInput={(v) => change({ age: v })} /></Cell>
-      <Cell label="Height"><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => change({ heightCm: v })} /></Cell>
-      <Cell label="Weight"><NumInput label="Weight" value={editor.kg()} unit="kg" onInput={v => editor.measure(v)} /></Cell>
-      <Cell label="Energy"><Seg label="Energy unit" value={s().unit} onChange={(v) => change({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></Cell>
+      <Cell label="Sex"><Seg label="Sex" value={d().sex} onChange={(sex) => s.act("you", { sex })} options={[...SEXES]} /></Cell>
+      <Cell label="Age"><NumInput label="Age" value={d().age ?? undefined} onInput={(v) => s.act("you", { age: v ?? null })} /></Cell>
+      <Cell label="Height"><NumInput label="Height" value={d().heightCm ?? undefined} unit="cm" onInput={(v) => s.act("you", { heightCm: v ?? null })} /></Cell>
+      <Cell label="Weight"><NumInput label="Weight" value={d().weightKg ?? undefined} unit="kg" onInput={(v) => s.act("weight", { kg: v ?? null })} /></Cell>
+      <Cell label="Energy"><Seg label="Energy unit" value={d().unit} onChange={(to) => s.act("you", { unit: to })} options={[...UNITS]} /></Cell>
     </div>
-    <BodyFat s={s()} change={change} />
-    <Activity s={s()} change={change} />
+    <BodyFat of={d().bodyFat} onGuide={(pct) => s.act("bodyFat", { pct })} onWaist={(cm) => s.act("waist", { cm })} />
+    <Activity on={d().activity} pick={(activity) => s.act("you", { activity })} />
   </Full>;
 }
 
@@ -51,73 +44,77 @@ const Cell = (p: { label: string; children: any }) => <div><div class="lbl" styl
 const Head = (p: { children: any; first?: boolean }) => <div class="lbl" style={{ "margin-top": p.first ? "var(--space-md)" : "var(--space-2xl)" }}>{p.children}</div>;
 
 // Typed numbers save when you leave the field, leave the page or put the app away.
-function numberFields() {
+function numberFields(saved: () => You, save: (v: Partial<Record<"age" | "heightCm", number | null>>) => Promise<unknown>) {
   const fields: ReturnType<typeof createSettingField>[] = [];
-  const field = (key: NumericSetting) => {
-    const f = createSettingField(key, () => state.settings, saveProfile);
-    fields.push(f);
-    return { ...f, commit: () => f.commit().catch(reportSaveError) };
+  const field = (key: Extract<NumericSetting, "age" | "heightCm">) => {
+    const f = createSettingField(key, () => ({ [key]: saved()[key] ?? undefined } as Partial<Settings> as Settings), async (change) => { await save({ [key]: change.patch[key] ?? null }); });
+    fields.push(f); return f;
   };
-  const flush = () => { void Promise.all(fields.map(f => f.commit())).catch(reportSaveError); };
+  const flush = () => { for (const f of fields) void f.commit(); };
   const hidden = () => { if (document.visibilityState === "hidden") flush(); };
   document.addEventListener("visibilitychange", hidden);
   onCleanup(() => { document.removeEventListener("visibilitychange", hidden); flush(); });
   return field;
 }
 
-function Activity(p: { s: Settings; change: (patch: Partial<Settings>) => unknown }) {
+function Activity(p: { on: Activity; pick: (v: Activity) => void }) {
   return <>
     <Head>Activity</Head>
-    <div class="rows">{ACT.map((a) => <Row element="button" class="jf-row" current={p.s.activity === a.v} onClick={() => p.change({ activity: a.v })} label={a.t} meta={a.s} />)}</div>
+    <div class="rows">{ACT.map((a) => <Row element="button" class="jf-row" current={p.on === a.v} onClick={() => p.pick(a.v)} label={a.t} meta={a.s} />)}</div>
   </>;
 }
 
 function AboutYou() {
-  const { s } = aboutYouModel();
-  const field = numberFields(), age = field("age"), height = field("heightCm");
+  const s = screen(parts.you()), d = () => s.data, field = numberFields(d, (v) => s.ask("you", v)), age = field("age"), height = field("heightCm");
   return <>
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <Cell label="Sex"><Seg label="Sex" value={s().sex} onChange={(v) => save({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></Cell>
+      <Cell label="Sex"><Seg label="Sex" value={d().sex} onChange={(sex) => s.act("you", { sex })} options={[...SEXES]} /></Cell>
       <Cell label="Age"><NumInput label="Age" value={age.value()} onInput={age.input} onCommit={age.commit} /></Cell>
       <Cell label="Height"><NumInput label="Height" value={height.value()} unit="cm" onInput={height.input} onCommit={height.commit} /></Cell>
     </div>
-    <Activity s={s()} change={save} />
-    <div class="rows"><Row label="Maintenance today" meta={`${E(energyOn()(today()).kcal)} ${unit()}`} /></div>
+    <Activity on={d().activity} pick={(activity) => s.act("you", { activity })} />
+    <div class="rows"><Row label="Maintenance today" meta={`${E(d().burn)} ${unit()}`} /></div>
   </>;
 }
 
 // Body fat: a rough start is fine. Pick the closest description, enter your waist for a formula, or add a DEXA or
 // smart-scale reading; the expenditure model holds it as a range and tracks it from there (Expenditure model board).
 const GUIDE = [[10, "Visible abs"], [15, "Some definition"], [20, "Soft outline"], [25, "Little definition"], [30, "Rounder all over"]] as const;
-function BodyFat(p: { s: Settings; change: (patch: Partial<Settings>) => unknown; live?: boolean }) {
-  const { adding, setAdding, est, addReading } = bodyFatModel(p);
+type Reading = { pct: number; method: "dexa" | "scale" | "tape" };
+function BodyFat(p: { of: Fat; onGuide: (pct: number) => void; onWaist: (cm: number | null) => void; onReading?: (r: Reading) => void }) {
+  const [adding, setAdding] = createSignal<Partial<Reading> & { method: Reading["method"] }>();
+  const save = () => { const a = adding(); if (!a?.pct) return; setAdding(undefined); p.onReading!({ pct: a.pct, method: a.method }); };
   return <>
-    <Head first={p.live}>Closest description · now about {est().pct.toFixed(0)}% ± {est().sd}</Head>
-    <div class="rows">{GUIDE.map(([pct, label]) => <Row element="button" class="jf-row" current={p.s.bodyFatSource === "guide" && p.s.bodyFat === pct} onClick={() => p.change({ bodyFat: pct, bodyFatSource: "guide" })} label={label} meta={`about ${pct}%`} />)}</div>
+    <Head first={!!p.onReading}>Closest description · now about {p.of.about.toFixed(0)}% ± {p.of.give}</Head>
+    <div class="rows">{GUIDE.map(([pct, label]) => <Row element="button" class="jf-row" current={p.of.from === "guide" && p.of.pct === pct} onClick={() => p.onGuide(pct)} label={label} meta={`about ${pct}%`} />)}</div>
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <Cell label="Waist · optional"><NumInput label="Waist" value={p.s.waistCm} unit="cm" onInput={(v) => p.change({ waistCm: v })} /></Cell>
-      <Show when={p.live}><Cell label="Measured"><Button variant="secondary" onClick={() => setAdding({ method: "dexa" })}>Add a reading</Button></Cell></Show>
+      <Cell label="Waist · optional"><NumInput label="Waist" value={p.of.waistCm ?? undefined} unit="cm" onInput={(v) => p.onWaist(v ?? null)} /></Cell>
+      <Show when={p.onReading}><Cell label="Measured"><Button variant="secondary" onClick={() => setAdding({ method: "dexa" })}>Add a reading</Button></Cell></Show>
     </div>
     <Show when={adding()}>{(a) => <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <div><Seg label="Method" value={a().method} onChange={(m) => setAdding({ ...a(), method: m })} options={[{ v: "dexa", label: "DEXA" }, { v: "scale", label: "Scale" }, { v: "tape", label: "Tape" }]} /></div>
-      <div><NumInput label="Body fat reading" value={a().pct} unit="%" onInput={(v) => setAdding({ ...a(), pct: v })} onCommit={addReading} /></div>
+      <div><Seg label="Method" value={a().method} onChange={(method) => setAdding({ ...a(), method })} options={[...METHODS]} /></div>
+      <div><NumInput label="Body fat reading" value={a().pct} unit="%" onInput={(pct) => setAdding({ ...a(), pct })} onCommit={save} /></div>
     </div>}</Show>
-    <Show when={p.live && p.s.bodyFatReadings?.length}>
+    <Show when={p.onReading && p.of.readings.length}>
       <Head>Readings</Head>
-      <div class="rows"><For each={p.s.bodyFatReadings!.slice().reverse()}>{(r) => <Row quiet label={`${r.pct}%`} detail={(({ dexa: "DEXA", scale: "Smart scale", tape: "Tape" }) as Record<string, string>)[r.method] ?? r.method} meta={day(r.at, true)} />}</For></div>
+      <div class="rows"><For each={[...p.of.readings].reverse()}>{(r) => <Row quiet label={`${r.pct}%`} detail={(({ dexa: "DEXA", scale: "Smart scale", tape: "Tape" }) as Record<string, string>)[r.method] ?? r.method} meta={day(r.at)} />}</For></div>
     </Show>
   </>;
+}
+function BodyFatPart() {
+  const s = screen(parts.body());
+  return <BodyFat of={s.data} onGuide={(pct) => s.act("bodyFat", { pct })} onWaist={(cm) => s.act("waist", { cm })} onReading={(r) => s.act("reading", r)} />;
 }
 
 // Weigh-ins: your usual wake time tells morning readings from later ones.
 function Weighing() {
-  const { s } = weighingModel();
+  const s = screen(parts.weighing());
   return <>
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <Cell label="Usual wake time"><input class="mono jf-time" type="time" aria-label="Usual wake time" value={s().wakeTime ?? "07:00"} onChange={(e) => save({ wakeTime: e.currentTarget.value })} /></Cell>
+      <Cell label="Usual wake time"><input class="mono jf-time" type="time" aria-label="Usual wake time" value={s.data.wakeTime} onChange={(e) => { if (e.currentTarget.value) s.act("wake", { at: e.currentTarget.value }); }} /></Cell>
     </div>
     <div class="rows" style={{ "margin-top": "var(--space-lg)" }}>
-      <Row label="Morning reminder" end={<Switch label="Morning reminder" checked={on(s().weighNudge?.on)} onChange={(v) => save({ weighNudge: { ...s().weighNudge, on: v } })} />} />
+      <Row label="Morning reminder" end={<Switch label="Morning reminder" checked={s.data.reminder} onChange={(on) => s.act("reminder", { on })} />} />
     </div>
   </>;
 }
@@ -125,21 +122,20 @@ function Weighing() {
 // Notifications: each kind is on unless you switch it off. They need the latest app from the site; the web update
 // alone can't show them.
 function Notifications() {
-  const { s, n, set, time } = notificationsModel();
-  const row = (label: string, checked: boolean, change: (v: boolean) => void) =>
-    <Row label={label} end={<Switch label={label} checked={checked} onChange={change} />} />;
+  const s = screen(parts.notifications()), d = () => s.data;
+  const row = (label: string, checked: () => boolean, change: (on: boolean) => void) => <Row label={label} end={<Switch label={label} checked={checked()} onChange={change} />} />;
   return <>
     <div class="rows" style={{ "margin-top": "var(--space-md)" }}>
-      {row("Meal reminders", on(n().meals), (v) => set({ meals: v }))}
-      {row("Workout in progress", on(n().workout), (v) => set({ workout: v }))}
-      {row("Morning weigh-in", on(s().weighNudge?.on), (v) => save({ weighNudge: { ...s().weighNudge, on: v } }))}
-      {row("Budget changes", on(n().budget), (v) => set({ budget: v }))}
+      {row("Meal reminders", () => d().meals, (on) => s.act("notify", { of: "meals", on }))}
+      {row("Workout in progress", () => d().workout, (on) => s.act("notify", { of: "workout", on }))}
+      {row("Morning weigh-in", () => d().weighIn, (on) => s.act("reminder", { on }))}
+      {row("Budget changes", () => d().budget, (on) => s.act("notify", { of: "budget", on }))}
     </div>
-    <Show when={on(n().meals)}>
+    <Show when={d().meals}>
       <Head>Meal times</Head>
       <div class="grid2" style={{ "margin-top": "var(--space-sm)" }}>
-        <For each={Object.keys(MEAL_TIMES) as Meal[]}>{(m) => <Cell label={m}>
-          <input class="mono jf-time" type="time" aria-label={`${m} time`} value={time(m)} onChange={(e) => set({ mealTimes: { ...n().mealTimes, [m]: e.currentTarget.value } })} />
+        <For each={d().mealTimes}>{(m) => <Cell label={m.meal}>
+          <input class="mono jf-time" type="time" aria-label={`${m.meal} time`} value={m.at} onChange={(e) => { if (e.currentTarget.value) s.act("mealTime", { meal: m.meal, at: e.currentTarget.value }); }} />
         </Cell>}</For>
       </div>
     </Show>
@@ -147,45 +143,47 @@ function Notifications() {
 }
 
 function Display() {
-  const { s } = displayModel();
+  const s = screen(parts.display());
   return <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-    <Cell label="Energy"><Seg label="Energy unit" value={s().unit} onChange={(v) => save({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></Cell>
-    <Cell label="Similar foods"><Seg label="Similar foods" value={s().groupFoods === false ? "all" : "grouped"} onChange={(v) => save({ groupFoods: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></Cell>
+    <Cell label="Energy"><Seg label="Energy unit" value={s.data.unit} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Cell>
+    <Cell label="Similar foods"><Seg label="Similar foods" value={s.data.groupFoods ? "grouped" : "all"} onChange={(v) => s.act("groupFoods", { on: v === "grouped" })} options={[{ v: "grouped", label: "Grouped" }, { v: "all", label: "All" }]} /></Cell>
   </div>;
 }
 
 function Exercises() {
-  const { list } = exercisesModel();
+  const s = screen(parts.exercises());
   return <>
     <div class="rows" style={{ "margin-top": "var(--space-md)" }}>
-      <For each={list()} fallback={<Row quiet label="None yet" detail="Type a name in Add exercise that isn't listed to add your own." />}>
-        {(e) => <Row element="button" onClick={() => open({ name: "exercisePage", exercise: e.name })} label={e.name} detail={`${partLabel(e.part)} · ${equipLabel(e.equip)}`}
-          meta={e.submittedAt ? "Sent for review" : "Kept on this phone"} />}
+      <For each={s.data.exercises} fallback={<Row quiet label="None yet" detail="Type a name in Add exercise that isn't listed to add your own." />}>
+        {(e) => <Row element="button" onClick={() => open({ name: "exercisePage", exercise: e.name })} label={e.name} detail={`${e.part} · ${e.gear}`}
+          meta={e.sent ? "Sent for review" : "Kept on this phone"} />}
       </For>
     </div>
   </>;
 }
 
 function Data() {
-  const { send, setSend, backups } = dataModel();
+  const s = screen(parts.data()), d = () => s.data;
+  const copy = async (what: "export" | "exportEarlier", said: string) => { const got = await s.ask(what) as { json: string | null } | undefined; if (!got?.json) return;
+    try { await navigator.clipboard.writeText(got.json); toast(said); } catch (error) { toast("Copy failed: " + messageOf(error)); } };
   return <>
-    <Note><span>{storeStatus().note ?? (storeStatus().backend === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Copy it now and then to keep it safe.")}</span></Note>
-    <Row label="Send label photos" end={<Switch label="Send label photos" checked={send()} onChange={(v) => { setLabelsOn(v); setSend(v); }} />} />
+    <Note><span>{d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Copy it now and then to keep it safe.")}</span></Note>
+    <Row label="Send label photos" end={<Switch label="Send label photos" checked={d().sendsLabels} onChange={(on) => s.act("sendLabels", { on })} />} />
     <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
-      <Button variant="secondary" onClick={copyData}>Copy all data</Button>
-      <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Import</Button><input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) importData(f); e.currentTarget.value = ""; }} />
+      <Button variant="secondary" onClick={() => copy("export", "Copied all data as JSON")}>Copy all data</Button>
+      <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Import</Button><input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void f.text().then(json => s.act("import", { json })); e.currentTarget.value = ""; }} />
     </div>
-    <Show when={backups()[0]}>{(b) => <>
+    <Show when={d().earlier}>{(b) => <>
       <Head>Before the last update</Head>
-      <Note><span>{`A copy of your log from ${day(b().at, true)}, taken before the update, is kept on this phone.`}</span></Note>
-      <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}><Button variant="secondary" onClick={() => copyBackup(b())}>Copy it</Button><Button variant="secondary" onClick={() => restore(b())}>Restore it</Button></div>
+      <Note><span>{`A copy of your log from ${day(b().at)}, taken before the update, is kept on this phone.`}</span></Note>
+      <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}><Button variant="secondary" onClick={() => copy("exportEarlier", "Copied the earlier copy of your log")}>Copy it</Button><Button variant="secondary" onClick={() => s.act("restoreEarlier")}>Restore it</Button></div>
     </>}</Show>
   </>;
 }
 
 const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () => any }> = {
   you: { title: "About you", body: () => <AboutYou /> },
-  body: { title: "Body fat", body: () => <BodyFat s={state.settings} change={save} live /> },
+  body: { title: "Body fat", body: () => <BodyFatPart /> },
   weighing: { title: "Weigh-ins", body: () => <Weighing /> },
   notifications: { title: "Notifications", body: () => <Notifications /> },
   display: { title: "Units and lists", body: () => <Display /> },
@@ -200,41 +198,36 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
 // The Settings tab: your goal, then a short list of sections, each line saying how it's set now.
 // The app itself (APK): check, download and install in place. Android's own installer asks before it replaces the app.
 // One row for both kinds of update: a new app to install, or a new interface to restart into. A new app comes first.
-function AppUpdateRow() {
-  const { release, busy, word, go } = appUpdateRowModel();
-  return <Row element="button" class="jf-row" disabled={busy()} label="App update" detail={release() && (release()!.notes || release()!.version)} meta={word()} onClick={() => void go()} />;
-}
-
 export function SettingsPage() {
-  const { all, cur, s, name, go, bf, notes, mine } = settingsPageModel();
+  const s = screen(core.settingsTab()), d = () => s.data, you = () => d().you, go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
   const chev = () => <ChevronRight size={16} class="faint" />;
   return <Page title="Settings" onBack={backFromSettings}>
     <div class="set-body">
       <div class="lbl">Goal</div>
       <div class="rows">
-        <Row element="button" onClick={() => open({ name: "goals" })} label={cur() ? name(cur()!) : "Set a goal"} detail={cur() ? `${E(diary().budget(cur()!, today()))} ${unit()} today · P ${cur()!.split.p} · C ${cur()!.split.c} · F ${cur()!.split.f}` : undefined} end={chev()} />
-        <Show when={all().length > 1}>
-          <Row element="button" quiet onClick={() => open({ name: "pastGoals" })} label="Past goals" meta={String(all().length)} end={chev()} />
+        <Row element="button" onClick={() => open({ name: "goals" })} label={d().goal?.name ?? "Set a goal"} detail={d().goal ? `${E(d().goal!.today)} ${unit()} today · P ${d().goal!.split.p} · C ${d().goal!.split.c} · F ${d().goal!.split.f}` : undefined} end={chev()} />
+        <Show when={d().goals > 1}>
+          <Row element="button" quiet onClick={() => open({ name: "pastGoals" })} label="Past goals" meta={String(d().goals)} end={chev()} />
         </Show>
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>You</div>
       <div class="rows">
-        <Row element="button" onClick={go("you")} label="About you" detail={`${s().sex === "m" ? "Male" : "Female"} · ${s().age} · ${s().heightCm} cm · ${ACT.find(a => a.v === s().activity)?.short ?? ""}`} end={chev()} />
-        <Row element="button" onClick={go("body")} label="Body fat" detail={`About ${bf().pct.toFixed(0)}%${s().bodyFatReadings?.length ? " · from your reading" : s().bodyFatSource === "guide" ? " · from the description" : ""}`} end={chev()} />
-        <Row element="button" onClick={go("weighing")} label="Weigh-ins" detail={`Wake ${s().wakeTime ?? "07:00"} · morning reminder ${on(s().weighNudge?.on) ? "on" : "off"}`} end={chev()} />
+        <Row element="button" onClick={go("you")} label="About you" detail={`${you().sex === "m" ? "Male" : "Female"} · ${you().age} · ${you().heightCm} cm · ${ACT.find(a => a.v === you().activity)?.short ?? ""}`} end={chev()} />
+        <Row element="button" onClick={go("body")} label="Body fat" detail={`About ${d().bodyFat.toFixed(0)}%${d().bodyFatFrom === "reading" ? " · from your reading" : d().bodyFatFrom === "guide" ? " · from the description" : ""}`} end={chev()} />
+        <Row element="button" onClick={go("weighing")} label="Weigh-ins" detail={`Wake ${d().wakeTime} · morning reminder ${d().weighReminder ? "on" : "off"}`} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>App</div>
       <div class="rows">
-        <Row element="button" onClick={go("notifications")} label="Notifications" detail={notes()} end={chev()} />
-        <Row element="button" onClick={go("display")} label="Units and lists" detail={`${s().unit} · similar foods ${s().groupFoods === false ? "all shown" : "grouped"}`} end={chev()} />
-        <Row element="button" onClick={go("exercises")} label="Your exercises" detail={mine() ? `${mine()} added` : "None yet"} end={chev()} />
-        <Row element="button" onClick={go("foods")} label="Ingredients" detail={state.foods.length ? `${state.foods.length} saved` : "None yet"} end={chev()} />
+        <Row element="button" onClick={go("notifications")} label="Notifications" detail={d().notifications} end={chev()} />
+        <Row element="button" onClick={go("display")} label="Units and lists" detail={`${you().unit} · similar foods ${d().groupFoods ? "grouped" : "all shown"}`} end={chev()} />
+        <Row element="button" onClick={go("exercises")} label="Your exercises" detail={d().exercises ? `${d().exercises} added` : "None yet"} end={chev()} />
+        <Row element="button" onClick={go("foods")} label="Ingredients" detail={d().foods ? `${d().foods} saved` : "None yet"} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Data</div>
       <div class="rows">
-        <Row element="button" onClick={go("data")} label="Data and backup" detail={storeStatus().backend === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
-        <Row quiet label="Version" meta={BUNDLE} />
-        <Show when={canUpdateApp()}><AppUpdateRow /></Show>
+        <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
+        <Row quiet label="Version" meta={d().version} />
+        <Show when={d().canUpdate}><Row element="button" class="jf-row" disabled={d().update.busy} label="App update" detail={d().update.notes ?? undefined} meta={d().update.offers} onClick={() => s.act("update")} /></Show>
       </div>
     </div>
   </Page>;

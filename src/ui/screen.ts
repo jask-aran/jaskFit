@@ -17,10 +17,12 @@ export function screen<D, A extends Record<string, Act>, L extends keyof NonNull
     if (said) for (const k of lines) { const w = whole[k], json = JSON.stringify(said[k]); delete rest![k]; if (json !== w.last) { w.last = json; w.keep(() => JSON.parse(json)); } }
     set("data", reconcile(JSON.parse(JSON.stringify(rest)) as never));
   });
-  const act = <N extends keyof A & string>(name: N, ...[args]: Args<A[N]> extends void ? [] : [args: Args<A[N]>]) => {
+  /** Does an action and waits for it: what it came back with, or nothing if it failed, which has been said. */
+  const ask = async <N extends keyof A & string>(name: N, ...[args]: Args<A[N]> extends void ? [] : [args: Args<A[N]>]): Promise<unknown> => {
     const a: Act = contract.acts[name];
     if (!takes(a, args)) throw new Error(`${name} was given the wrong arguments`);
-    try { Promise.resolve(a.run(args as never)).catch(reportSaveError); } catch (e) { reportSaveError(e); }
+    try { return await a.run(args as never); } catch (e) { reportSaveError(e); }
   };
-  return { get data() { return now.data as [L] extends [never] ? D : Omit<NonNullable<D>, L> | Extract<D, null>; }, line: <K extends L>(k: K) => whole[k].value() as NonNullable<D>[K], act };
+  const act: <N extends keyof A & string>(name: N, ...args: Args<A[N]> extends void ? [] : [args: Args<A[N]>]) => void = (name, ...args) => { void ask(name, ...args); };
+  return { get data() { return now.data as [L] extends [never] ? D : Omit<NonNullable<D>, L> | Extract<D, null>; }, line: <K extends L>(k: K) => whole[k].value() as NonNullable<D>[K], act, ask };
 }

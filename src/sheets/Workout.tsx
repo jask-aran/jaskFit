@@ -219,7 +219,7 @@ export default function Workout(p: { workoutId: string }) {
             style={held() ? { transform: `translateY(${lift()!.dy}px)` } : undefined}>
             <div class="wo-exh">
               <span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span>
-              <Thumb name={b.exercise} /><button class="wo-name" onClick={() => open({ name: "movement", exercise: b.exercise })}><b>{b.move}</b><span>{b.variant}<For each={b.records}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
+              <Thumb figure={b.figure} /><button class="wo-name" onClick={() => open({ name: "movement", exercise: b.exercise })}><b>{b.move}</b><span>{b.variant}<For each={b.records}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
               <span class="wo-count mono">{b.sets.filter(r => r.done).length} / {b.sets.length}</span>
               <DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
                 trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={b.restSecs ? "" : undefined} aria-label={`Rest for ${b.exercise}: ${restLabel(b.restSecs)}`} aria-expanded={isOpen} onClick={o}><Timer />Rest {b.restSecs ? restLabel(b.restSecs) : "off"}</button>} />
@@ -261,7 +261,7 @@ export default function Workout(p: { workoutId: string }) {
         }}</For>
         <Show when={!live()}><button class="pn-row pn-quiet" onClick={() => open({ name: "exercise", workoutId: x().id })}><span class="pn-lead"><Plus />Add exercise</span></button></Show>
         <Show when={x().recent.length}><section class="pn-sec"><span class="lbl">Recent</span><For each={x().recent}>{(r) => <button class="pn-row" aria-label={`Add ${r.exercise}`} onClick={() => { haptic("confirm"); s.act("addExercises", { names: [r.exercise] }); }}>
-          <span class="fig-row"><Thumb name={r.exercise} /><span class="pn-two"><b>{r.move}</b><span class="mono">{r.variant}</span></span></span><Plus /></button>}</For></section></Show>
+          <span class="fig-row"><Thumb figure={r.figure} /><span class="pn-two"><b>{r.move}</b><span class="mono">{r.variant}</span></span></span><Plus /></button>}</For></section></Show>
       </div>
     </Full>}
   </Show>;

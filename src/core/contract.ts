@@ -1,6 +1,6 @@
 import type { Entry, Macros } from "../domain/types";
 import { state } from "../app/log";
-import { twoPart } from "../app/names";
+import { figureOf, twoPart } from "../app/names";
 import { takenText } from "../domain/amount";
 import { macrosOf } from "../domain/entry";
 
@@ -42,13 +42,16 @@ export const lib = () => ({ foods: state.foods, recipes: state.recipes, events: 
 const potIn = (e: Entry) => { const { src } = e; return src.kind === "cook" ? { id: src.id, there: state.events.some(x => x.kind === "cook" && x.id === src.id) } : null; };
 /** A food as a row: what it is, how much, and what it comes to. fromPot: the pot it came out of, and whether that's still kept. */
 export const foodRow = (e: Entry) => ({ id: e.id, name: e.name, amount: takenText(e, lib()), fromPot: potIn(e), ...macros(macrosOf(e)) });
-/** An exercise: its full name, then the movement and which variant of it. */
-export const named = (n: string) => ({ exercise: n, move: twoPart(n).move, variant: twoPart(n).variant });
+/** An exercise: its full name, the movement and which variant of it, and the drawing that shows how it's done. */
+export const named = (n: string) => ({ exercise: n, ...twoPart(n), figure: figureOf(n) });
 export const macros = (m: Macros) => ({ kcal: m.kcal, p: m.p, c: m.c, f: m.f });
 /** A line with gaps in it: a day there's nothing for is null. */
 export const gaps = (line: readonly (number | undefined)[]) => line.map(v => v !== undefined && Number.isFinite(v) ? v : null);
 export const orUndefined = <T>(v: T | null | undefined) => v ?? undefined;
-export function blobOf(dataUrl: string) {
+/** A picture: a data URL over JSON. A UI in the same process hands over the file itself. */
+export const picture = check<string | Blob>({ type: "string", pattern: "^data:" }, v => v instanceof Blob || typeof v === "string" && v.startsWith("data:"));
+export function blobOf(dataUrl: string | Blob) {
+  if (typeof dataUrl !== "string") return dataUrl;
   const [, type, body] = /^data:([\w.+-]+\/[\w.+-]+);base64,(.*)$/s.exec(dataUrl) ?? []; if (!type) throw new Error("A photo has to be a base64 data URL");
   return new Blob([Uint8Array.from(atob(body), c => c.charCodeAt(0))], { type });
 }

@@ -86,6 +86,11 @@ test("the app's logic knows nothing of the UI that shows it", () => {
   assert.deepEqual(crossing(m => /^(domain|machines|store|services|app|core|port$)/.test(m), to => isUi(to) || /^(@\/|lucide|solid-js\/web|.*\.css$)/.test(to)), []);
 });
 
+test("every screen is drawn from its contract, never from what's behind it", () => {
+  // App.tsx holds a page that's out of sight, and says whether the log has loaded.
+  assert.deepEqual(crossing(m => isUi(m) && m !== "App", to => /^app\/(models\/|log$|trends$)/.test(to)), []);
+});
+
 test("the UI reaches saved data and the phone only through app", () => {
   assert.deepEqual(crossing(isUi, to => /^(store|services)\//.test(to)), []);
 });

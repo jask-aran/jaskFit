@@ -1,6 +1,7 @@
 import { catalog } from "../store/derived";
 import { state } from "../store/store";
 import { workouts } from "../domain/workout";
+import { figureSlug, findExercise } from "../domain/exercises";
 import { exerciseOrder, newRows, nextBlock, previousFor } from "../domain/training";
 import { changePlan } from "./plan";
 
@@ -9,6 +10,13 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function twoPart(name: string) {
   const { movement, variant } = catalog().variant(name);
   return { move: movement.name, variant: variant.label === "Custom" ? "Your own" : cap(variant.label) };
+}
+const figures = new Map<string, string | null>();
+/** The drawing of how a built-in exercise is done, by name; an exercise of your own has none. */
+export function figureOf(name: string) {
+  const listed = catalog().variant(name).variant.name; let f = figures.get(listed);
+  if (f === undefined) { const e = findExercise(listed); figures.set(listed, f = e ? figureSlug(e.name) : null); }
+  return f;
 }
 /** Put exercises in a workout, each with as many rows as last time. One already there comes again as its own block. */
 // The Training page takes what the picker adds to one of its planned workouts while it's open underneath.

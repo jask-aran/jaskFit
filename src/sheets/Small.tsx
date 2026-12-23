@@ -1,6 +1,10 @@
 import * as kitchen from "../core/kitchen";
 import { screen } from "../ui/screen";
-import { weighModel, weighForModel } from "../app/models/small";
+import * as food from "../core/food";
+import { useEditors } from "../app/editors";
+import { haptic } from "../port";
+import { Btn } from "../ui/food";
+import { PlanChart, type Lane } from "../ui/PlanChart";
 import { numberField } from "../ui/NumberKeys";
 import { PillButton } from "@/components/ui/pill";
 import { Note } from "@/components/ui/state";
@@ -9,15 +13,15 @@ import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Camera, ChevronRight, X, Plus, ImagePlus } from "lucide-solid";
 import { LiveCam } from "../ui/LiveCam";
-import { dateScale, line, linear } from "../ui/charts";
+import { signed } from "../ui/charts";
 import { fmt } from "../domain/amount";
-import { Figure } from "../ui/kitchen";
 import { parseKey } from "../domain/calc";
-import { close, open, today } from "../app/nav";
+import { close, open } from "../app/nav";
 import { Full, Spinner, Seg } from "../ui/kit";
+import "../ui/kitchen.css";
+import "../ui/trends.css";
 import { PhotoInput } from "./PhotoButton";
 import { createPhotoUrl } from "../app/device";
-import type { WeighContext } from "../domain/types";
 
 // After not tracking exactly: weigh what's actually left, then say where the difference went.
 export function Reconcile(p: { cookId: string }) {
@@ -39,55 +43,45 @@ export function Reconcile(p: { cookId: string }) {
   </Show></Full>;
 }
 
-// When you stepped on: after waking and the bathroom is the reading the expenditure model trusts most; day and bed
-// readings are welcome and used with your own learned offset. Guessed from the time and your usual wake time.
-const CONTEXTS: { v: WeighContext; label: string }[] = [{ v: "wake", label: "Morning" }, { v: "day", label: "Day" }, { v: "bed", label: "Bed" }];
+const PHASE = { lose: "Cut to", gain: "Gain to", maintain: "Hold" } as const;
+const clock = (at: number) => new Date(at).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }), shortDay = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+/** Weighing in: the number, where it leaves your trend against the goal, and a photo. Which weigh-in of the day it is goes
+    by the time, so there's nothing to pick; the day's others are listed to open. */
 export function Weigh() {
-  const { at, context, setContext } = weighModel();
-  return <Show when={context()} keyed>{(c) => <WeighFor at={at} context={c} setContext={setContext} />}</Show>;
-}
-function WeighFor(p: { at: number; context: WeighContext; setContext: (c: WeighContext) => void }) {
-  const { active, editor, kg, setKg, photos, add, uploading, goal, save, tr, hint, dl, step, good, fmtDay, from, W, H } = weighForModel(p);
-  const [camOn, setCamOn] = createSignal(false);
+  const s = screen(food.weigh(), "trend", "plan"), d = () => s.data, { active } = useEditors();
+  const [camOn, setCamOn] = createSignal(false), [day, setDay] = createSignal<string>();
+  // Photos added here are shown from the file until they're saved.
+  const [taken, setTaken] = createSignal<Blob[]>([]), fresh = (i: number) => d().photos.slice(0, i).filter(p => p.id === null).length;
+  const add = (f: Blob) => { setTaken(l => [...l, f]); s.act("addPhoto", { dataUrl: f }); setCamOn(false); }, remove = (i: number, id: string | null) => { if (id === null) { const k = fresh(i); setTaken(l => l.filter((_, j) => j !== k)); } s.act("removePhoto", { i }); };
   let cam: { shot: () => Promise<Blob | null> } | undefined;
-  const fmtD = (x: number) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1);
-  const chart = createMemo(() => {
-    const pts = tr().filter(w => w.date >= from); if (pts.length < 2) return;
-    const typed = kg(), near = typed !== undefined && Math.abs(typed - pts.at(-1)!.trend) < 5 ? typed : undefined;
-    const all = [...pts.flatMap(w => [w.kg, w.trend]), ...(near === undefined ? [] : [near])], lo = Math.floor(Math.min(...all) * 2) / 2, hi = Math.ceil(Math.max(...all) * 2) / 2;
-    const x = dateScale(from, editor.date, 0, W - 36), y = linear(lo, hi === lo ? lo + 0.5 : hi, H - 20, 8);
-    return { lo, hi, y, dots: pts.filter(w => near === undefined || w.date < editor.date).map(w => ({ x: x(w.date), y: y(w.kg) })), line: line(pts.map(w => [x(w.date), y(w.trend)] as [number, number])), now: near === undefined ? undefined : { x: x(editor.date), y: y(near) } };
-  });
-  return <Full title="Weigh-in" sub={parseKey(editor.date).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })} onBack={close} pane class="wo kt wg"
-    foot={<Commit onClick={save} disabled={!editor.canSave()} label={editor.date !== today() ? "Save to this day" : "Save"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
-    <section class="pn-sec"><Seg class="kt-fill" label="When" value={p.context} onChange={p.setContext} options={CONTEXTS} />
-      <div class="amt-row"><button class="amt-pm" aria-label="Minus 0.1" onClick={() => step(-0.1)}>−</button>
-        <div class="wg-num"><input {...numberField()} value={kg() ?? ""} placeholder={hint()?.toFixed(1) ?? "0.0"} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span class="mono">kg</span></div>
-        <button class="amt-pm" aria-label="Plus 0.1" onClick={() => step(0.1)}>+</button></div></section>
-    <Show when={tr().length}><section class="pn-sec"><span class="lbl">Trend</span>
-      <Figure n={tr().at(-1)!.trend.toFixed(1)} of="kg"><Show when={tr().length > 1}><span class="kt-side mono"><b data-good={good(dl(7))}>{fmtD(dl(7))} kg</b>7 days</span></Show></Figure>
-      <Show when={chart()}>{(c) => <svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight over the last 30 days">
-        <For each={[c().hi, c().lo]}>{(v) => <><line class="g" x1={0} x2={W - 30} y1={c().y(v)} y2={c().y(v)} /><text class="ax" x={W} y={c().y(v) + 3} text-anchor="end">{v}</text></>}</For>
-        <For each={c().dots}>{(d) => <circle class="w-dot" cx={d.x} cy={d.y} r={2} />}</For><path class="w-line" d={c().line} />
-        <Show when={c().now}>{(n) => <circle class="w-ring" cx={n().x} cy={n().y} r={4} />}</Show>
-        <text class="ax" x={0} y={H - 2}>{fmtDay(from)}</text><text class="ax" x={W - 36} y={H - 2} text-anchor="end">{editor.date === today() ? "Today" : fmtDay(editor.date)}</text>
-      </svg>}</Show></section></Show>
-    <Show when={goal()?.targetKg}><section class="pn-sec"><button class="pn-row" onClick={() => open({ name: "goals" })}><span>Goal</span><span class="pn-lead">{goal()!.targetKg} kg{goal()!.targetDate ? ` by ${fmtDay(goal()!.targetDate!)}` : ""}<ChevronRight /></span></button></section></Show>
+  const typed = () => d().kg?.toString() ?? "", shown = () => typed() || (d().hintKg?.toFixed(1) ?? "0.0");
+  // The number being entered is a dot at the end, so an odd reading shows before it's saved. One far off is still being typed.
+  const lanes = createMemo((): Lane[] => { const t = s.line("trend"), { kg, trendKg, weekKg, goal, date } = d(), at = day() ? t.filter(w => w.date <= day()!).at(-1) : undefined, near = kg !== null && trendKg !== null && Math.abs(kg - trendKg) < 5;
+    return [{ name: "Trend", tone: "var(--c-weight)", h: 132, step: 1, fmt: String, value: at ? at.trend.toFixed(1) : trendKg?.toFixed(1) ?? "—", unit: "kg", aim: day() ? shortDay(day()!) : goal?.kg != null ? `${PHASE[goal.phase]} ${goal.kg}` : "", note: at ? at.date === day() ? `weighed ${at.kg.toFixed(1)}` : "" : weekKg !== null ? `${signed(weekKg)} in 7 days` : "",
+      you: t.map(w => ({ date: w.date, v: w.trend })), dots: [...t.filter(w => !near || w.date < date).map(w => ({ date: w.date, v: w.kg })), ...(near ? [{ date, v: kg }] : [])], plan: s.line("plan").map(q => ({ date: q.date < d().from ? d().from : q.date > date ? date : q.date, v: q.kg })) }]; });
+  return <Full title="Weigh-in" sub={`${parseKey(d().date).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}${d().at ? ` · ${clock(d().at!)}` : ""}`} onBack={close} pane class="wo kt wg"
+    foot={<div class="wo-foot"><Btn onClick={() => { haptic("confirm"); s.act("save"); }} disabled={!d().canSave}>{d().isToday ? "Save" : "Save to this day"}</Btn></div>}>
+    <section class="pn-sec kt-amt"><div class="amt-row"><button class="amt-pm" aria-label="Minus 0.1" onClick={() => s.act("less")}>−</button>
+      <div class="amt-mid"><div class="amt-num"><input {...numberField()} value={typed()} placeholder={shown()} style={{ width: `${Math.max(1.4, shown().length * 0.62)}em` }} onInput={(e) => s.act("kg", { to: e.currentTarget.value ? Number(e.currentTarget.value) : null })} aria-label="Weight in kg" /></div><div class="amt-g">kg</div></div>
+      <button class="amt-pm" aria-label="Plus 0.1" onClick={() => s.act("more")}>+</button></div></section>
+    <Show when={d().others.length}><section class="pn-sec"><span class="lbl">Also {d().isToday ? "today" : "that day"}</span><For each={d().others}>{(w) => <button class="pn-row" onClick={() => { setTaken([]); s.act("context", { is: w.context }); }}><span>{clock(w.at)}</span><span class="pn-lead mono">{w.kg.toFixed(1)} kg<ChevronRight /></span></button>}</For></section></Show>
+    <Show when={d().trendKg !== null}><section class="pn-sec"><PlanChart from={d().from} today={d().date} lanes={lanes()} cursor={day()} onPick={setDay} label="Weight over the last 30 days" />
+      <div class="tr-key"><span><i data-line style={{ background: "var(--c-weight)" }} />Trend</span><Show when={s.line("plan").length}><span><i data-dash style={{ color: "var(--c-plan)" }} />Plan</span></Show></div></section></Show>
+    <Show when={d().goal?.kg != null && d().goal}>{(g) => <section class="pn-sec"><button class="pn-row" onClick={() => open({ name: "goals" })}><span>Goal</span><span class="pn-lead">{g().kg} kg{g().date ? ` by ${shortDay(g().date!)}` : ""}<ChevronRight /></span></button></section>}</Show>
     <section class="pn-sec"><span class="lbl">Progress photo</span>
       <Show when={camOn()}>
-        <div ref={(el) => requestAnimationFrame(() => el.scrollIntoView({ block: "end" }))}><LiveCam class="wg-cam" front={true} ref={(h) => (cam = h)}>
+        <div ref={(el) => requestAnimationFrame(() => el.scrollIntoView({ block: "end" }))}><LiveCam class="wg-cam" inPage ref={(h) => (cam = h)}>
           <div class="scan-ctl">
-            <PhotoInput label="Choose from gallery" capture={false} onPhoto={(f) => { add(f); setCamOn(false); }}><ImagePlus /></PhotoInput>
-            <button class="scan-shutter" aria-label="Take progress photo" onClick={async () => { const b = await cam?.shot(); if (b && active() && camOn()) { add(b); setCamOn(false); } }}><span><Camera size={22} /></span></button>
+            <PhotoInput label="Choose from gallery" capture={false} onPhoto={add}><ImagePlus /></PhotoInput>
+            <button class="scan-shutter" aria-label="Take progress photo" onClick={async () => { const b = await cam?.shot(); if (b && active() && camOn()) add(b); }}><span><Camera size={22} /></span></button>
             <PillButton label="Close camera" icon={<X />} button={{ onClick: () => setCamOn(false) }} />
           </div>
         </LiveCam></div>
       </Show>
-      <Show when={!camOn() || photos().length}><div class="wg-photos">
-        <For each={photos()}>{(id) => { const url = createPhotoUrl(() => id); return <div class="wg-photo"><img src={url()} alt="Progress photo" />
-          <Button variant="secondary" size="icon-xs" aria-label="Remove photo" onClick={() => editor.remove(id)}><X /></Button></div>; }}</For>
-        <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!uploading()} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
+      <Show when={!camOn() || d().photos.length}><div class="wg-photos">
+        <For each={d().photos}>{(p) => { const url = createPhotoUrl(() => p.id ?? taken()[fresh(p.i)]); return <div class="wg-photo"><img src={url()} alt="Progress photo" />
+          <Button variant="secondary" size="icon-xs" aria-label="Remove photo" onClick={() => remove(p.i, p.id)}><X /></Button></div>; }}</For>
+        <Show when={!camOn()}><button aria-label="Add progress photo" onClick={() => setCamOn(true)} class="wg-add"><Show when={!d().saving} fallback={<Spinner />}><Plus size={22} /></Show></button></Show>
       </div></Show></section>
   </Full>;
 }
-export { guessContext } from "../app/models/small";

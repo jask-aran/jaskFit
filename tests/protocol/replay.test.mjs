@@ -34,7 +34,7 @@ test("every line in the conversations is one the schema allows", () => {
 });
 
 // What no conversation can do yet, and why.
-const NEEDS_A_PHONE = ["bar.photo", "bar.update", "bar.dismissUpdate", "settings (tab).update", "settingsPart.restoreEarlier", "scan.photo", "scan.plateAmount", "scan.logPlate", "weigh.addPhoto", "weigh.removePhoto"];
+const NEEDS_A_PHONE = ["bar.photo", "bar.update", "bar.dismissUpdate", "settings (tab).update", "settingsPart.restoreEarlier", "scan.photo", "scan.again", "scan.plateAmount", "scan.logPlate", "weigh.addPhoto", "weigh.removePhoto"];
 test("the conversations see every screen and do everything there is to do", () => {
   const seen = new Set(["bar"]), done = new Set();
   for (const { lines } of conversations) { const names = new Map([[0, "bar"]]); for (const l of lines) { if (l.out?.type === "at") l.out.screens.forEach((s, i) => { names.set(s.id, named(s.name, !i)); seen.add(named(s.name, !i)); }); if (l.in?.type === "act") done.add(`${names.get(l.in.screen)}.${l.in.name}`); } }

@@ -1,8 +1,9 @@
-import { ahead, current, expenditure, from, goalPath, habits, rows, stage, standing, strength, timeScale, weightTrend } from "../trends";
+import { ahead, current, expenditure, from, goalPath, habits, rows, stage, standing, strength, weightTrend } from "../trends";
 import { createMemo, createSignal } from "solid-js";
 import { delta, macroAverages, perWeek, rolling, streak } from "../../domain/trends";
-import { PRESETS, addDays, dateKey, daysBetween, gramsFromSplit, parseKey } from "../../domain/calc";
+import { PRESETS, addDays, dateKey, daysBetween, gramsFromSplit } from "../../domain/calc";
 import { open, today } from "../nav";
+import { KCAL_PER_KG } from "../../domain/energy";
 import { strengthLine } from "../../domain/periods";
 import { begin } from "../start";
 import { lastGoal } from "../goals";
@@ -12,16 +13,11 @@ import { workouts } from "../../domain/workout";
 import { prsIn } from "../../domain/progress";
 import { twoPart } from "../names";
 
-type Pt = [number, number];
-
 export type View = "home" | "weight" | "energy" | "macros" | "training" | "habits";
 
 export function heroModel() {
-  const W = 340, P = 30, L1: Pt = [16, 114], L3: Pt = [232, 280], H = 298;
-  const r = rows, x = () => timeScale(W - P).x, now = () => timeScale(W - P).now;
-  const avg7 = createMemo(() => rolling(r().map(d => d.logged ? d.eaten : undefined)));
+  const avg7 = createMemo(() => rolling(rows().map(d => d.logged ? d.eaten : undefined)));
   const sWeeks = createMemo(() => strength().filter(w => w.week >= addDays(from(), -6)));
-  const week = (w: string) => w < from() ? from() : w;
   // Strength's plan: the goal's target from its start to its end.
   const lift = createMemo(() => { const c = current(); if (!c || !stage().strength) return []; const end = ahead() ?? today(), out: { date: string; mid: number; lo: number; hi: number }[] = [];
     for (let d = c.g.from > from() ? c.g.from : from(); ; d = addDays(d, 7)) { const at = d > end ? end : d, l = strengthLine(c.g.strength, c.phase, Math.max(0, daysBetween(c.g.from, at)) / 30.44); if (!l) return []; out.push({ date: at, ...l }); if (at === end) return out; } });
@@ -29,13 +25,14 @@ export function heroModel() {
   // The goal you're in, said beside what it's about: the regime and its weight, the day's budget, what strength should do.
   const regime = () => { const c = current(), kg = c?.g.targetKg; if (!c) return ""; const name = c.phase === "lose" ? "Cut" : c.phase === "gain" ? "Gain" : "Maintain"; return kg === undefined ? name : `${name} ${c.phase === "maintain" ? "at" : "to"} ${kg}`; };
   const liftAim = () => { const c = current(), z = lift().at(-1); if (!c || !z) return ""; return z.mid === 100 ? "Hold 100" : `Grow to ${z.mid.toFixed(0)}`; };
-  return { W, P, L1, L3, H, r, x, now, avg7, sWeeks, week, lift, liftNote, regime, liftAim };
+  return { avg7, sWeeks, lift, liftNote, regime, liftAim };
 }
 
 export function startingModel() {
-  const lines = () => [["Weight trend", stage().weighIns, 7, "weigh-ins", "var(--c-weight)", () => open({ name: "weigh" })], ["Burn estimate", stage().fed, 7, "days of meals", "var(--c-energy)", () => open({ name: "meal", at: Date.now() })],
-    ["Strength index", stage().trainedWeeks, 2, "weeks of training", "var(--c-train)", () => begin()]] as const;
-  return { lines };
+  const lines = () => [{ of: "weight" as const, what: "Weight trend", have: stage().weighIns, need: 7, unit: "weigh-ins" }, { of: "food" as const, what: "Burn estimate", have: stage().fed, need: 7, unit: "days of meals" }, { of: "training" as const, what: "Strength index", have: stage().trainedWeeks, need: 2, unit: "weeks of training" }];
+  /** Adds to one of them. */
+  const start = (what: "weight" | "food" | "training") => what === "weight" ? open({ name: "weigh" }) : what === "food" ? open({ name: "meal", at: Date.now() }) : begin();
+  return { lines, start };
 }
 
 export function homeModel() {
@@ -43,9 +40,12 @@ export function homeModel() {
   const between = () => { const s = lastGoal(); return s ? diary().budget(s.g, s.to) : undefined; };
   // Before a weigh-in the burn is your profile's; without a full day logged, eating is today's so far.
   const burnNow = () => burn()?.kcal ?? energyOn()(today()).kcal, fedToday = () => rows().at(-1)?.total.kcal ?? 0, off = () => avg() ? avg()!.eaten.kcal - burnNow() : undefined;
-  const d7 = () => delta(weightTrend(), today(), 7), d365 = () => delta(weightTrend(), today(), 364);
+  const d7 = () => delta(weightTrend(), today(), 7), d30 = () => delta(weightTrend(), today(), 30), d365 = () => delta(weightTrend(), today(), 364);
   const week = createMemo(() => rows().slice(-7)), avg = createMemo(() => macroAverages(week().map(d => ({ total: d.total, target: d.target, logged: d.logged }))));
-  return { burn, budget, gap, between, burnNow, fedToday, off, d7, d365, avg };
+  // The last thirty days, each against what you burned.
+  const balance = createMemo(() => { const days = rows().slice(-30).map(q => q.logged && q.eaten !== undefined && q.burn !== undefined ? q.eaten - q.burn : undefined), v = days.filter((n): n is number => n !== undefined); if (!v.length) return undefined;
+    const mean = v.reduce((a, b) => a + b, 0) / v.length; return { days, avg: mean, kgPerWeek: mean * 7 / KCAL_PER_KG }; });
+  return { burn, budget, gap, between, burnNow, fedToday, off, d7, d30, d365, week, avg, balance };
 }
 
 export function weightCardModel() {
@@ -56,15 +56,11 @@ export function weightCardModel() {
   return { kg, month, bar };
 }
 
-export function energyCardModel(p: { go: (v: View) => void; avg: ReturnType<typeof macroAverages> }) {
-  const [mode, setMode] = createSignal<"eaten" | "left">("eaten"), now = () => rows().at(-1);
+export function energyCardModel(p: { avg: ReturnType<typeof macroAverages> }) {
   // With no full day in the last week it's today so far, against your budget, or your burn without a goal.
-  const aim = createMemo(() => { const t = now()?.target; if (t) return t; const k = energyOn()(today()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced) }; });
+  const aim = createMemo(() => { const t = rows().at(-1)?.target; if (t) return t; const k = energyOn()(today()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced) }; });
   const goal = () => p.avg ? p.avg.target.kcal ? p.avg.target : undefined : aim();
-  const kcal = () => mode() === "eaten" ? p.avg?.eaten.kcal ?? now()?.total.kcal ?? 0 : now()?.budget !== undefined ? now()!.budget! - (now()!.eaten ?? 0) : undefined;
-  const grams = (k: "p" | "c" | "f") => mode() === "eaten" ? p.avg?.eaten[k] ?? now()?.total[k] ?? 0 : now()?.target ? now()!.target![k] - now()!.total[k] : undefined;
-  const pace = () => delta(weightTrend(), today(), 28);
-  return { mode, setMode, now, goal, kcal, grams, pace };
+  return { goal };
 }
 
 export function trainingCardModel() {
@@ -73,16 +69,14 @@ export function trainingCardModel() {
   // Since the goal began: each as a % change, drawn either side of nothing.
   const since = createMemo(() => { const g = c()?.g; if (!g || daysBetween(g.from, today()) < 14) return [];
     const a = trendOn()(g.from), b = trendOn()(today()), days = daysBetween(g.from, today()), w = (f: string, t: string) => workPerSet(state.events, f, t, trendOn(), catalog()).headline, w0 = days >= 42 ? w(g.from, addDays(g.from, 27)) : undefined, w1 = w(addDays(today(), -27), today());
-    return [["Bodyweight", a && b ? (b / a - 1) * 100 : undefined, "var(--c-weight)"], ["Strength index", now() ? now()!.index - 100 : undefined, "var(--c-train)"], ["Work per set", w0 && w1 ? (w1 / w0 - 1) * 100 : undefined, "var(--c-train)"]].filter(q => q[1] !== undefined) as [string, number, string][]; });
-  const span = () => Math.max(8, ...since().map(q => Math.abs(q[1])));
+    return [["Bodyweight", a && b ? (b / a - 1) * 100 : undefined], ["Strength index", now() ? now()!.index - 100 : undefined], ["Work per set", w0 && w1 ? (w1 / w0 - 1) * 100 : undefined]].filter(q => q[1] !== undefined) as [string, number][]; });
   const prs = createMemo(() => { const from = addDays(today(), -27), out = new Set<string>(); for (const w of workouts(state.events)) if (w.status === "completed" && dateKey(w.at) >= from) for (const x of prsIn(state.events, w)) out.add(twoPart(x.exercise).move); return [...out]; });
   const sessions = () => perWeek(habits(), "training", 4);
-  return { now, c, state4, since, span, prs, sessions };
+  return { now, state4, since, prs, sessions };
 }
 
 export function habitsCardModel() {
-  const [h, setH] = createSignal<"food" | "weight" | "training">("food"), TONE = { food: "var(--c-energy)", weight: "var(--c-weight)", training: "var(--c-train)" } as const;
-  const pad = () => { const d = habits(), lead = (parseKey(d[0].date).getDay() + 6) % 7; return [...Array(lead).fill(undefined), ...d]; }, n = () => habits().filter(d => d[h()]).length;
+  const [h, setH] = createSignal<"food" | "weight" | "training">("food"), n = () => habits().filter(d => d[h()]).length;
   const run = () => { const k = h(); return k !== "training" && !n() ? "No streak yet" : k === "training" ? `${perWeek(habits(), k, 12).toFixed(1)} a week` : `${streak(habits(), k)}-day streak`; };
-  return { h, setH, TONE, pad, n, run };
+  return { h, setH, n, run };
 }

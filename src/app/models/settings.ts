@@ -1,8 +1,8 @@
 import { createSheetSubmission } from "../submit";
 import { openProfile } from "../../machines/profile";
 import { activeGoal, state, weightTrend } from "../log";
-import { exportData, importData as mergeBackup, saveProfile, saveSettings } from "../../store/store";
-import { E, back, close, open, replace, today, unit } from "../nav";
+import { importData as mergeBackup, saveProfile, saveSettings } from "../../store/store";
+import { E, back, close, replace, today, unit } from "../nav";
 import { messageOf, reportSaveError, sure, toast } from "../../port";
 import { createSignal } from "solid-js";
 import { type BodyFatMethod, type GoalPeriod, type Settings } from "../../domain/types";
@@ -13,9 +13,8 @@ import { listBackups, restoreBackup, type Backup } from "../../services/backups"
 import { appUpdate, installApp, updateApp } from "../../services/apkUpdates";
 import { applyUpdate, checkWeb, webUpdate } from "../../services/updates";
 import { goals, parseKey } from "../../domain/calc";
-import { type SettingsPart } from "../../machines/app";
 
-export const save = (patch: Partial<Settings>) => { saveSettings(patch).catch(reportSaveError); };
+export const save = (patch: Partial<Settings>) => saveSettings(patch).catch(reportSaveError);
 export const day = (at: number, year = false) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) });
 // Validate the entire backup before the first write.
 export const importData = async (file: { text(): Promise<string> }) => {
@@ -28,11 +27,6 @@ export const importData = async (file: { text(): Promise<string> }) => {
 export const restore = async (b: Backup) => {
   if (await sure(`Replace everything saved since ${day(b.at)} with the copy from before the update?`, "Replace")) restoreBackup(b);
 };
-export const copyData = async () => {
-  try { await navigator.clipboard.writeText(exportData()); toast("Copied all data as JSON"); }
-  catch (error) { toast("Copy failed: " + messageOf(error)); }
-};
-
 export function settingsModel(p: { first?: boolean }) {
   const { busy, submit } = createSheetSubmission();
   const editor = openProfile(state.events, state.settings, !!p.first);
@@ -45,22 +39,10 @@ export function settingsModel(p: { first?: boolean }) {
   return { busy, editor, done, exit, s, change };
 }
 
-export function aboutYouModel() {
-  const s = () => state.settings;
-  return { s };
-}
-
-export function bodyFatModel(p: { s: Settings; change: (patch: Partial<Settings>) => unknown; live?: boolean }) {
-  const [adding, setAdding] = createSignal<{ pct?: number; method: BodyFatMethod }>();
+export function bodyFatModel(p: { s: Settings; change: (patch: Partial<Settings>) => unknown }) {
   const est = () => startingBodyFat(p.s, weightTrend().at(-1)?.trend ?? 75);
-  const addReading = () => { const a = adding(); if (!a?.pct) return;
-    saveSettings({ bodyFatReadings: [...(p.s.bodyFatReadings ?? []), { at: Date.now(), pct: a.pct, method: a.method }] }).then(() => { setAdding(undefined); toast("Reading saved"); }).catch(reportSaveError); };
-  return { adding, setAdding, est, addReading };
-}
-
-export function weighingModel() {
-  const s = () => state.settings;
-  return { s };
+  const addReading = async (pct: number, method: BodyFatMethod) => { await saveSettings({ bodyFatReadings: [...(p.s.bodyFatReadings ?? []), { at: Date.now(), pct, method }] }); toast("Reading saved"); };
+  return { est, addReading };
 }
 
 export function notificationsModel() {
@@ -68,11 +50,6 @@ export function notificationsModel() {
   const set = (patch: NonNullable<Settings["notify"]>) => save({ notify: { ...n(), ...patch } });
   const time = (m: Meal) => n().mealTimes?.[m] ?? MEAL_TIMES[m];
   return { s, n, set, time };
-}
-
-export function displayModel() {
-  const s = () => state.settings;
-  return { s };
 }
 
 export function exercisesModel() {
@@ -105,9 +82,8 @@ export function settingsPageModel() {
   const cur = () => activeGoal(today());
   const s = () => state.settings;
   const name = (g: GoalPeriod) => g.targetKg ? `${g.targetKg} kg${g.targetDate ? " by " + parseKey(g.targetDate).toLocaleDateString("en-AU", { day: "numeric", month: "short" }) : ""}` : `${E(g.kcal)} ${unit()} a day`;
-  const go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
   const bf = () => startingBodyFat(s(), weightTrend().at(-1)?.trend ?? 75);
   const notes = () => { const n = s().notify ?? {}; const k = [on(n.meals), on(n.workout), on(s().weighNudge?.on), on(n.budget)].filter(Boolean).length; return k === 4 ? "All on" : k ? `${k} of 4 on` : "All off"; };
   const mine = () => state.exercises.length;
-  return { all, cur, s, name, go, bf, notes, mine };
+  return { all, cur, s, name, bf, notes, mine };
 }

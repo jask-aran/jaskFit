@@ -4,7 +4,7 @@ import { createMemo, createSignal } from "solid-js";
 import { type Entry, type Unit } from "../../domain/types";
 import { cloneEntry, macrosOf } from "../../domain/entry";
 import { state } from "../log";
-import { ALL, currentUnit, fmt, otherReading, round2, setUnit, stepOf, typeKey, unitChoices } from "../../domain/amount";
+import { ALL, currentUnit, fmt, otherReading, round2, setUnit, stepOf, unitChoices } from "../../domain/amount";
 import { haptic, reportSaveError, toast } from "../../port";
 import { cookRemaining } from "../../domain/fridge";
 import { isEstimate } from "../../domain/estimate";
@@ -24,14 +24,13 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
   const units = createMemo(() => unitChoices(e(), lib(), own));
   const u = () => currentUnit(e(), units());
   const n = () => round2(e().amt / u().amt);
-  const [txt, setTxt] = createSignal(String(n()));
-  const setN = (v: number) => { const x = Math.max(0, v); setE({ ...e(), amt: x * u().amt }); setTxt(String(round2(x))); };
-  const step = (dir: 1 | -1) => { setTyping(false); haptic("select"); const s = stepOf(e(), u(), units()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
+  const setN = (v: number) => setE({ ...e(), amt: Math.max(0, v) * u().amt });
+  const step = (dir: 1 | -1) => { haptic("select"); const s = stepOf(e(), u(), units()); setN(Math.max(s, (dir > 0 ? Math.floor(n() / s + 1e-9) + 1 : Math.ceil(n() / s - 1e-9) - 1) * s)); };
   const pick = (x: Unit) => {
-    haptic("select"); setTyping(false);
-    if (x.label === ALL) { setE({ ...e(), amt: x.amt, unit: undefined, unitAmt: undefined }); setTxt(String(round2(x.amt))); return; }
+    haptic("select");
+    if (x.label === ALL) return setE({ ...e(), amt: x.amt, unit: undefined, unitAmt: undefined });
     // Changing the unit never changes the amount, only how it reads (220 g is 2 medium).
-    setE(setUnit(e(), x)); setTxt(String(round2(e().amt / x.amt)));
+    setE(setUnit(e(), x));
   };
   const m = () => macrosOf(e());
   const left = () => {
@@ -85,9 +84,5 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
     if (!id) return reportSaveError(new Error("This meal has changed. Reopen it before saving."));
     return submit(() => removeFromMeal(id, [entry.id], [entry]), () => { back(); toast(`Removed ${entry.name}`); });
   };
-  const enter = (v: string) => { setTxt(v); const x = Number(v); if (Number.isFinite(x)) setE({ ...e(), amt: Math.max(0, x) * u().amt }); };
-  const [typing, setTyping] = createSignal(false);
-  const key = (k: string) => { haptic("select"); enter(typeKey(typing() ? txt() : "", k)); setTyping(true); };
-  const ems = () => Math.max(1.4, txt().length * 0.62);
-  return { busy, e, u, n, txt, setTxt, step, pick, m, under, sub, chips, weighs, valid, where, add, save, remove, enter, setTyping, key, ems };
+  return { busy, e, u, n, setN, step, pick, m, under, sub, chips, weighs, valid, where, add, save, remove };
 }
