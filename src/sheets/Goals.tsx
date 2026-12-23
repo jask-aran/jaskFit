@@ -188,7 +188,7 @@ export default function Goals() {
         <div class="goal-row"><div><span class="lbl">Eat a day</span><div class="goal-fig" style={{ color: "var(--c-energy)" }}>{E(budget())} <small>{unit()}</small></div></div>
           <span class="goal-side">{Math.abs(gap()) < 25 ? "Same as you burn" : `${E(Math.abs(gap()))} ${gap() < 0 ? "deficit" : "surplus"}`}</span></div>
         <Show when={low()}><span class="goal-warn">Under the {E(minKcal())} {unit()} minimum</span></Show>
-        <div class="gl2-h"><span class="lbl">Split</span><span class="mono">{(g().p / preview().kg).toFixed(1)} g protein per kg</span></div>
+        <div class="gl2-h"><span class="lbl">Split · drag to adjust</span><span class="mono">{(g().p / preview().kg).toFixed(1)} g protein per kg</span></div>
         <Seg class="gl2-pre jf-fill" label="Split preset" value={presetName()} onChange={(n) => n !== "Custom" && setForm("split", { ...PRESETS[n as keyof typeof PRESETS] })} options={[...Object.keys(PRESETS), "Custom"].map((n) => ({ v: n, label: n }))} />
         <SplitBar split={form.split} onChange={(s) => setForm("split", s)} />
         <div class="gl2-mac"><For each={[{ k: "p", n: "Protein" }, { k: "c", n: "Carbs" }, { k: "f", n: "Fat" }] as const}>{(x) => <div class="gl2-g">

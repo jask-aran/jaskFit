@@ -260,8 +260,9 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* A finger's width of the bar's surroundings counts as the bar. */
 .gl2-bar::before { content: ""; position: absolute; inset: calc(-1 * var(--space-lg)) 0; }
 .gl2-bar i:first-child { border-radius: var(--radius-inset) 0 0 var(--radius-inset); } .gl2-bar i:nth-child(3) { border-radius: 0 var(--radius-inset) var(--radius-inset) 0; }
-.gl2-bar b { position: absolute; top: calc(-1 * var(--space-md)); width: var(--control-sm); height: var(--control-sm); margin-left: calc(-1 * var(--space-lg)); cursor: ew-resize; }
-.gl2-bar b::after { content: ""; position: absolute; left: var(--space-lg); top: var(--space-sm); width: var(--stroke); height: var(--icon); border-radius: var(--hairline); background: var(--fg); }
+/* The handles: knobs, like the pace slider's, with a finger's width around each. */
+.gl2-bar b { position: absolute; top: 50%; width: var(--control-sm); height: var(--size-touch); translate: -50% -50%; display: grid; place-items: center; cursor: ew-resize; }
+.gl2-bar b::after { content: ""; width: var(--space-lg); height: var(--space-3xl); border-radius: var(--radius-round); background: var(--fg); box-shadow: var(--shadow-knob); }
 .gl2-mac { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-top: var(--space-md); }
 .gl2-pct { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); } .gl2-pct button { width: var(--space-2xl); height: var(--space-2xl); display: grid; place-items: center; color: var(--muted); border-radius: var(--radius-inset); background: var(--fill-faint); }
 /* A Conduit Button that fills its row: the commit at a screen's foot. */

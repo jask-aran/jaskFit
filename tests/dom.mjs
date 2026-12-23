@@ -439,6 +439,12 @@ async function cookForMeal() {
   finger("pointerdown", at.x + 4); for (const d of [10, 30, 60, 90]) finger("pointermove", at.x + 4 + d);
   assert(!page.style.transform, "Dragging the split swiped the page: " + page.style.transform); finger("pointerup", at.x + 94);
   assert(handle.style.left !== was && byLabel("Estimate"), "The split handle didn't move");
+  // Another count of cheeseburgers puts their own split back.
+  click(way("Burgers")); const left = () => byLabel("Protein and carbs boundary").style.left, burger = await until(() => byLabel("More of it") && left(), "Burgers");
+  const h = byLabel("Protein and carbs boundary"), hx = h.getBoundingClientRect(), drag = (t, x) => h.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 8, pointerType: "touch", button: 0, clientX: x, clientY: hx.y + 4 }));
+  drag("pointerdown", hx.x); drag("pointermove", hx.x + 80); drag("pointerup", hx.x + 80); assert(left() !== burger, "The burgers' split didn't move");
+  click(byLabel("More of it")); assert(left() === burger, "Another cheeseburger kept the dragged split");
+  click(way("Menu")); click([...top().querySelectorAll(".amt-units [role=radio]")].find(b => b.textContent === "kJ")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "keys for the menu again");
   for (const k of "3200") click(await until(() => byLabel(k) ?? button(k), "Estimate key " + k));
   const guess = await until(() => button("Add about 765 kcal"), "3200 kJ as 765 kcal"); click(guess); guess.click();
   await sheet("Lunch");
