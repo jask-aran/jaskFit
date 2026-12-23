@@ -12,10 +12,14 @@ import type { Cook, Recipe } from "../domain/types";
 export type Start =
   | { kind: "blank"; serves?: number }
   | { kind: "recipe"; recipe: Recipe }
-  | { kind: "cook"; cook: Cook };
-type Draft = Pick<Cook, "at" | "name" | "recipeId" | "ingredients"> & {
+  | { kind: "cook"; cook: Cook }
+  | { kind: "draft"; draft: CookDraft };
+export type CookDraft = Pick<Cook, "at" | "name" | "recipeId" | "ingredients"> & {
   id?: string; cookedG?: number; serves?: number; saveRecipe: boolean;
+  /** How many times the recipe this is. */ times?: number;
+  /** The ingredient the next food put in replaces. */ swap?: string;
 };
+type Draft = CookDraft;
 
 export function makeDraft(source: Start): Draft {
   switch (source.kind) {
@@ -27,12 +31,18 @@ export function makeDraft(source: Start): Draft {
         cookedG: r.yieldG, serves: r.serves, saveRecipe: false,
       };
     }
+    case "draft": return { ...source.draft, ingredients: source.draft.ingredients.map(cloneEntry), swap: undefined };
     case "cook": {
       const { id, at, name, recipeId, cookedG, serves, ingredients } = source.cook;
       return { id, at, name, recipeId, cookedG, serves, ingredients: ingredients.map(cloneEntry), saveRecipe: false };
     }
   }
 }
+
+/** Everything in it, what it makes and what it weighs, times over: a portion stays the same. */
+export const scaleDraft = (d: CookDraft, by: number) => ({ ingredients: d.ingredients.map(e => ({ ...cloneEntry(e), amt: e.amt * by })), serves: Math.max(1, Math.round((d.serves ?? 1) * by)),
+  cookedG: d.cookedG === undefined ? undefined : d.cookedG * by, times: (d.times ?? 1) * by });
+export const canHalve = (d: Pick<CookDraft, "serves" | "ingredients">) => d.ingredients.length > 0 && (d.serves ?? 1) % 2 === 0;
 
 /** A cook left unnamed is called by what's in it, as a recipe is. */
 export const cookName = (d: Pick<Draft, "name" | "ingredients">) => d.name.trim() || nameOf(d.ingredients);

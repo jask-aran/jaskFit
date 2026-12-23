@@ -22,18 +22,18 @@ const TABS: { v: Tab; label: string }[] = [{ v: "all", label: "All" }, { v: "fri
 // cook ("cook"). Search, then a list in sections; each row shows its usual amount and energy. Tap a row for How much;
 // tap its ring to add it at that amount, which ticks the row and offers Undo. Scan, at the bottom, opens the
 // barcode camera (ui/BarcodeCam.tsx); Custom ingredient is for what isn't here.
-export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) {
+export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean; swap?: string }) {
   const s = screen(core.add({ name: "add", ...p })), d = () => s.data, forMeal = p.target === "meal";
   const [tab, setTab] = createSignal<Tab>("all");
   // What's being typed shows at once; the search follows by a beat (when the browser is idle, at most a quick beat later).
-  const [q, setQ] = createSignal(""), typed = createDeferred(q, { timeoutMs: duration("--duration-quick") });
+  const [q, setQ] = createSignal(s.data.search), typed = createDeferred(q, { timeoutMs: duration("--duration-quick") });
   const search = (text: string) => { if (text !== d().search) s.act("search", { text }); };
   createEffect(on(typed, search, { defer: true }));
   const found = () => d().search.trim();
   // Something went into the recipe: on to the next, with the search empty and ready. (A meal keeps it: you may want the same again.)
   let find: HTMLInputElement | undefined;
   if (!forMeal) { createEffect(on(() => d().inRecipe.length, (n, was) => { if (n > (was ?? n)) { setQ(""); search(""); find?.focus({ preventScroll: true }); } return n; }));
-    onMount(() => { if (!p.scan) find?.focus({ preventScroll: true }); }); }
+    onMount(() => { if (!p.scan && !p.swap) find?.focus({ preventScroll: true }); }); }
 
   const pot = (x: PotShown & { added: boolean }) => { const label = `${x.name} · ${new Date(x.cookedAt).toLocaleDateString("en-AU", { weekday: "short" })}`;
     return <PotRow it={x} label={label} done={x.added} eat={`Add ${label}`} onOpen={() => s.act("open", { id: x.id })} onEat={() => s.act("add", { id: x.id })} />; };
@@ -45,7 +45,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const sec = <T,>(title: string, list: T[], draw: (x: T) => JSX.Element, max?: number): JSX.Element => <Show when={list.length}><section class="pn-sec"><span class="lbl">{title}</span><For each={max ? list.slice(0, max) : list}>{(x) => draw(x)}</For></section></Show>;
   const nothing = () => !d().pots.length && !d().recipes.length && !d().foods.length && !d().common.rows.length && (!!found() || !d().inRecipe.length);
 
-  return <Full title={forMeal ? "Add food" : "Add ingredient"} label={forMeal ? "Add food" : "Add ingredient"} sub={forMeal ? undefined : `To ${d().into}${d().inRecipe.length ? ` · ${d().inRecipe.length}` : ""}`} onBack={back} pane class="wo kt kt-pick"
+  return <Full title={forMeal ? "Add food" : d().swaps ? "Swap ingredient" : "Add ingredient"} label={forMeal ? "Add food" : d().swaps ? "Swap ingredient" : "Add ingredient"} sub={forMeal ? undefined : d().swaps ? `For ${d().swaps}` : `To ${d().into}${d().inRecipe.length ? ` · ${d().inRecipe.length}` : ""}`} onBack={back} pane class="wo kt kt-pick"
     action={<Show when={forMeal}><DropMenu label="Meal" items={() => BANDS.map(b => ({ label: b.name, on: b.name === d().into, run: () => s.act("meal", { name: b.name }) }))}
       trigger={(o) => <Chip menu onClick={o} label={`Meal: ${d().into}`}>{d().into}</Chip>} /></Show>}
     under={<div class="kt-find">

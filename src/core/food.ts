@@ -2,7 +2,8 @@ import { createMemo } from "solid-js";
 import { cookPer100, mealTitle, mealTotal, ofGrams } from "../domain/calc";
 import { copy, entryUnits, fmtQty, fromFood, isDish, macrosOf, rawG } from "../domain/entry";
 import { PACKS, amountShort, portionG, potServes, takenText, unitLabel } from "../domain/amount";
-import { canFinishCook } from "../machines/cook";
+import { useEditors } from "../app/editors";
+import { canFinishCook, canHalve } from "../machines/cook";
 import { haptic as feel } from "../port";
 import { mealAtTime } from "../app/mealEditor";
 import { searchCommon } from "../domain/foodSearch";
@@ -82,7 +83,7 @@ export const add = (s: Of<"add">) => {
   const inRecipe = rows(m.inList), foods = rows(m.foods), recipes = rows(m.recipes), pots = createMemo(() => m.pots().map(pick => ({ pick, says: potOf(pick.pot!) })));
   const find = (id: string): Pick | undefined => [...m.inList(), ...m.pots(), ...m.foods(), ...m.recipes()].find(x => x.key === id) ?? (f => f && m.foodRow(f))(m.db().find(f => f.id === id));
   return {
-    show: () => ({ forMeal: m.forMeal, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || building(), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,
+    show: () => ({ forMeal: m.forMeal, swaps: m.swapping?.name ?? null, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || building(), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,
       inRecipe: inRecipe().map(ticked), pots: pots().map(({ pick, says }) => ({ ...says, added: !!m.done(pick) })), foods: foods().map(x => ({ ...ticked(x), cookedWith: m.cookedWith().has(x.pick.key) })), recipes: recipes().map(ticked),
       common: { exact: common().exact, rows: common().rows.map(ticked) } }),
     acts: {
@@ -94,29 +95,32 @@ export const add = (s: Of<"add">) => {
 };
 export const amount = (s: Of<"amount">) => {
   const m = amountModel(s);
-  return { show: () => ({ name: m.e().name, about: m.sub() ?? null, into: m.where(), editing: !!s.editing, count: m.n(), unit: m.u().label, reads: m.under(), valid: m.valid(), busy: m.busy(), units: m.chips().map(u => ({ label: u.label, name: unitLabel(u), weighs: m.weighs(u) })), packless: m.packless(), serving: m.serving() ?? null, packRead: m.readPack() ?? null, base: m.e().base, ...macros(m.m()) }),
+  return { show: () => ({ name: m.e().name, about: m.sub() ?? null, into: m.where(), editing: !!s.editing, swaps: m.swaps(), count: m.n(), unit: m.u().label, reads: m.under(), valid: m.valid(), busy: m.busy(), units: m.chips().map(u => ({ label: u.label, name: unitLabel(u), weighs: m.weighs(u) })), packless: m.packless(), serving: m.serving() ?? null, packRead: m.readPack() ?? null, base: m.e().base, ...macros(m.m()) }),
     acts: { more: act(() => m.step(1)), less: act(() => m.step(-1)), count: act({ to: num }, ({ to }) => m.setN(to)), unit: act({ label: str }, ({ label }) => { const u = m.chips().find(x => x.label === label); if (u) m.pick(u); }),
       add: act({ more: maybe(bool) }, ({ more }) => m.add(!!more)), save: act(() => m.save()), remove: act(() => m.remove()), pack: act({ is: one(...PACKS), amt: num }, ({ is, amt }) => m.setPack(is, amt)), scanPack: act(() => m.scanPack()) } };
 };
 /** An ingredient as a row: its amount said short, and what that weighs. */
 const ingredientRow = (e: Entry) => ({ ...foodRow(e), ...amountShort(e, lib()) });
-const ingredientActs = (all: () => Entry[], put: (l: (list: Entry[]) => Entry[]) => void) => ({
+const ingredientActs = (all: () => Entry[], takeOut: (id: string) => void) => ({
   openIngredient: act({ id: str }, ({ id }) => { const e = all().find(x => x.id === id); if (e) open({ name: "amount", entry: e, target: "cook", editing: true }); }),
-  removeIngredient: act({ id: str }, ({ id }) => put(l => l.filter(x => x.id !== id))),
+  removeIngredient: act({ id: str }, ({ id }) => takeOut(id)),
+  swapIngredient: act({ id: str }, ({ id }) => { if (all().some(x => x.id === id)) open({ name: "add", target: "cook", swap: id }); }),
 });
 export const recipe = (s: Of<"recipe">) => {
-  const m = recipeModel(s);
-  return { show: () => ({ id: m.existing()?.id ?? null, name: m.draft.name, into: mealAtTime(logTime()).band, rawG: rawG(m.draft.ingredients) || 0, about: m.sub() ?? null, serves: m.draft.serves ?? null, makesG: m.yieldText(), weighed: m.byWeight(), per: m.per(), shown: macros(m.shown()), ingredients: m.draft.ingredients.map(ingredientRow), changed: m.dirty(), valid: m.ok(),
+  const m = recipeModel(s), { takeOut } = useEditors().kitchen;
+  return { show: () => ({ id: m.existing()?.id ?? null, name: m.draft.name, into: mealAtTime(logTime()).band, rawG: rawG(m.draft.ingredients) || 0, about: m.sub() ?? null, serves: m.draft.serves ?? null, makesG: m.yieldText(), weighed: m.byWeight(), per: m.per(), shown: macros(m.shown()), ingredients: m.draft.ingredients.map(ingredientRow), canHalve: canHalve(m.draft), cooking: m.cooking(), changed: m.dirty(), valid: m.ok(),
       cooks: m.cooks().map(({ c, left }) => { const g = portionG(c, state.recipes) ?? c.cookedG; return { id: c.id, at: c.at, leftG: left, left: left / g, of: potServes(c, state.recipes) ?? 1, portion: macros(ofGrams(cookPer100(c), g)) }; }) }),
-    acts: { ...ingredientActs(() => m.draft.ingredients, f => m.setDraft("ingredients", f)), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), makes: act({ g: str }, ({ g }) => m.changeYield(g)), per: act({ what: one("serving", "100g") }, ({ what }) => m.setPer(what)),
-      addIngredient: act({ scan: maybe(bool) }, ({ scan }) => m.addIng(!!scan)), save: act({ thenCook: maybe(bool) }, ({ thenCook }) => m.save(thenCook ? "cook" : undefined)), cook: act(() => m.cookIt()), addToMeal: act(() => m.addTo()), delete: act(() => m.del()), leave: act(() => m.leave()) } };
+    acts: { scale: act({ by: one("half", "double") }, ({ by }) => { if (by === "double" || canHalve(m.draft)) m.scaleAll(by === "half" ? 0.5 : 2); }), ...ingredientActs(() => m.draft.ingredients, takeOut), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), makes: act({ g: str }, ({ g }) => m.changeYield(g)), per: act({ what: one("serving", "100g") }, ({ what }) => m.setPer(what)),
+      addIngredient: act({ scan: maybe(bool) }, ({ scan }) => m.addIng(!!scan)), save: act({ thenCook: maybe(bool) }, ({ thenCook }) => m.save(thenCook ? "cook" : undefined)), cook: act(() => m.cookIt()), addToMeal: act(() => m.addTo()), duplicate: act(() => m.duplicate()), delete: act(() => m.del()), leave: act(() => m.leave()) } };
 };
 export const cook = (s: Of<"cook">) => {
-  const m = cookModel(s);
-  return { show: () => ({ id: m.existing?.id ?? null, title: m.title(), about: m.sub(), step: m.step(), name: m.draft.name, serves: m.serves(), total: macros(m.tot()), ingredients: m.draft.ingredients.map(ingredientRow), rawG: m.flow.raw(), weight: m.pad(), cookedG: m.draft.cookedG ?? null, portionG: m.portion(), eating: m.eatN(), into: m.eatMeal().band, busy: m.busy(),
+  const m = cookModel(s), { takeOut } = useEditors().kitchen;
+  // An ingredient, and the recipe's own amount (or the food it had) when this cook went another way.
+  const row = (e: Entry) => { const r = m.planned(e); return { ...ingredientRow(e), recipe: !r ? null : r === "added" ? "added" : r.of.name === e.name ? `recipe ${amountShort(r.of, lib()).amount}` : `for ${r.of.name}` }; };
+  return { show: () => ({ id: m.existing?.id ?? null, title: m.title(), about: m.sub(), step: m.step(), name: m.draft.name, serves: m.serves(), total: macros(m.tot()), ingredients: m.draft.ingredients.map(row), canHalve: canHalve(m.draft), rawG: m.flow.raw(), weight: m.pad(), cookedG: m.draft.cookedG ?? null, portionG: m.portion(), eating: m.eatN(), into: m.eatMeal().band, busy: m.busy(),
       recipe: m.opened ? { id: m.opened.id, name: m.opened.name, changed: m.changed() } : null, goneG: m.eaten(), savesRecipe: !!m.draft.saveRecipe, canWeigh: m.flow.canWeigh(), canGoOn: m.flow.canAdvance(false), canSkip: m.flow.canAdvance(true), canSave: !m.busy() && canFinishCook(m.draft, m.eaten()) }),
-    acts: { ...ingredientActs(() => m.draft.ingredients, f => m.setDraft("ingredients", f)), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), saveRecipe: act({ on: bool }, ({ on }) => m.setDraft("saveRecipe", on)), addIngredient: act(() => m.addIng()),
-      weigh: act(() => m.goWeigh()), weight: act({ key: str }, ({ key }) => m.key(key)), next: act({ skip: maybe(bool) }, ({ skip }) => m.weighNext(!!skip)), back: act(() => m.previous()), eating: act({ portions: num }, ({ portions }) => m.setEatN(portions)), finish: act(() => m.finish()), save: act(() => m.saveExisting()), delete: act(() => m.del()), leave: act(() => m.closeAll()) } };
+    acts: { scale: act({ by: one("half", "double") }, ({ by }) => { if (by === "double" || canHalve(m.draft)) m.scaleBy(by === "half" ? 0.5 : 2); }), ...ingredientActs(() => m.draft.ingredients, takeOut), name: act({ text: str }, ({ text }) => m.setDraft("name", text)), serves: act({ n: int }, ({ n }) => m.setDraft("serves", Math.max(1, n))), saveRecipe: act({ on: bool }, ({ on }) => m.setDraft("saveRecipe", on)), addIngredient: act(() => m.addIng()),
+      weigh: act(() => m.goWeigh()), weight: act({ key: str }, ({ key }) => m.key(key)), next: act({ skip: maybe(bool) }, ({ skip }) => m.weighNext(!!skip)), back: act(() => m.previous()), eating: act({ portions: num }, ({ portions }) => m.setEatN(portions)), finish: act(() => m.finish()), save: act(() => m.saveExisting()), delete: act(() => m.del()), leave: act(() => m.closeAll()), discard: act(() => m.discard()) } };
 };
 export const estimate = () => {
   const m = estimateModel(), M = maybe(num);

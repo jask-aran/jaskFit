@@ -38,7 +38,7 @@ export default function Amount(p: Omit<Extract<Sheet, { name: "amount" }>, "name
   return <Full title="How much" label={`How much ${d().name}`} sub={p.editing ? d().into : `To ${d().into}`} onBack={back} pane class="wo kt kt-how"
     foot={<div class="wo-foot"><Show when={!pack()} fallback={<><Btn small onClick={() => { setPack(undefined); setWeighs(""); }}>Cancel</Btn><Btn small label="Scan the label" onClick={() => s.act("scanPack")}><Camera size={18} /></Btn><Btn onClick={keepPack} disabled={!(whole() > 0)}>Save the {pack()}</Btn></>}><Show when={p.editing} fallback={<>
         <Btn small onClick={() => s.act("add", {})} disabled={!d().valid}>Add &amp; done</Btn>
-        <Btn onClick={() => s.act("add", { more: true })} disabled={!d().valid}>Add more</Btn></>}>
+        <Show when={!d().swaps}><Btn onClick={() => s.act("add", { more: true })} disabled={!d().valid}>Add more</Btn></Show></>}>
         <Btn small onClick={() => s.act("remove")} disabled={d().busy}>Remove</Btn>
         <Btn onClick={() => s.act("save")} disabled={!d().valid}>Save</Btn>
       </Show></Show></div>}>

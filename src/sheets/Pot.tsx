@@ -2,7 +2,7 @@ import * as kitchen from "../core/kitchen";
 import { screen } from "../ui/screen";
 import { haptic } from "../port";
 import { For, Show, createSignal } from "solid-js";
-import { ChevronRight, Undo2 } from "lucide-solid";
+import { BookOpen, ChevronRight, Pencil, Scale, Undo2 } from "lucide-solid";
 import { fmt, round2, typeKey } from "../domain/amount";
 import { BANDS } from "../domain/calc";
 import type { Target } from "../machines/app";
@@ -24,8 +24,8 @@ export function EatCook(p: { cookId: string; target?: Target }) {
 
   return <Show when={s.data} fallback={<Full title="Pot" onBack={back} pane class="wo kt pt"><></></Full>}>{(d) => {
     const amountOf = (g: number) => d().of ? `${round2(g / d().portionG)} of ${d().of}` : `${fmt(g)} g`, went = (h: ReturnType<typeof d>["gone"][number]) => h.meal ? h.meal.took : `${fmt(h.binnedG!)} g`;
-    const menu = (): MenuItem[] => [{ label: "Weigh what's left", run: () => open({ name: "reconcile", cookId: p.cookId }) }, { label: "Edit this cook", run: () => open({ name: "cook", cookId: p.cookId }) },
-      ...(d().recipe ? [{ label: "Open the recipe", run: () => open({ name: "recipe", recipeId: d().recipe!.id }) }] : [])];
+    const menu = (): MenuItem[] => [{ label: "Weigh what's left", icon: <Scale />, run: () => open({ name: "reconcile", cookId: p.cookId }) }, { label: "Edit this cook", icon: <Pencil />, run: () => open({ name: "cook", cookId: p.cookId }) },
+      ...(d().recipe ? [{ label: "Open the recipe", icon: <BookOpen />, run: () => open({ name: "recipe", recipeId: d().recipe!.id }) }] : [])];
     return <Full title={d().name} sub={d().ageDays === 0 ? "Cooked today" : d().ageDays < 7 ? `Cooked ${day(d().cookedAt, false)} · ${d().ageDays} day${d().ageDays === 1 ? "" : "s"}` : `${d().ageDays} days`} onBack={back} pane class="wo kt pt"
       action={<><Show when={d().leftG > 0}><DropMenu label="Meal" items={() => BANDS.map(b => ({ label: b.name, on: b.name === d().meal, run: () => s.act("meal", { name: b.name }) }))} trigger={(o) => <Chip menu onClick={o} label={`Meal: ${d().meal}`}>{d().meal}</Chip>} /></Show>
         <DropMenu label="Pot actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>}

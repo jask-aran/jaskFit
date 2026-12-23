@@ -2,7 +2,7 @@ import * as foods from "../core/food";
 import { screen } from "../ui/screen";
 import { Button } from "@/components/ui/controls";
 import { For, Show } from "solid-js";
-import { ScanBarcode } from "lucide-solid";
+import { ArrowRight, BookOpen, CookingPot, CopyPlus, ScanBarcode, Trash2 } from "lucide-solid";
 import { BANDS, parseKey } from "../domain/calc";
 import { close, open, today } from "../app/nav";
 import { Full } from "../ui/kit";
@@ -17,10 +17,10 @@ import type { Entry } from "../domain/types";
 export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number }) {
   const s = screen(foods.meal({ name: "meal", ...p })), d = () => s.data;
   const menu = (): MenuItem[] => [
-    ...(d().foods.length ? [{ label: "Save as recipe", run: () => s.act("saveAsRecipe") }, { label: d().day === today() ? "Log again now" : "Log again today", run: () => s.act("logAgain") }] : []),
-    { label: "Cook something", run: () => open({ name: "cook", forMeal: true }) },
-    ...BANDS.filter(b => b.name !== d().name).map(b => ({ label: `Move to ${b.name}`, run: () => s.act("moveTo", { name: b.name }) })),
-    ...(d().id ? [{ label: "Delete", danger: true, run: () => s.act("delete") }] : []),
+    ...(d().foods.length ? [{ label: "Save as recipe", icon: <BookOpen />, run: () => s.act("saveAsRecipe") }, { label: d().day === today() ? "Log again now" : "Log again today", icon: <CopyPlus />, run: () => s.act("logAgain") }] : []),
+    { label: "Cook something", icon: <CookingPot />, run: () => open({ name: "cook", forMeal: true }) },
+    ...BANDS.filter(b => b.name !== d().name).map(b => ({ label: `Move to ${b.name}`, icon: <ArrowRight />, run: () => s.act("moveTo", { name: b.name }) })),
+    ...(d().id ? [{ label: "Delete", icon: <Trash2 />, danger: true, run: () => s.act("delete") }] : []),
   ];
   // One you could add: a tap opens How much, its ring adds it as it was.
   const offer = (e: ReturnType<typeof d>["often"][number]) => <PaneRow name={e.name} sub={e.amount} kcal={e.kcal} m={e} label={e.name}

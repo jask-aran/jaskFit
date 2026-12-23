@@ -1537,6 +1537,49 @@
    "shows": {
     "type": "object",
     "properties": {
+     "cooking": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kcal": {
+         "type": "number"
+        },
+        "p": {
+         "type": "number"
+        },
+        "c": {
+         "type": "number"
+        },
+        "f": {
+         "type": "number"
+        },
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "since": {
+         "type": "number"
+        },
+        "ingredients": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "kcal",
+        "p",
+        "c",
+        "f",
+        "id",
+        "name",
+        "since",
+        "ingredients"
+       ],
+       "additionalProperties": false
+      }
+     },
      "portions": {
       "type": "number"
      },
@@ -1559,6 +1602,16 @@
         },
         "ageDays": {
          "type": "number"
+        },
+        "recipeId": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         },
         "leftG": {
          "type": "number"
@@ -1629,6 +1682,7 @@
         "name",
         "cookedAt",
         "ageDays",
+        "recipeId",
         "leftG",
         "cookedG",
         "of",
@@ -1659,6 +1713,16 @@
         },
         "ageDays": {
          "type": "number"
+        },
+        "recipeId": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         },
         "leftG": {
          "type": "number"
@@ -1730,6 +1794,7 @@
         "name",
         "cookedAt",
         "ageDays",
+        "recipeId",
         "leftG",
         "cookedG",
         "of",
@@ -1743,6 +1808,7 @@
      }
     },
     "required": [
+     "cooking",
      "portions",
      "kcal",
      "pots",
@@ -1762,6 +1828,20 @@
       },
       "required": [
        "pot"
+      ]
+     }
+    },
+    "discard": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "cooking": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cooking"
       ]
      }
     }
@@ -1794,6 +1874,9 @@
         "inFridge": {
          "type": "number"
         },
+        "cooking": {
+         "type": "boolean"
+        },
         "serving": {
          "type": "object",
          "properties": {
@@ -1824,6 +1907,7 @@
         "name",
         "makes",
         "inFridge",
+        "cooking",
         "serving"
        ],
        "additionalProperties": false
@@ -1912,6 +1996,34 @@
      }
     },
     "addToMeal": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "recipe": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "recipe"
+      ]
+     }
+    },
+    "duplicate": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "recipe": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "recipe"
+      ]
+     }
+    },
+    "delete": {
      "takes": {
       "type": "object",
       "additionalProperties": false,
@@ -5989,6 +6101,16 @@
      "forMeal": {
       "type": "boolean"
      },
+     "swaps": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
      "into": {
       "type": "string"
      },
@@ -6071,6 +6193,16 @@
         "ageDays": {
          "type": "number"
         },
+        "recipeId": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
         "leftG": {
          "type": "number"
         },
@@ -6141,6 +6273,7 @@
         "name",
         "cookedAt",
         "ageDays",
+        "recipeId",
         "leftG",
         "cookedG",
         "of",
@@ -6301,6 +6434,7 @@
     },
     "required": [
      "forMeal",
+     "swaps",
      "into",
      "search",
      "scanning",
@@ -6443,6 +6577,9 @@
      "editing": {
       "type": "boolean"
      },
+     "swaps": {
+      "type": "boolean"
+     },
      "count": {
       "type": "number"
      },
@@ -6521,6 +6658,7 @@
      "about",
      "into",
      "editing",
+     "swaps",
      "count",
      "unit",
      "reads",
@@ -7374,6 +7512,16 @@
       "items": {
        "type": "object",
        "properties": {
+        "recipe": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
         "amount": {
          "type": "string"
         },
@@ -7430,6 +7578,7 @@
         }
        },
        "required": [
+        "recipe",
         "amount",
         "weighs",
         "kcal",
@@ -7442,6 +7591,9 @@
        ],
        "additionalProperties": false
       }
+     },
+     "canHalve": {
+      "type": "boolean"
      },
      "rawG": {
       "type": "number"
@@ -7526,6 +7678,7 @@
      "serves",
      "total",
      "ingredients",
+     "canHalve",
      "rawG",
      "weight",
      "cookedG",
@@ -7544,6 +7697,23 @@
     "additionalProperties": false
    },
    "acts": {
+    "scale": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "by": {
+        "enum": [
+         "half",
+         "double"
+        ]
+       }
+      },
+      "required": [
+       "by"
+      ]
+     }
+    },
     "openIngredient": {
      "takes": {
       "type": "object",
@@ -7559,6 +7729,20 @@
      }
     },
     "removeIngredient": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id"
+      ]
+     }
+    },
+    "swapIngredient": {
      "takes": {
       "type": "object",
       "additionalProperties": false,
@@ -7680,6 +7864,9 @@
      "takes": null
     },
     "leave": {
+     "takes": null
+    },
+    "discard": {
      "takes": null
     }
    }
@@ -8354,6 +8541,12 @@
        "additionalProperties": false
       }
      },
+     "canHalve": {
+      "type": "boolean"
+     },
+     "cooking": {
+      "type": "boolean"
+     },
      "changed": {
       "type": "boolean"
      },
@@ -8429,6 +8622,8 @@
      "per",
      "shown",
      "ingredients",
+     "canHalve",
+     "cooking",
      "changed",
      "valid",
      "cooks"
@@ -8436,6 +8631,23 @@
     "additionalProperties": false
    },
    "acts": {
+    "scale": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "by": {
+        "enum": [
+         "half",
+         "double"
+        ]
+       }
+      },
+      "required": [
+       "by"
+      ]
+     }
+    },
     "openIngredient": {
      "takes": {
       "type": "object",
@@ -8451,6 +8663,20 @@
      }
     },
     "removeIngredient": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id"
+      ]
+     }
+    },
+    "swapIngredient": {
      "takes": {
       "type": "object",
       "additionalProperties": false,
@@ -8565,6 +8791,9 @@
      "takes": null
     },
     "addToMeal": {
+     "takes": null
+    },
+    "duplicate": {
      "takes": null
     },
     "delete": {

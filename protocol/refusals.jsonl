@@ -18,7 +18,7 @@
 {"in":{"type":"go","event":{"type":"VIEW","view":"fridge"}}}
 {"out":{"type":"screen","id":0,"data":{"plus":[{"label":"Cook something","icon":"cook","detail":null},{"label":"Add to Lunch","icon":"food","detail":"1,960 left"},{"label":"Scan food","icon":"scan","detail":null}],"workout":null,"update":null}}}
 {"out":{"type":"at","view":"fridge","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":4,"name":"fridge"}]}}
-{"out":{"type":"screen","id":4,"data":{"portions":4,"kcal":2102,"pots":[{"id":"pot","name":"Rice bowls","cookedAt":1797836400000,"ageDays":2,"leftG":1200,"cookedG":1200,"of":4,"left":4,"leftKcal":2102,"portionKcal":525.5,"takes":{"kcal":525.5,"p":41.4,"c":55.99999999999999,"f":14.099999999999998}}],"finished":[]}}}
+{"out":{"type":"screen","id":4,"data":{"cooking":[],"portions":4,"kcal":2102,"pots":[{"id":"pot","name":"Rice bowls","cookedAt":1797836400000,"ageDays":2,"recipeId":"bowl","leftG":1200,"cookedG":1200,"of":4,"left":4,"leftKcal":2102,"portionKcal":525.5,"takes":{"kcal":525.5,"p":41.4,"c":55.99999999999999,"f":14.099999999999998}}],"finished":[]}}}
 {"in":{"type":"act","screen":4,"name":"eat","ref":1}}
 {"out":{"type":"refused","ref":1,"why":"eat was given the wrong arguments"}}
 {"in":{"type":"act","screen":4,"name":"eat","args":{"pot":5},"ref":2}}

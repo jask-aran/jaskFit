@@ -12,15 +12,18 @@ import { lookupProduct } from "../../services/products";
 import { haptic, reportSaveError, toast } from "../../port";
 import { saveScannedFood } from "../../store/store";
 import { takeBack } from "../mealEditor";
-import { open } from "../nav";
+import { backToEditor, open } from "../nav";
 
 export type Pick = { pot?: ReturnType<typeof fridge>[number]; key: string; name: string; label?: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
 
-export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
+export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean; swap?: string }) {
   const forMeal = p.target === "meal", srcId = (e: Entry) => e.src.kind === "quick" ? e.id : e.src.id;
-  const [q, setQ] = createSignal("");
+  const { active, meal: { mealAt, setMealAt, captureMeal, addItems }, kitchen: { draft: cookDraft, setDraft, putIn } } = useEditors();
+  // Replacing an ingredient: others like it are looked up already, by the first word of its name.
+  const swapping = p.swap ? cookDraft.ingredients.find(e => e.id === p.swap) : undefined;
+  if (swapping) setDraft("swap", swapping.id);
+  const [q, setQ] = createSignal(swapping?.name.split(",")[0].trim() ?? "");
   const [scanning, setScanning] = createSignal(!!p.scan);
-  const { active, meal: { mealAt, setMealAt, captureMeal, addItems }, kitchen: { draft: cookDraft, setDraft } } = useEditors();
   const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
   const ql = () => q().trim().toLowerCase();
   const query = createMemo(() => queryOf(q()));
@@ -29,15 +32,17 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   // The fridge as the Kitchen lists it, the oldest first; the ring puts a portion in this meal, a tap chooses how much.
   const pots = createMemo<Pick[]>(() => forMeal ? fridge(state.events).filter(x => has(x.cook.name)).sort((a, b) => a.cook.at - b.cook.at).map(pot => ({ key: pot.cook.id, name: pot.cook.name, label: `${pot.cook.name} · ${day(pot.cook.at)}`, sub: "", entry: () => potEntry(pot.cook, lib()), pot })) : []);
   const excluded = createMemo(() => excludedRecipes(state.recipes, forMeal ? undefined : cookDraft.recipeId));
-  const recipeRow = (r: Recipe): Pick => ({ key: r.id, name: r.name, entry: () => fromRecipe(r),
+  // What replaces an ingredient goes in at the same weight.
+  const inPlace = (e: Entry): Entry => swapping && swapping.base === e.base && e.base !== "serving" ? { ...e, amt: swapping.amt, unit: undefined, unitAmt: undefined } : e;
+  const recipeRow = (r: Recipe): Pick => ({ key: r.id, name: r.name, entry: () => inPlace(fromRecipe(r)),
     sub: r.serves ? `Serves ${r.serves} · 1 serving` : `${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}` });
   const recipes = createMemo(() => state.recipes.filter(r => !excluded().has(r.id) && has(r.name)).sort(byRecent(state.events)).map(recipeRow));
   // A food that's in the recipe already is that ingredient, at its amount there: a tap changes it, never adds another.
-  const foodRow = (f: Food): Pick => { const there = forMeal ? undefined : cookDraft.ingredients.find(e => srcId(e) === f.id); return there ? { ...inRecipe(there), key: f.id } : newRow(f); };
+  const foodRow = (f: Food): Pick => { const there = forMeal || swapping ? undefined : cookDraft.ingredients.find(e => srcId(e) === f.id); return there ? { ...inRecipe(there), key: f.id } : newRow(f); };
   const inRecipe = (e: Entry): Pick => ({ key: e.id, name: e.name, sub: amountText(e, lib()), entry: () => e, inList: true });
-  const newRow = (f: Food): Pick => ({ key: f.id, name: f.name, food: f, entry: () => fromFood(f),
-    sub: [f.brand, amountText(fromFood(f), lib())].filter(Boolean).join(" · ") });
-  const foods = createMemo(() => state.foods.filter(f => has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).map(foodRow));
+  const newRow = (f: Food): Pick => ({ key: f.id, name: f.name, food: f, entry: () => inPlace(fromFood(f)),
+    sub: [f.brand, amountText(inPlace(fromFood(f)), lib())].filter(Boolean).join(" · ") });
+  const foods = createMemo(() => state.foods.filter(f => !(swapping && srcId(swapping) === f.id) && has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).map(foodRow));
   // Common foods once you type, leaving out the ones you already saved.
   const [db, setDb] = createSignal<Food[]>([]);
   createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
@@ -47,7 +52,7 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   const cookedWith = createMemo(() => new Set(forMeal ? [] : [...state.recipes, ...state.events.filter(e => e.kind === "cook")].flatMap(r => r.ingredients.map(srcId))));
   // Ticks: what went in on this trip (a meal), or what's already in the recipe.
   const [added, setAdded] = createSignal<string[]>([]);
-  const done = (x: Pick) => x.inList || added().includes(x.key) || (!forMeal && cookDraft.ingredients.some(e => srcId(e) === x.key));
+  const done = (x: Pick) => !swapping && (x.inList || added().includes(x.key) || (!forMeal && cookDraft.ingredients.some(e => srcId(e) === x.key)));
   const unAdd = (key: string) => setAdded(l => { const i = l.lastIndexOf(key); return i < 0 ? l : [...l.slice(0, i), ...l.slice(i + 1)]; });
   const saveGeneric = async (food?: Food) => { if (food && food.id.startsWith("gen-") && !savedFoods().has(food.id)) await saveScannedFood(food); };
   // A ring tap is a finished decision: it lands even if the screen is left before a common food's first save ends.
@@ -55,7 +60,7 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
     const key = srcId(e);
     setAdded(l => [...l, key]);
     if (!forMeal) {
-      setDraft("ingredients", l => [...l, e]);
+      if (putIn([e])) { haptic("confirm"); backToEditor(); }
       return saveGeneric(food);
     }
     try {
@@ -68,6 +73,7 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   const quickPut = (x: Pick) => { if (x.inList) return editInList(x); put(x.entry(), x.food).catch(reportSaveError); };
   const openAmount = async (x: Pick) => {
     if (x.inList) return editInList(x);
+    if (swapping) return quickPut(x);
     await saveGeneric(x.food);
     if (active()) open({ name: "amount", entry: x.entry(), target: p.target });
   };
@@ -88,5 +94,5 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean }) {
   // What no list has, or a barcode nobody knows: its own screen.
   const custom = (barcode?: string) => { setScan(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
   const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
-  return { forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, savedFoods, inList, cookedWith, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan };
+  return { swapping, forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, savedFoods, inList, cookedWith, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan };
 }

@@ -77,7 +77,7 @@
 /* Choosing a food, its whole name shows: the end is often what tells two apart ("no added fat"). */
 .kt-pick .kt-row .pn-two > b { display: block; }
 /* An ingredient: the whole line opens How much. */
-.in-row { width: 100%; text-align: left; } .in-row > .pn-two { flex: 1; min-width: 0; } .in-row > .kt-k { white-space: nowrap; }
+.in-row { width: 100%; text-align: left; } .in-row > .pn-two { flex: 1; min-width: 0; } .in-row > .kt-k { white-space: nowrap; } .in-was { color: var(--fg-rest); }
 /* A recipe: what it's per and how many it serves share a line; the pot's weight sits over what went into it. */
 .rc-per, .rc-serves, .rc-head, .rc-head > label { display: flex; align-items: center; } .rc-per, .rc-head { justify-content: space-between; gap: var(--space-md); }
 .rc-serves { gap: var(--space-sm); font-size: var(--text-row); } .rc-serves .fstep { margin-inline-end: calc(-1 * var(--space-md)); }

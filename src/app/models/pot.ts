@@ -38,7 +38,7 @@ export function eatCookModel(p: { cookId: string; target?: Target }) {
   const [band, setBand] = createSignal(p.target === "meal" ? mealAt().band : mealAtTime(logTime()).band);
   const eat = () => { const c = cook(), x = e(); if (!c || !x || !valid()) return;
     const to = p.target === "meal" && band() === mealAt().band ? undefined : { ...mealAtTime(logTime()), band: band() };
-    return submit(() => to ? addToMeal(to, [x]) : addItems([x]), (meal) => { if (p.target === "meal") back(); else close(); toast(`${amountText(x, lib())} ${c.name} added to ${band()}`, () => takeBack(meal.id, [x])); }); };
+    return submit(() => to ? addToMeal(to, [x]) : addItems([x]), (meal) => { haptic("confirm"); if (p.target === "meal") back(); else close(); toast(`${amountText(x, lib())} ${c.name} added to ${band()}`, () => takeBack(meal.id, [x])); }); };
   const bin = async () => { const c = cook(), x = e(), had = left(); if (!c || !x || !valid()) return; const g = Math.min(had, x.amt);
     if (!await sure(`Throw out ${all() ? `the rest of ${c.name}` : `${takenText({ ...x, amt: g }, lib())} of ${c.name}`}?`, "Throw out")) return;
     return submit(() => reconcileCook(c, had, grams(had - g), { kind: "threw" }), (made) => { close(); toast(`Threw out ${fmt(g)} g of ${c.name}`, () => deleteEvents(made)); }); };

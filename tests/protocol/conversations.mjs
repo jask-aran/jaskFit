@@ -93,6 +93,25 @@ export const CONVERSATIONS = {
     await a.act("recipe", "save"); assert.equal(r().changed, false); await a.act("recipe", "addToMeal"); await a.back(); await a.act("recipe", "delete"); await a.answer(true); await a.undo(); assert.equal(a.data("recipes").recipes.length, 1);
     await a.open({ name: "recipe", recipeId: "bowl" }); await a.act("recipe", "name", { text: "Changed" }); await a.act("recipe", "leave"); await a.undo(); assert.equal(r().name, "Changed"); await a.close(); await a.open({ name: "recipe", recipeId: "bowl" }); await a.act("recipe", "cook"); assert.equal(a.data("cook").step, "cook");
   },
+  async "a-cook-you-walk-away-from"(a) {
+    await start(a); await a.view("fridge"); const c = () => a.data("cook"), on = () => a.data("fridge").cooking;
+    await a.open({ name: "cook", recipeId: "bowl" }); await a.act("cook", "leave"); assert.equal(on().length, 0, "only looked at");
+    await a.open({ name: "cook", recipeId: "bowl" }); const [first] = c().ingredients, was = c().serves, kcal = c().total.kcal, n = c().ingredients.length;
+    await a.act("cook", "scale", { by: "double" }); assert.equal(c().serves, was * 2); assert.ok(Math.abs(c().total.kcal - kcal * 2) <= 1); assert.equal(c().recipe.changed, false); assert.equal(c().ingredients[0].recipe, null);
+    await a.act("cook", "openIngredient", { id: first.id }); await a.act("amount", "more"); await a.act("amount", "save"); assert.match(c().ingredients[0].recipe, /^recipe /); assert.equal(c().recipe.changed, true);
+    await a.act("cook", "removeIngredient", { id: first.id }); assert.equal(c().ingredients.length, n - 1); await a.undo(); assert.equal(c().ingredients[0].id, first.id);
+    await a.act("cook", "swapIngredient", { id: first.id }); assert.equal(a.data("add").swaps, first.name); await a.act("add", "search", { text: "oats" }); await a.act("add", "add", { id: "oats" });
+    assert.equal(c().ingredients.length, n); assert.match(c().ingredients[0].recipe, /^for /); assert.equal(c().ingredients[0].id, first.id);
+    await a.act("cook", "leave"); assert.equal(on().length, 1); await a.open({ name: "cook", stove: on()[0].id }); assert.equal(c().serves, was * 2); assert.match(c().ingredients[0].recipe, /^for /); await a.act("cook", "leave");
+    await a.act("fridge", "discard", { cooking: on()[0].id }); assert.equal(on().length, 0); await a.undo(); assert.equal(on().length, 1);
+    await a.open({ name: "recipe", recipeId: "bowl" }); assert.equal(a.data("recipe").cooking, true); await a.act("recipe", "cook"); assert.equal(c().serves, was * 2);
+    await a.act("cook", "discard"); assert.equal(on().length, 0); await a.undo(); assert.equal(c().serves, was * 2); await a.act("cook", "scale", { by: "half" }); assert.equal(c().serves, was);
+    await a.act("cook", "weigh"); for (const key of "900") await a.act("cook", "weight", { key }); await a.act("cook", "next", {}); await a.act("cook", "finish"); assert.equal(on().length, 0); assert.equal(a.data("fridge").pots.length, 2);
+    const made = a.data("fridge").pots.at(-1); await a.open({ name: "cook", cookId: made.id }); await a.act("cook", "name", { text: "Renamed" }); await a.act("cook", "leave"); assert.match(a.last("say").text, /not saved/); await a.undo(); assert.equal(c().name, "Renamed"); await a.act("cook", "save");
+    await a.view("recipes"); await a.act("recipes", "duplicate", { recipe: "bowl" }); assert.match(a.data("recipe").name, / copy$/); await a.act("recipe", "scale", { by: "double" }); await a.act("recipe", "save"); await a.act("recipe", "swapIngredient", { id: a.data("recipe").ingredients[0].id }); await a.act("add", "search", { text: "" }); assert.equal(a.data("add").recipes.some(x => x.id === a.data("recipe").id), false, "never an ingredient of itself"); await a.act("add", "search", { text: "oats" }); await a.act("add", "open", { id: "oats" }); assert.equal(a.data("recipe").changed, true); assert.equal(a.data("recipe").ingredients[0].name, a.data("recipe").ingredients.find(i => /oat/i.test(i.name)).name); await a.act("recipe", "save");
+    await a.act("recipe", "duplicate"); await a.act("recipe", "leave"); await a.close();
+    assert.equal(a.data("recipes").recipes.length, 2); await a.act("recipes", "delete", { recipe: "bowl" }); await a.answer(true); assert.equal(a.data("recipes").recipes.length, 1); await a.undo(); assert.equal(a.data("recipes").recipes.length, 2);
+  },
   async "a-pot-start-to-finish"(a) {
     await start(a); await a.view("fridge"); await a.open({ name: "cook", recipeId: "bowl" }); const c = () => a.data("cook");
     await a.act("cook", "name", { text: "Big bowls" }); await a.act("cook", "serves", { n: 5 }); await a.act("cook", "saveRecipe", { on: true }); await a.act("cook", "addIngredient"); await a.act("add", "add", { id: "oats" }); await a.back(); await a.act("cook", "openIngredient", { id: c().ingredients[0].id }); await a.back(); await a.act("cook", "removeIngredient", { id: c().ingredients[2].id });

@@ -5,7 +5,9 @@ import { createMemo, createSignal, onMount } from "solid-js";
 import { cloneEntry, cookPer100, fromRecipe, rawG, scale, sumOf, weighed } from "../../domain/entry";
 import { type Starter } from "../../domain/starters";
 import { close, open, replace } from "../nav";
-import { sure, toast } from "../../port";
+import { stove } from "../stove";
+import { duplicateRecipe } from "../recipeActs";
+import { haptic, sure, toast } from "../../port";
 import { cookRemaining, uid } from "../../domain/calc";
 import { type Cook, type Recipe as R } from "../../domain/types";
 import { nameOf } from "../../domain/recipeName";
@@ -16,7 +18,7 @@ import { deleteRecipe, putRecipe, saveScannedFood } from "../../store/store";
 // weight). The big number is a serving, or 100 g. You don't have to cook to make one; Cook it starts a pot from it.
 
 export function recipeModel(p: { recipeId?: string; start?: Starter }) {
-  const { draft, setDraft, resetDraft } = useEditors().kitchen;
+  const { draft, setDraft, resetDraft, scaleBy } = useEditors().kitchen;
   const { busy, submit } = createSheetSubmission();
   // A live lookup is not the version used to build this draft. Advance
   // the expected revision only after this editor has saved successfully.
@@ -62,7 +64,7 @@ export function recipeModel(p: { recipeId?: string; start?: Starter }) {
       for (const f of p.start?.foods ?? []) if (r.ingredients.some(i => i.src.kind === "food" && i.src.id === f.id)) await saveScannedFood(f);
       await putRecipe(r, old ?? "absent");
     }, () => {
-      setExisting(r); setDraft("name", r.name); before = JSON.stringify(now());
+      haptic("confirm"); setExisting(r); setDraft("name", r.name); before = JSON.stringify(now());
       if (then) replace({ name: "cook", recipeId: r.id }); else if (!old) replace({ name: "recipe", recipeId: r.id });
     });
   };
@@ -83,7 +85,10 @@ export function recipeModel(p: { recipeId?: string; start?: Starter }) {
   const cooks = createMemo(() => opened ? state.events.filter((e): e is Cook => e.kind === "cook" && e.recipeId === opened.id && e.done !== false).map(c => ({ c, left: cookRemaining(c, state.events) })).sort((a, b) => b.c.at - a.c.at) : []);
   const cooked = () => opened ? state.events.filter((e) => e.kind === "cook" && e.recipeId === opened.id).length : 0;
   const sub = () => existing() ? (cooked() ? `cooked ${cooked()}×` : undefined) : undefined;
-  const addIng = (scan?: boolean) => { if (!busy()) open({ name: "add", target: "cook", scan }); };
+  const addIng = (scan?: boolean) => { setDraft("swap", undefined); if (!busy()) open({ name: "add", target: "cook", scan }); };
+  const scaleAll = (by: number) => { scaleBy(by); setYieldText(draft.cookedG?.toString() ?? ""); };
+  const duplicate = () => duplicateRecipe(next());
+  const cooking = () => !!opened && stove().some(g => g.draft.recipeId === opened.id);
   const some = () => draft.ingredients.length > 0;
-  return { byWeight, draft, setDraft, existing, yieldText, changeYield, leave, per, setPer, shown, dirty, ok, save, cookIt, addTo, del, cooks, sub, addIng, some };
+  return { scaleAll, duplicate, cooking, byWeight, draft, setDraft, existing, yieldText, changeYield, leave, per, setPer, shown, dirty, ok, save, cookIt, addTo, del, cooks, sub, addIng, some };
 }

@@ -1,6 +1,7 @@
 import { setup, assign } from "xstate";
 import { addDays, dateKey, isDateKey } from "../domain/calendar";
 import type { Entry, Food } from "../domain/types";
+import type { CookDraft } from "./cook";
 import type { Starter } from "../domain/starters";
 import type { Label } from "../domain/label";
 
@@ -10,13 +11,13 @@ export type Target = "meal" | "cook" | "log" | "library";
 export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "foods" | "data";
 export type Sheet =
   | { name: "scan"; target?: Target; label?: { barcode?: string; name0?: string; /** Only how much is in a whole one of this food. */ sizes?: string } }
-  | { name: "add"; target: "meal" | "cook"; scan?: boolean }
+  | { name: "add"; target: "meal" | "cook"; scan?: boolean; /** The ingredient it replaces. */ swap?: string }
   | { name: "amount"; entry: Entry; target: "meal" | "cook" | "log"; editing?: boolean }
   | { name: "meal"; mealId: string }
   | { name: "meal"; at?: number; items?: Entry[] }
   | { name: "estimate" }
-  | { name: "cook"; cookId: string }
-  | { name: "cook"; recipeId?: string; forMeal?: boolean }
+  | { name: "cook"; cookId: string; start?: CookDraft }
+  | { name: "cook"; recipeId?: string; forMeal?: boolean; /** One still going. */ stove?: string }
   | { name: "eatCook"; cookId: string; target?: Target }
   | { name: "reconcile"; cookId: string }
   | { name: "recipe"; recipeId?: string; start?: Starter }

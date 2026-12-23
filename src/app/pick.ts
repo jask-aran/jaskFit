@@ -12,7 +12,7 @@ export function usePicker() {
   async function pickEntries(es: Entry[], target: Target) {
     if (!active()) return;
     if (target === "cook") {
-      kitchen.setDraft("ingredients", list => [...list, ...es]);
+      kitchen.putIn(es);
       toast(es.length === 1 ? `Added ${es[0].name}` : `Added ${es.length} items`);
     } else if (target === "meal") {
       await meal.addItems(es);

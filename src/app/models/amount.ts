@@ -18,7 +18,7 @@ import { corrected, shareFood } from "../../services/foodShare";
 export type AmountTarget = "meal" | "cook" | "log";
 
 export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: boolean }) {
-  const { kitchen: { draft, setDraft }, meal: { addItems, currentMeal, mealAt } } = useEditors();
+  const { kitchen: { draft, setDraft, putIn, takeOut }, meal: { addItems, currentMeal, mealAt } } = useEditors();
   const { busy, submit } = createSheetSubmission();
   const [e, setE] = createSignal<Entry>(cloneEntry(p.entry));
   // Grams of a pot this entry already holds in a saved meal still count as there to take.
@@ -61,19 +61,20 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
   // The list this amount goes into, and how to take it back out.
   async function put(entry: Entry): Promise<() => Promise<unknown>> {
     if (p.target === "cook") {
-      setDraft("ingredients", l => [...l, entry]);
+      putIn([entry]);
       return async () => setDraft("ingredients", l => l.filter(x => x.id !== entry.id));
     }
     const meal = await (p.target === "meal" ? addItems([entry]) : addToMeal(mealAtTime(logTime()), [entry]));
     return () => takeBack(meal.id, [entry]);
   }
+  const swaps = () => p.target === "cook" && !p.editing && !!draft.swap;
   const add = (more: boolean) => {
     if (!valid()) return;
-    const entry = e();
+    const entry = e(), swapped = swaps();
     return submit(() => put(entry), (undo) => {
       // A recipe or a pot lists it, with its amount to change and Remove on a hold; a meal says so and offers Undo.
       if (p.target !== "cook") toast(`${entry.name} added to ${where()}`, undo);
-      if (p.target === "log") close(); else if (more) back(); else backToEditor();
+      if (p.target === "log") close(); else if (more && !swapped) back(); else backToEditor();
     });
   };
   const save = () => {
@@ -86,7 +87,7 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
   };
   const remove = () => {
     const entry = p.entry;
-    if (p.target === "cook") { setDraft("ingredients", l => l.filter(x => x.id !== entry.id)); return back(); }
+    if (p.target === "cook") { takeOut(entry.id); return back(); }
     const id = currentMeal()?.id;
     if (!id) return reportSaveError(new Error("This meal has changed. Reopen it before saving."));
     return submit(() => removeFromMeal(id, [entry.id], [entry]), () => { back(); toast(`Removed ${entry.name}`); });
@@ -104,5 +105,5 @@ export function amountModel(p: { entry: Entry; target: AmountTarget; editing?: b
   const readPack = () => { const r = packRead(); return r && r.food === food()?.id ? r.amt : undefined; };
   // A serving's size, so a pack can be given as how many are in it, as labels do.
   const serving = () => food()?.units.find(u => SERVING.test(u.label))?.amt;
-  return { packless, setPack, scanPack, readPack, serving, busy, e, u, n, setN, step, pick, m, under, sub, chips, weighs, valid, where, add, save, remove };
+  return { swaps, packless, setPack, scanPack, readPack, serving, busy, e, u, n, setN, step, pick, m, under, sub, chips, weighs, valid, where, add, save, remove };
 }
