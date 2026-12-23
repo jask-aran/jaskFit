@@ -425,7 +425,7 @@ async function cookForMeal() {
   const foods = Object.keys(log().foods).length, guesses = () => events("meal").flatMap(m => m.items).filter(i => i.name === "Estimated lunch");
   click(button("Estimate")); await sheet("Estimate");
   const keys = () => byLabel("Amount keys");
-  assert(!keys(), "The number keys were up before a figure was tapped");
+  assert(!keys(), "The number keys were up before a figure was tapped"); assert(!byLabel("More of it"), "A menu's figure has steps");
   click(top().querySelector(".pt-n")); await until(keys, "number keys for the tapped figure");
   click(byLabel("Hide keys")); await until(() => !keys(), "Hide keys putting them away");
   click(top().querySelector(".pt-n")); await until(keys, "number keys back");

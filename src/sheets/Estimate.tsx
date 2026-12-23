@@ -43,7 +43,7 @@ export default function Estimate() {
   // Another count of cheeseburgers is cheeseburgers again, whatever the split was dragged to.
   const setSize = (v: number) => { if (by() === "burgers") setOwn(undefined); setSizes(sized(), v); };
   const label = () => by() === "menu" ? kj() ? "kJ" : "kcal" : by() === "weight" ? "g" : size() === 1 ? "cheeseburger" : "cheeseburgers";
-  const step = (dir: 1 | -1) => { haptic("select"); setTxt(undefined); const s = { menu: kj() ? 100 : 50, weight: 50, burgers: 0.5 }[sized()]; setSize(Math.max(s, (dir > 0 ? Math.floor(size() / s + 1e-9) + 1 : Math.ceil(size() / s - 1e-9) - 1) * s)); };
+  const step = (dir: 1 | -1) => { haptic("select"); setTxt(undefined); const s = by() === "burgers" ? 0.5 : 50; setSize(Math.max(s, (dir > 0 ? Math.floor(size() / s + 1e-9) + 1 : Math.ceil(size() / s - 1e-9) - 1) * s)); };
   const key = (k: string) => { haptic("select"); const v = typeKey(txt() ?? "", k); setTxt(v); setSize(Number(v || 0)); };
   const pickBy = (v: By) => { setBy(v); setTxt(undefined); setOwn(undefined); };
   const called = () => `Estimated ${mealAt().band.toLowerCase()}`;
@@ -65,9 +65,9 @@ export default function Estimate() {
     <section class="pn-sec"><Show when={by() !== "hands"} fallback={<div class="es-hands"><For each={HANDS}>{(x) => <div class="es-hand"><span class="pn-two"><b>{x.name}</b><span>{x.of}</span></span>
           <button class="amt-pm" aria-label={`Fewer ${x.name.toLowerCase()}`} disabled={!hands[x.k]} onClick={() => { haptic("select"); setHands(x.k, v => Math.max(0, v - 0.5)); }}>−</button><b class="es-n" aria-label={x.name}>{hands[x.k]}</b>
           <button class="amt-pm" aria-label={`More ${x.name.toLowerCase()}`} onClick={() => { haptic("select"); setHands(x.k, v => v + 0.5); }}>+</button></div>}</For></div>}>
-        <div class="pt-amt"><button class="amt-pm" aria-label="Less of it" onClick={() => step(-1)}>−</button>
+        <div class="pt-amt" data-typed={by() === "menu" ? "" : undefined}><Show when={by() !== "menu"}><button class="amt-pm" aria-label="Less of it" onClick={() => step(-1)}>−</button></Show>
           <button class="pt-n" aria-label={`Amount: ${size()} ${label()}`} data-lit={pad() ? "" : undefined} onClick={() => { haptic("select"); setTxt(undefined); setPad(true); }}><b>{txt() || size()}</b><span>{label()}</span></button>
-          <button class="amt-pm" aria-label="More of it" onClick={() => step(1)}>+</button></div></Show>
+          <Show when={by() !== "menu"}><button class="amt-pm" aria-label="More of it" onClick={() => step(1)}>+</button></Show></div></Show>
       <Show when={by() === "menu"}><div class="amt-units" role="radiogroup" aria-label="Energy unit"><For each={[true, false]}>{(v) => <button role="radio" aria-checked={kj() === v} onClick={() => { haptic("select"); setKj(v); }}>{v ? "kJ" : "kcal"}</button>}</For></div></Show>
       <Show when={by() === "burgers"}><div class="es-burgers" aria-hidden="true"><For each={Array.from({ length: Math.max(SHOWN, Math.min(12, Math.ceil(size()))) })}>{(_, i) => <button tabIndex={-1} onClick={() => { haptic("select"); setTxt(undefined); setSize(i() + 1); }}><Hamburger /><span style={{ width: `${Math.max(0, Math.min(1, size() - i())) * 100}%` }}><Hamburger /></span></button>}</For></div></Show></section>
     <Show when={by() === "menu" || by() === "weight"}><section class="pn-sec"><span class="lbl">Most like</span><div class="es-like" role="radiogroup" aria-label="Most like"><For each={LIKE}>{(x, i) => <button role="radio" aria-checked={like() === i()} onClick={() => { haptic("select"); setLike(i()); setOwn(undefined); }}><span>{x.name}</span><span class="mono"><Ring m={per100Of(x.per, x.split)} /><Show when={by() === "weight"}>{E(sizes.weight * x.per)} {unit()}</Show></span></button>}</For></div></section></Show>
