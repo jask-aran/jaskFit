@@ -1,18 +1,14 @@
-import { workoutsModel, save } from "../app/models/workouts";
-import { state } from "../app/log";
+import * as training from "../core/training";
+import { screen } from "../ui/screen";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo } from "solid-js";
 import { ChevronRight, Play, Search } from "lucide-solid";
 import { addDays, dateKey } from "../domain/calendar";
-import { fmtDur, working } from "../domain/training";
-import { sameName } from "../domain/exercises";
+import { fmtDur, fmtNum } from "../domain/training";
 import { open, today } from "../app/nav";
 import { Page } from "../ui/kit";
 import { Btn, DropMenu, holdable } from "../ui/food";
 import { line, linear, signed, type Pt } from "../ui/charts";
-import { twoPart } from "../app/names";
-import { current } from "../app/start";
-import type { Preset, Workout } from "../domain/types";
 import "../ui/goal.css";
 import "../workout/workout.css";
 
@@ -26,34 +22,37 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 // Workouts tab: your templates and an empty start, this week, how each lift is going, then every past workout, any of which
 // starts again from its row. Hold a template or a past workout for its menu.
 export default function Workouts() {
-  const { done, lastOf, prMap, when, week, planned, templates, moves, did, go, again, presetMenu, lifts, num, over } = workoutsModel();
+  const s = screen(training.workouts()), d = () => s.data;
+  const num = (v: number, unit: string) => fmtNum(unit === "km" ? Math.round(v * 10) / 10 : Math.round(v)), over = (days: number) => days < 14 ? `${days} days` : `${Math.round(days / 7)} wk`;
   // One at a time: with a workout open there's nothing else to start. A press on it is never a hold on its row.
-  const Start = (p: { name: string; from: Preset | Workout }) => <Show when={!current()}><button class="pn-ib wo-go" aria-label={`Start ${p.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); again(p.from); }}><Play fill="currentColor" stroke-width={0} /></button></Show>;
-  return <Page title="Workouts" sub={`${week().reduce((n, x) => n + x.n, 0)} this week${planned() ? ` · plan ${planned()}` : ""}`} class="wo wo-tab"
+  const Start = (p: { name: string; go: () => void }) => <Show when={!d().running}><button class="pn-ib wo-go" aria-label={`Start ${p.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); p.go(); }}><Play fill="currentColor" stroke-width={0} /></button></Show>;
+  return <Page title="Workouts" sub={`${d().week.reduce((n, x) => n + x.done, 0)} this week${d().sessionsPlanned ? ` · plan ${d().sessionsPlanned}` : ""}`} class="wo wo-tab"
     right={<Button variant="ghost" size="icon" aria-label="Exercises" onClick={() => open({ name: "exercise" })}><Search /></Button>}>
     <div class="full-pane pn-tab">
-      <section class="pn-sec" data-live={current() ? "" : undefined}>
-        <Show when={current()} fallback={<><span class="lbl">Templates</span>
-          <For each={templates()} fallback={<div class="pn-row pn-quiet">No templates yet</div>}>{(p) => <DropMenu label={`${p.name} actions`} align="right" block items={() => presetMenu(p)}
+      <section class="pn-sec" data-live={d().running ? "" : undefined}>
+        <Show when={d().running} fallback={<><span class="lbl">Templates</span>
+          <For each={d().templates} fallback={<div class="pn-row pn-quiet">No templates yet</div>}>{(p) => { const start = () => s.act("start", { template: p.id });
+            return <DropMenu label={`${p.name} actions`} align="right" block items={() => [{ label: "Start", run: start }, { label: "Delete", danger: true, run: () => s.act("deleteTemplate", { template: p.id }) }]}
             trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={p.name} {...holdable(menu, menu)}>
-              <span class="wo-did"><span><b>{p.name}</b><span class="mono">{when(p) || (lastOf(p.name) ? day(lastOf(p.name)!.at) : "")}</span></span><span>{moves(p.exercises.map(x => ({ name: x.name, sets: x.sets.length })))}</span></span><Start name={p.name} from={p} /></div>} />}</For></>}>
+              <span class="wo-did"><span><b>{p.name}</b><span class="mono">{p.when || (p.lastAt ? day(p.lastAt) : "")}</span></span><span>{p.exercises}</span></span><Start name={p.name} go={start} /></div>} />; }}</For></>}>
           {(w) => <div class="wo-lead"><span class="lbl">In progress</span><h2>{w().name}</h2></div>}</Show>
-        <div class="wo-foot wo-empty"><Btn onClick={go}>{current() ? "Continue" : <><Play size={16} fill="currentColor" stroke-width={0} />Start empty</>}</Btn></div></section>
-      <section class="pn-sec"><div class="pn-h"><span class="lbl">This week</span><button class="wo-plan" onClick={() => open({ name: "training" })}>{state.settings.training ? "Training plan" : "Plan your training"}<ChevronRight /></button></div>
-        <div class="wo-week"><For each={week()}>{(x) => <span><i data-on={x.n ? "" : undefined} data-plan={x.plan ? "" : undefined} /><span class="mono">{x.d}</span></span>}</For></div></section>
-      <Show when={lifts().length}><section class="pn-sec"><div class="pn-h"><span class="lbl">Strength</span><span class="lbl">Est. 1RM</span></div>
-        <For each={lifts()}>{(x) => { const c = () => x.change && Math.abs(x.change.by) >= (x.unit === "km" ? 0.05 : 0.5) ? x.change.by : 0;
-          return <button class="pn-row wo-lift" aria-label={`${x.name} progress`} onClick={() => open({ name: "exercisePage", exercise: x.name })}>
-            <span class="pn-two"><b>{twoPart(x.name).move}</b><span class="wo-var">{twoPart(x.name).variant}</span></span>
-            <Trace pts={x.pts} />
-            <span class="wo-now"><b>{num(x.now, x.unit)}<small> {x.held && x.unit === "reps" ? "sec" : x.unit}</small></b>
+        <div class="wo-foot wo-empty"><Btn onClick={() => s.act("start", {})}>{d().running ? "Continue" : <><Play size={16} fill="currentColor" stroke-width={0} />Start empty</>}</Btn></div></section>
+      <section class="pn-sec"><div class="pn-h"><span class="lbl">This week</span><button class="wo-plan" onClick={() => open({ name: "training" })}>{d().hasPlan ? "Training plan" : "Plan your training"}<ChevronRight /></button></div>
+        <div class="wo-week"><For each={d().week}>{(x) => <span><i data-on={x.done ? "" : undefined} data-plan={x.planned ? "" : undefined} /><span class="mono">{x.day}</span></span>}</For></div></section>
+      <Show when={d().strength.length}><section class="pn-sec"><div class="pn-h"><span class="lbl">Strength</span><span class="lbl">Est. 1RM</span></div>
+        <For each={d().strength}>{(x) => { const c = () => x.change && Math.abs(x.change.by) >= (x.unit === "km" ? 0.05 : 0.5) ? x.change.by : 0;
+          return <button class="pn-row wo-lift" aria-label={`${x.exercise} progress`} onClick={() => open({ name: "exercisePage", exercise: x.exercise })}>
+            <span class="pn-two"><b>{x.move}</b><span class="wo-var">{x.variant}</span></span>
+            <Trace pts={x.points} />
+            <span class="wo-now"><b>{num(x.now, x.unit)}<small> {x.hold && x.unit === "reps" ? "sec" : x.unit}</small></b>
               <span class="mono" data-up={c() > 0 ? "" : undefined} data-down={c() < 0 ? "" : undefined}>{x.change ? `${c() ? signed(c(), x.unit === "km" || Math.abs(c()) < 10 ? 1 : 0) : "same"} · ${over(x.change.days)}` : ""}</span></span></button>; }}</For></section></Show>
       <section class="pn-sec"><span class="lbl">History</span>
-        <For each={done()} fallback={<div class="pn-row pn-quiet">No workouts yet</div>}>{(w) => <DropMenu label={`${w.name} actions`} align="right" block
-          items={() => [{ label: state.presets.some(p => sameName(p.name, w.name)) ? "Update template" : "Save as template", run: () => save(w) }, { label: "Do again", run: () => again(w) }]}
+        <For each={d().history} fallback={<div class="pn-row pn-quiet">No workouts yet</div>}>{(w) => { const again = () => s.act("again", { workout: w.id });
+          return <DropMenu label={`${w.name} actions`} align="right" block
+          items={() => [{ label: w.template ? "Update template" : "Save as template", run: () => s.act("saveAsTemplate", { workout: w.id }) }, { label: "Do again", run: again }]}
           trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={`${w.name}, ${day(w.at)}`} {...holdable(menu, () => open({ name: "workout", workoutId: w.id }))}>
-            <span class="wo-did"><span><b>{w.name}</b><span class="mono">{day(w.at)}</span></span><span>{did(w)}</span>
-              <span class="mono">{count(working(w).length, "set")} · {fmtDur(w.activeMs)}<Show when={prMap().get(w.id)}>{(n) => <span class="wo-pr"> · {count(n(), "PR")}</span>}</Show></span></span><Start name={`${w.name} again`} from={w} /></div>} />}</For></section>
+            <span class="wo-did"><span><b>{w.name}</b><span class="mono">{day(w.at)}</span></span><span>{w.did}</span>
+              <span class="mono">{count(w.sets, "set")} · {fmtDur(w.activeMs)}<Show when={w.records}><span class="wo-pr"> · {count(w.records, "PR")}</span></Show></span></span><Start name={`${w.name} again`} go={again} /></div>} />; }}</For></section>
     </div>
   </Page>;
 }

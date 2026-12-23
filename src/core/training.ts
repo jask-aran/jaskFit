@@ -1,6 +1,6 @@
-import { createSignal } from "solid-js";
+import { createMemo, createSignal, mapArray } from "solid-js";
 import { EQUIPS, PARTS, equipLabel, sameName, type Equip, type Part } from "../domain/exercises";
-import { blockName, restFor, rowFromSet, previousFor, sameBlock, type PlanRow } from "../domain/training";
+import { blockName, fmtPair, isCardio, previousFor, restFor, rowFromSet, sameBlock, working, type PlanRow } from "../domain/training";
 import { GROUPS, SPLITS, type Group, type Split } from "../domain/program";
 import { activeDuration } from "../domain/workout";
 import type { Movement } from "../domain/catalog";
@@ -10,6 +10,7 @@ import type { Sheet } from "../machines/app";
 import { catalog, state } from "../app/log";
 import { open } from "../app/nav";
 import { addExercises, twoPart } from "../app/names";
+import { current } from "../app/start";
 import { rest, restDefaults, setRest } from "../app/plan";
 import { exerciseModel } from "../app/models/exercise";
 import { MEASURE, RANGES, exercisePageModel, type Measure } from "../app/models/exercisePage";
@@ -23,23 +24,32 @@ import { act, bool, int, list, maybe, num, one, orUndefined, str, type Contract 
 type Of<N extends Sheet["name"]> = Extract<Sheet, { name: N }>;
 const named = (n: string) => ({ exercise: n, move: twoPart(n).move, variant: twoPart(n).variant });
 
+/** How long a workout has run. Running, it's the time since `since`, which the UI counts; otherwise it's activeMs. */
+const clock = (w: Workout) => { const at = Date.now(), ms = "activeMs" in w && w.status === "completed" ? w.activeMs : activeDuration(w, at); return w.status === "running" ? { since: at - ms, activeMs: null } : { since: null, activeMs: ms }; };
+
 export const workouts = () => {
   const m = workoutsModel(), preset = (id: string) => state.presets.find(p => p.id === id), was = (id: string) => m.done().find(w => w.id === id);
+  // A workout that hasn't changed is told the same way: only a new one is worked out.
+  const past = createMemo(mapArray(m.done, w => ({ id: w.id, name: w.name, at: w.at, sets: working(w).length, activeMs: w.activeMs, did: m.did(w) })));
   return {
-    show: () => ({ templates: m.templates().map(p => ({ id: p.id, name: p.name, when: m.when(p), lastAt: m.lastOf(p.name)?.at ?? null, exercises: m.moves(p.exercises.map(x => ({ name: x.name, sets: x.sets.length }))) })), week: m.week().map(d => ({ day: d.d, planned: d.plan, done: d.n })), sessionsPlanned: m.planned() ?? null,
-      strength: m.lifts().map(l => ({ ...named(l.name), hold: l.held, unit: l.unit, now: l.now, points: l.pts, change: l.change ?? null })), history: m.done().map((w: Workout) => ({ id: w.id, name: w.name, at: w.at, sets: w.sets.length, activeMs: "activeMs" in w ? w.activeMs : 0, did: m.did(w), records: m.prMap().get(w.id) ?? 0 })) }),
-    acts: { start: act({ template: maybe(str) }, ({ template }) => { const p = template ? preset(template) : undefined; return p ? m.again(p) : m.go(); }), again: act({ workout: str }, ({ workout }) => { const w = was(workout); return w && m.again(w); }), deleteTemplate: act({ template: str }, ({ template }) => { const p = preset(template); return p && m.dropPreset(p); }) },
+    show: () => { const w = current(); return { running: w ? { id: w.id, name: w.name } : null, templates: m.templates().map(p => ({ id: p.id, name: p.name, when: m.when(p), lastAt: m.lastOf(p.name)?.at ?? null, exercises: m.moves(p.exercises.map(x => ({ name: x.name, sets: x.sets.length }))) })), week: m.week().map(d => ({ day: d.d, planned: d.plan, done: d.n })), sessionsPlanned: m.planned() ?? null, hasPlan: !!state.settings.training,
+      strength: m.lifts().map(l => ({ ...named(l.name), hold: l.held, unit: l.unit, now: l.now, points: l.pts, change: l.change ?? null })), history: past().map(x => ({ ...x, records: m.prMap().get(x.id) ?? 0, template: state.presets.some(p => sameName(p.name, x.name)) })) }; },
+    acts: { start: act({ template: maybe(str) }, ({ template }) => { const p = template ? preset(template) : undefined; return p ? m.again(p) : m.go(); }), again: act({ workout: str }, ({ workout }) => { const w = was(workout); return w && m.again(w); }),
+      saveAsTemplate: act({ workout: str }, ({ workout }) => { const w = was(workout); if (w) saveTemplate(w); }), deleteTemplate: act({ template: str }, ({ template }) => { const p = preset(template); return p && m.dropPreset(p); }) },
   };
 };
 const row = ({ id, ...r }: PlanRow) => ({ kg: r.kg ?? null, reps: r.reps ?? null, min: r.min ?? null, km: r.km ?? null });
 export const workout = (s: Of<"workout">) => {
   const m = workoutModel(s), rowIn = (block: string, set: string) => { const all = m.rowsOf(block), i = all.findIndex(r => r.id === set); return i < 0 ? undefined : { i, r: all[i] }; }, M = maybe(num);
+  // Last time's sets, which typing into this one never changes.
+  const before = createMemo(() => { const x = m.w(); return new Map(x ? m.order().map(key => [key, previousFor(state.events, blockName(key), x.at)]) : []); });
   return {
     show: () => { const x = m.w(); if (!x) return null; const r = rest();
-      return { id: x.id, name: x.name, at: x.at, status: x.status, activeMs: x.status === "running" ? null : activeDuration(x, Date.now()), sets: m.counts(), saved: m.saved(), next: (n => n ? { block: n.exercise, move: n.move, set: n.set, of: n.of } : null)(m.next()),
-        rest: m.live() && r?.workoutId === x.id ? { until: r.until, total: r.total, block: r.exercise } : null, records: m.prs().map(p => ({ exercise: p.exercise, kinds: p.kinds })), recent: m.recent().map(e => named(e.name)),
-        blocks: m.order().map(key => { const name = blockName(key), prev = previousFor(state.events, name, x.at); let work = 0;
-          return { block: key, ...named(name), tracks: catalog().variant(name).variant.tracks, restSecs: restFor(m.plan(), key, restDefaults()) ?? 0, sets: m.rowsOf(key).map((r, i) => ({ id: r.id, label: r.warm ? "W" : String(++work), warm: !!r.warm, kind: r.type ?? null, done: m.logged().has(r.id), ...row(r), before: prev?.[i] ? row(rowFromSet(prev[i])) : null })) }; }) }; },
+      return { id: x.id, name: x.name, at: x.at, status: x.status, ...clock(x), sets: m.counts(), saved: m.saved(), next: (n => n ? { block: n.exercise, move: n.move, set: n.set, of: n.of } : null)(m.next()),
+        rest: m.live() && r?.workoutId === x.id ? { until: r.until, total: r.total, block: r.exercise } : null, recent: m.recent().map(e => named(e.name)),
+        blocks: m.order().map(key => { const name = blockName(key), prev = before().get(key), tracks = catalog().variant(name).variant.tracks; let work = 0;
+          return { id: key, ...named(name), tracks, cardio: isCardio(name, x.sets) || tracks === "distance", restSecs: restFor(m.plan(), key, restDefaults()), records: m.prs().find(p => sameName(p.exercise, name))?.kinds ?? [],
+            sets: m.rowsOf(key).map((r, i) => ({ id: r.id, label: r.warm ? "W" : String(++work), warm: !!r.warm, kind: r.type ?? null, done: m.logged().has(r.id), ...row(r), before: prev?.[i] ? { ...row(rowFromSet(prev[i])), reads: fmtPair(prev[i], tracks) } : null })) }; }) }; },
     acts: {
       tick: act({ block: str, set: str }, ({ block, set }) => { const f = rowIn(block, set); return f && m.toggle(block, f.r, f.i); }),
       set: act({ block: str, set: str, kg: M, reps: M, min: M, km: M, warm: maybe(bool), kind: maybe(one("drop", "failure")) }, ({ block, set, kind, ...v }) => { const f = rowIn(block, set); if (!f) return;
@@ -83,6 +93,6 @@ export const training = () => {
       sets: act({ ...W, to: int }, ({ workout: w, exercise: x, to }) => { if (inWeek(w, x)) m.setCounts(m.key(w, x), Math.max(1, to)); }), drop: act(W, ({ workout: w, exercise: x }) => m.drop(w, x)), addTo: act({ workout: str }, ({ workout: w }) => open({ name: "exercise", planned: w })), save: act(() => m.save()) },
   };
 };
-/** The workout in progress, for whatever a UI keeps on every page. Times are clock times: the UI does the counting. */
-export const inProgress = (w: Workout | undefined) => { if (!w) return null; const r = rest(); return { id: w.id, name: w.name, status: w.status, activeMs: activeDuration(w, Date.now()), rest: r?.workoutId === w.id ? { until: r.until, total: r.total } : null }; };
+/** The workout in progress, for whatever a UI keeps on every page. */
+export const inProgress = (w: Workout | undefined) => { if (!w) return null; const r = rest(); return { id: w.id, name: w.name, status: w.status, ...clock(w), rest: r?.workoutId === w.id ? { until: r.until, total: r.total } : null }; };
 export const skipRest = () => setRest(undefined);

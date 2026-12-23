@@ -1,10 +1,10 @@
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import { activeDuration, workouts } from "../../domain/workout";
+import { createMemo } from "solid-js";
+import { workouts } from "../../domain/workout";
 import { catalog, state, trendOn } from "../log";
 import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, seedPlan, setRest, setRestDefault } from "../plan";
-import { blockName, exerciseOrder, fill, fmtClock, fmtDur, insertAt, isCardio, layoutOf, loggedIds, moveTo, previousFor, restFor, rowFromSet, rowsFor, sameBlock, setFromRow, stamp, type PlanRow, withLayout } from "../../domain/training";
+import { blockName, exerciseOrder, fill, fmtDur, insertAt, isCardio, layoutOf, loggedIds, moveTo, previousFor, restFor, rowFromSet, rowsFor, sameBlock, setFromRow, stamp, type PlanRow, withLayout } from "../../domain/training";
 import { cancelWorkout, deleteEvent, putEvent, updateWorkout } from "../../store/store";
-import { haptic, reportSaveError, sure, toast, type Action as MenuItem } from "../../port";
+import { haptic, reportSaveError, sure, toast } from "../../port";
 import { doneExercises, prCount, prsIn } from "../../domain/progress";
 import { type Workout as WorkoutT } from "../../domain/types";
 import { dateKey } from "../../domain/calendar";
@@ -16,9 +16,6 @@ import { sameName } from "../../domain/exercises";
 
 export function workoutModel(p: { workoutId: string }) {
   const w = createMemo(() => workouts(state.events).find(x => x.id === p.workoutId));
-  const [now, setNow] = createSignal(Date.now());
-  const tick = setInterval(() => setNow(Date.now()), 1000);
- onCleanup(() => clearInterval(tick));
   const plan = () => planOf(p.workoutId);
   // Opened where its plan isn't (another device, cleared storage): start from the layout saved in the log.
   { const x0 = w(), pl = planOf(p.workoutId); if (x0 && !pl.ex.length && x0.blocks?.length) seedPlan(x0.id, withLayout(x0, pl)); }
@@ -97,7 +94,6 @@ export function workoutModel(p: { workoutId: string }) {
     saveLayout();
   };
   const moveSet = (name: string, from: number, to: number) => { edit(name, rows => moveTo(rows, from, to)); saveLayout(); };
-  const move = (name: string, by: number) => { const i = order().findIndex(n => sameBlock(n, name)); if (i >= 0) moveExercise(name, i + by); };
   // Rest set on an exercise sticks to this workout (and so to a template saved from it) and becomes your default
   // for that exercise next time.
   const setRestFor = (name: string, secs: number) => {
@@ -127,13 +123,6 @@ export function workoutModel(p: { workoutId: string }) {
   const pauseResume = () => { const x = w(); if (!x || !live()) return; haptic("press");
     save(x, { type: x.status === "running" ? "pause" : "resume", at: Date.now() }); if (x.status === "running" && rest()?.workoutId === x.id) setRest(undefined); };
   const doAgain = () => { const x = w(); if (x) { close(); begin(x); } };
-  const menu = (): MenuItem[] => {
-    const x = w(); if (!x) return [];
-    return live()
-      ? [{ label: "Discard workout", danger: true, run: discard }] : [{ label: "Do again", run: doAgain }, { label: "Delete", danger: true, run: remove }];
-  };
-  const when = () => { const x = w(); return x ? new Date(x.at).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""; };
-  const restLeft = () => { const r = rest(); return r && r.workoutId === p.workoutId ? Math.max(0, r.until - now()) : 0; };
   const counts = createMemo(() => { const x = w(); let done = 0, all = 0; if (x) for (const n of order()) for (const row of rowsFor(x, plan(), n)) { all++; if (logged().has(row.id)) done++; } return { done, all }; });
   // The set to do next: the first unticked row, in order.
   const next = () => nextSet(w(), plan());
@@ -141,12 +130,6 @@ export function workoutModel(p: { workoutId: string }) {
   const saved = () => state.presets.some(p => sameName(p.name, w()?.name ?? ""));
   // For an empty workout: what you've done lately, one tap each.
   const recent = createMemo(() => live() && !order().length ? doneExercises(state.events).slice(0, 6) : []);
-  const resting = () => live() && restLeft() > 0;
   const nudge = (s: number) => { haptic("select"); nudgeRest(s); }, skipRest = () => { haptic("dismiss"); setRest(undefined); };
-  // The rest is at the foot: its time in a pill with a bar under the row; tap the pill for the controls.
-  const [restOpen, setRestOpen] = createSignal(false);
-  createEffect(() => { if (!resting()) setRestOpen(false); });
-  const sub = () => { const x = w(); if (!x) return ""; const { done, all } = counts();
-    return live() ? `${[x.status === "paused" ? "Paused" : "", saved() ? fmtClock(activeDuration(x, now())) : "", all ? `${done} of ${all} sets` : ""].filter(Boolean).join(" · ") || x.name}` : `${when()} · ${fmtDur(x.status === "completed" ? x.activeMs : 0)}`; };
-  return { w, now, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, move, setRestFor, restNow, finish, discard, pauseResume, menu, restLeft, counts, next, saved, recent, resting, nudge, skipRest, restOpen, setRestOpen, sub, remove, doAgain };
+  return { w, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
 }

@@ -298,22 +298,6 @@
        {
         "type": "object",
         "properties": {
-         "id": {
-          "type": "string"
-         },
-         "name": {
-          "type": "string"
-         },
-         "status": {
-          "enum": [
-           "running",
-           "paused",
-           "completed"
-          ]
-         },
-         "activeMs": {
-          "type": "number"
-         },
          "rest": {
           "anyOf": [
            {
@@ -336,14 +320,90 @@
             "additionalProperties": false
            }
           ]
+         },
+         "since": {
+          "type": "number"
+         },
+         "activeMs": {
+          "type": "null"
+         },
+         "id": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "status": {
+          "enum": [
+           "running",
+           "paused",
+           "completed"
+          ]
          }
         },
         "required": [
+         "rest",
+         "since",
+         "activeMs",
          "id",
          "name",
-         "status",
+         "status"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "rest": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "until": {
+              "type": "number"
+             },
+             "total": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "until",
+             "total"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         },
+         "since": {
+          "type": "null"
+         },
+         "activeMs": {
+          "type": "number"
+         },
+         "id": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "status": {
+          "enum": [
+           "running",
+           "paused",
+           "completed"
+          ]
+         }
+        },
+        "required": [
+         "rest",
+         "since",
          "activeMs",
-         "rest"
+         "id",
+         "name",
+         "status"
         ],
         "additionalProperties": false
        }
@@ -4087,6 +4147,29 @@
    "shows": {
     "type": "object",
     "properties": {
+     "running": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "name"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
      "templates": {
       "type": "array",
       "items": {
@@ -4157,6 +4240,9 @@
         "type": "number"
        }
       ]
+     },
+     "hasPlan": {
+      "type": "boolean"
      },
      "strength": {
       "type": "array",
@@ -4247,6 +4333,12 @@
       "items": {
        "type": "object",
        "properties": {
+        "records": {
+         "type": "number"
+        },
+        "template": {
+         "type": "boolean"
+        },
         "id": {
          "type": "string"
         },
@@ -4264,28 +4356,28 @@
         },
         "did": {
          "type": "string"
-        },
-        "records": {
-         "type": "number"
         }
        },
        "required": [
+        "records",
+        "template",
         "id",
         "name",
         "at",
         "sets",
         "activeMs",
-        "did",
-        "records"
+        "did"
        ],
        "additionalProperties": false
       }
      }
     },
     "required": [
+     "running",
      "templates",
      "week",
      "sessionsPlanned",
+     "hasPlan",
      "strength",
      "history"
     ],
@@ -4312,6 +4404,20 @@
      }
     },
     "again": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "workout": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "workout"
+      ]
+     }
+    },
+    "saveAsTemplate": {
      "takes": {
       "type": "object",
       "additionalProperties": false,
@@ -10208,32 +10314,6 @@
      {
       "type": "object",
       "properties": {
-       "id": {
-        "type": "string"
-       },
-       "name": {
-        "type": "string"
-       },
-       "at": {
-        "type": "number"
-       },
-       "status": {
-        "enum": [
-         "running",
-         "paused",
-         "completed"
-        ]
-       },
-       "activeMs": {
-        "anyOf": [
-         {
-          "type": "null"
-         },
-         {
-          "type": "number"
-         }
-        ]
-       },
        "sets": {
         "type": "object",
         "properties": {
@@ -10311,35 +10391,6 @@
          }
         ]
        },
-       "records": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "exercise": {
-           "type": "string"
-          },
-          "kinds": {
-           "type": "array",
-           "items": {
-            "enum": [
-             "reps",
-             "e1rm",
-             "heaviest",
-             "volume",
-             "km",
-             "min"
-            ]
-           }
-          }
-         },
-         "required": [
-          "exercise",
-          "kinds"
-         ],
-         "additionalProperties": false
-        }
-       },
        "recent": {
         "type": "array",
         "items": {
@@ -10378,8 +10429,24 @@
             "distance"
            ]
           },
+          "cardio": {
+           "type": "boolean"
+          },
           "restSecs": {
            "type": "number"
+          },
+          "records": {
+           "type": "array",
+           "items": {
+            "enum": [
+             "reps",
+             "e1rm",
+             "heaviest",
+             "volume",
+             "km",
+             "min"
+            ]
+           }
           },
           "sets": {
            "type": "array",
@@ -10394,6 +10461,9 @@
                {
                 "type": "object",
                 "properties": {
+                 "reads": {
+                  "type": "string"
+                 },
                  "kg": {
                   "anyOf": [
                    {
@@ -10436,6 +10506,7 @@
                  }
                 },
                 "required": [
+                 "reads",
                  "kg",
                  "reps",
                  "min",
@@ -10535,36 +10606,412 @@
           "variant": {
            "type": "string"
           },
-          "block": {
+          "id": {
            "type": "string"
           }
          },
          "required": [
           "tracks",
+          "cardio",
           "restSecs",
+          "records",
           "sets",
           "exercise",
           "move",
           "variant",
-          "block"
+          "id"
          ],
          "additionalProperties": false
         }
+       },
+       "since": {
+        "type": "number"
+       },
+       "activeMs": {
+        "type": "null"
+       },
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "at": {
+        "type": "number"
+       },
+       "status": {
+        "enum": [
+         "running",
+         "paused",
+         "completed"
+        ]
        }
       },
       "required": [
-       "id",
-       "name",
-       "at",
-       "status",
-       "activeMs",
        "sets",
        "saved",
        "next",
        "rest",
-       "records",
        "recent",
-       "blocks"
+       "blocks",
+       "since",
+       "activeMs",
+       "id",
+       "name",
+       "at",
+       "status"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "sets": {
+        "type": "object",
+        "properties": {
+         "done": {
+          "type": "number"
+         },
+         "all": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "done",
+         "all"
+        ],
+        "additionalProperties": false
+       },
+       "saved": {
+        "type": "boolean"
+       },
+       "next": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "block": {
+            "type": "string"
+           },
+           "move": {
+            "type": "string"
+           },
+           "set": {
+            "type": "string"
+           },
+           "of": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "block",
+           "move",
+           "set",
+           "of"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
+       "rest": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "until": {
+            "type": "number"
+           },
+           "total": {
+            "type": "number"
+           },
+           "block": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "until",
+           "total",
+           "block"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
+       "recent": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "exercise": {
+           "type": "string"
+          },
+          "move": {
+           "type": "string"
+          },
+          "variant": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "exercise",
+          "move",
+          "variant"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "blocks": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "tracks": {
+           "enum": [
+            "load",
+            "bodyweight",
+            "assisted",
+            "reps",
+            "time",
+            "distance"
+           ]
+          },
+          "cardio": {
+           "type": "boolean"
+          },
+          "restSecs": {
+           "type": "number"
+          },
+          "records": {
+           "type": "array",
+           "items": {
+            "enum": [
+             "reps",
+             "e1rm",
+             "heaviest",
+             "volume",
+             "km",
+             "min"
+            ]
+           }
+          },
+          "sets": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "before": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "reads": {
+                  "type": "string"
+                 },
+                 "kg": {
+                  "anyOf": [
+                   {
+                    "type": "null"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 },
+                 "reps": {
+                  "anyOf": [
+                   {
+                    "type": "null"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 },
+                 "min": {
+                  "anyOf": [
+                   {
+                    "type": "null"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 },
+                 "km": {
+                  "anyOf": [
+                   {
+                    "type": "null"
+                   },
+                   {
+                    "type": "number"
+                   }
+                  ]
+                 }
+                },
+                "required": [
+                 "reads",
+                 "kg",
+                 "reps",
+                 "min",
+                 "km"
+                ],
+                "additionalProperties": false
+               }
+              ]
+             },
+             "kg": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             },
+             "reps": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             },
+             "min": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             },
+             "km": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             },
+             "id": {
+              "type": "string"
+             },
+             "label": {
+              "type": "string"
+             },
+             "warm": {
+              "type": "boolean"
+             },
+             "kind": {
+              "anyOf": [
+               {
+                "enum": [
+                 "drop",
+                 "failure"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "done": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "before",
+             "kg",
+             "reps",
+             "min",
+             "km",
+             "id",
+             "label",
+             "warm",
+             "kind",
+             "done"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "exercise": {
+           "type": "string"
+          },
+          "move": {
+           "type": "string"
+          },
+          "variant": {
+           "type": "string"
+          },
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "tracks",
+          "cardio",
+          "restSecs",
+          "records",
+          "sets",
+          "exercise",
+          "move",
+          "variant",
+          "id"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "since": {
+        "type": "null"
+       },
+       "activeMs": {
+        "type": "number"
+       },
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "at": {
+        "type": "number"
+       },
+       "status": {
+        "enum": [
+         "running",
+         "paused",
+         "completed"
+        ]
+       }
+      },
+      "required": [
+       "sets",
+       "saved",
+       "next",
+       "rest",
+       "recent",
+       "blocks",
+       "since",
+       "activeMs",
+       "id",
+       "name",
+       "at",
+       "status"
       ],
       "additionalProperties": false
      }

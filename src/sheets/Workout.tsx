@@ -1,19 +1,15 @@
-import { workoutModel } from "../app/models/workout";
+import * as training from "../core/training";
+import { screen } from "../ui/screen";
 import { haptic } from "../port";
-import { state, catalog } from "../app/log";
 import { numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
-import { For, Index, Show, createMemo, createSignal } from "solid-js";
+import { For, Index, Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "lucide-solid";
-import { activeDuration } from "../domain/workout";
-import { sameName } from "../domain/exercises";
-import { REST_CHOICES, blockName, sameBlock, fill, fmtClock, fmtNum, fmtPair, isCardio, previousFor, restFor, rowFromSet } from "../domain/training";
+import { REST_CHOICES, fmtClock, fmtDur, fmtNum } from "../domain/training";
 import { close, open } from "../app/nav";
 import { Full } from "../ui/kit";
-import { addExercises, twoPart } from "../app/names";
 import { DropMenu, MoreButton, type MenuItem } from "../ui/food";
 import { PillButton } from "@/components/ui/pill";
-import { rest, restDefaults } from "../app/plan";
 import { HOLD, SWIPE, lockDirection, release, slotFor } from "../ui/gesture";
 import { PR_LABEL } from "./ExercisePage";
 import "../workout/workout.css";
@@ -93,14 +89,27 @@ const restLabel = (s: number) => s ? fmtClock(s * 1000) : "Off";
 // sets as rows (last time's numbers in grey, then weight and reps, then a tick). A ticked set is saved to the log as
 // you go, so there is nothing to commit; Finish ends the clock. A finished workout opens the same way, to fix a set.
 export default function Workout(p: { workoutId: string }) {
-  const { w, now, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, move, setRestFor, restNow, finish, discard, pauseResume, menu, restLeft, counts, next, saved, recent, resting, nudge, skipRest, restOpen, setRestOpen, sub } = workoutModel(p);
+  const s = screen(training.workout({ name: "workout", ...p })), blocks = () => s.data?.blocks ?? [], live = () => s.data?.status !== "completed";
+  // The time is the UI's to count: how long it's run, and what's left of a rest.
+  const [now, setNow] = createSignal(Date.now()), tick = setInterval(() => setNow(Date.now()), 1000);
+  onCleanup(() => clearInterval(tick));
+  const ran = () => { const d = s.data!; return d.since === null ? d.activeMs ?? 0 : Math.max(0, now() - d.since); };
+  const restLeft = () => s.data?.rest ? Math.max(0, s.data.rest.until - now()) : 0, resting = () => restLeft() > 0;
+  // The rest is at the foot: its time in a pill with a bar under the row; tap the pill for the controls.
+  const [restOpen, setRestOpen] = createSignal(false);
+  createEffect(() => { if (!resting()) setRestOpen(false); });
+  // A saved workout goes by its name; one named after the time of day says how long it's been instead.
+  const sub = () => { const d = s.data!, { done, all } = d.sets;
+    return live() ? [d.status === "paused" ? "Paused" : "", d.saved ? fmtClock(ran()) : "", all ? `${done} of ${all} sets` : ""].filter(Boolean).join(" · ") || d.name
+      : `${new Date(d.at).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${fmtDur(ran())}`; };
+  const menu = (): MenuItem[] => live() ? [{ label: "Discard workout", danger: true, run: () => s.act("discard") }] : [{ label: "Do again", run: () => s.act("again") }, { label: "Delete", danger: true, run: () => s.act("delete") }];
   // Hold an exercise's grip to lift it: every exercise folds to one line and the held one follows the finger.
   const [lift, setLift] = createSignal<{ name: string; from: number; slot: number; dy: number } | undefined>();
   let listEl: HTMLDivElement | undefined;
   const grip = (name: string) => {
     let timer: ReturnType<typeof setTimeout> | undefined, x0 = 0, y0 = 0, id = -1, el: HTMLElement | undefined, centre = 0, others: number[] = [];
     const measure = () => {
-      const items = [...(listEl?.querySelectorAll<HTMLElement>(".wo-ex") ?? [])], from = order().findIndex(n => sameBlock(n, name));
+      const items = [...(listEl?.querySelectorAll<HTMLElement>(".wo-ex") ?? [])], from = blocks().findIndex(b => b.id === name);
       const rects = items.map(i => i.getBoundingClientRect());
       centre = rects[from] ? rects[from].top + rects[from].height / 2 : 0;
       others = rects.filter((_, i) => i !== from).map(r => r.top + r.height / 2);
@@ -112,7 +121,7 @@ export default function Workout(p: { workoutId: string }) {
         el.setPointerCapture(id);
         timer = setTimeout(() => {
           timer = undefined;
-          const from = order().findIndex(n => sameBlock(n, name)); if (from < 0) return;
+          const from = blocks().findIndex(b => b.id === name); if (from < 0) return;
           haptic("hold"); setLift({ name, from, slot: from, dy: 0 });
           requestAnimationFrame(() => { measure(); setLift(l => l && { ...l, dy: y0 - centre }); });
         }, HOLD.ms);
@@ -128,7 +137,7 @@ export default function Workout(p: { workoutId: string }) {
       onPointerUp: () => {
         cancel();
         const l = lift();
-        if (l && l.name === name) { if (l.slot !== l.from) { haptic("confirm"); moveExercise(name, l.slot); } setLift(undefined); }
+        if (l && l.name === name) { if (l.slot !== l.from) { haptic("confirm"); s.act("moveExercise", { block: name, to: l.slot }); } setLift(undefined); }
         id = -1; el = undefined;
       },
       onPointerCancel: () => { cancel(); setLift(undefined); id = -1; },
@@ -165,7 +174,7 @@ export default function Workout(p: { workoutId: string }) {
         if (l && l.id === id) {
           const stop = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
           window.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 300);
-          if (l.slot !== l.from) { haptic("confirm"); moveSet(name, l.from, l.slot); }
+          if (l.slot !== l.from) { haptic("confirm"); s.act("moveSet", { block: name, from: l.from, to: l.slot }); }
           setSetDrag(undefined);
         }
         pid = -1; void lifted;
@@ -173,92 +182,86 @@ export default function Workout(p: { workoutId: string }) {
       onPointerCancel: () => { cancel(); setSetDrag(undefined); pid = -1; },
     };
   };
-  const restBar = () => <i class="wo-restbar" aria-hidden="true"><b style={{ transform: `scaleX(${rest() ? Math.min(1, restLeft() / (rest()!.total * 1000)) : 0})` }} /></i>;
+  const restBar = () => <i class="wo-restbar" aria-hidden="true"><b style={{ transform: `scaleX(${s.data?.rest ? Math.min(1, restLeft() / (s.data.rest.total * 1000)) : 0})` }} /></i>;
 
-  return <Show when={w()} fallback={<Full title="Workout" onBack={close} close pane><span class="lbl">This workout isn't in your log any more</span></Full>}>{(x) =>
-    <Full title={live() && !saved() ? fmtClock(activeDuration(x(), now())) : x().name} label={x().name} sub={sub()} onBack={close} down={live()} close={!live()} pane class={`wo ${live() ? "wo-live" : ""}`}
+  return <Show when={s.data} fallback={<Full title="Workout" onBack={close} close pane><span class="lbl">This workout isn't in your log any more</span></Full>}>{(x) =>
+    <Full title={live() && !x().saved ? fmtClock(ran()) : x().name} label={x().name} sub={sub()} onBack={close} down={live()} close={!live()} pane class={`wo ${live() ? "wo-live" : ""}`}
       action={<DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}
-      under={<Show when={live() && counts().all}><div class="wo-progress" aria-hidden="true"><i><b style={{ transform: `scaleX(${counts().done / counts().all})` }} /></i></div></Show>}
+      under={<Show when={live() && x().sets.all}><div class="wo-progress" aria-hidden="true"><i><b style={{ transform: `scaleX(${x().sets.done / x().sets.all})` }} /></i></div></Show>}
       foot={live() ? <>
         <Show when={resting() && restOpen()}><div class="wo-rest ui-frost" role="group" aria-label="Rest controls">
-          <div><b class="mono">{fmtClock(restLeft())}</b><Show when={next()}>{(n) => <span>{n().move}<small>{n().set === "W" ? "Warm-up" : `Set ${n().set} of ${n().of}`}</small></span>}</Show></div>
+          <div><b class="mono">{fmtClock(restLeft())}</b><Show when={x().next}>{(n) => <span>{n().move}<small>{n().set === "W" ? "Warm-up" : `Set ${n().set} of ${n().of}`}</small></span>}</Show></div>
           {restBar()}
-          <div><button class="mono" onClick={() => nudge(-15)} aria-label="15 seconds less">−15</button><button class="mono" onClick={() => nudge(15)} aria-label="15 seconds more">+15</button><button onClick={skipRest} aria-label="Skip rest">Skip</button></div>
+          <div><button class="mono" onClick={() => s.act("nudgeRest", { secs: -15 })} aria-label="15 seconds less">−15</button><button class="mono" onClick={() => s.act("nudgeRest", { secs: 15 })} aria-label="15 seconds more">+15</button><button onClick={() => s.act("skipRest")} aria-label="Skip rest">Skip</button></div>
         </div></Show>
         <div class="wo-act">
-          <PillButton label={x().status === "running" ? "Pause" : "Resume"} icon={x().status === "running" ? <Pause fill="currentColor" stroke-width={0} /> : <Play fill="currentColor" stroke-width={0} />} button={{ onClick: pauseResume }} />
-          <Show when={resting()} fallback={<Show when={x().status === "running"}><DropMenu label="Start a rest" up align="left" items={() => ON_DEMAND.map(s => ({ label: `Rest ${restLabel(s)}`, run: () => restNow(s) }))}
+          <PillButton label={x().status === "running" ? "Pause" : "Resume"} icon={x().status === "running" ? <Pause fill="currentColor" stroke-width={0} /> : <Play fill="currentColor" stroke-width={0} />} button={{ onClick: () => s.act("pause") }} />
+          <Show when={resting()} fallback={<Show when={x().status === "running"}><DropMenu label="Start a rest" up align="left" items={() => ON_DEMAND.map(secs => ({ label: `Rest ${restLabel(secs)}`, run: () => s.act("rest", { secs }) }))}
             trigger={(o, isOpen) => <PillButton label="Start a rest" icon={<Timer />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: o }} />} /></Show>}>
             <button class="wo-act-rest ui-frost mono" aria-label="Rest" aria-expanded={restOpen()} onClick={() => { haptic("open"); setRestOpen(!restOpen()); }}><Timer />{fmtClock(restLeft())}</button></Show>
           <button class="wo-act-add ui-frost" aria-label="Add exercise" onClick={() => open({ name: "exercise", workoutId: x().id })}><Plus />{resting() ? "Add" : "Add exercise"}</button>
-          <Show when={x().sets.length} fallback={<button class="wo-finish ui-frost" data-off="" onClick={discard}>Discard</button>}><button class="wo-finish" onClick={() => { haptic("confirm"); finish(); }}>Finish</button></Show>
+          <Show when={x().sets.done} fallback={<button class="wo-finish ui-frost" data-off="" onClick={() => s.act("discard")}>Discard</button>}><button class="wo-finish" onClick={() => { haptic("confirm"); s.act("finish"); }}>Finish</button></Show>
         </div>
         <Show when={resting()}><div style={{ visibility: restOpen() ? "hidden" : undefined }}>{restBar()}</div></Show></> : undefined}>
       <div class="wo-list" ref={listEl} data-lifting={lift() ? "" : undefined}>
-        <For each={order()}>{(name, index) => {
-          const cardio = () => isCardio(blockName(name), x().sets) || tracks() === "distance";
-          const plain = () => tracks() === "time" || tracks() === "reps";
-          const tracks = () => catalog().variant(blockName(name)).variant.tracks;
-          const prev = createMemo(() => previousFor(state.events, blockName(name), x().at));
-          const restOf = () => restFor(plan(), name, restDefaults());
+        <For each={x().blocks}>{(b, index) => {
+          const name = b.id, plain = () => b.tracks === "time" || b.tracks === "reps";
           const held = () => lift()?.name === name;
           // While another exercise is lifted, this one shifts to show where the held one will land.
           const shift = () => { const l = lift(); if (!l || held()) return 0; const i = index();
             return l.from < i && l.slot >= i ? -1 : l.from > i && l.slot <= i ? 1 : 0; };
           const exMenu = (): MenuItem[] => [
-            ...(order()[0] && !sameBlock(order()[0], name) ? [{ label: "Move up", run: () => move(name, -1) }] : []),
-            ...(order().at(-1) && !sameBlock(order().at(-1)!, name) ? [{ label: "Move down", run: () => move(name, 1) }] : []),
-            { label: "Remove exercise", danger: true, run: () => removeExercise(name) },
+            ...(index() ? [{ label: "Move up", run: () => s.act("moveExercise", { block: name, to: index() - 1 }) }] : []),
+            ...(index() < blocks().length - 1 ? [{ label: "Move down", run: () => s.act("moveExercise", { block: name, to: index() + 1 }) }] : []),
+            { label: "Remove exercise", danger: true, run: () => s.act("removeExercise", { block: name }) },
           ];
           return <div class="wo-ex" data-held={held() ? "" : undefined} data-shift={shift() || undefined}
             style={held() ? { transform: `translateY(${lift()!.dy}px)` } : undefined}>
             <div class="wo-exh">
               <span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span>
-              <Thumb name={blockName(name)} /><button class="wo-name" onClick={() => open({ name: "movement", exercise: blockName(name) })}><b>{twoPart(blockName(name)).move}</b><span>{twoPart(blockName(name)).variant}<For each={prs().find(p => sameName(p.exercise, blockName(name)))?.kinds ?? []}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
-              <span class="wo-count mono">{rowsOf(name).filter(r => logged().has(r.id)).length} / {rowsOf(name).length}</span>
-              <DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(s => ({ label: restLabel(s), on: restOf() === s, run: () => setRestFor(name, s) }))}
-                trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={restOf() ? "" : undefined} aria-label={`Rest for ${blockName(name)}: ${restLabel(restOf())}`} aria-expanded={isOpen} onClick={o}><Timer />Rest {restOf() ? restLabel(restOf()) : "off"}</button>} />
+              <Thumb name={b.exercise} /><button class="wo-name" onClick={() => open({ name: "movement", exercise: b.exercise })}><b>{b.move}</b><span>{b.variant}<For each={b.records}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
+              <span class="wo-count mono">{b.sets.filter(r => r.done).length} / {b.sets.length}</span>
+              <DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
+                trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={b.restSecs ? "" : undefined} aria-label={`Rest for ${b.exercise}: ${restLabel(b.restSecs)}`} aria-expanded={isOpen} onClick={o}><Timer />Rest {b.restSecs ? restLabel(b.restSecs) : "off"}</button>} />
               <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} />
             </div>
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
-              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{cardio() ? "min" : plain() ? "" : tracks() === "assisted" ? "Assist kg" : tracks() === "bodyweight" ? "+kg" : "kg"}</span><span>{cardio() ? "km" : tracks() === "time" ? "Sec" : "Reps"}</span><span /></div>
-              <Index each={rowsOf(name)}>{(row, i) => {
-                const done = () => logged().has(row().id);
-                const p0 = () => prev()?.[i];
-                const hint = () => { const s = p0(); return s ? rowFromSet(s) : undefined; };
-                const label = () => { let work = 0, out = ""; for (const r of rowsOf(name).slice(0, i + 1)) out = r.warm ? "W" : String(++work); return out; };
-                const num = (field: "kg" | "reps" | "min" | "km", aria: string) =>
-                  <input class="wo-in mono" {...numberField()} aria-label={`Set ${label()} ${aria}`}
-                    placeholder={hint()?.[field] !== undefined ? fmtNum(hint()![field]!) : ""} value={row()[field] ?? ""}
-                    onInput={(e) => { const v = e.currentTarget.value; change(name, row(), { [field]: v === "" ? undefined : Number(v) }); }}
-                    onBlur={() => commit(name, row().id)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>
+              <Index each={b.sets}>{(row, i) => {
+                const at = () => ({ block: name, set: row().id }), remove = () => s.act("removeSet", at());
+                const num = (field: "kg" | "reps" | "min" | "km", aria: string) => {
+                  const put = (v: string) => { const n = Number(v); s.act("set", { ...at(), [field]: v === "" || !Number.isFinite(n) ? null : n }); };
+                  // A ticked set is in the log: it changes when you leave the field, not with every digit, and goes back if it isn't valid.
+                  let typed = false;
+                  return <input class="wo-in mono" {...numberField()} aria-label={`Set ${row().label} ${aria}`}
+                    placeholder={row().before?.[field] != null ? fmtNum(row().before![field]!) : ""} value={row()[field] ?? ""}
+                    onInput={(e) => { if (row().done) typed = true; else put(e.currentTarget.value); }}
+                    onBlur={(e) => { if (!typed) return; typed = false; put(e.currentTarget.value); e.currentTarget.value = String(row()[field] ?? ""); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />; };
                 const held = () => setDrag()?.id === row().id;
                 const shiftSet = () => { const l = setDrag(); if (!l || l.name !== name || held()) return 0; return l.from < i && l.slot >= i ? -1 : l.from > i && l.slot <= i ? 1 : 0; };
                 // A running rest shows under the set that started it: the last one ticked in this exercise.
-                const restHere = () => { const q = rest(); return restLeft() > 0 && q?.exercise === name && rowsOf(name).reduce((last, r, k) => logged().has(r.id) ? k : last, -1) === i ? q : undefined; };
-                return <><div class="wo-row" role="row" data-done={done() ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
-                  style={held() ? { transform: `translateY(${setDrag()!.dy}px)` } : undefined} {...swipeRow(() => removeRow(name, row()))}>
-                  <button class="wo-del" data-bleed tabIndex={-1} aria-label={`Delete set ${label()}`} onClick={() => { haptic("dismiss"); closeOpenRow = undefined; removeRow(name, row()); }}>Delete</button><span class="wo-band" data-bleed aria-hidden="true" />
-                  <DropMenu label={`Set ${label()}`} align="left" items={() => [
-                    ...(cardio() ? [] : [{ label: "Warm-up set", on: !!row().warm, run: () => { change(name, row(), { warm: !row().warm, type: undefined }); commit(name, row().id); } },
-                      { label: "Drop set", on: row().type === "drop", run: () => { change(name, row(), { type: row().type === "drop" ? undefined : "drop", warm: undefined }); commit(name, row().id); } },
-                      { label: "Failure set", on: row().type === "failure", run: () => { change(name, row(), { type: row().type === "failure" ? undefined : "failure", warm: undefined }); commit(name, row().id); } }]),
-                    { label: "Remove set", danger: true, run: () => removeRow(name, row()) },
-                  ]} trigger={(o) => <button class="wo-n" {...setGrip(name, row().id)} data-warm={row().warm ? "" : undefined} data-type={row().type} aria-label={`Set ${label()} options`} onClick={o}>{row().type === "drop" ? "D" : row().type === "failure" ? "F" : label()}</button>} />
-                  <span class="wo-prev">{p0() ? fmtPair(p0()!, tracks()) : "—"}</span>
-                  {cardio() ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
-                  {cardio() ? num("km", "distance in km") : num("reps", tracks() === "time" ? "seconds" : "reps")}
-                  <button class="wo-tick" aria-label={done() ? `Untick set ${label()}` : `Tick off set ${label()}`} aria-pressed={done()} onClick={() => toggle(name, row(), i)}><Check stroke-width={2.6} /></button>
+                const restHere = () => { const q = x().rest; return restLeft() > 0 && q?.block === name && b.sets.reduce((last, r, k) => r.done ? k : last, -1) === i ? q : undefined; };
+                return <><div class="wo-row" role="row" data-done={row().done ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
+                  style={held() ? { transform: `translateY(${setDrag()!.dy}px)` } : undefined} {...swipeRow(remove)}>
+                  <button class="wo-del" data-bleed tabIndex={-1} aria-label={`Delete set ${row().label}`} onClick={() => { haptic("dismiss"); closeOpenRow = undefined; remove(); }}>Delete</button><span class="wo-band" data-bleed aria-hidden="true" />
+                  <DropMenu label={`Set ${row().label}`} align="left" items={() => { const kind = (k: "drop" | "failure") => ({ on: row().kind === k, run: () => s.act("set", { ...at(), kind: row().kind === k ? null : k, warm: null }) }); return [
+                    ...(b.cardio ? [] : [{ label: "Warm-up set", on: row().warm, run: () => s.act("set", { ...at(), warm: !row().warm, kind: null }) }, { label: "Drop set", ...kind("drop") }, { label: "Failure set", ...kind("failure") }]),
+                    { label: "Remove set", danger: true, run: remove },
+                  ]; }} trigger={(o) => <button class="wo-n" {...setGrip(name, row().id)} data-warm={row().warm ? "" : undefined} data-type={row().kind ?? undefined} aria-label={`Set ${row().label} options`} onClick={o}>{row().kind === "drop" ? "D" : row().kind === "failure" ? "F" : row().label}</button>} />
+                  <span class="wo-prev">{row().before?.reads ?? "—"}</span>
+                  {b.cardio ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
+                  {b.cardio ? num("km", "distance in km") : num("reps", b.tracks === "time" ? "seconds" : "reps")}
+                  <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} onClick={() => s.act("tick", at())}><Check stroke-width={2.6} /></button>
                 </div>
                 <Show when={restHere()}>{(q) => <div class="wo-under" aria-hidden="true"><i><b style={{ transform: `scaleX(${1 - restLeft() / (q().total * 1000)})` }} /></i><span class="mono">{fmtClock(restLeft())} of {restLabel(q().total)}</span></div>}</Show></>;
               }}</Index>
             </div>
-            <button class="wo-addset mono" aria-label="Add set" onClick={() => addSet(name)}>+ Set</button>
+            <button class="wo-addset mono" aria-label="Add set" onClick={() => s.act("addSet", { block: name })}>+ Set</button>
           </div>;
         }}</For>
         <Show when={!live()}><button class="pn-row pn-quiet" onClick={() => open({ name: "exercise", workoutId: x().id })}><span class="pn-lead"><Plus />Add exercise</span></button></Show>
-        <Show when={recent().length}><section class="pn-sec"><span class="lbl">Recent</span><For each={recent()}>{(r) => <button class="pn-row" aria-label={`Add ${r.name}`} onClick={() => { haptic("confirm"); addExercises(x().id, [r.name]); }}>
-          <span class="fig-row"><Thumb name={r.name} /><span class="pn-two"><b>{twoPart(r.name).move}</b><span class="mono">{twoPart(r.name).variant}</span></span></span><Plus /></button>}</For></section></Show>
+        <Show when={x().recent.length}><section class="pn-sec"><span class="lbl">Recent</span><For each={x().recent}>{(r) => <button class="pn-row" aria-label={`Add ${r.exercise}`} onClick={() => { haptic("confirm"); s.act("addExercises", { names: [r.exercise] }); }}>
+          <span class="fig-row"><Thumb name={r.exercise} /><span class="pn-two"><b>{r.move}</b><span class="mono">{r.variant}</span></span></span><Plus /></button>}</For></section></Show>
       </div>
     </Full>}
   </Show>;
