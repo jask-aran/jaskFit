@@ -41,7 +41,9 @@ async function ready() {
   const open = sheet => window.__app.send({ type: "OPEN", sheet });
   const itemRow = name => [...top().querySelectorAll('[role=button][aria-label^="' + name + ',"]')].find(visible) ?? null;
   const lunchToday = () => { const d = new Date(); d.setHours(12, 30, 0, 0); return d.getTime(); };
-  window.menus = menus; window.fixture = { assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday, visible, shown };
+  // The question asked before something whole goes, answered yes.
+  const yes = async label => { click(await until(() => [...document.querySelectorAll('[role=alertdialog] button')].find(b => b.textContent.trim() === label), "asked before " + label)); await until(() => !document.querySelector('[role=alertdialog]'), "the question gone"); };
+  window.menus = menus; window.fixture = { yes, assert, until, top, byLabel, click, type, button, sheet, home, log, events, open, itemRow, lunchToday, visible, shown };
   return { title: document.title, top: top().querySelector("[role=dialog]")?.ariaLabel, origin: location.origin };
 }
 
@@ -201,7 +203,7 @@ async function repeatBand() {
   click(byLabel("Back"));
   await sheet("Lunch");
   click(byLabel("More"));
-  click(await until(() => button("Delete"), "Delete in the meal menu"));
+  click(await until(() => button("Delete"), "Delete in the meal menu")); await fixture.yes("Delete");
   await home();
   assert(events("meal").length === 1, "Deleting the copy affected the original");
   click(byLabel("Previous day"));
@@ -470,15 +472,24 @@ async function cookForMeal() {
   const wasted = () => events("discard").filter(d => d.cookId === cook.id).map(d => d.g).sort((a, b) => a - b).join();
   const discard = button("Throw out");
   click(discard);
-  discard.click();
+  discard.click(); assert(wasted() === "", "Threw it out without asking"); await fixture.yes("Throw out");
   await home();
   assert(wasted() === "75", "Throwing out a portion once recorded " + wasted());
   click(await until(() => { const r = fixture.shown('.fr-pot button[aria-label="Meal prep"]'); return /2\s*of 4/.test(r?.innerText ?? "") && r; }, "Two portions left"));
   await sheet("Meal prep");
   click(byLabel("Unit: all of it")); assert(button("Eat all"), "All of it is not what Eat would take");
-  click(button("Throw out")); await home();
+  click(button("Throw out")); await fixture.yes("Throw out"); await home();
   assert(wasted() === "75,150", "The rest thrown out recorded " + wasted());
-  assert(!fixture.shown(".fr-pot"), "An empty pot stayed in the fridge");
+  assert(!fixture.shown(".fr-pot:not([data-ended])"), "An empty pot stayed in the fridge");
+  // Finished, it's still listed for a day, and what went last goes back in, whether it was binned or eaten.
+  const over = () => fixture.shown('.fr-pot[data-ended] button[aria-label="Meal prep"]');
+  click(await until(over, "Meal prep under Finished")); await sheet("Meal prep"); click(await until(() => button("Put back"), "Put back on a finished pot"));
+  await until(() => wasted() === "75" && button("Eat"), "the portions back in the pot");
+  const eaten = () => events("meal").flatMap(m => m.items).filter(i => i.src.id === cook.id).length, had = eaten(), before = new Set(document.querySelectorAll("[data-sonner-toast]"));
+  click([...top().querySelectorAll('[aria-label^="Put back"]')].find(b => /portion/.test(b.getAttribute("aria-label")))); await until(() => eaten() === had - 1, "the eaten portion back in the pot");
+  const undo = await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(x => !before.has(x) && x.textContent.includes("Meal prep is back in the fridge")), "the put-back toast");
+  click([...undo.querySelectorAll("button")].find(b => b.textContent.trim() === "Undo")); await until(() => eaten() === had, "Undo of putting it back");
+  click(byLabel("Unit: all of it")); click(button("Throw out")); await fixture.yes("Throw out"); await home();
   localStorage.setItem("fixture.meals", String(events("meal").length));
   click(byLabel("Day"));
   await until(() => fixture.shown(".dayscreen"), "Day after checking the fridge");
@@ -615,7 +626,7 @@ async function workoutTab() {
   const copy = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from History");
   await until(() => top() !== document && byLabel("Set 1 weight in kg"), "the copied sets");
   assert(copy !== id && [byLabel("Set 1 weight in kg").value, byLabel("Set 1 weight in kg").placeholder].includes("60"), "History's numbers didn't come along");
-  click(byLabel("More")); click(await until(() => button("Discard workout"), "Discard workout")); await until(() => !events("workout").some(x => x.id === copy), "the copy discarded"); await home();
+  click(byLabel("More")); click(await until(() => button("Discard workout"), "Discard workout")); await fixture.yes("Discard"); await until(() => !events("workout").some(x => x.id === copy), "the copy discarded"); await home();
   // Long-press the History card: save it as a workout (the untouched second block is left out), then start it.
   fixture.shown(`[aria-label="${w().name}, Today"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Save as template"), "Save as workout in the held card's menu"));
@@ -624,7 +635,7 @@ async function workoutTab() {
   const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
   await until(() => top() !== document && [...top().querySelectorAll(".wo-name")].filter(n => n.textContent.startsWith("Bench pressBarbell")).length === 1, "the bench block from the saved workout");
   assert(byLabel("Set 1 weight in kg")?.value === "60" || byLabel("Set 1 weight in kg")?.placeholder === "60", "The saved numbers should fill the first set");
-  click(button("Discard"));
+  click(button("Discard")); await fixture.yes("Discard");
   await until(() => !events("workout").some(x => x.id === again), "the started workout discarded");
   await home();
   click(await until(() => byLabel("Exercises"), "the Exercises button"));
@@ -785,7 +796,7 @@ async function verifyPlus() {
   }
   click(byLabel("Previous day")); await wait(300);
   const day = window.__app.getSnapshot().context.date; await rows();
-  click(menus()[0]); await sheet("Add food"); click(byLabel("Back"));
+  assert(!menus().some(m => /^Eat /.test(m.textContent)), "The plus offers to eat from the fridge"); click(menus()[0]);
   const label = new Date(day + "T12:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
   await until(() => top().querySelector(".pg-t")?.textContent.includes(label), "the meal on " + label);
   send({ type: "CLOSE" }); await home(); click(byLabel("Next day"));

@@ -1,15 +1,17 @@
+import { finished } from "../domain/fridge";
+import { PotRow } from "../ui/PotRow";
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from "solid-js";
 import { Plus } from "lucide-solid";
 import { matches, queryOf } from "../domain/foodSearch";
 import { state } from "../store/store";
 import { starters } from "../domain/starters";
 import { loadFoodDb } from "../services/foods";
-import { fridge, byRecent, cookPer100, ofGrams } from "../domain/calc";
+import { dateKey, fridge, byRecent, cookPer100, ofGrams } from "../domain/calc";
 import { fromRecipe, macrosOf, recipeYield } from "../domain/entry";
-import { fmt, portionG, potEntry, potServes, round2 } from "../domain/amount";
-import { open, send, E, unit, logTime } from "../ctx";
+import { fmt, portionG } from "../domain/amount";
+import { open, send, E, unit, logTime, today } from "../ctx";
 import { Page, Seg } from "../ui/kit";
-import { DropMenu, Ring, RingPlus, holdable } from "../ui/food";
+import { DropMenu, Ring, holdable } from "../ui/food";
 import { AddRow, Figure, Find, HitBar, IconAct } from "../ui/kitchen";
 import { eatPortion } from "../sheets/oneTap";
 import { mealAtTime } from "../sheets/mealDraft";
@@ -22,6 +24,7 @@ export default function Kitchen(props: { page: KPage }) {
   const [q, setQ] = createSignal("");
   // The oldest first: it's what to eat next.
   const pots = createMemo(() => fridge(state.events).sort((a, b) => a.cook.at - b.cook.at));
+  const over = createMemo(() => finished(state.events));
   const mine = createMemo(() => state.recipes.slice().sort(byRecent(state.events)));
   const recipes = createMemo(() => mine().filter(r => matches(r.name, queryOf(q()))));
   // With no recipes yet, a few to start from, made of the bundled foods.
@@ -31,18 +34,6 @@ export default function Kitchen(props: { page: KPage }) {
   const inFridge = createMemo(() => { const n = new Map<string, number>(); for (const it of pots()) if (it.cook.recipeId) n.set(it.cook.recipeId, (n.get(it.cook.recipeId) ?? 0) + portions(it)); return n; });
   const makes = (r: Recipe) => r.serves ? `Serves ${r.serves}` : `${fmt(recipeYield(r))} g`;
 
-  const lib = () => ({ foods: state.foods, recipes: state.recipes, events: state.events });
-  // A pot is one cook: its own energy and macros, whatever its recipe says. A tap opens it; the ring eats a portion.
-  const PotRow = (c: { it: Pot }) => {
-    const n = () => potServes(c.it.cook, state.recipes) ?? 0, g = () => portionG(c.it.cook, state.recipes) ?? c.it.cook.cookedG, old = () => c.it.ageDays >= 4;
-    const one = () => macrosOf(potEntry(c.it.cook, lib())), has = () => round2(c.it.left / g());
-    const when = () => c.it.ageDays === 0 ? "Today" : c.it.ageDays === 1 ? "Yesterday" : `${c.it.ageDays} days`;
-    return <div class="fr-pot"><button class="fr-open" aria-label={c.it.cook.name} onClick={() => open({ name: "eatCook", cookId: c.it.cook.id })}>
-        <span class="fr-name"><b>{c.it.cook.name}</b><span class="mono"><span data-warn={old() ? "" : undefined}>{when()}</span> · {E(n() ? one().kcal : ofGrams(cookPer100(c.it.cook), c.it.left).kcal)} {unit()}{n() ? " each" : ""}</span></span>
-        <span class="fr-left"><b>{n() ? has() : fmt(c.it.left)}</b><span class="mono">{n() ? `of ${n()}` : "g"}</span></span>
-        <HitBar n={n() || 1} left={n() ? c.it.left / g() : c.it.left / c.it.cook.cookedG} /></button>
-      <RingPlus m={one()} label={`Eat a portion of ${c.it.cook.name}`} onClick={() => void eatPortion(c.it.cook, logTime())} /></div>;
-  };
   const all = createMemo(() => pots().reduce((t, it) => t + ofGrams(cookPer100(it.cook), it.left).kcal, 0));
   const ready = createMemo(() => pots().reduce((t, it) => t + portions(it), 0));
   // A recipe: a serving's energy in its ring, over its name.
@@ -58,8 +49,10 @@ export default function Kitchen(props: { page: KPage }) {
       <Show when={pots().length} fallback={<section class="pn-sec fr-none"><HitBar n={4} left={0} /><b>Nothing cooked</b>
           <div class="kt-two"><button onClick={() => open({ name: "cook" })}>Cook something</button><button onClick={() => send({ type: "VIEW", view: "recipes" })}>From a recipe</button></div></section>}>
         <section class="pn-sec"><Figure n={String(ready() || pots().length)} of={ready() ? ready() === 1 ? "portion" : "portions" : pots().length === 1 ? "pot" : "pots"}><span class="kt-side mono"><b>{E(all())}</b>{unit()}</span></Figure></section>
-        <section class="pn-sec fr-list"><For each={pots()}>{(it) => <PotRow it={it} />}</For>
+        <section class="pn-sec fr-list"><For each={pots()}>{(it) => <PotRow it={it} onOpen={() => open({ name: "eatCook", cookId: it.cook.id })} onEat={() => void eatPortion(it.cook, logTime())} />}</For>
           <AddRow onClick={() => open({ name: "cook" })}>Cook something</AddRow></section></Show>
+      {/* Finished today or last night: gone from the count, but there to put something back into. */}
+      <Show when={over().length}><section class="pn-sec fr-over"><span class="lbl">Finished</span><For each={over()}>{(it) => <PotRow it={it} ended={dateKey(it.at) === today() ? "Finished today" : "Finished yesterday"} onOpen={() => open({ name: "eatCook", cookId: it.cook.id })} />}</For></section></Show>
     </Show>
 
     <Show when={props.page === "recipes"}>

@@ -1,6 +1,6 @@
 import { tween } from "../ui/tween";
 import { For, Show, createMemo } from "solid-js";
-import { CalendarDays, Plus, ScanBarcode } from "lucide-solid";
+import { CalendarDays, Plus, Refrigerator, ScanBarcode } from "lucide-solid";
 import { diary, energyOn, weightTrend } from "../store/derived";
 import { state } from "../store/store";
 import { BANDS, bandOf, bandTime, addDays, parseKey, gramsFromSplit, PRESETS } from "../domain/calc";
@@ -11,7 +11,8 @@ import type { Meal, Cook } from "../domain/types";
 import { createPhotoUrl } from "../services/photos";
 import { macrosOf, entryUnits, fmtQty, isDish } from "../domain/entry";
 import { DropMenu, Ring, holdable } from "../ui/food";
-import { takeOut } from "../sheets/takeOut";
+import { foodMenu } from "../sheets/takeOut";
+import { takenText } from "../domain/amount";
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
@@ -72,11 +73,9 @@ export default function Day() {
             <button aria-label={`Add to ${name}`} onClick={() => open({ name: "meal", at: atBand(name) })}><Plus aria-hidden="true" /></button></span></div>
         <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(i) => i.kind === "meal"
-            ? <For each={i.m.items}>{(e) => <DropMenu label={`${e.name} actions`} align="right" block items={() => [
-                { label: "How much", run: () => { open({ name: "meal", mealId: i.m.id }); open({ name: "amount", entry: e, target: "meal", editing: true }); } },
-                { label: "Remove", danger: true, run: () => { takeOut(i.m, e).catch(reportSaveError); } }]}
+            ? <For each={i.m.items}>{(e) => <DropMenu label={`${e.name} actions`} align="right" block items={() => foodMenu(() => i.m, e, () => { open({ name: "meal", mealId: i.m.id }); open({ name: "amount", entry: e, target: "meal", editing: true }); }, reportSaveError)}
                 trigger={(menu) => <button class="dl-row jf-row" {...holdable(menu, () => open({ name: "meal", mealId: i.m.id }))}>
-                <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={isDish(e) || e.unit}><span class="dl-q">{fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
+                <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={isDish(e) || e.unit}><span class="dl-q">{e.src.kind === "cook" ? <span class="from-pot"><Refrigerator aria-label="From the fridge" />{takenText(e, state)}</span> : fmtQty(e, entryUnits(e, state.foods, state.recipes))}</span></Show></span>
                 <span class="mono dl-k">{E(macrosOf(e).kcal)}</span><Ring m={macrosOf(e)} /></button>} />}</For>
             : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: i.c.id })}><span class="dl-n"><span class="dl-title">{i.c.name} → fridge</span></span><span class="mono dl-k">cook</span><span class="dl-ring-sp" /></button>}</For>
         </div></Show>

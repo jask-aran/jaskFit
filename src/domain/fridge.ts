@@ -36,6 +36,15 @@ export function fridge(events: Event[], now = Date.now()) {
     .sort((a, b) => b.cook.at - a.cook.at);
 }
 
+// Pots finished in the last day, the latest first: still there to look at, or to put something back into.
+export function finished(events: Event[], now = Date.now()) {
+  const taken = consumed(events), ended = new Map<string, number>(), today = dateKey(now), end = (id: string, at: number) => ended.set(id, Math.max(ended.get(id) ?? 0, at));
+  for (const e of events) { if (e.kind === "discard") end(e.cookId, e.at); if (e.kind === "meal") for (const i of e.items) if (i.src.kind === "cook") end(i.src.id, e.at); }
+  return events.filter((e): e is Cook => e.kind === "cook" && e.cookedG > 0 && e.done !== false && grams(e.cookedG - (taken.get(e.id) ?? 0)) <= 0)
+    .map(cook => ({ cook, left: 0, ageDays: daysBetween(dateKey(cook.at), today), at: ended.get(cook.id) ?? cook.at }))
+    .filter(x => x.at > now - 864e5).sort((a, b) => b.at - a.at);
+}
+
 // Swap a draft for its saved version so editing doesn't charge the pot twice.
 export const withMeal = (events: Event[], m: { id?: string; at: number; items: Meal["items"] }): Event[] =>
   [...events.filter(e => e.id !== m.id), { id: m.id ?? "open-meal", kind: "meal", at: m.at, items: m.items }];

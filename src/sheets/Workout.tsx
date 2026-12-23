@@ -1,3 +1,4 @@
+import { sure } from "../ui/sure";
 import { numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
 import { For, Index, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
@@ -168,9 +169,10 @@ export default function Workout(p: { workoutId: string }) {
       const now = w(); if (saved && now) await updateWorkout(now.id, { type: "putSet", set: saved });
     }, "Undo", 5000);
   };
-  const removeExercise = (name: string) => {
+  const removeExercise = async (name: string) => {
     const x = w(); if (!x) return;
     const ids = new Set(rowsFor(x, plan(), name).map(r => r.id)), sets = x.sets.filter(s => ids.has(s.id));
+    if (sets.length && !await sure(`Remove ${blockName(name)} and its ${sets.length} set${sets.length === 1 ? "" : "s"}?`, "Remove")) return;
     changePlan(x.id, pl => { pl.ex = exerciseOrder(x, pl).filter(n => !sameBlock(n, name));
       for (const k of Object.keys(pl.rows)) if (sameBlock(k, name)) delete pl.rows[k]; return pl; });
     (async () => { for (const s of sets) await updateWorkout(x.id, { type: "removeSet", id: s.id }); })().catch(reportSaveError);
@@ -246,12 +248,12 @@ export default function Workout(p: { workoutId: string }) {
       close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}${n ? ` · ${n} PR${n === 1 ? "" : "s"}` : ""}`);
     }).catch(reportSaveError);
   };
-  const discard = () => {
-    const x = w(); if (!x) return;
+  const discard = async () => {
+    const x = w(); if (!x || !await sure(x.sets.length ? `Discard this workout and its ${x.sets.length} set${x.sets.length === 1 ? "" : "s"}?` : "Discard this workout?", "Discard")) return;
     if (rest()?.workoutId === x.id) setRest(undefined);
     cancelWorkout(x.id).then(() => { close(); toast("Workout discarded", () => putEvent(x, "absent")); }).catch(reportSaveError);
   };
-  const remove = () => { const x = w(); if (x) deleteEvent(x).then(() => { close(); toast(`${x.name} deleted`, () => putEvent(x, "absent")); }).catch(reportSaveError); };
+  const remove = async () => { const x = w(); if (x && await sure(`Delete ${x.name}?`, "Delete")) deleteEvent(x).then(() => { close(); toast(`${x.name} deleted`, () => putEvent(x, "absent")); }).catch(reportSaveError); };
   const pauseResume = () => { const x = w(); if (!x || !live()) return; haptic("press");
     save(x, { type: x.status === "running" ? "pause" : "resume", at: Date.now() }); if (x.status === "running" && rest()?.workoutId === x.id) setRest(undefined); };
   const menu = (): MenuItem[] => {

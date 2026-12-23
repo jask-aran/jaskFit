@@ -1,3 +1,4 @@
+import { sure } from "../ui/sure";
 import { numberField } from "../ui/NumberKeys";
 import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
 import { haptic } from "@/components/ui/haptics";
@@ -84,9 +85,9 @@ export default function Recipe(p: { recipeId?: string; start?: Starter }) {
   }
   const cookIt = () => { const r = savedRecipe(); if (r) replace({ name: "cook", recipeId: r.id }); };
   const addTo = () => { const r = savedRecipe(); if (r) open({ name: "amount", entry: fromRecipe(r), target: "log" }); };
-  const del = () => {
+  const del = async () => {
     const r = existing();
-    if (r) return submit(() => deleteRecipe(r.id, r), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r, "absent")); });
+    if (r && await sure(`Delete the ${r.name} recipe?`, "Delete")) return submit(() => deleteRecipe(r.id, r), () => { close(); toast(`Deleted ${r.name}`, () => putRecipe(r, "absent")); });
   };
   const cooks = createMemo(() => opened ? state.events.filter((e): e is Cook => e.kind === "cook" && e.recipeId === opened.id && e.done !== false).map(c => ({ c, left: cookRemaining(c, state.events) })).sort((a, b) => b.c.at - a.c.at) : []);
   const cooked = () => opened ? state.events.filter((e) => e.kind === "cook" && e.recipeId === opened.id).length : 0;

@@ -1,3 +1,4 @@
+import { sure } from "../ui/sure";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo } from "solid-js";
 import { ChevronRight, Play, Search } from "lucide-solid";
@@ -53,7 +54,7 @@ export default function Workouts() {
   const did = (w: Workout) => moves(working(w).map(s => ({ name: s.exercise, sets: 1 })));
   const go = () => { const w = current(); haptic("confirm"); if (w) open({ name: "workout", workoutId: w.id }); else begin(); };
   const again = (from: Preset | Workout) => { haptic("confirm"); begin(from); };
-  const presetMenu = (p: Preset) => [{ label: "Start", run: () => again(p) }, { label: "Delete", danger: true, run: () => { deletePreset(p.id).catch(reportSaveError); } }];
+  const presetMenu = (p: Preset) => [{ label: "Start", run: () => again(p) }, { label: "Delete", danger: true, run: () => { void sure(`Delete the ${p.name} template?`, "Delete").then(yes => yes ? deletePreset(p.id).then(() => toast(`Deleted ${p.name}`, () => putPreset(p))) : undefined).catch(reportSaveError); } }];
   // One at a time: with a workout open there's nothing else to start. A press on it is never a hold on its row.
   const Start = (p: { name: string; from: Preset | Workout }) => <Show when={!current()}><button class="pn-ib wo-go" aria-label={`Start ${p.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); again(p.from); }}><Play fill="currentColor" stroke-width={0} /></button></Show>;
   const lifts = createMemo(() => doneExercises(state.events).slice(0, 6).flatMap(x => { const l = lately(byDay(sessions(state.events, x.name))); return l ? [{ name: x.name, held: catalog().variant(x.name).variant.tracks === "time", ...l }] : []; }));

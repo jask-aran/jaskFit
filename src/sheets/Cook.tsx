@@ -1,3 +1,4 @@
+import { sure } from "../ui/sure";
 import { For, Show, createMemo, onMount, type JSX } from "solid-js";
 import { ChevronRight } from "lucide-solid";
 import { state, putEvent, deleteEvent, saveCook } from "../store/store";
@@ -66,9 +67,9 @@ export default function Cook(p: { cookId?: string; recipeId?: string; forMeal?: 
     const command = plan({ ...draft, saveRecipe: false }, opened);
     return submit(() => saveCook(command, { cook: c }), () => { close(); toast("Cook updated"); });
   }
-  const del = () => {
+  const del = async () => {
     const c = existing;
-    if (c) return submit(() => deleteEvent(c), () => { close(); toast(`Deleted ${c.name}`, () => putEvent(c, "absent")); });
+    if (c && await sure(`Delete this cook of ${c.name}?`, "Delete")) return submit(() => deleteEvent(c), () => { close(); toast(`Deleted ${c.name}`, () => putEvent(c, "absent")); });
   };
   const closeAll = () => { if (!existing) resetDraft(); back(); };
   const addIng = () => { if (!busy()) open({ name: "add", target: "cook" }); };

@@ -1,10 +1,11 @@
+import { sure } from "../ui/sure";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createMemo, onMount } from "solid-js";
 import { ScanBarcode } from "lucide-solid";
 import { state, putEvent, deleteEvent, putRecipe, moveMeal } from "../store/store";
 import { BANDS, bandOf, bandTime, dateKey, findMeal, mealAtOf, mealTotal, mealTitle, parseKey, uid, addDays } from "../domain/calc";
 import { copy, macrosOf, zero } from "../domain/entry";
-import { amountText } from "../domain/amount";
+import { amountText, takenText } from "../domain/amount";
 import { sourceKey, usualAt } from "../domain/quick";
 import { isEstimate } from "../domain/estimate";
 import { close, open, E, unit, logTime, today } from "../ctx";
@@ -14,7 +15,7 @@ import { Btn, DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
 import { HoldRow, Makeup, PaneRow } from "../ui/kitchen";
 import { useEditors } from "./editors";
 import { mealAtTime, takeBack } from "./mealDraft";
-import { takeOut } from "./takeOut";
+import { foodMenu } from "./takeOut";
 import type { Entry, Meal as MealT } from "../domain/types";
 
 // A meal (canvas 3 · Meal): Breakfast, Lunch, Snack or Dinner of a day. What's in it, each food with its amount and
@@ -75,9 +76,9 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     const r = { id: uid(), name: mealTitle(m), ingredients: m.items.map(copy) };
     return submit(() => putRecipe(r, "absent"), () => { close(); open({ name: "recipe", recipeId: r.id }); });
   };
-  const del = () => {
+  const del = async () => {
     const m = meal();
-    if (m) return submit(() => deleteEvent(m), () => { close(); toast(`${mealAt().band} deleted`, () => putEvent(m, "absent")); });
+    if (m && await sure(`Delete ${mealAt().band.toLowerCase()} and the ${items().length === 1 ? "food" : `${items().length} foods`} in it?`, "Delete")) return submit(() => deleteEvent(m), () => { close(); toast(`${mealAt().band} deleted`, () => putEvent(m, "absent")); });
   };
   const menu = (): MenuItem[] => [
     ...(items().length ? [{ label: "Save as recipe", run: asRecipe }, { label: mealAt().day === today() ? "Log again now" : "Log again today", run: again }] : []),
@@ -96,9 +97,9 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     action={<DropMenu label="Meal actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}>
     <section class="pn-sec"><Makeup kcal={tot().kcal} m={tot()} /></section>
     <section class="pn-sec"><span class="lbl">Food · {items().length}</span>
-      <For each={items()} fallback={<div class="pn-row pn-quiet">Nothing added yet</div>}>{(e) => <HoldRow name={e.name} sub={[amountText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
+      <For each={items()} fallback={<div class="pn-row pn-quiet">Nothing added yet</div>}>{(e) => <HoldRow name={e.name} sub={[takenText(e, lib()), from(e)].filter(Boolean).join(" · ")} kcal={macrosOf(e).kcal} m={macrosOf(e)} label={`${e.name}, ${amountText(e, lib())}`}
         onClick={() => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }}
-        menu={() => [{ label: "How much", run: () => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); } }, { label: "Remove", danger: true, run: () => { const m = meal(); if (m) takeOut(m, e).catch(reportSaveError); } }]} />}</For></section>
+        menu={() => foodMenu(meal, e, () => { if (!busy()) open({ name: "amount", entry: e, target: "meal", editing: true }); }, reportSaveError)} />}</For></section>
     <Show when={yesterday().length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={yesterday().length > 1}><Button variant="ghost" size="sm" onClick={addAll}>Add all</Button></Show></div>
       <For each={yesterday()}>{offer}</For></section></Show>
     <Show when={often().length}><section class="pn-sec"><span class="lbl">Often at {mealAt().band.toLowerCase()}</span><For each={often()}>{offer}</For></section></Show>

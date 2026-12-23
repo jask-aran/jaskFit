@@ -1,3 +1,4 @@
+import { PotRow } from "../ui/PotRow";
 import { For, Show, createDeferred, createEffect, createMemo, createSignal, type JSX } from "solid-js";
 import { duration } from "@/components/ui/motion";
 import { progressive } from "../ui/progressive";
@@ -21,7 +22,7 @@ import { takeBack } from "./mealDraft";
 import { useEditors } from "./editors";
 
 type Tab = "all" | "fridge" | "recipes" | "foods";
-type Pick = { key: string; name: string; label?: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
+type Pick = { pot?: ReturnType<typeof fridge>[number]; key: string; name: string; label?: string; sub?: string; entry: () => Entry; food?: Food; inList?: boolean };
 
 // Add food (canvas 1 · Add food): one screen for a food into a meal (target "meal") or an ingredient into a recipe or a
 // cook ("cook"). Search, then a list in sections; each row shows its usual amount and energy. Tap a row for How much;
@@ -40,11 +41,8 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const has = (s: string) => matches(s, query());
   const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { weekday: "short" });
 
-  const pots = createMemo<Pick[]>(() => forMeal ? fridge(state.events).filter(x => has(x.cook.name)).map(({ cook, left }) => {
-    const pg = portionG(cook, state.recipes), amt = amountText(potEntry(cook, lib()), lib());
-    return { key: cook.id, name: cook.name, label: `${cook.name} · ${day(cook.at)}`, entry: () => potEntry(cook, lib()),
-      sub: `${day(cook.at)} · ` + (pg ? `${amt} · ${Math.max(0, Math.floor(left / pg + 1e-6))} left` : `${amt} · ${Math.round(left).toLocaleString("en-AU")} g left`) };
-  }) : []);
+  // The fridge as the Kitchen lists it, the oldest first; the ring puts a portion in this meal, a tap chooses how much.
+  const pots = createMemo<Pick[]>(() => forMeal ? fridge(state.events).filter(x => has(x.cook.name)).sort((a, b) => a.cook.at - b.cook.at).map(pot => ({ key: pot.cook.id, name: pot.cook.name, label: `${pot.cook.name} · ${day(pot.cook.at)}`, sub: "", entry: () => potEntry(pot.cook, lib()), pot })) : []);
   const excluded = createMemo(() => excludedRecipes(state.recipes, forMeal ? undefined : cookDraft.recipeId));
   const recipeRow = (r: Recipe): Pick => ({ key: r.id, name: r.name, entry: () => fromRecipe(r),
     sub: r.serves ? `Serves ${r.serves} · 1 serving` : `${r.ingredients.length} ingredient${r.ingredients.length === 1 ? "" : "s"}` });
@@ -111,7 +109,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
   const custom = (barcode?: string) => { setScanning(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
   const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
 
-  const row = (x: Pick) => { const m = () => macrosOf(x.entry()); return <PaneRow name={x.name} sub={x.sub} kcal={m().kcal} m={m()} onClick={() => openAmount(x)} label={x.label ?? x.name}
+  const row = (x: Pick) => { if (x.pot) return <PotRow it={x.pot} label={x.label} done={done(x)} eat={`Add ${x.label}`} onOpen={() => open({ name: "eatCook", cookId: x.key, target: p.target })} onEat={() => quickPut(x)} />; const m = () => macrosOf(x.entry()); return <PaneRow name={x.name} sub={x.sub} kcal={m().kcal} m={m()} onClick={() => openAmount(x)} label={x.label ?? x.name}
     end={<RingPlus m={m()} label={`Add ${x.label ?? x.name}`} done={done(x)} onClick={() => quickPut(x)} />} />; };
   // A group of near-identical common foods: one row named by what they share; tap it to show them all.
   const groupRow = (g: Extract<CommonRow, { members: Food[] }>) => { const lead = foodRow(g.members[0]), m = () => macrosOf(lead.entry()), on = () => openGroups().includes(g.key);
@@ -143,7 +141,7 @@ export default function AddFood(p: { target: "meal" | "cook"; scan?: boolean }) 
         {sec("Recipes", recipes(), ql() ? 10 : 4)}
         {commonSec(commonLabel())}
       </Show>
-      <Show when={tab() === "fridge"}>{sec(`Pots · ${pots().length}`, pots())}</Show>
+      <Show when={tab() === "fridge"}>{sec(`Pots · ${pots().length}`, pots())}<Show when={!pots().length && !nothing()}><section class="pn-sec"><div class="pn-row pn-quiet">{ql() ? "Not in the fridge" : "Nothing cooked"}</div></section></Show></Show>
       <Show when={tab() === "recipes"}>{sec(`Recipes · ${recipes().length}`, recipes())}</Show>
       <Show when={tab() === "foods"}>{sec(`Ingredients · ${foods().length}`, foods())}{commonSec(commonLabel())}</Show>
       <Show when={nothing()}><section class="pn-sec"><div class="pn-row pn-quiet">{ql() ? `Nothing called “${q().trim()}”` : "Nothing saved yet"}</div></section></Show>

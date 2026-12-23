@@ -74,3 +74,10 @@ export function potEntry(c: Cook, lib: Lib): Entry {
   for (const ev of lib.events) if (ev.kind === "meal") for (const it of ev.items) if (it.src.kind === "cook" && it.src.id === c.id) last = it.amt;
   return fromCook(c, Math.min(left, Math.max(1, Math.round(last ?? c.cookedG / 4))));
 }
+
+/** What was taken from a pot, in its portions where it has them: "all of it" reads as "3 portions", not its grams. */
+export function takenText(e: Entry, lib: Lib) {
+  const c = e.src.kind === "cook" ? lib.events.find(x => x.kind === "cook" && x.id === (e.src as { id: string }).id) : undefined, g = c?.kind === "cook" ? portionG(c, lib.recipes) : undefined;
+  if (!g || e.unit) return amountText(e, lib);
+  const n = Math.round(e.amt / g * 100) / 100; return Math.abs(n * g - e.amt) < 1 ? `${n} portion${n === 1 ? "" : "s"}` : amountText(e, lib);
+}

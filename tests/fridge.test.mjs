@@ -156,3 +156,12 @@ test("a cook and its portion commit together or leave the old meal and library u
   assert.equal(canFinishCook({ ...edit, cookedG: 40 }, 40), true);
   assert.throws(() => plan({ ...draft, eatNowG: 101 }), /Incomplete cook/);
 });
+
+test("a pot finished in the last day is still listed, and one finished before isn't", async () => {
+  const { finished, fridge } = await import("../src/domain/fridge.ts");
+  const now = Date.UTC(2026, 11, 23, 9), H = 36e5, pot = id => ({ id, kind: "cook", at: now - 72 * H, name: id, ingredients: [], cookedG: 300 });
+  const ate = (id, h, amt) => ({ id: id + h, kind: "meal", at: now - h * H, items: [{ id: "i" + id + h, name: id, src: { kind: "cook", id }, base: "g", per: { kcal: 1, p: 0, c: 0, f: 0 }, amt }] });
+  const events = [pot("late"), pot("old"), pot("binned"), pot("part"), ate("late", 40, 100), ate("late", 5, 200), ate("old", 30, 300), { id: "d", kind: "discard", at: now - H, cookId: "binned", g: 300 }, ate("part", 2, 100)];
+  assert.deepEqual(finished(events, now).map(x => x.cook.id), ["binned", "late"]);
+  assert.deepEqual(fridge(events, now).map(x => x.cook.id), ["part"]);
+});

@@ -2,38 +2,27 @@ import { CookingPot, BookOpen, Apple, Dumbbell, Plus, Scale, ScanBarcode, Target
 import { haptic } from "@/components/ui/haptics";
 import { state } from "../store/store";
 import { activeGoal, diary, weightTrend } from "../store/derived";
-import { addDays, byRecent, dateKey, findMeal, fridge, parseKey } from "../domain/calc";
-import { macrosOf } from "../domain/entry";
-import { portionG, potEntry } from "../domain/amount";
-import { dueIn, sourceKey, usualAt } from "../domain/quick";
+import { addDays, byRecent, dateKey, fridge, parseKey } from "../domain/calc";
+import { dueIn } from "../domain/quick";
 import { sameName } from "../domain/exercises";
 import { workouts } from "../domain/workout";
-import type { Entry, Preset, Workout } from "../domain/types";
-import { date, E, logTime, open, today, unit, view } from "../ctx";
-import { addNow, eatPortion } from "../sheets/oneTap";
+import type { Preset, Workout } from "../domain/types";
+import { date, E, logTime, open, today, view } from "../ctx";
 import { mealAtTime } from "../sheets/mealDraft";
 import { begin, current } from "../workout/start";
-import { Ring, type MenuItem } from "./food";
+import type { MenuItem } from "./food";
 
-// The plus: what you'd most likely add from the page you're on, at this time of day. A row led by a macro ring adds
-// it there and then, with Undo; any other row opens a page.
+// The plus: what you'd most likely add from the page you're on, at this time of day. Every row opens
+// something: nothing is logged from here.
 export function plusItems(): MenuItem[] {
   const v = view(), onDay = v === "day", at = onDay ? logTime() : Date.now(), to = mealAtTime(at), isToday = to.day === today();
-  const lib = { foods: state.foods, recipes: state.recipes, events: state.events };
-  const kcal = (e: Entry) => `${E(macrosOf(e).kcal)} ${unit()}`;
   const row = (label: string, icon: MenuItem["icon"], run: () => void, detail?: string): MenuItem => ({ label, icon, run, detail });
 
   const food = () => { const d = diary().day(to.day), left = d.target && d.target.kcal - d.total.kcal;
-    return row(`Add to ${to.band}`, <Apple />, () => { open({ name: "meal", at }); open({ name: "add", target: "meal" }); },
+    return row(`Add to ${to.band}`, <Apple />, () => open({ name: "meal", at }),
       !isToday ? parseKey(to.day).toLocaleDateString("en-AU", { weekday: "short" }) : left && left > 0 ? `${E(left)} left` : undefined); };
   // Straight to the barcode camera, for the same meal as Add to.
   const scan = () => row("Scan food", <ScanBarcode />, () => { open({ name: "meal", at }); open({ name: "add", target: "meal", scan: true }); });
-  // Had here at least twice lately and not in this meal yet.
-  const usual = () => usualAt(lib, to, new Set((findMeal(state.events, to)?.items ?? []).map(sourceKey)), 2).slice(0, 1)
-    .map(e => row(e.name, <Ring m={macrosOf(e)} plus />, () => { haptic("confirm"); void addNow(e, at); }, kcal(e)));
-  // The oldest pot that still has a portion in it, and was cooked by then.
-  const pot = () => { const p = fridge(state.events).filter(x => { const g = portionG(x.cook, state.recipes); return g && x.left >= g - 1e-6 && x.cook.at <= at; }).at(-1); if (!p) return [];
-    const e = potEntry(p.cook, lib); return [row(`Eat ${p.cook.name}`, <Ring m={macrosOf(e)} plus />, () => { haptic("confirm"); void eatPortion(p.cook, at); }, p.ageDays >= 4 ? `${p.ageDays} days old` : kcal(e))]; };
   const weigh = () => row("Weigh in", <Scale />, () => open({ name: "weigh" }), weightTrend().length ? `${weightTrend().at(-1)!.trend.toFixed(1)} kg` : undefined);
   const weighed = () => state.events.some(e => e.kind === "weigh" && dateKey(e.at) === (onDay ? date() : today()));
 
@@ -59,8 +48,8 @@ export function plusItems(): MenuItem[] {
       return w ? [row("Add exercise", <Plus />, () => open({ name: "exercise", workoutId: w.id }), w.name), food(), scan()]
         : [...(state.presets.length ? next().slice(0, 3).map(start) : repeats()), row("Empty workout", <Plus />, () => begin()), row("New exercise", <Dumbbell />, () => open({ name: "newExercise" })), food(), scan()]; }
     case "trends": return [weigh(), ...(activeGoal(today()) ? [] : [row("Set a goal", <TargetIcon />, () => open({ name: "goals" }))]), ...dueToday(), food(), scan()];
-    case "fridge": return [cook(), ...cookAgain(), ...pot(), food(), scan()];
+    case "fridge": return [cook(), ...cookAgain(), food(), scan()];
     case "recipes": return [row("New recipe", <BookOpen />, () => open({ name: "recipe" })), ...cookAgain(), cook(), food(), scan()];
-    default: return [food(), scan(), ...usual(), ...pot(), ...(weighed() ? [] : [weigh()]), ...(isToday ? dueToday() : [])];
+    default: return [food(), scan(), ...(weighed() ? [] : [weigh()]), ...(isToday ? dueToday() : [])];
   }
 }

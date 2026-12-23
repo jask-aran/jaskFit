@@ -128,3 +128,8 @@ input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill);
 .full-pane::after, [data-keys-room]::after { content: ""; display: block; height: var(--keys-room, 0); }
 @media (prefers-reduced-motion: reduce) { .keys, .keys[data-open] { transition: none; } }
 .keypad[data-next] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .keypad[data-next] > [data-k="⌫"] { grid-area: 1 / 4; } .keypad[data-next] > [data-k="next"] { grid-area: 2 / 4 / 5 / 5; height: auto; font-size: var(--text-row); font-weight: var(--weight-lift); } .keypad[data-next]:not([data-signed]) > [data-k="0"] { grid-column: span 2; }
+
+/* A food that came out of a pot says so, and a pot that's finished steps back. */
+.from-pot { display: inline-flex; align-items: center; gap: var(--space-xs); } .from-pot svg { width: var(--icon-xs); height: var(--icon-xs); }
+.fr-pot[data-ended] { opacity: 0.6; } .fr-pot[data-ended] .fr-left { margin-inline-end: 0; } .fr-over .fr-pot:last-child { border-bottom: 0; }
+.pt-gone > .pn-two { text-align: start; min-height: var(--size-touch); justify-content: center; }

@@ -1,3 +1,4 @@
+import { sure } from "../ui/sure";
 import { numberField } from "../ui/NumberKeys";
 import { HeaderButton } from "@/components/ui/header";
 import { Button, Input, Field } from "@/components/ui/controls";
@@ -60,8 +61,8 @@ export default function FoodEdit(p: { foodId?: string; found?: Food; barcode?: s
   const canOnce = () => !busy() && labelValid(l) && !!l.kcal;
   const addOnce = () => { if (canOnce()) return submit(() => pickEntries([quickAdd(name().trim(), once())], p.then!), () => {}); };
   const scanLabel = () => open({ name: "scan", target: p.then ?? "library", label: { barcode: barcode().trim() || undefined, name0: name().trim() || undefined } });
-  const del = () => {
-    if (orig) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
+  const del = async () => {
+    if (orig && await sure(`Delete ${orig.name}?`, "Delete")) return submit(() => deleteFood(orig.id, orig), () => { back(); toast(`Deleted ${orig.name}`, () => putFood(orig, "absent")); });
   };
   return <Full title={orig ? "Ingredient" : p.found ? "New ingredient" : "Custom ingredient"} pane class="wo kt fe" onBack={back} under={p.read?.photo ? <LabelPhoto photo={p.read.photo} /> : undefined} action={orig ? <HeaderButton label="Delete ingredient" icon={<Trash2 />} onClick={del} tabIndex={0} /> : undefined}
     keys={<LabelKeys keys={keys} />} foot={<div class="wo-foot"><Show when={p.then && !from}><Btn small disabled={!canOnce()} onClick={addOnce}>Add once{canOnce() ? ` · ${Math.round(once().kcal * k)}` : ""}</Btn></Show><Commit onClick={save} disabled={!ok()} label={p.then && !orig ? "Save and add" : "Save"} sub={ok() && !(p.then && !from) ? `${Math.round(per100().kcal)} ${unit()} per ${perLabel(base())}` : undefined} /></div>}>

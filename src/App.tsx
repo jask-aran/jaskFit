@@ -24,6 +24,8 @@ import Scan from "./sheets/Scan";
 import Cook from "./sheets/Cook";
 import {  Reconcile, Weigh } from "./sheets/Small";
 import { NumberKeys } from "./ui/NumberKeys";
+import { stepBack } from "@/components/ui/back";
+import { DecisionDialogs } from "@/components/ui/decision-dialog";
 import { closeKeys } from "./ui/KeySheet";
 import { EatCook } from "./sheets/Pot";
 import Estimate from "./sheets/Estimate";
@@ -44,6 +46,8 @@ const backFrom = (top: Element | undefined) => {
   if (btn) btn.click(); else back();
 };
 if (Capacitor.isNativePlatform()) CapApp.addListener("backButton", () => {
+  // A question or a menu that's up goes first.
+  if (stepBack()) return;
   if (closeKeys()) return;
   if (sheets().length) return backFrom([...document.querySelectorAll(".sheet-host:not([data-leaving])")].pop());
   const scrim = document.querySelector<HTMLElement>(".dk-scrim"); if (scrim) return scrim.click();
@@ -105,6 +109,7 @@ export default function App() {
         create={(s, beneath: ReturnType<typeof createEditors> | undefined) => createEditors(s, () => sheets().at(-1) === s, beneath)}>
         {(s, editors) => <EditorContext.Provider value={editors}>{renderSheet(s)}</EditorContext.Provider>}
       </Stack>
+      <DecisionDialogs />
       <NumberKeys />
       <Toast />
     </Show>
