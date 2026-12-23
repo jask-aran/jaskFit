@@ -783,6 +783,24 @@ async function verifyGutters() {
   return `Every view and sheet keeps its content inside the ${g}px gutter`;
 }
 
+// What fits on a phone is never scrolled: these have a fixed amount on them. Measured with a status bar and Android's
+// three buttons taking their share, and room left over for bigger letters.
+async function verifyFits() {
+  const { assert, open, home, sheet, top, click, byLabel } = fixture, root = document.documentElement.style, wait = ms => new Promise(r => setTimeout(r, ms)), said = [];
+  root.setProperty("--safe-t", "34px"); root.setProperty("--safe-b", "48px"); await home();
+  const food = { name: "food", found: { id: "smoothie", name: "Protein Smoothie Strawberry", brand: "Rokeby", barcode: "9343005000088", base: "ml", per: { kcal: 68, p: 7, c: 6.3, f: 1.5 }, units: [{ label: "serving (425 ml)", amt: 425 }] } };
+  open(food); await wait(500); click([...top().querySelectorAll(".wo-foot button")].at(-1)); await home();
+  const entry = { id: "sm", name: "Protein Smoothie Strawberry", src: { kind: "food", id: "smoothie" }, base: "ml", per: { kcal: 68, p: 7, c: 6.3, f: 1.5 }, amt: 425, unit: "serving (425 ml)", unitAmt: 425 };
+  const fits = (what, spare) => { const pane = top().querySelector(".full-pane"), last = [...pane.querySelectorAll(":scope > *, :scope > * > *")].at(-1), keys = pane.querySelector(".keypad button"), over = pane.scrollHeight - pane.clientHeight;
+    const room = Math.round(pane.getBoundingClientRect().bottom - Math.max(...[...pane.children].map(e => e.getBoundingClientRect().bottom)) + (keys ? 4 * (keys.getBoundingClientRect().height - 40) : 0));
+    said.push(`${what} ${room}px spare`); assert(over <= 0 && last, `${what} scrolls by ${over}px`); assert(room >= spare, `${what} has only ${room}px to spare`); };
+  open({ name: "amount", entry, target: "log" }); await sheet("Amount"); await wait(400); fits("How much", 16); window.__app.send({ type: "CLOSE" }); await home();
+  open({ name: "weigh" }); await wait(700); fits("Weigh-in", 16); window.__app.send({ type: "CLOSE" }); await home();
+  open({ name: "estimate" }); await wait(500);
+  for (const tab of [...top().querySelectorAll('[role=radiogroup][aria-label="Estimate by"] [role=radio]')].map(e => e.getAttribute("aria-label"))) { click(top().querySelector(`[aria-label="Estimate by"] [aria-label="${tab}"]`)); await wait(250); fits("Estimate " + tab, 16); }
+  window.__app.send({ type: "CLOSE" }); await home(); root.removeProperty("--safe-t"); root.removeProperty("--safe-b");
+  return "Nothing that fits a phone is scrolled: " + said.join(", ");
+}
 // The plus belongs to the page: its first row is that page's own, food is on every one, and it adds to the day in view.
 async function verifyPlus() {
   const { assert, until, byLabel, click, sheet, home, top } = fixture, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -944,6 +962,7 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(removeFoods));
   console.log(await evaluate(verifyGutters));
   console.log(await evaluate(verifyHeads));
+  console.log(await evaluate(verifyFits));
   console.log(await evaluate(verifyPlus));
   console.log(await evaluate(verifyFeel));
 });

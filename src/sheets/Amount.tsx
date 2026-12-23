@@ -8,6 +8,7 @@ import { back } from "../app/nav";
 import { Full, Seg } from "../ui/kit";
 import { Camera } from "lucide-solid";
 import { Btn } from "../ui/food";
+import { stepped } from "../ui/arrive";
 import { Keypad, Makeup } from "../ui/kitchen";
 
 // How much: what it comes to on top (its energy and macros), then the amount between − and +
@@ -45,14 +46,14 @@ export default function Amount(p: Omit<Extract<Sheet, { name: "amount" }>, "name
     <section class="pn-sec"><div class="kt-whole"><b>{d().name}</b><Show when={d().about}><span class="mono">{d().about}</span></Show></div><Makeup kcal={d().kcal} m={d()} /></section>
     <section class="pn-sec kt-amt">
       <div class="amt-row">
-        <button class="amt-pm" aria-label="Less" disabled={!!pack()} onClick={() => change(() => s.act("less"))}>−</button>
+        <button class="amt-pm" aria-label="Less" disabled={!!pack()} onClick={() => { change(() => s.act("less")); stepped(numEl, -1); }}>−</button>
         <div class="amt-mid"><div class="amt-num">
           <input ref={numEl} inputmode="none" aria-label="Amount" value={txt()} style={{ width: `${ems()}em`, "--fit": fit() }}
             onFocus={() => setTyped(undefined)} onBlur={() => setTyped(undefined)}
             onInput={(ev) => { const v = ev.currentTarget.value.replace(",", "."); if (pack()) return void setWeighs(v); if (v === "") setTyped(v); else enter(v); }} />
         </div><div class="amt-g"><Show when={pack()} fallback={d().reads}><Show when={d().serving} fallback={`${d().base} in a whole ${pack()}`}>
           <Seg label="Given in" value={by()} onChange={(v) => { setBy(v); setWeighs(""); }} options={[{ v: "weight", label: d().base }, { v: "servings", label: "servings" }]} /></Show></Show></div></div>
-        <button class="amt-pm" aria-label="More" disabled={!!pack()} onClick={() => change(() => s.act("more"))}>+</button>
+        <button class="amt-pm" aria-label="More" disabled={!!pack()} onClick={() => { change(() => s.act("more")); stepped(numEl, 1); }}>+</button>
       </div>
       <Show when={!pack()} fallback={<div class="amt-units" role="radiogroup" aria-label="Comes in a"><For each={PACKS}>{(x) => <button role="radio" aria-checked={x === pack()} onClick={() => setPack(x)}>{x}</button>}</For></div>}><div class="amt-units" role="radiogroup" aria-label="Unit"><For each={d().units}>{(x) =>
         <button role="radio" aria-checked={x.label === d().unit} aria-label={`Unit: ${x.name}`} onClick={() => change(() => s.act("unit", { label: x.label }))}>{x.name}<Show when={x.weighs}><span class="mono">{x.weighs}</span></Show></button>}</For><Show when={d().packless}><button aria-label="Add what a whole can weighs" onClick={() => { haptic("select"); setPack("can"); }}>+ can</button></Show></div></Show>

@@ -7,6 +7,7 @@ import { BANDS, parseKey } from "../domain/calc";
 import { close, open, today } from "../app/nav";
 import { Full } from "../ui/kit";
 import { Btn, DropMenu, MoreButton, RingPlus, type MenuItem } from "../ui/food";
+import { arrivals } from "../ui/arrive";
 import { HoldRow, Makeup, PaneRow } from "../ui/kitchen";
 import { foodMenu } from "../ui/foodMenu";
 import type { Entry } from "../domain/types";
@@ -16,6 +17,7 @@ import type { Entry } from "../domain/types";
 // Under it, what you often have at this meal, one tap each.
 export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number }) {
   const s = screen(foods.meal({ name: "meal", ...p })), d = () => s.data;
+  const arrive = arrivals();
   const menu = (): MenuItem[] => [
     ...(d().foods.length ? [{ label: "Save as recipe", icon: <BookOpen />, run: () => s.act("saveAsRecipe") }, { label: d().day === today() ? "Log again now" : "Log again today", icon: <CopyPlus />, run: () => s.act("logAgain") }] : []),
     { label: "Cook something", icon: <CookingPot />, run: () => open({ name: "cook", forMeal: true }) },
@@ -31,7 +33,7 @@ export default function Meal(p: { mealId?: string; items?: Entry[]; at?: number 
     <section class="pn-sec"><Makeup kcal={d().total.kcal} m={d().total} /></section>
     <section class="pn-sec"><span class="lbl">Food · {d().foods.length}</span>
       <For each={d().foods} fallback={<div class="pn-row pn-quiet">Nothing added yet</div>}>{(e) => { const much = () => s.act("changeAmount", { food: e.id });
-        return <HoldRow name={e.name} sub={[e.amount, e.from].filter(Boolean).join(" · ")} kcal={e.kcal} m={e} label={`${e.name}, ${e.amount}`} onClick={much} menu={() => foodMenu(e, much, () => s.act("remove", { food: e.id }))} />; }}</For></section>
+        return <HoldRow ref={arrive} name={e.name} sub={[e.amount, e.from].filter(Boolean).join(" · ")} kcal={e.kcal} m={e} label={`${e.name}, ${e.amount}`} onClick={much} menu={() => foodMenu(e, much, () => s.act("remove", { food: e.id }))} />; }}</For></section>
     <Show when={d().yesterday.length}><section class="pn-sec"><div class="kt-head"><span class="lbl">Yesterday</span><Show when={d().yesterday.length > 1}><Button variant="ghost" size="sm" onClick={() => s.act("addYesterday")}>Add all</Button></Show></div>
       <For each={d().yesterday}>{offer}</For></section></Show>
     <Show when={d().often.length}><section class="pn-sec"><span class="lbl">Often at {d().name.toLowerCase()}</span><For each={d().often}>{offer}</For></section></Show>

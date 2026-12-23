@@ -2,6 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 import { Plus, Search, X, Delete } from "lucide-solid";
 import { E, unit } from "../app/nav";
 import { DropMenu, Ring, holdable, type MenuItem } from "./food";
+import { rolling } from "./arrive";
 import "./goal.css";
 import "./trends.css";
 import "../workout/workout.css";
@@ -11,9 +12,9 @@ import "./kitchen.css";
 type PCF = { p: number; c: number; f: number };
 
 /** A food, dish or pot on a line: its name over a mono line, its energy, then its ring (or a ring button). */
-type PaneRowProps = { name: string; sub?: string; warn?: boolean; kcal: number; side?: string; m: PCF; label?: string; onClick?: () => void; end?: JSX.Element; under?: JSX.Element };
+type PaneRowProps = { name: string; sub?: string; warn?: boolean; kcal: number; side?: string; m: PCF; label?: string; onClick?: () => void; end?: JSX.Element; under?: JSX.Element; ref?: (el: HTMLElement) => void };
 export function PaneRow(p: PaneRowProps & { held?: ReturnType<typeof holdable> }) {
-  return <div class="pn-row kt-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label} {...(p.held ?? { onClick: () => p.onClick?.() })}
+  return <div ref={(el) => p.ref?.(el)} class="pn-row kt-row" role={p.onClick ? "button" : undefined} tabindex={p.onClick ? 0 : undefined} aria-label={p.label} {...(p.held ?? { onClick: () => p.onClick?.() })}
     onKeyDown={(e) => { if (p.onClick && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); p.onClick(); } }}>
     <span class="pn-two"><b>{p.name}</b><Show when={p.sub}><span class="mono" data-warn={p.warn ? "" : undefined}>{p.sub}</span></Show>{p.under}</span>
     <span class="kt-k"><span>{E(p.kcal)}</span><Show when={p.side}><span class="mono">{p.side}</span></Show></span>{p.end ?? <Ring m={p.m} />}</div>;
@@ -35,10 +36,10 @@ export const Figure = (p: { n: string; of?: string; children?: JSX.Element }) =>
 const grams = (v: number) => v >= 10 || Math.round(v * 10) % 10 === 0 ? Math.round(v).toLocaleString("en-AU") : v.toFixed(1);
 const MACROS = [["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]] as const;
 /** What a food, dish or meal is made of: its energy inside a ring of where that comes from, and the grams of each macro. */
-export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => <div class="mk">
-  <div class="mk-ring"><Ring m={p.m} plus /><span><b>{E(p.kcal)}</b><small class="mono">{unit()}</small></span></div>
-  <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(p.m[k])}<small class="mono">g</small></b></div>}</For></div>
-  <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>;
+export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => { const v = rolling(() => ({ kcal: p.kcal, p: p.m.p, c: p.m.c, f: p.m.f }), ["kcal", "p", "c", "f"]); return <div class="mk">
+  <div class="mk-ring"><Ring m={{ p: v.p(), c: v.c(), f: v.f() }} plus /><span><b>{E(v.kcal())}</b><small class="mono">{unit()}</small></span></div>
+  <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(v[k]())}<small class="mono">g</small></b></div>}</For></div>
+  <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>; };
 /** The number pad, at the thumb. onNext adds a tall key that moves on to the next figure. */
 export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void; nextLabel?: string; signed?: boolean }) => <div class="keypad" data-signed={p.signed ? "" : undefined} role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
   <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button data-k={k} aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => p.onKey(k)}>{k === "." ? "·" : k === "⌫" ? <Delete /> : k}</button>}</For>

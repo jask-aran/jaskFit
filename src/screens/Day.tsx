@@ -3,6 +3,7 @@ import { screen } from "../ui/screen";
 import { createPhotoUrl } from "../app/device";
 import { fmt } from "../domain/amount";
 import { parseKey } from "../domain/calc";
+import { arrivals } from "../ui/arrive";
 import { tween } from "../ui/tween";
 import { For, Show } from "solid-js";
 import { CalendarDays, Plus, Refrigerator, ScanBarcode } from "lucide-solid";
@@ -17,6 +18,7 @@ const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", 
 
 export default function Day() {
   const s = screen(foods.day()), d = () => s.data, on = () => parseKey(d().date), photoUrl = createPhotoUrl(() => d().photo ?? undefined);
+  const arrive = arrivals(() => d().date);
   const shownKcal = tween(() => d().eaten.kcal);
 
   // Laid out to the design board's Day (home) screen (project/Main.dc.html), value for value.
@@ -47,10 +49,10 @@ export default function Day() {
         <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(e) => e.kind === "food"
             ? <DropMenu label={`${e.name} actions`} align="right" block items={() => foodMenu(e, () => s.act("changeAmount", { meal: e.meal, food: e.id }), () => s.act("remove", { meal: e.meal, food: e.id }))}
-                trigger={(menu) => <button class="dl-row jf-row" {...holdable(menu, () => open({ name: "meal", mealId: e.meal }))}>
+                trigger={(menu) => <button ref={arrive} class="dl-row jf-row" {...holdable(menu, () => open({ name: "meal", mealId: e.meal }))}>
                 <span class="dl-n"><span class="dl-title">{e.name}</span><Show when={e.amount}><span class="dl-q">{e.fromPot ? <span class="from-pot"><Refrigerator aria-label="From the fridge" />{e.amount}</span> : e.amount}</span></Show></span>
                 <span class="mono dl-k">{E(e.kcal)}</span><Ring m={e} /></button>} />
-            : <button class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: e.id })}><span class="dl-n"><span class="dl-title">{e.name}</span><span class="dl-q"><span class="from-pot"><Refrigerator aria-hidden="true" />Cooked · {e.portions ? `${e.portions} ${e.portions === 1 ? "portion" : "portions"}` : `${fmt(e.cookedG)} g`}</span></span></span></button>}</For>
+            : <button ref={arrive} class="dl-row jf-row" onClick={() => open({ name: "cook", cookId: e.id })}><span class="dl-n"><span class="dl-title">{e.name}</span><span class="dl-q"><span class="from-pot"><Refrigerator aria-hidden="true" />Cooked · {e.portions ? `${e.portions} ${e.portions === 1 ? "portion" : "portions"}` : `${fmt(e.cookedG)} g`}</span></span></span></button>}</For>
         </div></Show>
       </div>; }}</For>
     </div>

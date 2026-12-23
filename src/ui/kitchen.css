@@ -60,6 +60,7 @@
 /* A guess: what it was like, or how many cheeseburgers. */
 .es-like { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); margin-top: var(--space-md); } .es-like button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-xs); min-width: 0; padding-block: var(--space-md); white-space: nowrap; border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg-rest); font-size: var(--text-row); } .es-like button[aria-checked="true"] { background: var(--fg); color: var(--on-fg); }
 .es-like .mono { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); } .es-like [aria-checked="true"] .mono { color: inherit; }
+.es .pn-sec { padding-block: var(--space-lg); } .es .mk-ring { --ring-add: calc(var(--measure-2xs) * 0.75); } .es .mk-of > div { padding-block: var(--space-xs); } .es .es-like button { padding-block: var(--space-sm); gap: var(--space-2xs); }
 .es-burgers { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); margin-top: var(--space-xl); } .es-burgers button { position: relative; width: var(--size-touch); height: var(--size-touch); color: var(--fg-faint); } .es-burgers svg { display: block; width: var(--size-touch); height: var(--size-touch); padding: var(--space-sm); stroke-width: 1.75; } .es-burgers span { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--f); }
 .es .pg-r { display: flex; align-items: center; } .es .pn-sec > .pt-amt:first-child { margin-top: 0; }
 /* A figure copied off a menu is typed, not stepped to: a field, with its unit beside it. */
@@ -86,7 +87,8 @@
 .rc-head small { font-size: var(--text-caption); color: var(--muted); }
 .kn-staples span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kn-staples button { max-width: 100%; }
 /* How much: what it comes to, then the amount and its units, then the keys at the thumb. */
-.kt-how > .full-pane { display: flex; flex-direction: column; } .kt-how .keypad { flex: none; margin-top: auto; padding: 0; gap: var(--space-sm); } .kt-how .keypad button { height: var(--size-field); }
+.kt-how > .full-pane { display: flex; flex-direction: column; } /* Never scrolled: on a short screen the keys give up height first, down to a touch's. */
+.kt-how .keypad { flex: 0 1 auto; grid-template-rows: repeat(4, minmax(var(--size-touch), var(--size-field))); min-height: calc(4 * var(--size-touch) + 3 * var(--space-sm)); margin-top: auto; padding: 0; gap: var(--space-sm); } .kt-how .keypad button { height: auto; }
 .kt-how .kt-amt { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; border-bottom: 0; } .kt-how .amt-num input { font-size: calc(var(--text-giant) * var(--fit, 1)); } .kt-how .amt-mid { gap: var(--space-xs); }
 .amt-units { display: flex; gap: var(--space-sm); margin: var(--space-xl) calc(-1 * var(--gutter)) 0; padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; } .amt-units::before, .amt-units::after { content: ""; margin: auto; }
 .amt-units button { flex: none; display: flex; align-items: baseline; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--fg-rest); font-size: var(--text-row); white-space: nowrap; } .amt-units .mono { font-size: var(--text-label); color: var(--muted); }
@@ -98,9 +100,10 @@
 .kt-wait { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-row); } .kt-note { color: var(--muted); font-size: var(--text-row); white-space: normal; }
 /* Weigh-in: the number between its steps, where it lands on your trend, and the day's photos. */
 .wg .pn-sec:has(> .pn-row:only-child) { padding-block: var(--space-xs); }
+.wg .kt-amt { padding-block: var(--space-xl); } .wg .amt-num input { font-size: calc(var(--text-giant) * var(--fit, 1)); } .wg .amt-mid { gap: var(--space-xs); }
 .wg-photos { display: flex; gap: var(--space-md); margin-top: var(--space-md); overflow-x: auto; scrollbar-width: none; }
-.wg-photo, .wg-add { position: relative; flex: none; width: var(--size-4xl); height: var(--measure-2xs); border-radius: var(--radius-field); overflow: hidden; background: var(--fill-faint); }
-.wg-photo img { width: 100%; height: 100%; object-fit: cover; } .wg-photo > button { position: absolute; top: var(--space-xs); right: var(--space-xs); }
+.wg-photo, .wg-add { position: relative; flex: none; width: var(--size-4xl); min-height: var(--size-4xl); border-radius: var(--radius-field); overflow: hidden; background: var(--fill-faint); }
+.wg-photo { height: var(--measure-2xs); } .wg-photo img { width: 100%; height: 100%; object-fit: cover; } .wg-photo > button { position: absolute; top: var(--space-xs); right: var(--space-xs); }
 .wg-add { display: grid; place-items: center; color: var(--fg-rest); } .wg-add[data-pressed] { background: var(--fill); opacity: 1; }
 
 /* Controls sit under the camera, never on it: on the phone it's drawn over the page (ui/LiveCam.tsx). */

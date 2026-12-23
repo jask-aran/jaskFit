@@ -10,6 +10,7 @@ import { E, back, open, unit } from "../app/nav";
 import { Full } from "../ui/kit";
 import { Btn, Chip, DropMenu, MoreButton, type MenuItem } from "../ui/food";
 import { KeySheet } from "../ui/KeySheet";
+import { stepped } from "../ui/arrive";
 import { HitBar, Makeup } from "../ui/kitchen";
 
 // A pot in the fridge: one cook of something. Choose how much of it, on its bar, with − and +, or typed; then eat that
@@ -18,6 +19,7 @@ export function EatCook(p: { cookId: string; target?: Target }) {
   const s = screen(kitchen.eatCook({ name: "eatCook", ...p }));
   // What's being typed is the pad's own until it's a number.
   const [txt, setTxt] = createSignal<string>(), [pad, setPad] = createSignal(false);
+  let num: HTMLElement | undefined;
   const key = (k: string) => { haptic("select"); const v = typeKey(txt() ?? "", k); setTxt(v); s.act("count", { to: Number(v || 0) }); };
   const now = <T,>(f: () => T) => { setTxt(undefined); return f(); };
   const day = (at: number, date = true) => new Date(at).toLocaleDateString("en-AU", { weekday: "short", ...(date ? { day: "numeric", month: "short" } : {}) });
@@ -33,9 +35,9 @@ export function EatCook(p: { cookId: string; target?: Target }) {
       foot={<Show when={d().taking} fallback={<Show when={d().gone[0]}>{(h) => <div class="wo-foot"><Btn onClick={() => s.act("putBack", { i: 0 })}><Undo2 size={18} />Put back {went(h())}</Btn></div>}</Show>}>{(t) => <div class="wo-foot"><Btn small onClick={() => s.act("throwOut")} disabled={!d().valid}>Throw out</Btn><Btn onClick={() => s.act("eat")} disabled={!d().valid}>{`Eat ${t().all ? "all" : t().reads}`}</Btn></div>}</Show>}>
       <section class="pn-sec"><div class="pt-left"><b>{amountOf(d().leftG)}</b><span class="mono">{fmt(d().leftG)} g left</span></div>
         <HitBar n={d().of ?? 1} left={d().leftG / d().portionG} take={d().taking ? Math.min(d().leftG, d().taking!.g) / d().portionG : undefined} onTake={d().taking ? (to) => now(() => s.act("portions", { to })) : undefined} />
-        <Show when={d().taking}>{(t) => <><div class="pt-amt"><button class="amt-pm" aria-label="Less of it" onClick={() => now(() => s.act("less"))}>−</button>
-          <button class="pt-n" aria-label={`Amount: ${t().reads}`} data-lit={pad() ? "" : undefined} onClick={() => { haptic("select"); now(() => setPad(true)); }}><b>{txt() ?? t().count}</b><span>{t().staysG > 0.5 ? `${amountOf(t().staysG)} stays` : "none stays"}</span></button>
-          <button class="amt-pm" aria-label="More of it" onClick={() => now(() => s.act("more"))}>+</button></div>
+        <Show when={d().taking}>{(t) => <><div class="pt-amt"><button class="amt-pm" aria-label="Less of it" onClick={() => { now(() => s.act("less")); stepped(num, -1); }}>−</button>
+          <button class="pt-n" aria-label={`Amount: ${t().reads}`} data-lit={pad() ? "" : undefined} onClick={() => { haptic("select"); now(() => setPad(true)); }}><b ref={num}>{txt() ?? t().count}</b><span>{t().staysG > 0.5 ? `${amountOf(t().staysG)} stays` : "none stays"}</span></button>
+          <button class="amt-pm" aria-label="More of it" onClick={() => { now(() => s.act("more")); stepped(num, 1); }}>+</button></div>
           <div class="amt-units" role="radiogroup" aria-label="Unit"><For each={d().units}>{(x) => <button role="radio" aria-checked={x.label === t().unit} aria-label={`Unit: ${x.name}`} onClick={() => now(() => s.act("unit", { label: x.label }))}>{x.name}<Show when={x.g !== 1}><span class="mono">{fmt(x.g)} g</span></Show></button>}</For></div></>}</Show></section>
       <Show when={d().taking}>{(t) => <section class="pn-sec"><Makeup kcal={t().kcal} m={t()} /></section>}</Show>
       <section class="pn-sec"><span class="lbl">This cook</span>
