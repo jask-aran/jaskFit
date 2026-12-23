@@ -5,7 +5,7 @@ import { createMemo, createSignal, onCleanup } from "solid-js";
 import { balance, pickLifts, setTargets, setsPerWeek, suggestSplit, trim, type Group, type Split, weekOf, weekSets } from "../../domain/program";
 import { addDays, daysBetween } from "../../domain/calc";
 import { expectedStrength } from "../../domain/periods";
-import { LIFT, growBy, mainLifts, strengthPrior } from "../goals";
+import { growBy, mainLifts, strengthPrior } from "../goals";
 import { createStore } from "solid-js/store";
 import { takePlanned } from "../names";
 import { sameName } from "../../domain/exercises";
@@ -26,7 +26,6 @@ export function trainingModel() {
   const end = () => goal ? goal.targetDate ?? goal.until ?? addDays(day, 84) : addDays(day, 84), left = () => Math.max(7, daysBetween(day, end()));
   const likely = () => expectedStrength(goal?.pacePct ?? 0, strengthPrior(day), days().length);
   const word = () => rate() > likely().hi ? "Ambitious" : rate() < likely().lo ? "Below likely" : "Likely";
-  const onBar = (v: number) => (Math.min(LIFT.max, Math.max(LIFT.min, v)) - LIFT.min) / (LIFT.max - LIFT.min) * 100;
   const total = () => Math.round((growBy(rate(), left()) - 1) * 100), lift = createMemo(() => mainLifts(day)[0]);
   // What you changed by hand, by workout: its lifts, and set counts. Both outlast moving the slider or a day.
   const saved = state.presets.filter(p => p.plan).map(p => ({ ...p, name: p.name.replace(/ \d+$/, "") }));
@@ -54,5 +53,5 @@ export function trainingModel() {
   const save = () => submit(() => saveTraining({ training: { days: days(), ...(picked() ? { split: picked()! } : {}), focus: focus(), rate: rate() },
     presets: week().filter(w => w.exercises.length).map(w => ({ name: w.name, days: w.days, exercises: w.exercises.map(x => { const rest = saved.find(p => p.name === w.name)?.exercises.find(e => e.name === x.name)?.rest; return { name: x.name, sets: Array.from({ length: x.sets }, () => start(x.name)), ...(rest === undefined ? {} : { rest }) }; }) })),
     ...(goal ? { goal: { original: goal, strength: toRate(goal.strength) === rate() && goal.strength ? goal.strength : toTarget(rate()) } } : {}) }), () => { haptic("confirm"); close(); toast("Training saved"); });
-  return { busy, goal, rate, setRate, days, setPicked, focus, split, end, left, likely, word, onBar, total, lift, setCounts, key, targets, week, now, planned, setsIn, all, drop, toggleDay, toggleFocus, save };
+  return { busy, goal, rate, setRate, days, setPicked, focus, split, end, left, likely, word, total, lift, setCounts, key, targets, week, now, planned, setsIn, all, drop, toggleDay, toggleFocus, save };
 }

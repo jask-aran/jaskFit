@@ -1,7 +1,8 @@
 import { createMemo, createSignal, mapArray } from "solid-js";
 import { EQUIPS, PARTS, equipLabel, sameName, type Equip, type Part } from "../domain/exercises";
 import { blockName, fmtPair, isCardio, previousFor, restFor, rowFromSet, sameBlock, working, type PlanRow } from "../domain/training";
-import { GROUPS, SPLITS, type Group, type Split } from "../domain/program";
+import { FOCUS_SETS, GROUPS, HOLD_SETS, MAX_SETS, SPLITS, SPREAD, type Group, type Split } from "../domain/program";
+import { LIFT, goalName, growBy, phase } from "../app/goals";
 import { activeDuration } from "../domain/workout";
 import type { Movement } from "../domain/catalog";
 import type { Session } from "../domain/progress";
@@ -9,7 +10,7 @@ import type { Workout } from "../domain/types";
 import type { Sheet } from "../machines/app";
 import { catalog, state } from "../app/log";
 import { open } from "../app/nav";
-import { addExercises, twoPart } from "../app/names";
+import { addExercises } from "../app/names";
 import { current } from "../app/start";
 import { rest, restDefaults, setRest } from "../app/plan";
 import { exerciseModel } from "../app/models/exercise";
@@ -19,10 +20,9 @@ import { GEAR, TRACKS, newExerciseModel, type Tracks } from "../app/models/newEx
 import { trainingModel } from "../app/models/training";
 import { workoutModel } from "../app/models/workout";
 import { save as saveTemplate, workoutsModel } from "../app/models/workouts";
-import { act, bool, int, list, maybe, num, one, orUndefined, str, type Contract } from "./contract";
+import { act, bool, int, list, maybe, named, num, one, orUndefined, str, type Contract } from "./contract";
 
 type Of<N extends Sheet["name"]> = Extract<Sheet, { name: N }>;
-const named = (n: string) => ({ exercise: n, move: twoPart(n).move, variant: twoPart(n).variant });
 
 /** How long a workout has run. Running, it's the time since `since`, which the UI counts; otherwise it's activeMs. */
 const clock = (w: Workout) => { const at = Date.now(), ms = "activeMs" in w && w.status === "completed" ? w.activeMs : activeDuration(w, at); return w.status === "running" ? { since: at - ms, activeMs: null } : { since: null, activeMs: ms }; };
@@ -87,10 +87,10 @@ export const exercisePage = (s: Of<"exercisePage">) => {
 export const training = () => {
   const m = trainingModel(), inWeek = (w: string, x: string) => m.week().find(q => q.name === w)?.exercises.find(e => sameName(e.name, x)), W = { workout: str, exercise: str };
   return {
-    show: () => ({ hasGoal: !!m.goal, endsOn: m.end(), days: m.days(), split: m.split(), splits: Object.entries(SPLITS).map(([split, name]) => ({ split, name })), focus: m.focus(), groups: GROUPS, rate: m.rate(), rateIs: m.word(), likely: { lo: m.likely().lo, mid: m.likely().mid, hi: m.likely().hi }, totalPct: m.total(), mainLift: m.lift() ?? null, sets: m.all(), busy: m.busy(),
+    show: () => ({ goal: m.goal ? { name: goalName(m.goal), phase: phase(m.goal) } : null, endsOn: m.end(), days: m.days(), split: m.split(), splits: Object.entries(SPLITS).map(([split, name]) => ({ split: split as Split, name })), focus: m.focus(), groups: GROUPS, rate: m.rate(), rateIs: m.word(), likely: { lo: m.likely().lo, mid: m.likely().mid, hi: m.likely().hi }, totalPct: m.total(), rates: LIFT, mainLift: (l => l ? { ...named(l.name), best: l.best, growsTo: l.best * growBy(m.rate(), m.left()) } : null)(m.lift()), sets: m.all(), mostSets: MAX_SETS * 2, top: HOLD_SETS + LIFT.max + FOCUS_SETS + SPREAD, busy: m.busy(),
       targets: m.targets().map(t => ({ group: t.group, lo: t.lo, hi: t.hi, focus: !!t.focus, planned: m.planned().get(t.group) ?? 0, now: m.now.get(t.group) ?? 0 })), week: m.week().map(w => ({ name: w.name, days: w.days, sets: m.setsIn(w), exercises: w.exercises.map(x => ({ ...named(x.name), sets: x.sets })) })) }),
-    acts: { day: act({ day: int }, ({ day }) => { if (day >= 0 && day < 7) m.toggleDay(day); }), split: act({ is: one<Split>(...Object.keys(SPLITS) as Split[]) }, ({ is }) => m.setPicked(is)), focus: act({ group: one<Group>(...GROUPS) }, ({ group }) => m.toggleFocus(group)), rate: act({ to: num }, ({ to }) => m.setRate(Math.max(-4, Math.min(6, to)))),
-      sets: act({ ...W, to: int }, ({ workout: w, exercise: x, to }) => { if (inWeek(w, x)) m.setCounts(m.key(w, x), Math.max(1, to)); }), drop: act(W, ({ workout: w, exercise: x }) => m.drop(w, x)), addTo: act({ workout: str }, ({ workout: w }) => open({ name: "exercise", planned: w })), save: act(() => m.save()) },
+    acts: { day: act({ day: int }, ({ day }) => { if (day >= 0 && day < 7) m.toggleDay(day); }), split: act({ is: one<Split>(...Object.keys(SPLITS) as Split[]) }, ({ is }) => m.setPicked(is)), focus: act({ group: one<Group>(...GROUPS) }, ({ group }) => m.toggleFocus(group)), rate: act({ to: num }, ({ to }) => m.setRate(Math.max(LIFT.min, Math.min(LIFT.max, to)))),
+      sets: act({ ...W, to: int }, ({ workout: w, exercise: x, to }) => { if (inWeek(w, x)) m.setCounts(m.key(w, x), Math.min(MAX_SETS * 2, Math.max(1, to))); }), drop: act(W, ({ workout: w, exercise: x }) => m.drop(w, x)), addTo: act({ workout: str }, ({ workout: w }) => open({ name: "exercise", planned: w })), save: act(() => m.save()) },
   };
 };
 /** The workout in progress, for whatever a UI keeps on every page. */

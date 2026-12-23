@@ -15,15 +15,16 @@ import { type PlanPoint } from "../goals";
 import { rolling } from "../../domain/trends";
 import { saveGoal } from "../../store/store";
 import { uid } from "../../domain/id";
-import { close, replace, unit } from "../nav";
+import { close, replace } from "../nav";
 import { toast } from "../../port";
 
 export const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
-export const ZONES = [
-  { to: -1, name: "Hard cut", tone: "var(--lose)" }, { to: -0.5, name: "Cut", tone: "var(--lose)", usual: true }, { to: -HOLD_PCT, name: "Slow cut", tone: "var(--lose)" },
-  { to: HOLD_PCT, name: "Maintain", tone: "var(--hold)", usual: true },
-  { to: 0.25, name: "Slow gain", tone: "var(--gain)" }, { to: 0.5, name: "Lean gain", tone: "var(--gain)", usual: true }, { to: Infinity, name: "Fast gain", tone: "var(--gain)" },
-] as { to: number; name: string; tone: string; usual?: true }[];
+// The pace bar's stretches, in % of body weight a week. The usual ranges are the ones worth aiming for.
+export const ZONES: { to: number; name: string; way: "lose" | "hold" | "gain"; usual?: true }[] = [
+  { to: -1, name: "Hard cut", way: "lose" }, { to: -0.5, name: "Cut", way: "lose", usual: true }, { to: -HOLD_PCT, name: "Slow cut", way: "lose" },
+  { to: HOLD_PCT, name: "Maintain", way: "hold", usual: true },
+  { to: 0.25, name: "Slow gain", way: "gain" }, { to: 0.5, name: "Lean gain", way: "gain", usual: true }, { to: Infinity, name: "Fast gain", way: "gain" },
+];
 // A pace on an edge belongs to the usual range beside it.
 export const zoneOf = (pct: number) => { const p = Math.round(pct * 100) / 100; return ZONES.findIndex((z, i) => i === 0 ? p < z.to : i === 2 ? p <= z.to : i === 3 ? p < z.to : i === 4 ? p < z.to : p <= z.to); };
 
@@ -40,7 +41,7 @@ export function goalsModel() {
   const preview = createMemo(() => projectGoal(form, from, now(), profile()));
   const pace = () => signedPace(form, preview()), kgWeek = () => pace() / 100 * preview().kg;
   const end = () => endOn(form, preview(), from), days = () => Math.max(7, daysBetween(from, end()));
-  const zone = () => ZONES[zoneOf(pace())] ?? ZONES[3], tone = () => zone().tone;
+  const zone = () => ZONES[zoneOf(pace())] ?? ZONES[3];
   // The pace bar holds the target weight and moves the date, unless you hold the date instead. From maintenance there's
   // no target to hold, so the weight slides, for the rest of that drag.
   const [hold, setHold] = createSignal<"weight" | "date">("weight");
@@ -50,6 +51,8 @@ export function goalsModel() {
     const across = Math.abs(pct) < HOLD_PCT || Math.sign(pct) !== Math.sign(pace());
     setForm(withPace(form, preview(), pct, from, across ? "date" : hold()));
   };
+  // A drag along the pace bar. until: the date it keeps for as long as it lasts; without one it keeps the target weight.
+  const slide = (pct: number, until?: string) => setForm(withPace(form, preview(), pct, from, until ? "date" : "weight", until));
   const kcalPerPct = (dir: number) => { const e = est(); return (e ? energyPerKg(e.fat, dir < 0 ? Math.min(e.k, 0.55) : Math.max(e.k, 1)) : KCAL_PER_KG) * preview().kg / 700; };
   const pctFor = (kcal: number) => kcal / kcalPerPct(kcal);
   const minKcal = () => minimumBudget(profile());
@@ -73,7 +76,6 @@ export function goalsModel() {
   const likely = () => expectedStrength(pace(), prior(), perWeek());
   const saved = current()?.strength;
   const [lift, setLift] = createSignal<number | undefined>(saved?.kind === "grow" ? saved.pctPerMonth : saved?.kind === "hold" ? 0 : undefined);
-  const onBar = (v: number) => (Math.min(LIFT.max, Math.max(LIFT.min, v)) - LIFT.min) / (LIFT.max - LIFT.min) * 100;
   const liftRate = () => lift() ?? Math.min(LIFT.max, Math.max(LIFT.min, Math.round(likely().mid * 10) / 10));
   const target = (): StrengthTarget => Math.abs(liftRate()) < 0.25 ? { kind: "hold", bandPct: 3 } : { kind: "grow", pctPerMonth: liftRate() };
   const liftWord = () => liftRate() > likely().hi ? "Ambitious" : liftRate() < likely().lo ? "Below likely" : "Likely";
@@ -123,6 +125,5 @@ export function goalsModel() {
     return b.evidenceAge > STALE_DAYS ? { t: `From your log, ${ago(b.evidenceAge)}`, warn: true } : { t: "From your log" }; };
   // With no weight at all there is nothing to work out yet.
   const started = () => !noWeight() || !!lastW;
-  const kj = () => unit() === "kJ";
-  return { busy, from, est, form, setForm, preview, pace, kgWeek, end, zone, tone, hold, holdOn, setPace, kcalPerPct, pctFor, minKcal, g, presetName, bump, pickAim, aimOn, current, currentEnd, queued, setQueued, startsOn, later, likely, lift, setLift, onBar, liftRate, liftWord, liftWarning, budget, burn, gap, points, ate, low, growth, lifts, start, history, kgRange, noWeight, weightFrom, burnFrom, started, kj };
+  return { busy, from, est, form, setForm, preview, pace, kgWeek, end, zone, hold, holdOn, setPace, slide, kcalPerPct, pctFor, minKcal, g, presetName, bump, pickAim, aimOn, current, currentEnd, queued, setQueued, startsOn, later, likely, lift, setLift, liftRate, liftWord, liftWarning, budget, burn, gap, points, ate, low, growth, lifts, start, history, kgRange, noWeight, weightFrom, burnFrom, started };
 }

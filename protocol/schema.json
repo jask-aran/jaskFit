@@ -8010,8 +8010,35 @@
      "burn": {
       "type": "number"
      },
+     "burnGive": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
      "burnFrom": {
-      "type": "string"
+      "type": "object",
+      "properties": {
+       "says": {
+        "type": "string"
+       },
+       "old": {
+        "type": "boolean"
+       },
+       "profile": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "says",
+       "old",
+       "profile"
+      ],
+      "additionalProperties": false
      },
      "weightKg": {
       "anyOf": [
@@ -8024,10 +8051,26 @@
       ]
      },
      "weightFrom": {
-      "type": "string"
+      "type": "object",
+      "properties": {
+       "says": {
+        "type": "string"
+       },
+       "old": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "says",
+       "old"
+      ],
+      "additionalProperties": false
      },
      "needsWeight": {
       "type": "boolean"
+     },
+     "nowKg": {
+      "type": "number"
      },
      "targetKg": {
       "anyOf": [
@@ -8061,6 +8104,9 @@
      "endsOn": {
       "type": "string"
      },
+     "soonest": {
+      "type": "string"
+     },
      "startsOn": {
       "type": "string"
      },
@@ -8076,8 +8122,69 @@
      "kgPerWeek": {
       "type": "number"
      },
+     "kcalPerPct": {
+      "type": "object",
+      "properties": {
+       "losing": {
+        "type": "number"
+       },
+       "gaining": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "losing",
+       "gaining"
+      ],
+      "additionalProperties": false
+     },
      "zone": {
       "type": "string"
+     },
+     "way": {
+      "enum": [
+       "lose",
+       "gain",
+       "hold"
+      ]
+     },
+     "zones": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "way": {
+         "enum": [
+          "lose",
+          "gain",
+          "hold"
+         ]
+        },
+        "to": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "usual": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "name",
+        "way",
+        "to",
+        "usual"
+       ],
+       "additionalProperties": false
+      }
      },
      "aim": {
       "enum": [
@@ -8151,6 +8258,104 @@
      "splitName": {
       "type": "string"
      },
+     "splits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "split": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "p": {
+             "enum": [
+              30
+             ]
+            },
+            "c": {
+             "enum": [
+              40
+             ]
+            },
+            "f": {
+             "enum": [
+              30
+             ]
+            }
+           },
+           "required": [
+            "p",
+            "c",
+            "f"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "p": {
+             "enum": [
+              35
+             ]
+            },
+            "c": {
+             "enum": [
+              35
+             ]
+            },
+            "f": {
+             "enum": [
+              30
+             ]
+            }
+           },
+           "required": [
+            "p",
+            "c",
+            "f"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "p": {
+             "enum": [
+              35
+             ]
+            },
+            "c": {
+             "enum": [
+              20
+             ]
+            },
+            "f": {
+             "enum": [
+              45
+             ]
+            }
+           },
+           "required": [
+            "p",
+            "c",
+            "f"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        }
+       },
+       "required": [
+        "name",
+        "split"
+       ],
+       "additionalProperties": false
+      }
+     },
      "grams": {
       "type": "object",
       "properties": {
@@ -8177,11 +8382,34 @@
        "rate": {
         "type": "number"
        },
+       "rates": {
+        "type": "object",
+        "properties": {
+         "min": {
+          "enum": [
+           -4
+          ]
+         },
+         "max": {
+          "enum": [
+           6
+          ]
+         }
+        },
+        "required": [
+         "min",
+         "max"
+        ],
+        "additionalProperties": false
+       },
        "chosen": {
         "type": "boolean"
        },
        "is": {
         "type": "string"
+       },
+       "byEndPct": {
+        "type": "number"
        },
        "warning": {
         "anyOf": [
@@ -8212,39 +8440,61 @@
          "hi"
         ],
         "additionalProperties": false
+       },
+       "index": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "lifts": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "best": {
+           "type": "number"
+          },
+          "growsTo": {
+           "type": "number"
+          },
+          "exercise": {
+           "type": "string"
+          },
+          "move": {
+           "type": "string"
+          },
+          "variant": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "best",
+          "growsTo",
+          "exercise",
+          "move",
+          "variant"
+         ],
+         "additionalProperties": false
+        }
        }
       },
       "required": [
        "rate",
+       "rates",
        "chosen",
        "is",
+       "byEndPct",
        "warning",
-       "likely"
+       "likely",
+       "index",
+       "lifts"
       ],
       "additionalProperties": false
-     },
-     "lifts": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "growsTo": {
-         "type": "number"
-        },
-        "name": {
-         "type": "string"
-        },
-        "best": {
-         "type": "number"
-        }
-       },
-       "required": [
-        "growsTo",
-        "name",
-        "best"
-       ],
-       "additionalProperties": false
-      }
      },
      "plan": {
       "type": "array",
@@ -8285,24 +8535,73 @@
        "additionalProperties": false
       }
      },
-     "eaten": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "date": {
-         "type": "string"
-        },
-        "v": {
-         "type": "number"
+     "before": {
+      "type": "object",
+      "properties": {
+       "weight": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          },
+          "v": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "date",
+          "v"
+         ],
+         "additionalProperties": false
         }
        },
-       "required": [
-        "date",
-        "v"
-       ],
-       "additionalProperties": false
-      }
+       "eaten": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          },
+          "v": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "date",
+          "v"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "strength": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "date": {
+           "type": "string"
+          },
+          "v": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "date",
+          "v"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "weight",
+       "eaten",
+       "strength"
+      ],
+      "additionalProperties": false
      },
      "running": {
       "anyOf": [
@@ -8314,10 +8613,20 @@
        }
       ]
      },
-     "canQueue": {
-      "type": "boolean"
+     "nextFrom": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
      },
      "queued": {
+      "type": "boolean"
+     },
+     "hasPast": {
       "type": "boolean"
      }
     },
@@ -8326,19 +8635,25 @@
      "ready",
      "valid",
      "burn",
+     "burnGive",
      "burnFrom",
      "weightKg",
      "weightFrom",
      "needsWeight",
+     "nowKg",
      "targetKg",
      "targetRange",
      "byDate",
      "endsOn",
+     "soonest",
      "startsOn",
      "holding",
      "pacePct",
      "kgPerWeek",
+     "kcalPerPct",
      "zone",
+     "way",
+     "zones",
      "aim",
      "aims",
      "budget",
@@ -8347,14 +8662,15 @@
      "leastKcal",
      "split",
      "splitName",
+     "splits",
      "grams",
      "strength",
-     "lifts",
      "plan",
-     "eaten",
+     "before",
      "running",
-     "canQueue",
-     "queued"
+     "nextFrom",
+     "queued",
+     "hasPast"
     ],
     "additionalProperties": false
    },
@@ -8453,6 +8769,30 @@
       },
       "required": [
        "kcal"
+      ]
+     }
+    },
+    "slide": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "pct": {
+        "type": "number"
+       },
+       "until": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "pct"
       ]
      }
     },
@@ -8561,6 +8901,23 @@
       ]
      }
     },
+    "unit": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "is": {
+        "enum": [
+         "kcal",
+         "kJ"
+        ]
+       }
+      },
+      "required": [
+       "is"
+      ]
+     }
+    },
     "start": {
      "takes": null
     }
@@ -8570,51 +8927,13 @@
    "shows": {
     "type": "object",
     "properties": {
-     "from": {
-      "type": "string"
-     },
      "goals": {
       "type": "array",
       "items": {
        "type": "object",
        "properties": {
-        "id": {
-         "type": "string"
-        },
-        "name": {
-         "type": "string"
-        },
-        "phase": {
-         "anyOf": [
-          {
-           "enum": [
-            "maintain",
-            "lose",
-            "gain"
-           ]
-          },
-          {
-           "type": "null"
-          }
-         ]
-        },
-        "from": {
-         "type": "string"
-        },
-        "to": {
-         "type": "string"
-        },
-        "status": {
-         "enum": [
-          "reached",
-          "active",
-          "stopped",
-          "finished",
-          "replaced"
-         ]
-        },
-        "statusName": {
-         "type": "string"
+        "weeks": {
+         "type": "number"
         },
         "startKg": {
          "anyOf": [
@@ -8635,26 +8954,425 @@
            "type": "number"
           }
          ]
+        },
+        "planKg": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "eating": {
+         "type": "object",
+         "properties": {
+          "avgKcal": {
+           "type": "number"
+          },
+          "avgBudget": {
+           "type": "number"
+          },
+          "withinDays": {
+           "type": "number"
+          },
+          "loggedDays": {
+           "type": "number"
+          },
+          "days": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "withinDays",
+          "loggedDays",
+          "days"
+         ],
+         "additionalProperties": false
+        },
+        "budgets": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "number"
+          }
+         ],
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "budgetMoves": {
+         "type": "number"
+        },
+        "sessions": {
+         "type": "object",
+         "properties": {
+          "perWeek": {
+           "type": "number"
+          },
+          "target": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "number"
+            }
+           ]
+          }
+         },
+         "required": [
+          "perWeek",
+          "target"
+         ],
+         "additionalProperties": false
+        },
+        "strength": {
+         "type": "object",
+         "properties": {
+          "index": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "number"
+            }
+           ]
+          },
+          "target": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "object",
+             "properties": {
+              "mid": {
+               "type": "number"
+              },
+              "lo": {
+               "type": "number"
+              },
+              "hi": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "mid",
+              "lo",
+              "hi"
+             ],
+             "additionalProperties": false
+            }
+           ]
+          }
+         },
+         "required": [
+          "index",
+          "target"
+         ],
+         "additionalProperties": false
+        },
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "phase": {
+         "enum": [
+          "maintain",
+          "lose",
+          "gain"
+         ]
+        },
+        "from": {
+         "type": "string"
+        },
+        "to": {
+         "type": "string"
+        },
+        "status": {
+         "enum": [
+          "reached",
+          "active",
+          "stopped",
+          "finished",
+          "replaced"
+         ]
+        },
+        "targetKg": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "targetDate": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "until": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
         }
        },
        "required": [
+        "weeks",
+        "startKg",
+        "endKg",
+        "planKg",
+        "eating",
+        "budgets",
+        "budgetMoves",
+        "sessions",
+        "strength",
         "id",
         "name",
         "phase",
         "from",
         "to",
         "status",
-        "statusName",
-        "startKg",
-        "endKg"
+        "targetKg",
+        "targetDate",
+        "until"
        ],
        "additionalProperties": false
       }
+     },
+     "overTime": {
+      "type": "object",
+      "properties": {
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": "string"
+       },
+       "goals": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "plan": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "date": {
+              "type": "string"
+             },
+             "kg": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "date",
+             "kg"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "phase": {
+           "enum": [
+            "maintain",
+            "lose",
+            "gain"
+           ]
+          },
+          "from": {
+           "type": "string"
+          },
+          "to": {
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            "reached",
+            "active",
+            "stopped",
+            "finished",
+            "replaced"
+           ]
+          },
+          "targetKg": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "number"
+            }
+           ]
+          },
+          "targetDate": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
+          },
+          "until": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "string"
+            }
+           ]
+          }
+         },
+         "required": [
+          "plan",
+          "id",
+          "name",
+          "phase",
+          "from",
+          "to",
+          "status",
+          "targetKg",
+          "targetDate",
+          "until"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "lines": {
+        "type": "object",
+        "properties": {
+         "trend": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "date": {
+             "type": "string"
+            },
+            "kg": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "date"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "weeks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "date": {
+             "type": "string"
+            },
+            "v": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "date"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "index": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "date": {
+             "type": "string"
+            },
+            "v": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "date",
+            "v"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "trend",
+         "weeks",
+         "index"
+        ],
+        "additionalProperties": false
+       },
+       "target": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "from": {
+            "type": "string"
+           },
+           "lo": {
+            "type": "number"
+           },
+           "hi": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "from",
+           "lo",
+           "hi"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       }
+      },
+      "required": [
+       "from",
+       "to",
+       "goals",
+       "lines",
+       "target"
+      ],
+      "additionalProperties": false
      }
     },
     "required": [
-     "from",
-     "goals"
+     "goals",
+     "overTime"
     ],
     "additionalProperties": false
    },
@@ -8690,8 +9408,269 @@
        "of": {
         "type": "number"
        },
+       "lifts": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "kg": {
+           "type": "number"
+          },
+          "pct": {
+           "type": "number"
+          },
+          "exercise": {
+           "type": "string"
+          },
+          "move": {
+           "type": "string"
+          },
+          "variant": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "kg",
+          "pct",
+          "exercise",
+          "move",
+          "variant"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "overTime": {
+        "type": "object",
+        "properties": {
+         "from": {
+          "type": "string"
+         },
+         "to": {
+          "type": "string"
+         },
+         "goals": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "plan": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "date": {
+                "type": "string"
+               },
+               "kg": {
+                "type": "number"
+               }
+              },
+              "required": [
+               "date",
+               "kg"
+              ],
+              "additionalProperties": false
+             }
+            },
+            "id": {
+             "type": "string"
+            },
+            "name": {
+             "type": "string"
+            },
+            "phase": {
+             "enum": [
+              "maintain",
+              "lose",
+              "gain"
+             ]
+            },
+            "from": {
+             "type": "string"
+            },
+            "to": {
+             "type": "string"
+            },
+            "status": {
+             "enum": [
+              "reached",
+              "active",
+              "stopped",
+              "finished",
+              "replaced"
+             ]
+            },
+            "targetKg": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "number"
+              }
+             ]
+            },
+            "targetDate": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "string"
+              }
+             ]
+            },
+            "until": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "string"
+              }
+             ]
+            }
+           },
+           "required": [
+            "plan",
+            "id",
+            "name",
+            "phase",
+            "from",
+            "to",
+            "status",
+            "targetKg",
+            "targetDate",
+            "until"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "lines": {
+          "type": "object",
+          "properties": {
+           "trend": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "date": {
+               "type": "string"
+              },
+              "kg": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "date"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "weeks": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "date": {
+               "type": "string"
+              },
+              "v": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "date"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "index": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "date": {
+               "type": "string"
+              },
+              "v": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "date",
+              "v"
+             ],
+             "additionalProperties": false
+            }
+           }
+          },
+          "required": [
+           "trend",
+           "weeks",
+           "index"
+          ],
+          "additionalProperties": false
+         },
+         "target": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "from": {
+              "type": "string"
+             },
+             "lo": {
+              "type": "number"
+             },
+             "hi": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "from",
+             "lo",
+             "hi"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         }
+        },
+        "required": [
+         "from",
+         "to",
+         "goals",
+         "lines",
+         "target"
+        ],
+        "additionalProperties": false
+       },
        "weeks": {
         "type": "number"
+       },
+       "startKg": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "endKg": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
        },
        "planKg": {
         "anyOf": [
@@ -8815,114 +9794,6 @@
         ],
         "additionalProperties": false
        },
-       "lifts": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "name": {
-           "type": "string"
-          },
-          "kg": {
-           "type": "number"
-          },
-          "pct": {
-           "type": "number"
-          }
-         },
-         "required": [
-          "name",
-          "kg",
-          "pct"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "plan": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "date": {
-           "type": "string"
-          },
-          "kg": {
-           "type": "number"
-          }
-         },
-         "required": [
-          "date",
-          "kg"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "lines": {
-        "type": "object",
-        "properties": {
-         "trend": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "date": {
-             "type": "string"
-            },
-            "kg": {
-             "type": "number"
-            }
-           },
-           "required": [
-            "date"
-           ],
-           "additionalProperties": false
-          }
-         },
-         "weeks": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "date": {
-             "type": "string"
-            },
-            "v": {
-             "type": "number"
-            }
-           },
-           "required": [
-            "date"
-           ],
-           "additionalProperties": false
-          }
-         },
-         "index": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "date": {
-             "type": "string"
-            },
-            "v": {
-             "type": "number"
-            }
-           },
-           "required": [
-            "date",
-            "v"
-           ],
-           "additionalProperties": false
-          }
-         }
-        },
-        "required": [
-         "trend",
-         "weeks",
-         "index"
-        ],
-        "additionalProperties": false
-       },
        "id": {
         "type": "string"
        },
@@ -8930,17 +9801,10 @@
         "type": "string"
        },
        "phase": {
-        "anyOf": [
-         {
-          "enum": [
-           "maintain",
-           "lose",
-           "gain"
-          ]
-         },
-         {
-          "type": "null"
-         }
+        "enum": [
+         "maintain",
+         "lose",
+         "gain"
         ]
        },
        "from": {
@@ -8958,10 +9822,7 @@
          "replaced"
         ]
        },
-       "statusName": {
-        "type": "string"
-       },
-       "startKg": {
+       "targetKg": {
         "anyOf": [
          {
           "type": "null"
@@ -8971,13 +9832,23 @@
          }
         ]
        },
-       "endKg": {
+       "targetDate": {
         "anyOf": [
          {
           "type": "null"
          },
          {
-          "type": "number"
+          "type": "string"
+         }
+        ]
+       },
+       "until": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
          }
         ]
        }
@@ -8985,25 +9856,26 @@
       "required": [
        "at",
        "of",
+       "lifts",
+       "overTime",
        "weeks",
+       "startKg",
+       "endKg",
        "planKg",
        "eating",
        "budgets",
        "budgetMoves",
        "sessions",
        "strength",
-       "lifts",
-       "plan",
-       "lines",
        "id",
        "name",
        "phase",
        "from",
        "to",
        "status",
-       "statusName",
-       "startKg",
-       "endKg"
+       "targetKg",
+       "targetDate",
+       "until"
       ],
       "additionalProperties": false
      }
@@ -9044,43 +9916,8 @@
        "busy": {
         "type": "boolean"
        },
-       "id": {
-        "type": "string"
-       },
-       "name": {
-        "type": "string"
-       },
-       "phase": {
-        "anyOf": [
-         {
-          "enum": [
-           "maintain",
-           "lose",
-           "gain"
-          ]
-         },
-         {
-          "type": "null"
-         }
-        ]
-       },
-       "from": {
-        "type": "string"
-       },
-       "to": {
-        "type": "string"
-       },
-       "status": {
-        "enum": [
-         "reached",
-         "active",
-         "stopped",
-         "finished",
-         "replaced"
-        ]
-       },
-       "statusName": {
-        "type": "string"
+       "weeks": {
+        "type": "number"
        },
        "startKg": {
         "anyOf": [
@@ -9101,20 +9938,209 @@
           "type": "number"
          }
         ]
+       },
+       "planKg": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "eating": {
+        "type": "object",
+        "properties": {
+         "avgKcal": {
+          "type": "number"
+         },
+         "avgBudget": {
+          "type": "number"
+         },
+         "withinDays": {
+          "type": "number"
+         },
+         "loggedDays": {
+          "type": "number"
+         },
+         "days": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "withinDays",
+         "loggedDays",
+         "days"
+        ],
+        "additionalProperties": false
+       },
+       "budgets": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "budgetMoves": {
+        "type": "number"
+       },
+       "sessions": {
+        "type": "object",
+        "properties": {
+         "perWeek": {
+          "type": "number"
+         },
+         "target": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         }
+        },
+        "required": [
+         "perWeek",
+         "target"
+        ],
+        "additionalProperties": false
+       },
+       "strength": {
+        "type": "object",
+        "properties": {
+         "index": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         },
+         "target": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "mid": {
+              "type": "number"
+             },
+             "lo": {
+              "type": "number"
+             },
+             "hi": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "mid",
+             "lo",
+             "hi"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         }
+        },
+        "required": [
+         "index",
+         "target"
+        ],
+        "additionalProperties": false
+       },
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "phase": {
+        "enum": [
+         "maintain",
+         "lose",
+         "gain"
+        ]
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": "string"
+       },
+       "status": {
+        "enum": [
+         "reached",
+         "active",
+         "stopped",
+         "finished",
+         "replaced"
+        ]
+       },
+       "targetKg": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "targetDate": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "until": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
        }
       },
       "required": [
        "after",
        "busy",
+       "weeks",
+       "startKg",
+       "endKg",
+       "planKg",
+       "eating",
+       "budgets",
+       "budgetMoves",
+       "sessions",
+       "strength",
        "id",
        "name",
        "phase",
        "from",
        "to",
        "status",
-       "statusName",
-       "startKg",
-       "endKg"
+       "targetKg",
+       "targetDate",
+       "until"
       ],
       "additionalProperties": false
      }
@@ -9139,9 +10165,6 @@
      }
     },
     "end": {
-     "takes": null
-    },
-    "leave": {
      "takes": null
     }
    }
@@ -11644,8 +12667,32 @@
    "shows": {
     "type": "object",
     "properties": {
-     "hasGoal": {
-      "type": "boolean"
+     "goal": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "phase": {
+          "enum": [
+           "maintain",
+           "lose",
+           "gain"
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "phase"
+        ],
+        "additionalProperties": false
+       }
+      ]
      },
      "endsOn": {
       "type": "string"
@@ -11669,7 +12716,11 @@
        "type": "object",
        "properties": {
         "split": {
-         "type": "string"
+         "enum": [
+          "full",
+          "upper",
+          "ppl"
+         ]
         },
         "name": {
          "enum": [
@@ -11777,23 +12828,68 @@
      "totalPct": {
       "type": "number"
      },
-     "mainLift": {
+     "rates": {
       "type": "object",
       "properties": {
-       "name": {
-        "type": "string"
+       "min": {
+        "enum": [
+         -4
+        ]
        },
-       "best": {
-        "type": "number"
+       "max": {
+        "enum": [
+         6
+        ]
        }
       },
       "required": [
-       "name",
-       "best"
+       "min",
+       "max"
       ],
       "additionalProperties": false
      },
+     "mainLift": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "best": {
+          "type": "number"
+         },
+         "growsTo": {
+          "type": "number"
+         },
+         "exercise": {
+          "type": "string"
+         },
+         "move": {
+          "type": "string"
+         },
+         "variant": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "best",
+         "growsTo",
+         "exercise",
+         "move",
+         "variant"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
      "sets": {
+      "type": "number"
+     },
+     "mostSets": {
+      "type": "number"
+     },
+     "top": {
       "type": "number"
      },
      "busy": {
@@ -11899,7 +12995,7 @@
      }
     },
     "required": [
-     "hasGoal",
+     "goal",
      "endsOn",
      "days",
      "split",
@@ -11910,8 +13006,11 @@
      "rateIs",
      "likely",
      "totalPct",
+     "rates",
      "mainLift",
      "sets",
+     "mostSets",
+     "top",
      "busy",
      "targets",
      "week"
