@@ -444,8 +444,10 @@ async function cookForMeal() {
   const h = byLabel("Protein and carbs boundary"), hx = h.getBoundingClientRect(), drag = (t, x) => h.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 8, pointerType: "touch", button: 0, clientX: x, clientY: hx.y + 4 }));
   drag("pointerdown", hx.x); drag("pointermove", hx.x + 80); drag("pointerup", hx.x + 80); assert(left() !== burger, "The burgers' split didn't move");
   click(byLabel("More of it")); assert(left() === burger, "Another cheeseburger kept the dragged split");
-  click(way("Menu")); click([...top().querySelectorAll(".amt-units [role=radio]")].find(b => b.textContent === "kJ")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "keys for the menu again");
+  click(way("Menu")); click([...top().querySelectorAll(".es-unit [role=radio]")].find(b => b.textContent === "kJ")); click(await until(() => top().querySelector(".pt-n"), "the menu's figure")); await until(keys, "keys for the menu again");
   for (const k of "3200") click(await until(() => byLabel(k) ?? button(k), "Estimate key " + k));
+  const unitOf = n => [...top().querySelectorAll(".es-unit [role=radio]")].find(b => b.textContent === n);
+  click(unitOf("kcal")); assert(keys() && button("Add about 3,200 kcal"), "Changing the unit put the keys away or lost the figure"); click(unitOf("kJ"));
   const guess = await until(() => button("Add about 765 kcal"), "3200 kJ as 765 kcal"); click(guess); guess.click();
   await sheet("Lunch");
   assert(guesses().length === 1 && guesses()[0].src.kind === "quick" && Math.round(guesses()[0].per.kcal) === 765, "The guess was recorded as " + JSON.stringify(guesses()));
@@ -566,6 +568,18 @@ async function workoutTab() {
   click(await until(() => [...top().querySelectorAll("button")].find(b => /^Add 1 to /.test(b.textContent)), "Add 1 to the workout"));
   await until(() => byLabel("Set 1 reps"), "three empty sets for a new exercise");
   assert(top().querySelectorAll('[aria-label^="Tick off set"]').length === 3, "A new exercise should start with three sets");
+  // The number keys come up for a set, type into it, move on to its reps, and bring a covered set into sight.
+  const pad = () => document.querySelector(".app > .keys[data-open]"), press = k => click(pad().querySelector('[data-k="' + k + '"]')), kg = byLabel("Set 1 weight in kg");
+  assert(!pad(), "The number keys were up before a set was tapped");
+  kg.focus(); await until(pad, "number keys for a set"); for (const k of ["9", "2", ".", "5"]) press(k);
+  assert(kg.value === "92.5", "The keys typed " + kg.value); press("next");
+  assert(document.activeElement === byLabel("Set 1 reps"), "Next went to " + document.activeElement.getAttribute("aria-label")); press("7"); assert(byLabel("Set 1 reps").value === "7", "Reps are " + byLabel("Set 1 reps").value);
+  for (let i = 0; i < 14; i++) click(byLabel("Add set"));
+  const last = await until(() => byLabel("Set 17 reps"), "seventeen sets"), list = last.closest(".full-pane"); list.scrollTop = 0; last.focus({ preventScroll: true });
+  await until(() => last.getBoundingClientRect().bottom <= pad().getBoundingClientRect().top && !pad().getAnimations().length, "the last set scrolled clear of the keys");
+  click(pad().querySelector(".keys-away")); await until(() => !pad() && document.activeElement !== last, "the keys put away");
+  for (let i = 17; i > 3; i--) { click(byLabel("Delete set " + i) ?? top().querySelector('[aria-label="Delete set ' + i + '"]')); }
+  await until(() => !byLabel("Set 4 reps"), "three sets again"); type("Set 1 reps", "");
   type("Set 1 weight in kg", "60");
   type("Set 1 reps", "8");
   click(byLabel("Tick off set 1"));

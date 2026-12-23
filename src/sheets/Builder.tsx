@@ -1,3 +1,4 @@
+import { numberField } from "../ui/NumberKeys";
 import { haptic } from "@/components/ui/haptics";
 import { Row } from "@/components/ui/row";
 import { For, Show, createSignal, type JSX } from "solid-js";
@@ -23,7 +24,7 @@ export function Items(p: { items: Entry[]; onChange: (i: number, e: Entry) => vo
     <div class="it-list">
       <For each={p.items}>{(e, i) => <div class="it-row">
         <div class="it-name"><div>{e.name}</div><Show when={from(e)}><small>{from(e)}</small></Show></div>
-        <label class="mono it-amt"><input inputmode="decimal" aria-label={`${e.name} amount`} value={amt(e).n} style={{ width: `${Math.max(2, String(amt(e).n).length) + 1}ch` }}
+        <label class="mono it-amt"><input {...numberField()} aria-label={`${e.name} amount`} value={amt(e).n} style={{ width: `${Math.max(2, String(amt(e).n).length) + 1}ch` }}
           onInput={(ev) => p.onChange(i(), withQty(e, Math.max(0, Number(ev.currentTarget.value) || 0), amt(e).u))} />
           <Show when={units(e).length > 1} fallback={amt(e).label}><button class="it-unit" aria-label={`${e.name} unit`} onClick={(ev) => { ev.preventDefault(); const us = units(e); const nx = us[(us.findIndex((u) => u.label === amt(e).u.label) + 1) % us.length]; p.onChange(i(), withUnit(e, nx)); }}>{amt(e).label}</button></Show></label>
         <span class="mono it-kc">{E(macrosOf(e).kcal).replace(/ .*/, "")}</span>

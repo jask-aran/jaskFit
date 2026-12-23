@@ -19,7 +19,6 @@
 /* The list fades out under them. */
 .wo-live > .foot::before { content: ""; position: absolute; z-index: -1; inset: auto var(--space-xs) var(--space-xs); height: calc(var(--size-5xl) + var(--size-3xl) + var(--safe-b)); border-radius: 0 0 var(--radius-card) var(--radius-card); background: linear-gradient(transparent, var(--card) 60%); }
 .wo-live > .foot > * { pointer-events: auto; }
-.wo-live:has(.wo-in:focus) > .foot { display: none; }
 .wo-live > .full-pane:has(> .wo-list) { padding-bottom: calc(var(--size-5xl) + var(--size-5xl) + var(--safe-b)) !important; }
 .wo-act { display: flex; align-items: center; gap: var(--space-sm); }
 .wo-act-add { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-sm); height: var(--pill-size); border-radius: var(--radius-round); font-size: var(--text-row); font-weight: var(--weight-lift); white-space: nowrap; } .wo-act-add svg { width: var(--icon-sm); height: var(--icon-sm); } .wo-act-add[data-pressed] { transform: scale(var(--press)); opacity: 1; }
@@ -63,7 +62,6 @@
 .wo-prev { font-family: var(--font-data); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The numbers read as text until you tap one. */
 .wo-in { width: 100%; height: var(--control-lg); padding: 0; border: 0; border-bottom: var(--hairline) solid transparent; outline: 0; background: none; color: var(--fg-quiet); text-align: right; font-size: var(--text-row); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
-.wo-in::-webkit-outer-spin-button, .wo-in::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .wo-in::placeholder { color: var(--fg-faint); } .wo-in:placeholder-shown { border-bottom-color: var(--line-strong); }
 .wo-in:focus { color: var(--fg); border-bottom-color: var(--fg); } .wo-row[data-done] .wo-in { color: var(--fg); border-bottom-color: transparent; }
 .wo-tick { justify-self: end; width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--muted); display: grid; place-items: center; transition: background-color var(--duration-follow), color var(--duration-follow); } .wo-tick svg { width: var(--icon-sm); height: var(--icon-sm); }

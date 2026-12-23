@@ -62,8 +62,9 @@
 .es-like .mono { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); } .es-like [aria-checked="true"] .mono { color: inherit; }
 .es-burgers { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); margin-top: var(--space-xl); } .es-burgers button { position: relative; width: var(--size-touch); height: var(--size-touch); color: var(--fg-faint); } .es-burgers svg { display: block; width: var(--size-touch); height: var(--size-touch); padding: var(--space-sm); stroke-width: 1.75; } .es-burgers span { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--f); }
 .es .pg-r { display: flex; align-items: center; } .es .pn-sec > .pt-amt:first-child { margin-top: 0; }
-/* A figure copied off a menu is typed, not stepped to: a field on its own. */
-.pt-amt[data-typed] { justify-content: center; } .pt-amt[data-typed] .pt-n { padding-inline: var(--space-3xl); background: var(--fill-faint); } .pt-amt[data-typed] .pt-n[data-lit] { background: var(--fill); }
+/* A figure copied off a menu is typed, not stepped to: a field, with its unit beside it. */
+.pt-amt[data-typed] { gap: var(--space-md); align-items: stretch; } .pt-amt[data-typed] .pt-n { flex: 1; justify-content: center; background: var(--fill-faint); } .pt-amt[data-typed] .pt-n[data-lit] { background: var(--fill); }
+.es-unit { display: flex; flex-direction: column; gap: var(--space-sm); } .es-unit button { flex: 1; min-width: var(--size-4xl); min-height: var(--size-touch); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg-rest); font-size: var(--text-row); } .es-unit button[aria-checked="true"] { background: var(--fg); color: var(--on-fg); }
 .es-hand { display: flex; align-items: center; gap: var(--space-sm); padding-block: var(--space-md); } .es-hand .pn-two { flex: 1; min-width: 0; } .es-hand .pn-two > span { font-size: var(--text-caption); color: var(--muted); } .es-n { min-width: var(--size-touch); text-align: center; font-size: var(--text-heading); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 /* Cooking, a recipe's card, and the staples a bare kitchen offers. */
 .kn-cook { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-xl); width: 100%; padding: var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); text-align: left; } .kn-cook[data-pressed], .kn-idea[data-pressed] { background: var(--fill); opacity: 1; }
@@ -117,8 +118,13 @@
 /* The number keyboard: over the page's foot, moving on transform alone. */
 .keys { position: absolute; inset: auto 0 0; z-index: 3; padding: 0 var(--space-lg) calc(var(--space-lg) + var(--safe-b)); border-radius: var(--radius-card) var(--radius-card) 0 0; border-top: var(--hairline) solid var(--line); background: var(--bg); touch-action: manipulation; transform: translateY(100%); visibility: hidden; will-change: transform; transition: transform var(--duration-gentle) var(--ease-leave), visibility 0s var(--duration-gentle); }
 .keys[data-open] { transform: none; visibility: visible; transition: transform var(--duration-gentle) var(--ease-arrive), visibility 0s; }
+.app > .keys { z-index: var(--layer-drop); }
+/* What a first key will replace. */
+input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill); }
+.keypad [data-k="⌫"] { display: grid; place-items: center; } .keypad [data-k="⌫"] svg { width: var(--space-2xl); height: var(--space-2xl); stroke-width: 1.75; }
+.keypad[data-signed] > [data-k="0"] { grid-column: 2; } .keypad[data-signed] > [data-k="±"] { grid-area: 4 / 3; }
 .keys-away { display: grid; place-items: center; width: 100%; height: var(--control-lg); color: var(--muted); } .keys-away svg { width: var(--icon); height: var(--icon); }
 .keys .keypad { padding: 0; gap: var(--space-sm); } .keys .keypad button { height: var(--size-field); }
-.full-pane::after { content: ""; display: block; height: var(--keys-room, 0); }
+.full-pane::after, [data-keys-room]::after { content: ""; display: block; height: var(--keys-room, 0); }
 @media (prefers-reduced-motion: reduce) { .keys, .keys[data-open] { transition: none; } }
-.keypad[data-next] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .keypad[data-next] > [data-k="⌫"] { grid-area: 1 / 4; } .keypad[data-next] > [data-k="next"] { grid-area: 2 / 4 / 5 / 5; height: auto; font-size: var(--text-row); font-weight: var(--weight-lift); } .keypad[data-next] > [data-k="0"] { grid-column: span 2; }
+.keypad[data-next] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .keypad[data-next] > [data-k="⌫"] { grid-area: 1 / 4; } .keypad[data-next] > [data-k="next"] { grid-area: 2 / 4 / 5 / 5; height: auto; font-size: var(--text-row); font-weight: var(--weight-lift); } .keypad[data-next]:not([data-signed]) > [data-k="0"] { grid-column: span 2; }

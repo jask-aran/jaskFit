@@ -1,3 +1,4 @@
+import { numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
 import { For, Index, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "lucide-solid";
@@ -369,7 +370,7 @@ export default function Workout(p: { workoutId: string }) {
                 const hint = () => { const s = p0(); return s ? rowFromSet(s) : undefined; };
                 const label = () => { let work = 0, out = ""; for (const r of rowsOf(name).slice(0, i + 1)) out = r.warm ? "W" : String(++work); return out; };
                 const num = (field: "kg" | "reps" | "min" | "km", aria: string) =>
-                  <input class="wo-in mono" type="number" inputmode="decimal" step="any" aria-label={`Set ${label()} ${aria}`}
+                  <input class="wo-in mono" {...numberField()} aria-label={`Set ${label()} ${aria}`}
                     placeholder={hint()?.[field] !== undefined ? fmtNum(hint()![field]!) : ""} value={row()[field] ?? ""}
                     onInput={(e) => { const v = e.currentTarget.value; change(name, row(), { [field]: v === "" ? undefined : Number(v) }); }}
                     onBlur={() => commit(name, row().id)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;

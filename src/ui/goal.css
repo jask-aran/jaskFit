@@ -6,8 +6,7 @@
 .goal-fig { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .goal-fig small { font-size: var(--text-row); font-weight: var(--weight-rest); color: var(--muted); }
 .goal-side { font-size: var(--text-row); color: var(--tone, var(--muted)); font-variant-numeric: tabular-nums; }
-.goal input[type="number"] { appearance: textfield; background: none; border: 0; padding: 0; color: var(--fg); font-family: var(--font-data); font-variant-numeric: tabular-nums; }
-.goal input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.goal input[data-keys] { background: none; border: 0; padding: 0; color: var(--fg); font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 .goal-now { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-xs); }
 .goal-now > span:nth-child(2) { display: flex; align-items: baseline; gap: var(--space-xs); color: var(--muted); font-size: var(--text-row); }
 .goal .goal-now input { width: 5ch; text-align: right; font-size: var(--text-title); border-bottom: var(--hairline) solid var(--line-strong); }
@@ -34,8 +33,8 @@
 .goal-link { position: relative; display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-md) var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); }
 .goal-link:focus-within { background: var(--fill); }
 .goal-link > span:last-child { display: flex; align-items: baseline; gap: var(--space-xs); font-size: var(--text-row); color: var(--muted); }
-.goal-link b, .goal .goal-link input[type="number"] { font: var(--weight-lift) var(--text-title) var(--font-data); color: var(--fg); }
-.goal .goal-link input[type="number"] { width: 6ch; }
+.goal-link b, .goal .goal-link input[data-keys] { font: var(--weight-lift) var(--text-title) var(--font-data); color: var(--fg); }
+.goal .goal-link input[data-keys] { width: 6ch; }
 .goal-link input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; color-scheme: dark; }
 .goal-link input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
 

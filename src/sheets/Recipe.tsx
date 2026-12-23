@@ -1,3 +1,4 @@
+import { numberField } from "../ui/NumberKeys";
 import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js";
 import { haptic } from "@/components/ui/haptics";
 import { Plus, ScanBarcode } from "lucide-solid";
@@ -106,7 +107,7 @@ export default function Recipe(p: { recipeId?: string; start?: Starter }) {
     <section class="pn-sec"><PaneName label="Recipe name" value={draft.name} placeholder={nameOf(draft.ingredients) || undefined} onInput={(v) => setDraft("name", v)} />
       <Show when={some()}><Makeup kcal={shown().kcal} m={shown()}><Seg label="Per" value={per()} onChange={setPer} options={[{ v: "serving", label: "serving" }, { v: "100g", label: "100 g" }]} /></Makeup>
         <div class="pn-tiles rc-makes"><div class="pn-tile"><span class="lbl">Serves</span><Stepper label="servings" value={draft.serves ?? 1} onChange={(n) => setDraft("serves", Math.max(1, n))} /></div>
-          <label class="pn-tile"><span class="lbl">Cooked weight</span><span class="rc-g"><input inputmode="decimal" aria-label="Cooked weight" placeholder={fmt(rawG(draft.ingredients) || 0)} value={yieldText()} onInput={(e) => changeYield(e.currentTarget.value)} /><small class="mono">g</small></span></label></div></Show></section>
+          <label class="pn-tile"><span class="lbl">Cooked weight</span><span class="rc-g"><input {...numberField()} aria-label="Cooked weight" placeholder={fmt(rawG(draft.ingredients) || 0)} value={yieldText()} onInput={(e) => changeYield(e.currentTarget.value)} /><small class="mono">g</small></span></label></div></Show></section>
     <section class="pn-sec"><Show when={some()}><span class="lbl">Ingredients · {draft.ingredients.length}</span><IngredientList /><AddRow onClick={() => addIng()}>Add ingredient</AddRow></Show>
       <Show when={offers().length}><div class="kn-staples"><For each={offers()}>{(f) => <button aria-label={`Put in ${f.name}`} onClick={() => put(f)}><Ring m={macrosOf(fromFood(f))} /><span>{f.name}</span><Plus aria-hidden="true" /></button>}</For></div></Show></section>
     {/* Each cook of it is its own pot, with its own figures. */}

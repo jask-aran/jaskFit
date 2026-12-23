@@ -23,6 +23,7 @@ import Kitchen from "./screens/Kitchen";
 import Scan from "./sheets/Scan";
 import Cook from "./sheets/Cook";
 import {  Reconcile, Weigh } from "./sheets/Small";
+import { NumberKeys } from "./ui/NumberKeys";
 import { closeKeys } from "./ui/KeySheet";
 import { EatCook } from "./sheets/Pot";
 import Estimate from "./sheets/Estimate";
@@ -104,6 +105,7 @@ export default function App() {
         create={(s, beneath: ReturnType<typeof createEditors> | undefined) => createEditors(s, () => sheets().at(-1) === s, beneath)}>
         {(s, editors) => <EditorContext.Provider value={editors}>{renderSheet(s)}</EditorContext.Provider>}
       </Stack>
+      <NumberKeys />
       <Toast />
     </Show>
   </div>;

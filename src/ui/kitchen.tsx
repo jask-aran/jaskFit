@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from "solid-js";
-import { Plus, Search, X } from "lucide-solid";
+import { Plus, Search, X, Delete } from "lucide-solid";
 import { E, unit } from "../ctx";
 import { DropMenu, Ring, holdable, type MenuItem } from "./food";
 import "./goal.css";
@@ -40,8 +40,9 @@ export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => <
   <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(p.m[k])}<small class="mono">g</small></b></div>}</For></div>
   <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>;
 /** The number pad, at the thumb. onNext adds a tall key that moves on to the next figure. */
-export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void; nextLabel?: string }) => <div class="keypad" role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
-  <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button data-k={k} aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => p.onKey(k)}>{k === "." ? "·" : k}</button>}</For>
+export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void; nextLabel?: string; signed?: boolean }) => <div class="keypad" data-signed={p.signed ? "" : undefined} role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
+  <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button data-k={k} aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => p.onKey(k)}>{k === "." ? "·" : k === "⌫" ? <Delete /> : k}</button>}</For>
+  <Show when={p.signed}><button data-k="±" aria-label="Plus or minus" onClick={() => p.onKey("±")}>±</button></Show>
   <Show when={p.onNext}><button data-k="next" onClick={() => p.onNext!()}>{p.nextLabel ?? "Next"}</button></Show></div>;
 /** What's left of a pot, a segment to a portion and part of one where it was part eaten. take: how much of it is about to
     go, coloured at the end that empties. onTake: drag or tap to choose that, in portions. */

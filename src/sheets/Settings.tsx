@@ -66,7 +66,7 @@ export default function Settings(p: { first?: boolean }) {
       <Cell label="Sex"><Seg label="Sex" value={s().sex} onChange={(v) => change({ sex: v })} options={[{ v: "m", label: "Male" }, { v: "f", label: "Female" }]} /></Cell>
       <Cell label="Age"><NumInput label="Age" value={s().age} onInput={(v) => change({ age: v })} /></Cell>
       <Cell label="Height"><NumInput label="Height" value={s().heightCm} unit="cm" onInput={(v) => change({ heightCm: v })} /></Cell>
-      <Cell label="Weight"><NumInput label="Weight" value={editor.kg()} unit="kg" step={0.1} onInput={v => editor.measure(v)} /></Cell>
+      <Cell label="Weight"><NumInput label="Weight" value={editor.kg()} unit="kg" onInput={v => editor.measure(v)} /></Cell>
       <Cell label="Energy"><Seg label="Energy unit" value={s().unit} onChange={(v) => change({ unit: v })} options={[{ v: "kcal", label: "kcal" }, { v: "kJ", label: "kJ" }]} /></Cell>
     </div>
     <BodyFat s={s()} change={change} />
@@ -130,7 +130,7 @@ function BodyFat(p: { s: Settings; change: (patch: Partial<Settings>) => unknown
     </div>
     <Show when={adding()}>{(a) => <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
       <div><Seg label="Method" value={a().method} onChange={(m) => setAdding({ ...a(), method: m })} options={[{ v: "dexa", label: "DEXA" }, { v: "scale", label: "Scale" }, { v: "tape", label: "Tape" }]} /></div>
-      <div><NumInput label="Body fat reading" value={a().pct} unit="%" step={0.1} onInput={(v) => setAdding({ ...a(), pct: v })} onCommit={addReading} /></div>
+      <div><NumInput label="Body fat reading" value={a().pct} unit="%" onInput={(v) => setAdding({ ...a(), pct: v })} onCommit={addReading} /></div>
     </div>}</Show>
     <Show when={p.live && p.s.bodyFatReadings?.length}>
       <Head>Readings</Head>

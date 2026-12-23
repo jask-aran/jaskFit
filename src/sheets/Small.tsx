@@ -1,3 +1,4 @@
+import { numberField } from "../ui/NumberKeys";
 import { PillButton } from "@/components/ui/pill";
 import { Note } from "@/components/ui/state";
 import { Commit } from "./Builder";
@@ -68,7 +69,7 @@ export function Reconcile(p: { cookId: string }) {
     return actual() === undefined ? undefined : `${actual()} g stays${eaten && discarded ? ` · ${discarded} g thrown out` : ""}`;
   };
   return <Full title="Weigh what's left" sub={cook()?.name} onBack={close} pane class="wo kt" foot={<Commit onClick={apply} disabled={!valid()} label={label()} sub={sub()} />}><Show when={cook()}>
-    <section class="pn-sec"><label class="fline"><span>Actually left</span><input class="quiet" inputmode="decimal" aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label>
+    <section class="pn-sec"><label class="fline"><span>Actually left</span><input class="quiet" {...numberField()} aria-label="Actually left" autofocus value={actual() ?? ""} placeholder={String(thinks())} onInput={(e) => setActual(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label>
       <div class="fline"><span>By the log</span><span class="quiet">{fmt(thinks())} g</span></div></section>
     <Show when={actual() !== undefined && gone() > 0}><section class="pn-sec">
       <span class="lbl">{fmt(gone())} g gone</span>
@@ -81,7 +82,7 @@ export function Reconcile(p: { cookId: string }) {
         <div class="lbl" style={{ margin: "var(--space-xl) 0 var(--space-md)" }}>Eaten on</div>
         <Seg label="Day" value={day()} onChange={setDay} options={days().map((k) => ({ v: k, label: dayName(k) }))} />
       </Show>
-      <Show when={choice().kind === "split"}><label class="fline" style={{ "margin-top": "var(--space-md)" }}><span>I ate</span><input class="quiet" inputmode="decimal" aria-label="Ate grams" value={ate() ?? ""} placeholder="0" onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label></Show>
+      <Show when={choice().kind === "split"}><label class="fline" style={{ "margin-top": "var(--space-md)" }}><span>I ate</span><input class="quiet" {...numberField()} aria-label="Ate grams" value={ate() ?? ""} placeholder="0" onInput={(e) => setAte(e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value))} /><span class="muted">g</span></label></Show>
     </section></Show>
     <Show when={actual() !== undefined && actual()! > thinks()}><section class="pn-sec"><Note>More than the log has. Edit the cook's weight instead.</Note></section></Show>
   </Show></Full>;
@@ -141,7 +142,7 @@ function WeighFor(p: { at: number; context: WeighContext; setContext: (c: WeighC
     foot={<Commit onClick={save} disabled={!editor.canSave()} label={editor.date !== today() ? "Save to this day" : "Save"} sub={kg() ? `${kg()!.toFixed(1)} kg${photos().length ? ` · ${photos().length} photo${photos().length > 1 ? "s" : ""}` : ""}` : undefined} />}>
     <section class="pn-sec"><Seg class="kt-fill" label="When" value={p.context} onChange={p.setContext} options={CONTEXTS} />
       <div class="amt-row"><button class="amt-pm" aria-label="Minus 0.1" onClick={() => step(-0.1)}>−</button>
-        <div class="wg-num"><input type="number" inputmode="decimal" step="0.1" value={kg() ?? ""} placeholder={hint()?.toFixed(1) ?? "0.0"} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span class="mono">kg</span></div>
+        <div class="wg-num"><input {...numberField()} value={kg() ?? ""} placeholder={hint()?.toFixed(1) ?? "0.0"} onInput={(e) => setKg(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)} aria-label="Weight in kg" /><span class="mono">kg</span></div>
         <button class="amt-pm" aria-label="Plus 0.1" onClick={() => step(0.1)}>+</button></div></section>
     <Show when={tr().length}><section class="pn-sec"><span class="lbl">Trend</span>
       <Figure n={tr().at(-1)!.trend.toFixed(1)} of="kg"><Show when={tr().length > 1}><span class="kt-side mono"><b data-good={good(dl(7))}>{fmtD(dl(7))} kg</b>7 days</span></Show></Figure>

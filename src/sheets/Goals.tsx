@@ -1,3 +1,4 @@
+import { numberField } from "../ui/NumberKeys";
 import { Button } from "@/components/ui/controls";
 import { ChevronRight, Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
@@ -153,20 +154,20 @@ export default function Goals() {
       <div class="goal-row">
         <div><span class="lbl">You burn a day</span><div class="goal-fig">{started() ? E(burn()) : "—"} <small>{est() ? `±${E(est()!.hi - est()!.kcal)} ` : ""}{unit()}</small></div>
           <Show when={burnFrom().part} fallback={<span class="goal-src" data-warn={burnFrom().warn ? "" : undefined}>{burnFrom().t}</span>}><button class="goal-src" onClick={() => open({ name: "settingsPart", part: "you" })}>{burnFrom().t} ›</button></Show></div>
-        <label class="goal-now" data-missing={noWeight() ? "" : undefined}><span class="lbl">Weight now</span><span><input inputmode="decimal" type="number" step="0.1" aria-label="Current weight" value={form.currentKg ?? ""} onInput={(e) => setForm("currentKg", typed(e))} />kg</span>
+        <label class="goal-now" data-missing={noWeight() ? "" : undefined}><span class="lbl">Weight now</span><span><input {...numberField()} aria-label="Current weight" value={form.currentKg ?? ""} onInput={(e) => setForm("currentKg", typed(e))} />kg</span>
           <span class="goal-src" data-warn={weightFrom().warn ? "" : undefined}>{weightFrom().t}</span></label>
       </div>
       <Show when={started()}>
 
       <section class="goal-sec">
-        <label class="goal-target"><span class="lbl">Target weight · kg</span><input inputmode="decimal" type="number" step="0.1" aria-label="Target weight" value={form.targetKg ?? ""} onInput={(e) => setForm("targetKg", typed(e))} /></label>
+        <label class="goal-target"><span class="lbl">Target weight · kg</span><input {...numberField()} aria-label="Target weight" value={form.targetKg ?? ""} onInput={(e) => setForm("targetKg", typed(e))} /></label>
         <Ruler label="Target weight scale" value={form.targetKg} {...kgRange} step={0.1} major={1} from={preview().kg} tone={tone()} onChange={(v) => setForm("targetKg", v)} />
         <div class="goal-links">
           <label class="goal-link"><span class="lbl">{preview().byDate ? "Target date" : "Maintain until"}</span><span><b>{short(addDays(end(), later()))}</b></span>
             <input type="date" aria-label="Target date" min={addDays(from, 7 + later())} value={addDays(end(), later())} onChange={(e) => { if (e.currentTarget.value) setForm("schedule", { kind: "date", date: addDays(e.currentTarget.value, -later()) }); }} /></label>
           <Show when={paceUnit() === "pct"} fallback={
-            <label class="goal-link"><span class="lbl">{gap() > 0 ? "Surplus a day" : "Deficit a day"}</span><span><input type="number" inputmode="numeric" aria-label="Energy a day against your burn" value={Math.round(toU(Math.abs(gap())))} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, pctFor(fromU(Math.abs(v)) * (gap() > 0 ? 1 : -1))))); e.currentTarget.value = String(Math.round(toU(Math.abs(gap())))); }} />{unit()}</span></label>}>
-            <label class="goal-link"><span class="lbl">Change a week</span><span><input type="number" inputmode="text" step="0.05" aria-label="Change a week in %" value={pace().toFixed(2)} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, v))); e.currentTarget.value = pace().toFixed(2); }} />%</span></label>
+            <label class="goal-link"><span class="lbl">{gap() > 0 ? "Surplus a day" : "Deficit a day"}</span><span><input {...numberField()} aria-label="Energy a day against your burn" value={Math.round(toU(Math.abs(gap())))} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, pctFor(fromU(Math.abs(v)) * (gap() > 0 ? 1 : -1))))); e.currentTarget.value = String(Math.round(toU(Math.abs(gap())))); }} />{unit()}</span></label>}>
+            <label class="goal-link"><span class="lbl">Change a week</span><span><input {...numberField("signed")} aria-label="Change a week in %" value={pace().toFixed(2)} onChange={(e) => { const v = typed(e); if (v !== undefined && Number.isFinite(v)) setPace(Math.max(-3, Math.min(3, v))); e.currentTarget.value = pace().toFixed(2); }} />%</span></label>
           </Show>
         </div>
         <div class="goal-modes">

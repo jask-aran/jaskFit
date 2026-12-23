@@ -1,3 +1,4 @@
+import { numberField } from "../ui/NumberKeys";
 import { HeaderButton } from "@/components/ui/header";
 import { Button, Input, Field } from "@/components/ui/controls";
 import { Commit } from "./Builder";
@@ -73,7 +74,7 @@ export default function FoodEdit(p: { foodId?: string; found?: Food; barcode?: s
     </Show></section>
     <section class="pn-sec"><div class="lf-form">
       <Field inline label="Brand"><Input class="lf-text" value={brand()} placeholder="optional" onInput={(e) => setBrand(e.currentTarget.value)} aria-label="Brand" /></Field>
-      <Field inline label="Barcode"><Input class="lf-text" inputmode="numeric" value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></Field>
+      <Field inline label="Barcode"><Input class="lf-text" {...numberField("digits")} value={barcode()} placeholder="none" onInput={(e) => setBarcode(e.currentTarget.value)} aria-label="Barcode" /></Field>
     </div></section>
     <section class="pn-sec"><span class="lbl">Other units</span>
     <Index each={servs()}>{(s, i) => <div style={{ display: "flex", gap: "var(--space-md)", "margin-top": "var(--space-md)" }}>
