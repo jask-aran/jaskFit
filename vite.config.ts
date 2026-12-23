@@ -8,14 +8,16 @@ import { pathToFileURL } from "node:url";
 const cert = process.env.HTTPS && existsSync(".local/dev.crt") ? { cert: readFileSync(".local/dev.crt"), key: readFileSync(".local/dev.key") } : undefined;
 
 // Conduit's UI library (components/ui: pieces, tokens, fonts) is used from its own source; "@" is Conduit's src.
-// Its media queries name custom media the app has no plugin for, so they are written out here.
+// Its media queries name custom media the app has no plugin for, so they are written out here. Its ::selection colour is
+// kept to what can be typed in, the only text that can be selected here: on everything, the browser works out a second
+// style for every element of every page, which made each restyle ten times slower.
 const CONDUIT = path.join(homedir(), "Conduit/conduit-web");
 const conduitCss = {
   name: "conduit-css", enforce: "pre" as const,
   transform(code: string, id: string) {
     const file = id.split("?", 1)[0];
     if (!file.startsWith(CONDUIT) || !file.endsWith(".css")) return null;
-    return { code: code.replaceAll("@media (--conduit-phone-layout)", "@media (max-width: 700px)").replaceAll("@media (--conduit-wide-layout)", "@media (min-width: 701px)"), map: null };
+    return { code: code.replaceAll("@media (--conduit-phone-layout)", "@media (max-width: 700px)").replaceAll("@media (--conduit-wide-layout)", "@media (min-width: 701px)").replace(/^::selection(?= *\{)/m, ":is(input, textarea)::selection"), map: null };
   },
 };
 

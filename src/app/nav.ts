@@ -1,5 +1,6 @@
+import { HeldLog } from "./log";
 import { createActor } from "xstate";
-import { createMemo, createRoot, createSignal } from "solid-js";
+import { createMemo, createRoot, createSignal, useContext } from "solid-js";
 import { appMachine, type AppEvent, type Sheet, type View } from "../machines/app";
 import { state } from "../store/store";
 import { atHour, dateKey, fmtE, mealTotal, KJ } from "../domain/calc";
@@ -22,13 +23,15 @@ export const send = (e: AppEvent) => {
 export const backFromSettings = () => send({ type: "VIEW", view: beforeSettings });
 // One memo each: the snapshot is new after every event, and a reader of the day has no business re-running because a
 // screen opened (every hidden tab reads the day).
-const { view, date, sheets, today } = createRoot(() => ({
+const { view, dayInView, sheets, today } = createRoot(() => ({
   view: createMemo((): View => snap().value.view),
-  date: createMemo(() => snap().context.date),
+  dayInView: createMemo(() => snap().context.date),
   sheets: createMemo(() => snap().context.sheets),
   today: createMemo(() => snap().context.today),
 }));
-export { view, date, sheets, today };
+export { view, dayInView, sheets, today };
+/** The day in view, or for a page that's hidden the day it last showed (log.ts). */
+export const date = () => (useContext(HeldLog)?.date ?? dayInView)();
 export const open = (sheet: Sheet) => send({ type: "OPEN", sheet });
 export const replace = (sheet: Sheet) => send({ type: "REPLACE", sheet });
 export const back = () => send({ type: "BACK" });

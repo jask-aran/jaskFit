@@ -1,14 +1,15 @@
-import { toast } from "../port";
+import { dismissUpdate, noticeUpdate, updateNotice } from "./updateNotice";
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 import { App } from "@capacitor/app";
 import { createSignal } from "solid-js";
-import { createUpdater, OFFER_MS, rolledBack, UPDATE_URL, updateReceipt } from "../machines/update";
+import { createUpdater, rolledBack, UPDATE_URL, updateReceipt } from "../machines/update";
 import { messageOf } from "./host";
 import { checkApk } from "./apkUpdates";
 
 declare const __BUNDLE__: string;
 export const BUNDLE = __BUNDLE__;
+const DONE_MS = 12000;
 const RECEIPT = "jf.updating", REJECTED = "jf.update.rejected";
 
 function showReceipt() {
@@ -17,9 +18,12 @@ function showReceipt() {
     if (!raw) return;
     localStorage.removeItem(RECEIPT);
     const bad = rolledBack(raw, BUNDLE);
-    if (bad) { localStorage.setItem(REJECTED, bad); toast("The update didn't start, so the last version is back"); }
+    if (bad) { localStorage.setItem(REJECTED, bad); noticeUpdate({ kind: "failed", title: "The update didn't start, so the last version is back" }); }
     const receipt = updateReceipt(raw, BUNDLE);
-    if (receipt) toast(receipt.notes ? `Updated: ${receipt.notes}` : "Updated");
+    if (!receipt) return;
+    noticeUpdate({ kind: "done", title: "Updated", notes: receipt.notes || undefined });
+    // Long enough to see and tap; after that there's nothing to do about it.
+    setTimeout(() => { if (updateNotice()?.kind === "done") dismissUpdate(); }, DONE_MS);
   } catch { /* A missing receipt cannot prevent the next check. */ }
 }
 
@@ -37,7 +41,7 @@ const updater = createUpdater({
   download: ({ url, checksum, version }) => CapacitorUpdater.download({ url, checksum, version }),
   remove: id => CapacitorUpdater.delete({ id }),
   rejected: version => { try { return localStorage.getItem(REJECTED) === version; } catch { return false; } },
-  offer: (notes, restart) => toast(notes ? `Update ready: ${notes}` : "Update ready", restart, "Restart", OFFER_MS),
+  offer: (notes, restart) => noticeUpdate({ kind: "ready", title: "Update ready", notes: notes || undefined, action: { label: "Restart", run: restart } }),
   async apply({ manifest, id }) {
     const receipt = { from: BUNDLE, to: manifest.version, notes: manifest.notes };
     try { localStorage.setItem(RECEIPT, JSON.stringify(receipt)); } catch { /* best effort */ }
@@ -47,7 +51,7 @@ const updater = createUpdater({
       throw error;
     }
   },
-  failed: message => toast("Could not restart: " + message),
+  failed: message => noticeUpdate({ kind: "failed", title: "Could not restart: " + message }),
 });
 
 // What Settings › App update shows for the interface: checked on launch and resume, or by hand, which says what went wrong.
@@ -59,7 +63,7 @@ export async function checkWeb(byHand = false) {
   await updater.check(byHand);
   const s = updater.state();
   setWebUpdate(s.phase === "ready" ? "ready" : s.phase === "failed" ? "failed" : s.phase === "idle" ? "current" : "checking");
-  if (byHand && s.phase === "failed") toast("Could not update: " + s.note);
+  if (byHand && s.phase === "failed") noticeUpdate({ kind: "failed", title: "Could not update: " + s.note });
 }
 
 let started: Promise<void> | undefined;
@@ -78,6 +82,6 @@ export function startUpdates() {
   if (!Capacitor.isNativePlatform()) return;
   return started ??= start().catch(error => {
     started = undefined;
-    toast("Could not start updates: " + messageOf(error));
+    noticeUpdate({ kind: "failed", title: "Could not start updates: " + messageOf(error) });
   });
 }

@@ -1,4 +1,5 @@
 import { For, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { arrive } from "./Paced";
 import { duration, easing, reducedMotion } from "@/components/ui/motion";
 import { beginEdgeSwipe, swipeBlocked, type EdgeSwipe } from "@/components/ui/edge-swipe";
 
@@ -124,6 +125,10 @@ export function Stack<S, D = undefined>(p: {
       setTimeout(() => removeEventListener("click", eat, { capture: true }), duration("--duration-quick"));
       queueMicrotask(sync);
     };
+    // A screen on its way out can't be tapped. (Said in CSS, pointer-events would restyle everything on it as it starts to move.)
+    const gone = (e: Event) => { if (e.isTrusted && e.target instanceof Element && e.target.closest(".sheet-host[data-leaving]")) { e.stopPropagation(); e.preventDefault(); } };
+    for (const type of ["pointerdown", "click"]) addEventListener(type, gone, true);
+    onCleanup(() => { for (const type of ["pointerdown", "click"]) removeEventListener(type, gone, true); });
     addEventListener("pointerdown", down, { passive: true });
     addEventListener("pointermove", drag, { passive: true });
     addEventListener("pointerup", up, { passive: true });
@@ -131,9 +136,11 @@ export function Stack<S, D = undefined>(p: {
     onCleanup(() => { removeEventListener("pointerdown", down); removeEventListener("pointermove", drag); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); });
   });
 
-  return <For each={shown()}>{(x) =>
+  // In a box of their own: a page put on or taken off has the browser recheck everything beside it, and beside it
+  // would be the whole app.
+  return <div class="stack"><For each={shown()}>{(x) =>
     <div class="sheet-host" data-leaving={x.leaving() ? "" : undefined} ref={(el) => mounted(x, el)}>
       <div class="stack-scrim" />
-      {p.children(x.s, x.d)}
-    </div>}</For>;
+      {arrive(() => p.children(x.s, x.d))}
+    </div>}</For></div>;
 }

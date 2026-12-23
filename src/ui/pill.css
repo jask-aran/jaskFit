@@ -15,6 +15,19 @@
 /* The plus turns to a cross while its menu is open. */
 .jf-pillbar .ui-pill[data-open] svg { transform: rotate(45deg); }
 .jf-pillbar .ui-pill svg { transition: transform var(--duration-quick); }
-.jf-pilltabs { display: contents; }
 
 .jf-pillbar .ui-seg:not(:has([aria-checked="true"])) .ui-seg-thumb { opacity: 0; }
+
+/* One more pill (an update) and the bar makes room: the others glide over from where they were, and it grows in at the end. */
+.jf-pillbar { --room: calc((var(--pill-size) + var(--space-md)) / 2); }
+.jf-pillbar[data-room="open"] > :not(.up, .wo-bar) { animation: jf-make-room var(--duration-gentle) var(--ease-arrive); }
+.jf-pillbar[data-room="closed"] > :not(.wo-bar) { animation: jf-close-up var(--duration-gentle) var(--ease-arrive); }
+.jf-pilltabs { display: inline-flex; }
+@keyframes jf-make-room { from { transform: translateX(var(--room)); } }
+@keyframes jf-close-up { from { transform: translateX(calc(-1 * var(--room))); } }
+.up { display: inline-flex; animation: jf-bubble var(--duration-gentle) var(--ease-arrive); } @keyframes jf-bubble { from { transform: scale(0); } }
+.up[data-kind="ready"] .ui-pill { color: var(--c-good); } .up[data-kind="failed"] .ui-pill { color: var(--c-warn); }
+.jf-pillbar .up .ui-pill[data-open] svg { transform: none; }
+.up-new { padding: var(--space-md) var(--space-lg); max-width: var(--measure-sm); } .up-new b { font-size: var(--text-row); font-weight: var(--weight-lift); } .up-new p { margin-top: var(--space-xs); color: var(--fg-rest); font-size: var(--text-caption); line-height: var(--leading-text); }
+.jf-pillbar[data-room="open"]:has(> .wo-bar) { grid-template-columns: auto auto auto; }
+@media (prefers-reduced-motion: reduce) { .jf-pillbar > *, .up { animation: none !important; } }

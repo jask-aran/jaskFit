@@ -3,7 +3,7 @@ import { For, Show, createSignal, type JSX } from "solid-js";
 import { Check, ChevronDown, MoreHorizontal, Plus } from "lucide-solid";
 import { ringParts } from "../domain/ring";
 import { Button, Stepper as CStepper } from "@/components/ui/controls";
-import { DropdownMenu, MenuContent, MenuControl, MenuRow } from "@/components/ui/menus";
+export { DropMenu } from "./Menu";
 import "./food.css";
 
 // The pieces every food screen is built from, drawn to the design canvas (Add food, How much, Meal, Recipe, Kitchen).
@@ -51,22 +51,6 @@ export function Stepper(p: { value: number; sub?: string; label: string; min?: n
 
 // A frosted menu under its button, with a dim scrim behind; ticks the chosen row.
 export type MenuItem = { label: string; detail?: JSX.Element; icon?: JSX.Element; on?: boolean; danger?: boolean; run: () => void };
-// A menu from any trigger: Conduit's own dropdown (positioning, edges, flip, Frost rows), opened by the trigger's
-// `open` — a tap, or a long press on a row. The menu anchors to the trigger and sizes to its content.
-export function DropMenu(p: { trigger: (open: () => void, isOpen: boolean) => JSX.Element; items: () => MenuItem[]; label: string; align?: "left" | "right" | "center"; block?: boolean; up?: boolean }) {
-  const [open, setOpen] = createSignal(false);
-  const place = () => `${p.up ? "top" : "bottom"}${p.align === "left" ? "-start" : p.align === "center" ? "" : "-end"}` as "bottom-end";
-  return <DropdownMenu open={open()} onOpenChange={setOpen} placement={place()}>
-    <span class="fdrop" data-block={p.block ? "" : undefined}>
-      {p.trigger(() => setOpen(!open()), open())}
-      <MenuControl as="span" class="fdrop-anchor" tabIndex={-1} aria-hidden="true" />
-    </span>
-    <MenuContent>
-      <For each={p.items()}>{(it) => <MenuRow icon={it.icon} checked={it.on || undefined} destructive={it.danger} meta={it.detail ? <span class="fdrop-d">{it.detail}</span> : undefined}
-        onSelect={() => it.run()}>{it.label}</MenuRow>}</For>
-    </MenuContent>
-  </DropdownMenu>;
-}
 // Long press (or right-click) on a row, or a tap: the handlers to spread on it. A hold is never also a tap.
 const HOLD_MS = 450, HOLD_SLOP = 10;
 export function holdable(onHold: (el: HTMLElement) => void, onTap: () => void) {

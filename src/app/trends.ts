@@ -1,19 +1,20 @@
-import { createMemo, createSignal } from "solid-js";
-import { diary, energyOn, expenditure, strength, trendOn, weightTrend, budgetDays, goalEnd, activeGoal } from "../store/derived";
-import { state } from "../store/store";
+import { createMemo, createRoot, createSignal } from "solid-js";
+import { activeGoal, budgetDays, expenditure, goalEnd, held, strength, weightTrend } from "./log";
 import { addDays, daysBetween, goals, weighIns, dailyWeights, dateKey, weekStart } from "../domain/calc";
 import { pathKg, phaseOf } from "../domain/periods";
 import { delta, habitDays, outlook } from "../domain/trends";
 import { KCAL_PER_KG } from "../domain/energy";
-import { today } from "./nav";
+import { sheets, today, view } from "./nav";
 import type { GoalPeriod, Macros } from "../domain/types";
 
+// Trends reads the log only while it's in view, as its page does.
+const log = createRoot(() => held(() => view() === "trends" && !sheets().length));
 // What every Trends view reads: one row per day in the chosen range, built once per change.
 export type Range = "1M" | "3M" | "6M" | "1Y";
 export const RANGE_DAYS: Record<Range, number> = { "1M": 30, "3M": 91, "6M": 182, "1Y": 365 };
 export const [range, setRange] = createSignal<Range>("3M");
 // The day you first logged anything. A range that goes back further starts there instead (two weeks at least), not on blank months.
-const firstDay = createMemo(() => { const at = state.events.reduce((m, e) => e.kind !== "goal" && e.at < m ? e.at : m, Infinity); return Number.isFinite(at) ? dateKey(at) : undefined; });
+const firstDay = createMemo(() => { const at = log.events().reduce((m, e) => e.kind !== "goal" && e.at < m ? e.at : m, Infinity); return Number.isFinite(at) ? dateKey(at) : undefined; });
 export const from = createMemo(() => {
   const f = addDays(today(), -(RANGE_DAYS[range()] - 1)), first = firstDay();
   if (!first) return f;
@@ -26,8 +27,8 @@ export type Row = {
   total: Macros; target?: Macros; trained: boolean; goal?: GoalPeriod;
 };
 export const rows = createMemo((): Row[] => {
-  const f = from(), n = daysBetween(f, today()) + 1, days = diary().range(f, n), x = expenditure(), t = trendOn(), on = energyOn();
-  const morning = new Map(dailyWeights(weighIns(state.events)).map(w => [dateKey(w.at), w.kg]));
+  const f = from(), n = daysBetween(f, today()) + 1, days = log.diary().range(f, n), x = log.expenditure(), t = log.trendOn(), on = log.energyOn();
+  const morning = new Map(dailyWeights(weighIns(log.events())).map(w => [dateKey(w.at), w.kg]));
   return days.map((d, i) => {
     const st = on.intake(d.date).status, logged = st === "complete" || st === "inferred", e = x.on(d.date);
     return { date: d.date, i, kg: morning.get(d.date), trend: t(d.date), eaten: d.meals.length ? d.total.kcal : undefined, logged,
@@ -37,9 +38,9 @@ export const rows = createMemo((): Row[] => {
 });
 // Goal periods that overlap the range, each with its phase and where it ends.
 export const periods = createMemo(() => {
-  const all = goals(state.events), f = from(), to = today();
+  const all = goals(log.events()), f = from(), to = today();
   return all.map((g, k) => {
-    const next = all[k + 1]?.from, startKg = g.baseline?.kg ?? trendOn()(g.from);
+    const next = all[k + 1]?.from, startKg = g.baseline?.kg ?? log.trendOn()(g.from);
     const end = goalEnd(g), stop = [next ? addDays(next, -1) : undefined, end?.date, to].filter(Boolean).sort()[0]!;
     const phase = g.phase ?? (g.targetKg !== undefined && startKg !== undefined ? phaseOf((g.targetKg - startKg) / startKg * 100) : "maintain");
     return { g, start: g.from, stop, phase, startKg };
@@ -57,9 +58,9 @@ export const goalPath = createMemo(() => {
   return { pts, end, target: targetKg };
 });
 export const projection = createMemo(() => {
-  const ws = weightTrend().filter(w => w.date <= today()), g = goalPath(), b = ws.at(-1), d = delta(ws, today(), 28);
+  const ws = log.weightTrend().filter(w => w.date <= today()), g = goalPath(), b = ws.at(-1), d = delta(ws, today(), 28);
   if (ws.length < 14 || !g || !b || !d) return undefined;
-  const span = Math.max(1, daysBetween(d.since, b.date)), t = today(), on = energyOn(), x = expenditure(), eaten: number[] = [];
+  const span = Math.max(1, daysBetween(d.since, b.date)), t = today(), on = log.energyOn(), x = log.expenditure(), eaten: number[] = [];
   for (let k = 27; k >= 0; k--) { const day = addDays(t, -k), i = on.intake(day), burn = x.on(day)?.kcal; if (burn !== undefined && (i.status === "complete" || i.status === "inferred")) eaten.push(i.kcal - burn); }
   const { mid, spread } = outlook(d.kg / span * 7, eaten.length >= 7 ? eaten.reduce((n, v) => n + v, 0) / eaten.length * 7 / KCAL_PER_KG : undefined);
   const perDay = mid / 7, days = perDay ? (g.target - b.trend) / perDay : -1, reach = days >= 0 && days <= 365 ? addDays(b.date, Math.ceil(days)) : undefined;
@@ -76,21 +77,21 @@ export function timeScale(width: number) {
 }
 // Where the trend sits against the goal's path today: the gap in kg, and whether that's on plan (within 0.15), ahead or behind.
 export const standing = createMemo(() => {
-  const p = current(), kg = trendOn()(today());
+  const p = current(), kg = log.trendOn()(today());
   if (!p || p.g.targetKg === undefined || p.startKg === undefined || kg === undefined) return undefined;
   const gap = kg - pathKg(p.g, p.startKg, today()), toward = Math.sign(p.g.targetKg - p.startKg);
   return { left: Math.abs(p.g.targetKg - kg), gap: Math.abs(gap), state: Math.abs(gap) <= 0.15 ? "on" as const : gap * toward > 0 ? "ahead" as const : "behind" as const };
 });
 // How much there is to go on (Empty, early and no-goal states board): screens ask this, never the data itself.
 export const stage = createMemo(() => {
-  const ws = weightTrend(), t = today(), since = firstDay() ? daysBetween(firstDay()!, t) : 0;
-  const burn = energyOn()(t), lately = addDays(t, -27), trained = state.events.some(e => e.kind === "workout" && e.status === "completed" && dateKey(e.at) >= lately);
+  const ws = log.weightTrend(), t = today(), since = firstDay() ? daysBetween(firstDay()!, t) : 0;
+  const burn = log.energyOn()(t), lately = addDays(t, -27), trained = log.events().some(e => e.kind === "workout" && e.status === "completed" && dateKey(e.at) >= lately);
   // How far along each line is: weigh-ins, days of eating in the last four weeks, and weeks trained.
-  let fed = 0; for (let k = 0; k < 28; k++) { const s = energyOn().intake(addDays(t, -k)).status; if (s === "complete" || s === "inferred") fed++; }
-  const trainedWeeks = new Set(state.events.flatMap(e => e.kind === "workout" && e.status === "completed" ? [weekStart(dateKey(e.at))] : [])).size;
-  return { weighIns: ws.length, fed, trainedWeeks, any: !!firstDay(), early: ws.length < 7 || since < 14, days: since, learning: burn.matchedDays < 7 || burn.confidence < 0.2, trained, strength: strength().length > 1 };
+  let fed = 0; for (let k = 0; k < 28; k++) { const s = log.energyOn().intake(addDays(t, -k)).status; if (s === "complete" || s === "inferred") fed++; }
+  const trainedWeeks = new Set(log.events().flatMap(e => e.kind === "workout" && e.status === "completed" ? [weekStart(dateKey(e.at))] : [])).size;
+  return { weighIns: ws.length, fed, trainedWeeks, any: !!firstDay(), early: ws.length < 7 || since < 14, days: since, learning: burn.matchedDays < 7 || burn.confidence < 0.2, trained, strength: log.strength().length > 1 };
 });
 // Habits over the last year, from the first day anything was logged.
-export const yearHabits = createMemo(() => { const first = state.events.reduce((d, e) => "at" in e && dateKey(e.at) < d ? dateKey(e.at) : d, today()), year = addDays(today(), -364); return habitDays(state.events, energyOn().intake, first > year ? first : year, today()); });
-export const habits = createMemo(() => habitDays(state.events, energyOn().intake, addDays(today(), -83), today()));
+export const yearHabits = createMemo(() => { const first = log.events().reduce((d, e) => "at" in e && dateKey(e.at) < d ? dateKey(e.at) : d, today()), year = addDays(today(), -364); return habitDays(log.events(), log.energyOn().intake, first > year ? first : year, today()); });
+export const habits = createMemo(() => habitDays(log.events(), log.energyOn().intake, addDays(today(), -83), today()));
 export { strength, budgetDays, expenditure, weightTrend };

@@ -11,16 +11,16 @@
 /* The stack. The base (tab page and dock) is one layer, so the two move together under a pushed screen. A pushed
    screen's scrim dims what is beneath it; stack.tsx moves both. */
 .stack-base { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.sheet-host { display: contents; }
+.stack, .sheet-host { display: contents; }
 .stack-scrim { position: absolute; inset: 0; z-index: var(--layer-drawer); background: var(--dim); pointer-events: none; opacity: 0; }
-.sheet-host[data-leaving] > * { pointer-events: none; }
 /* The browser pans a screen up and down only, so a sideways drag reaches the swipe back. A sideways scroller inside
    is its own scroll container and keeps its own panning. */
 :where(.full, .full *) { touch-action: pan-y; }
 
-/* Tabs: hidden ones are out of layout; a shown one is laid out as if the slot weren't there. */
-.tab-slot { display: contents; }
-.tab-slot[hidden] { display: none; }
+/* Tabs: each fills the stack's base, and the hidden ones keep their layout without being drawn (tabs.tsx). */
+.tab-slot { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.tab-slot[data-off] { content-visibility: hidden; pointer-events: none; }
+.tab-slot[data-off="warming"] { content-visibility: visible; visibility: hidden; }
 
 /* No browser overscroll anywhere (no glow, bounce or pull to refresh, no scroll chaining); stretch.ts draws the
    stretch instead. */

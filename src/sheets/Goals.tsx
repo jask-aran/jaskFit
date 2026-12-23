@@ -1,3 +1,4 @@
+import { Paced } from "../ui/Paced";
 import { goalsModel, ZONES } from "../app/models/goals";
 import { weightTrend, strength } from "../app/log";
 import { numberField } from "../ui/NumberKeys";
@@ -39,7 +40,7 @@ export default function Goals() {
   return <Full title="New goal" onBack={back} pane
     action={<button class="mono gl2-unit" onClick={() => saveSettings({ unit: kj() ? "kcal" : "kJ" })}>{unit()} ⇄</button>}
     foot={<Button variant="primary" size="lg" class="block" disabled={busy() || !preview().valid} onClick={start}>{noWeight() ? "Enter your weight now" : "Start this goal"}</Button>}>
-    <div class="goal" style={{ "--tone": tone() }}>
+    <div class="goal" style={{ "--tone": tone() }}><Paced>
       <div class="goal-row">
         <div><span class="lbl">You burn a day</span><div class="goal-fig">{started() ? E(burn()) : "—"} <small>{est() ? `±${E(est()!.hi - est()!.kcal)} ` : ""}{unit()}</small></div>
           <Show when={burnFrom().part} fallback={<span class="goal-src" data-warn={burnFrom().warn ? "" : undefined}>{burnFrom().t}</span>}><button class="goal-src" onClick={() => open({ name: "settingsPart", part: "you" })}>{burnFrom().t} ›</button></Show></div>
@@ -108,6 +109,6 @@ export default function Goals() {
         <button class="goal-more" onClick={() => open({ name: "training" })}><span>Training</span><ChevronRight size={16} /></button>
         <button class="goal-more" onClick={() => open({ name: "pastGoals" })}><span>Past goals</span><ChevronRight size={16} /></button>
         <Show when={current()}><button class="goal-more" onClick={() => open({ name: "endGoal" })}><span>End this goal</span><ChevronRight size={16} /></button></Show></section></Show>
-    </div>
+    </Paced></div>
   </Full>;
 }

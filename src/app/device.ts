@@ -8,3 +8,4 @@ export { setLabelsOn } from "../services/labelScans";
 export { BUNDLE } from "../services/updates";
 export { canUpdateApp } from "../services/apkUpdates";
 export type { Backup } from "../services/backups";
+export { dismissUpdate, updateNotice, type UpdateNotice } from "../services/updateNotice";

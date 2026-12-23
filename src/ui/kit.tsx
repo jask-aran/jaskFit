@@ -1,3 +1,4 @@
+import { Paced } from "./Paced";
 import { messageOf } from "../port";
 import { numberField } from "./NumberKeys";
 import { send, view } from "../app/nav";
@@ -36,7 +37,7 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
       <div class="pg-r">{p.action}</div>
     </header>
     {p.under}
-    <div class="body full-pane">{p.children}</div>
+    <div class="body full-pane"><Paced>{p.children}</Paced></div>
     <Show when={p.foot}><div class="foot">{p.foot}</div></Show>
     {p.keys}
   </div>;

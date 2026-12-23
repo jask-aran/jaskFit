@@ -1,8 +1,8 @@
-import { toast } from "../port";
+import { noticeUpdate } from "./updateNotice";
 import { createSignal } from "solid-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { OFFER_MS, UPDATE_URL, readApkManifest, type ApkManifest } from "../machines/update";
+import { UPDATE_URL, readApkManifest, type ApkManifest } from "../machines/update";
 import { messageOf } from "./host";
 
 /* App (APK) updates, for what an interface update can't carry: native code, plugins, permissions. scripts/release.sh
@@ -38,14 +38,14 @@ export async function installApp() {
   try {
     const { needsPermission } = await native.plugin.install({ version: u.release.version });
     // Android shows its "Install unknown apps" switch; the update stays ready for the next tap.
-    if (needsPermission) { offered = undefined; toast("Allow installs, then Install again"); }
-  } catch (error) { offered = undefined; toast("Could not install: " + messageOf(error)); }
+    if (needsPermission) { offered = undefined; noticeUpdate({ kind: "ready", title: "Allow installs, then Install again", action: { label: "Install", run: installApp } }); }
+  } catch (error) { offered = undefined; noticeUpdate({ kind: "failed", title: "Could not install: " + messageOf(error) }); }
 }
 
 function offer(m: ApkManifest) {
   if (offered === m.version) return;
   offered = m.version;
-  toast(m.notes ? `App update ready: ${m.notes}` : "App update ready", installApp, "Install", OFFER_MS);
+  noticeUpdate({ kind: "ready", title: "App update ready", notes: m.notes || undefined, action: { label: "Install", run: installApp } });
 }
 
 // One check at a time. Asked for by hand, it uses mobile data too and says what went wrong.
@@ -63,7 +63,7 @@ async function run(byHand: boolean) {
     return ready;
   } catch (error) {
     setAppUpdate(before.phase === "ready" ? before : { phase: "failed" });
-    if (byHand) toast("Could not update: " + messageOf(error));
+    if (byHand) noticeUpdate({ kind: "failed", title: "Could not update: " + messageOf(error) });
     return false;
   }
 }

@@ -1,7 +1,8 @@
+import { dismissUpdate, updateNotice } from "../app/device";
 import { nextSet } from "../app/nextSet";
 import { haptic } from "../port";
 import { reducedMotion } from "@/components/ui/motion";
-import { Pause, Play, SkipForward, Timer, Refrigerator, CalendarDays, TrendingUp, Plus, Dumbbell } from "lucide-solid";
+import { ArrowDownToLine, Check, TriangleAlert, Pause, Play, SkipForward, Timer, Refrigerator, CalendarDays, TrendingUp, Plus, Dumbbell } from "lucide-solid";
 import { DropMenu } from "./food";
 import { PillBar, PillTabs, PillButton } from "./pill";
 import { plusItems } from "./plus";
@@ -23,19 +24,30 @@ const PAGES = [
 type Page = (typeof PAGES)[number]["v"];
 
 // Tapping the page you're on takes it back to its top.
-const toTop = () => { for (const e of document.querySelectorAll(".tab-slot:not([hidden]) :is(.page, .dayscroll, .full-pane)")) if (e.scrollTop > 0) e.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }); };
+const toTop = () => { for (const e of document.querySelectorAll(".tab-slot:not([data-off]) :is(.page, .dayscroll, .full-pane)")) if (e.scrollTop > 0) e.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" }); };
 
 export default function Dock() {
   const page = (): Page | "settings" => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" ? "fridge" : v; };
   // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
   return <div class="dk-layer" inert={sheets().length ? true : undefined}>
-    <PillBar label="Pages">
+    <PillBar label="Pages" roomy={!!updateNotice()}>
       <PillTabs label="Page" value={page()} onChange={(v) => send({ type: "VIEW", view: v })} onReselect={(v) => { if (view() === v) toTop(); else send({ type: "VIEW", view: v }); }} options={PAGES.map((p) => ({ value: p.v, label: p.label, icon: <p.icon /> }))} />
       <DropMenu label="Add" up items={plusItems}
         trigger={(toggle, isOpen) => <PillButton label="Add" icon={<Plus stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} />
+      <UpdateBubble />
       <ActiveBar />
     </PillBar>
   </div>;
+}
+
+// An update waits here, not in a message over the page: a bubble beside the plus, which the bar moves over to fit. A tap
+// says what's new and offers the restart, so a stray one does nothing. One that's just been installed shows for a moment.
+const LOOK = { ready: { icon: ArrowDownToLine, label: "Update ready" }, done: { icon: Check, label: "Updated" }, failed: { icon: TriangleAlert, label: "Update problem" } } as const;
+function UpdateBubble() {
+  return <Show when={updateNotice()?.kind} keyed>{(kind) => { const look = LOOK[kind];
+    return <span class="up" data-kind={kind}><DropMenu label={look.label} up head={() => <div class="up-new"><b>{updateNotice()?.title}</b><Show when={updateNotice()?.notes}><p>{updateNotice()!.notes}</p></Show></div>}
+      items={() => { const n = updateNotice(); return n?.action ? [{ label: n.action.label, run: () => { void n.action!.run(); } }] : [{ label: "OK", run: dismissUpdate }]; }}
+      trigger={(toggle, isOpen) => <PillButton label={look.label} icon={<look.icon stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} /></span>; }}</Show>;
 }
 
 // The workout in progress, under the nav on every tab: a pill as wide as the dock. It leads with what you're on, in a

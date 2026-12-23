@@ -22,10 +22,10 @@ async function ready() {
   const assert = (ok, message) => { if (!ok) throw new Error(message); };
   const top = () => [...document.querySelectorAll(".sheet-host:not([data-leaving])")].at(-1) ?? document;
   // Tabs once visited stay mounted, hidden: every lookup skips what isn't on screen ([hidden], [inert]).
-  const visible = el => el && !el.closest("[hidden], [inert]");
+  const visible = el => el && !el.closest("[hidden], [inert], .tab-slot[data-off]");
   const shown = sel => [...document.querySelectorAll(sel)].find(visible) ?? null;
   const byLabel = name => [...top().querySelectorAll('[aria-label="' + name + '"]')].find(visible) ?? null;
-  const click = el => { assert(el && !el.disabled, "Missing or disabled " + el?.outerHTML?.slice(0, 120) + " in " + (top().innerText ?? document.body.innerText).slice(0, 360)); if (el.matches("[role^=menuitem]")) { for (const t of ["pointerdown", "pointerup"]) el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse", button: 0 })); } el.click(); };
+  const click = el => { assert(el && !el.disabled, "Missing or disabled (" + new Error().stack.split("\n")[2]?.trim() + ") " + el?.outerHTML?.slice(0, 120) + " in " + (top().innerText ?? document.body.innerText).slice(0, 360)); if (el.matches("[role^=menuitem]")) { for (const t of ["pointerdown", "pointerup"]) el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: "mouse", button: 0 })); } el.click(); };
   const type = (name, value) => {
     const el = byLabel(name);
     assert(el, "No input " + name);
@@ -34,7 +34,9 @@ async function ready() {
   };
   const menus = () => [...document.querySelectorAll("[data-slot=ui-menu-content] [role^=menuitem]")];
   const button = text => [...top().querySelectorAll("button, [role^=menuitem]"), ...menus()].find(el => visible(el) && el.textContent.trim().startsWith(text));
-  const sheet = name => until(() => byLabel(name), name);
+  // A page's sections arrive one a frame: it's there once they've stopped.
+  const sheet = async name => { const el = await until(() => byLabel(name), name), size = () => top().querySelectorAll("*").length;
+    for (let n = size(), still = 0; still < 3;) { await new Promise(r => requestAnimationFrame(r)); const now = size(); still = now === n ? still + 1 : 0; n = now; } return el; };
   const home = () => until(() => top() === document && byLabel("Day"), "no open sheets (" + new Error().stack.split("\n")[2]?.trim() + " · " + JSON.stringify(window.__app.getSnapshot().context.sheets?.map(s => s.name)) + ")");
   const log = () => JSON.parse(localStorage.getItem("cal.v1"));
   const events = kind => Object.values(log().root).flatMap(d => d.events ?? []).filter(e => e.kind === kind);
@@ -613,7 +615,7 @@ async function workoutTab() {
   click([...top().querySelectorAll("button.wo-name")][0]);
   click(await until(() => top().querySelector?.('[role=dialog][aria-label="Bench press"]') && byLabel("Bench press, barbell"), "the movement, with its variants"));
   await until(() => top().getAttribute?.("aria-label") === "Bench press, barbell" || top().querySelector?.('[role=dialog][aria-label="Bench press, barbell"]'), "the exercise page");
-  assert(top().querySelector(".xp-recs") || top().textContent.includes("No sessions yet"), "The exercise page shows records or that there are none");
+  await until(() => top().querySelector(".xp-recs") || top().textContent.includes("No sessions yet"), "the exercise page's records, or that there are none");
   window.__app.send({ type: "BACK" }); window.__app.send({ type: "BACK" });
   await until(() => button("Finish"), "back on the workout");
   click(button("Finish"));

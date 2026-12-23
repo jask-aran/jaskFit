@@ -160,3 +160,7 @@ body:has(.sheet-host:not([data-leaving]) .wo-foot) .ui-notifications[data-sonner
 
 /* A question before something goes: the page steps back, and its two answers are a thumb's size. */
 .ui-scrim[data-dialog][data-state="open"] { background: color-mix(in oklch, var(--bg), transparent 30%) !important; } .ui-scrim[data-dialog] .ui-actions { display: flex; width: 100%; gap: var(--space-md); } .ui-scrim[data-dialog] .ui-actions > .ui-button { flex: 1; min-height: var(--size-touch); font-size: var(--text-row); white-space: nowrap; }
+
+/* A menu (Menu.tsx) sits where its trigger was when it opened; a touch anywhere else puts it away. */
+.menu { position: fixed; } .menu-away { position: fixed; inset: 0; z-index: var(--layer-popover); } .menu-away[data-leaving] { pointer-events: none; }
+.menu .ui-row[data-pressed] { background: var(--fill); opacity: 1; }

@@ -1,10 +1,10 @@
-import { state, storeStatus } from "./app/log";
+import { HeldLog, held, state, storeStatus } from "./app/log";
 import { toast } from "./port";
-import { Show, createEffect } from "solid-js";
+import { Show, createEffect, type JSX } from "solid-js";
 import { Stack } from "./ui/stack";
 import { Tabs } from "./ui/tabs";
 import { createEditors, EditorContext } from "./app/editors";
-import { view, sheets, open, back, send } from "./app/nav";
+import { dayInView, view, sheets, open, back, send } from "./app/nav";
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
 import Day from "./screens/Day";
@@ -37,7 +37,7 @@ import FoodEdit from "./sheets/FoodEdit";
 import AddFood from "./sheets/AddFood";
 import Amount from "./sheets/Amount";
 import { Toast, Spinner } from "./ui/kit";
-import type { Sheet } from "./machines/app";
+import type { Sheet, View } from "./machines/app";
 
 // Android Back does what the top screen's own back button does (so a screen with a step inside it
 // steps back first); with no screen open it closes the plus menu, then returns to Home, then leaves the app.
@@ -87,6 +87,9 @@ function renderSheet(s: Sheet) {
 // A save that fails (storage full, offline database) surfaces here instead of vanishing.
 window.addEventListener("unhandledrejection", (e) => toast(`Couldn't save: ${e.reason?.message ?? e.reason ?? "unknown error"}`));
 
+// A tab that's hidden, or under a pushed screen, holds what it shows until it's seen or the phone is idle.
+const page = (v: View, show: () => JSX.Element) => () => <HeldLog.Provider value={held(() => view() === v && !sheets().length, dayInView)}>{show()}</HeldLog.Provider>;
+
 export default function App() {
   let base: HTMLDivElement | undefined;
   // The saved flag and the stack are the whole first-run state. A
@@ -97,10 +100,10 @@ export default function App() {
   return <div class="app">
     <Show when={state.loaded} fallback={<div style={{ flex: 1, display: "grid", "place-items": "center" }}><div style={{ "text-align": "center" }}><Spinner /><div class="muted" style={{ "margin-top": "var(--space-lg)", "font-size": "var(--text-row)" }}>{storeStatus().note ?? "Loading your log…"}</div></div></div>}>
       <div class="stack-base" ref={base}>
-        <Tabs current={view} views={{
-          day: () => <Day />, week: () => <Week />, month: () => <Month />,
-          fridge: () => <Kitchen page="fridge" />, recipes: () => <Kitchen page="recipes" />,
-          trends: () => <Trends />, workouts: () => <Workouts />, settings: () => <SettingsPage />,
+        <Tabs current={view} warm={["day", "fridge", "workouts", "trends", "recipes", "week", "month"]} views={{
+          day: page("day", () => <Day />), week: page("week", () => <Week />), month: page("month", () => <Month />),
+          fridge: page("fridge", () => <Kitchen page="fridge" />), recipes: page("recipes", () => <Kitchen page="recipes" />),
+          trends: page("trends", () => <Trends />), workouts: page("workouts", () => <Workouts />), settings: page("settings", () => <SettingsPage />),
         }} />
         <Dock />
       </div>

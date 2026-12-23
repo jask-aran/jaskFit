@@ -1,4 +1,4 @@
-import { type JSX } from "solid-js";
+import { createMemo, type JSX } from "solid-js";
 import { Segmented } from "@/components/ui/controls";
 import { PillButton } from "@/components/ui/pill";
 import "./pill.css";
@@ -9,8 +9,10 @@ import "./pill.css";
 //
 // PillBar holds the pills. PillTabs is the page switcher: Conduit's frosted segmented control (Segmented `pill`), one
 // icon per page with the thumb under the current one. Any other pill in the bar is a PillButton.
-export function PillBar(p: { label: string; children: JSX.Element }) {
-  return <nav class="jf-pillbar" aria-label={p.label}>{p.children}</nav>;
+export function PillBar(p: { label: string; roomy?: boolean; children: JSX.Element }) {
+  // Closing up only follows having made room; a bar that never did just appears.
+  const room = createMemo<"open" | "closed" | undefined>((was) => p.roomy ? "open" : was && "closed");
+  return <nav class="jf-pillbar" aria-label={p.label} data-room={room()}>{p.children}</nav>;
 }
 
 // onReselect: a tap on the current page (Conduit's control ignores it), which takes a page back to its first view.
