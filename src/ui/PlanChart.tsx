@@ -6,7 +6,7 @@ type At = { date: string; v: number };
 /** One measure on the shared run of days. In every lane a solid line is what you did, dots are single days, grey dashes
     are the plan, a dotted line in the lane's colour is what's ahead, and the soft band is its likely range. */
 export type Lane = {
-  name: string; tone: string; value: string; unit?: string; note?: string; warn?: boolean;
+  name: string; tone: string; value: string; unit?: string; /** What it's meant to be, beside the figure. */ aim?: string; note?: string; warn?: boolean;
   you: (At | undefined)[]; dots?: At[]; plan?: At[]; ahead?: At[]; range?: { date: string; lo: number; hi: number }[];
   /** A second line it's read against, the gap to it shaded: what you burn, under what you eat. */
   against?: { name: string; pts: At[] };
@@ -36,7 +36,7 @@ export function PlanChart(p: { from: string; today: string; to?: string; lanes: 
       const y = (v: number) => linear(s().lo, s().hi, B(), T)(v), pts = (q: (At | undefined)[]) => q.map(d => d && [x(d.date), y(d.v)] as Pt), last = () => l.you.filter((q): q is At => !!q).at(-1);
       // The figure at the far end sits in the margin with the scale's own, which step aside for it.
       const clear = (v: number) => !l.goal || Math.abs(y(v) - y(l.goal.v)) > 11;
-      return <div class="pc-lane" style={{ "--tone": l.tone }}><div class="pc-head"><span>{l.name}</span><b>{l.value}<Show when={l.unit}><small> {l.unit}</small></Show></b><em data-warn={l.warn ? "" : undefined}>{l.note}</em></div>
+      return <div class="pc-lane" style={{ "--tone": l.tone }}><div class="pc-head"><span>{l.name}</span><b>{l.value}<Show when={l.unit}><small> {l.unit}</small></Show></b><Show when={l.aim}><i>{l.aim}</i></Show><em data-warn={l.warn ? "" : undefined}>{l.note}</em></div>
         {/* With nothing to draw yet, a lane is its heading. */}
         <Show when={all().length}><svg class="tr-svg" viewBox={`0 0 ${W} ${l.h}`} aria-hidden="true">
           <For each={days()}>{(m) => <line class="pc-month" x1={m.x} x2={m.x} y1={T} y2={B()} />}</For>

@@ -12,11 +12,11 @@ import type { GoalPeriod, Macros } from "../../domain/types";
 export type Range = "1M" | "3M" | "6M" | "1Y";
 export const RANGE_DAYS: Record<Range, number> = { "1M": 30, "3M": 91, "6M": 182, "1Y": 365 };
 export const [range, setRange] = createSignal<Range>("3M");
-// The day you first logged anything. In your first month the charts start there (two weeks at least), not on blank months.
+// The day you first logged anything. A range that goes back further starts there instead (two weeks at least), not on blank months.
 const firstDay = createMemo(() => { const at = state.events.reduce((m, e) => e.kind !== "goal" && e.at < m ? e.at : m, Infinity); return Number.isFinite(at) ? dateKey(at) : undefined; });
 export const from = createMemo(() => {
   const f = addDays(today(), -(RANGE_DAYS[range()] - 1)), first = firstDay();
-  if (!first || first <= addDays(today(), -30)) return f;
+  if (!first) return f;
   const start = first < addDays(today(), -13) ? first : addDays(today(), -13);
   return start > f ? start : f;
 });

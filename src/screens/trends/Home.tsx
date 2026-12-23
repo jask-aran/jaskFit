@@ -37,19 +37,22 @@ export function Hero(p: { go: (v: View) => void }) {
   const lift = createMemo(() => { const c = current(); if (!c || !stage().strength) return []; const end = ahead() ?? today(), out: { date: string; mid: number; lo: number; hi: number }[] = [];
     for (let d = c.g.from > from() ? c.g.from : from(); ; d = addDays(d, 7)) { const at = d > end ? end : d, l = strengthLine(c.g.strength, c.phase, Math.max(0, daysBetween(c.g.from, at)) / 30.44); if (!l) return []; out.push({ date: at, ...l }); if (at === end) return out; } });
   const liftNote = () => { const l = lift().filter(q => q.date <= today()).at(-1), v = sWeeks().at(-1)?.index; return !l || v === undefined ? "" : v >= l.lo ? "on target" : "below target"; };
+  // The goal you're in, said beside what it's about: the regime and its weight, the day's budget, what strength should do.
+  const regime = () => { const c = current(), kg = c?.g.targetKg; if (!c) return ""; const name = c.phase === "lose" ? "Cut" : c.phase === "gain" ? "Gain" : "Maintain"; return kg === undefined ? name : `${name} ${c.phase === "maintain" ? "at" : "to"} ${kg}`; };
+  const liftAim = () => { const c = current(), z = lift().at(-1); if (!c || !z) return ""; return z.mid === 100 ? "Hold 100" : `Grow to ${z.mid.toFixed(0)}`; };
   const lanes = createMemo((): Lane[] => {
     const i = day() ? r().findIndex(d => d.date === day()) : -1, on = i >= 0, d: Row | undefined = on ? r()[i] : r().at(-1), avg = avg7()[on ? i : r().length - 1], q = standing(), o = projection()?.end, g = goalPath();
     const idx = sWeeks().filter(w => !d || w.week <= d.date).at(-1)?.index, eaten = on ? d?.eaten : avg, gap = eaten !== undefined && d?.budget ? eaten - d.budget : undefined, budget = r().at(-1)?.budget;
     return [
-      { name: "Weight", tone: "var(--c-weight)", h: 112, step: 1, fmt: String, value: d?.trend !== undefined ? d.trend.toFixed(1) : "—", unit: "kg",
+      { name: "Weight", tone: "var(--c-weight)", h: 112, step: 1, fmt: String, value: d?.trend !== undefined ? d.trend.toFixed(1) : "—", unit: "kg", aim: on ? "" : regime(),
         note: on ? d?.kg !== undefined ? `weighed ${d.kg.toFixed(1)}` : "" : q ? q.state === "on" ? "on plan" : `${q.gap.toFixed(1)} ${q.state === "ahead" ? "ahead of" : "behind"} plan` : stage().weighIns < 7 ? `${stage().weighIns} of 7 weigh-ins` : "", warn: !on && q?.state === "behind",
         you: r().map(d => d.trend === undefined ? undefined : { date: d.date, v: d.trend }), dots: r().flatMap(d => d.kg === undefined ? [] : [{ date: d.date, v: d.kg }]),
         plan: g?.pts.filter(q => q.date >= from()).map(q => ({ date: q.date, v: q.kg })), ahead: o && projection()!.pts.map((q, i) => ({ date: i ? q.date : today(), v: q.kg })),
         range: o && [{ date: today(), lo: projection()!.pts[0].kg, hi: projection()!.pts[0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && ahead() ? { date: ahead()!, v: g.target, label: String(g.target) } : undefined },
-      { name: "Eaten", tone: "var(--c-energy)", h: 84, step: 250, span: 1200, fmt: v => fmtK2(toU(v)), value: eaten !== undefined ? E(eaten) : on ? "—" : E(d?.total.kcal ?? 0), unit: `${unit()}${on ? "" : avg === undefined ? " · today" : " · 7-day avg"}`, note: gap !== undefined ? `${signed(toU(gap), 0)} vs budget` : "",
+      { name: "Eaten", tone: "var(--c-energy)", h: 84, step: 250, span: 1200, fmt: v => fmtK2(toU(v)), value: eaten !== undefined ? E(eaten) : on ? "—" : E(d?.total.kcal ?? 0), unit: unit(), aim: d?.budget ? `Budget ${E(d.budget)}` : "", note: `${on ? "" : avg === undefined ? "today" : "7-day avg"}${gap !== undefined ? ` ${signed(toU(gap), 0)}` : ""}`.trim(),
         you: r().map((d, i) => avg7()[i] === undefined ? undefined : { date: d.date, v: avg7()[i]! }), dots: r().flatMap(d => d.logged && d.eaten !== undefined ? [{ date: d.date, v: d.eaten }] : []),
         plan: [...r().flatMap(d => d.budget === undefined ? [] : [{ date: d.date, v: d.budget }]), ...(budget && ahead() ? [{ date: ahead()!, v: budget }] : [])], goal: budget && ahead() ? { date: ahead()!, v: budget, label: fmtK2(toU(budget)) } : undefined },
-      { name: "Strength", tone: "var(--c-train)", h: 84, step: 2, span: 8, fmt: String, value: idx !== undefined && stage().strength ? idx.toFixed(1) : "—", note: on ? d?.trained ? "trained" : "" : stage().strength ? stage().trained ? liftNote() : "paused" : `week ${Math.min(1, stage().trainedWeeks)} of 2`,
+      { name: "Strength", tone: "var(--c-train)", h: 84, step: 2, span: 8, fmt: String, value: idx !== undefined && stage().strength ? idx.toFixed(1) : "—", aim: on ? "" : liftAim(), note: on ? d?.trained ? "trained" : "" : stage().strength ? stage().trained ? liftNote() : "paused" : `week ${Math.min(1, stage().trainedWeeks)} of 2`,
         you: stage().strength ? sWeeks().map(w => ({ date: week(w.week), v: w.index })) : [], plan: lift().map(q => ({ date: q.date, v: q.mid })), range: lift(), goal: lift().length && ahead() ? { date: ahead()!, v: lift().at(-1)!.mid, label: lift().at(-1)!.mid.toFixed(0) } : undefined },
     ]; });
   // One scale: each line as its % change since the start of the range.
