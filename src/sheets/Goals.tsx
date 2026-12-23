@@ -1,3 +1,4 @@
+import { rolling } from "../domain/trends";
 import { numberField } from "../ui/NumberKeys";
 import { Button } from "@/components/ui/controls";
 import { ChevronRight, Minus, Plus } from "lucide-solid";
@@ -117,6 +118,8 @@ export default function Goals() {
     moving = Math.max(0, moving - 2);
     return Array.from({ length: n + 1 }, (_, i) => { const d = Math.round((pl.length - 1) * i / n), q = pl[Math.min(d, moving)]; return { day: d, kg: pl[d].kg, eat: q.budget, burn: q.burn, ...lifted(d) }; });
   });
+  // What you've been eating, as Trends averages it.
+  const ate = createMemo(() => { const f = addDays(startsOn(), -120), d = diary().range(f, 121).map(q => { const s = energyOn()(q.date) && energyOn().intake(q.date).status; return { date: q.date, v: s === "complete" || s === "inferred" ? q.total.kcal : undefined }; }), a = rolling(d.map(q => q.v)); return d.flatMap((q, i) => a[i] === undefined ? [] : [{ date: q.date, v: a[i]! }]); });
   const low = () => Math.min(...points().map(q => q.eat)) < minKcal();
   // Your main lifts now and where that strength target puts them by the end, as estimated one-rep maxes.
   const growth = () => growBy(liftRate(), days());
@@ -198,7 +201,7 @@ export default function Goals() {
       </section>
 
       <section class="goal-sec"><span class="lbl">Your plan</span>
-        <GoalChart points={points()} past={weightTrend()} from={startsOn()} pace={kgWeek()} tone={tone()} index={strength()} /></section>
+        <GoalChart points={points()} ate={ate()} past={weightTrend()} from={startsOn()} pace={kgWeek()} tone={tone()} index={strength()} /></section>
 
       <section class="goal-sec">
         <div class="goal-row"><span class="lbl">Strength goal by {short(addDays(end(), later()))}</span><Show when={lift() !== undefined && liftWord() !== "Likely"}><button class="goal-src" onClick={() => setLift(undefined)}>Use likely</button></Show></div>

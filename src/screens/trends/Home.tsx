@@ -16,50 +16,42 @@ import { GoalOver } from "../../sheets/GoalPages";
 import { twoPart } from "../../workout/names";
 import { begin } from "../../workout/start";
 import { area, fmtK, line, linear, nice, signed, steps, type Pt } from "../../ui/charts";
+import { PlanChart, type Lane } from "../../ui/PlanChart";
 import { RANGE_DAYS, range, setRange, type Range, current, expenditure, from, ahead, goalPath, habits, periods, projection, rows, stage, standing, strength, timeScale, weightTrend, type Row } from "./data";
 
 export type View = "home" | "weight" | "energy" | "macros" | "training" | "habits";
+const fmtK2 = (v: number) => `${(v / 1000).toFixed(2).replace(/0$/, "")}k`;
 const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
 
-// The hero timeline: weight on top (weigh-ins, trend, the goal's path and where today's pace lands), what you ate
-// under it (each logged day as a bar, the budget step and the 7-day average), and strength at the bottom (the index
-// against its target). Goal periods sit behind as bands. Drag to read a day.
+// The timeline: weight, what you eat and strength, each under its own figures, on one run of days that carries on to the
+// goal. The same chart plans a goal. Drag to read a day.
 const kgBand = (o: { lo: number; hi: number }) => `${o.lo.toFixed(1)}–${o.hi.toFixed(1)} kg`;
 export function Hero(p: { go: (v: View) => void }) {
-  const W = 340, P = 30, L1: Pt = [16, 114], L2: Pt = [134, 212], L3: Pt = [232, 280];
-  // Without recent training the strength lane is gone, and the chart is that much shorter.
-  const lifts = () => stage().strength && stage().trained, H = () => lifts() || mode() === "scale" ? 298 : 230;
-  const [sel, setSel] = createSignal<number | undefined>();
-  const r = rows;
-  const to = () => today();
-  const scale = createMemo(() => timeScale(W - P)), x = () => scale().x, now = () => scale().now;
-  const wScale = createMemo(() => {
-    const vs = r().flatMap(d => [d.kg, d.trend]).filter((v): v is number => v !== undefined);
-    const g = goalPath()?.target; if (g !== undefined) vs.push(g);
-    const o = projection()?.end; if (o) vs.push(o.lo, o.hi);
-    const s = nice(Math.min(...vs), Math.max(...vs), 1, 0.2); return { ...s, y: linear(s.lo, s.hi, L1[1], L1[0]) };
-  });
-  const eScale = createMemo(() => { const hi = nice(0, Math.max(1000, ...r().flatMap(d => [d.eaten ?? 0, d.budget ?? 0])), 500).hi; return { hi, y: linear(0, hi, L2[1], L2[0]) }; });
-  const sWeeks = createMemo(() => strength().filter(w => w.week >= addDays(from(), -6)));
-  const sScale = createMemo(() => { const vs = sWeeks().flatMap(w => [w.lo, w.hi]); if (!vs.length) vs.push(97, 103); const s = nice(Math.min(...vs, 97), Math.max(...vs, 103), 2); return { ...s, y: linear(s.lo, s.hi, L3[1], L3[0]) }; });
+  const W = 340, P = 30, L1: Pt = [16, 114], L3: Pt = [232, 280], H = 298;
+  const [day, setDay] = createSignal<string>(), [mode, setMode] = createSignal<"lanes" | "scale">("lanes");
+  const r = rows, x = () => timeScale(W - P).x, now = () => timeScale(W - P).now;
   const avg7 = createMemo(() => rolling(r().map(d => d.logged ? d.eaten : undefined)));
-  const bw = () => Math.max(1, now() / r().length * 0.62);
-  const target = createMemo(() => { const p = current(); if (!p) return undefined;
-    const months = (d: string) => Math.max(0, daysBetween(p.g.from, d)) / 30.44;
-    const pts = sWeeks().filter(w => w.week >= p.g.from).map(w => ({ x: x()(w.week < from() ? from() : w.week), l: strengthLine(p.g.strength, p.phase, months(w.week)) })).filter(q => q.l);
-    return pts.length ? area(pts.map(q => [q.x, sScale().y(q.l!.hi)]), pts.map(q => [q.x, sScale().y(q.l!.lo)])) : undefined; });
-  let svg!: SVGSVGElement;
-  const [mode, setMode] = createSignal<"lanes" | "scale">("lanes");
-  const pick = (e: PointerEvent) => { const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W; setSel(Math.max(0, Math.min(r().length - 1, Math.round(px / now() * (r().length - 1))))); };
-  // The three figures over the chart: today's, or the day under your finger.
-  const cells = () => {
-    const i = sel(), d: Row | undefined = i === undefined ? r().at(-1) : r()[i], avg = avg7()[i ?? r().length - 1], day = i !== undefined;
-    const idx = sWeeks().filter(w => !d || w.week <= d.date).at(-1)?.index, eaten = day ? d?.eaten : avg;
-    const gap = eaten !== undefined && d?.budget ? eaten - d.budget : undefined;
-    return [{ l: "Weight", c: "var(--c-weight)", v: d?.trend !== undefined ? `${d.trend.toFixed(1)} kg` : "—", s: day ? d?.kg !== undefined ? `weighed ${d.kg.toFixed(1)}` : "" : ((q) => q ? q.state === "on" ? "on plan" : `${q.gap.toFixed(1)} kg ${q.state === "ahead" ? "ahead of" : "behind"} plan` : stage().weighIns < 7 ? `${stage().weighIns} of 7 weigh-ins` : "trend")(standing()) },
-      { l: day ? "Eaten" : "Intake", c: "var(--c-energy)", v: eaten !== undefined ? E(eaten) : day ? "—" : E(d?.total.kcal ?? 0), s: gap !== undefined ? `${day ? "" : "7-day avg · "}${signed(toU(gap), 0)} vs budget` : day ? "" : eaten === undefined ? "today" : "7-day average" },
-      { l: "Strength", c: "var(--c-train)", v: idx !== undefined && stage().strength ? idx.toFixed(1) : "—", s: day ? d?.trained ? "trained" : "" : stage().strength ? stage().trained ? "index" : "paused" : `week ${Math.min(1, stage().trainedWeeks)} of 2` }];
-  };
+  const sWeeks = createMemo(() => strength().filter(w => w.week >= addDays(from(), -6)));
+  const week = (w: string) => w < from() ? from() : w;
+  // Strength's plan: the goal's target from its start to its end.
+  const lift = createMemo(() => { const c = current(); if (!c || !stage().strength) return []; const end = ahead() ?? today(), out: { date: string; mid: number; lo: number; hi: number }[] = [];
+    for (let d = c.g.from > from() ? c.g.from : from(); ; d = addDays(d, 7)) { const at = d > end ? end : d, l = strengthLine(c.g.strength, c.phase, Math.max(0, daysBetween(c.g.from, at)) / 30.44); if (!l) return []; out.push({ date: at, ...l }); if (at === end) return out; } });
+  const liftNote = () => { const l = lift().filter(q => q.date <= today()).at(-1), v = sWeeks().at(-1)?.index; return !l || v === undefined ? "" : v >= l.lo ? "on target" : "below target"; };
+  const lanes = createMemo((): Lane[] => {
+    const i = day() ? r().findIndex(d => d.date === day()) : -1, on = i >= 0, d: Row | undefined = on ? r()[i] : r().at(-1), avg = avg7()[on ? i : r().length - 1], q = standing(), o = projection()?.end, g = goalPath();
+    const idx = sWeeks().filter(w => !d || w.week <= d.date).at(-1)?.index, eaten = on ? d?.eaten : avg, gap = eaten !== undefined && d?.budget ? eaten - d.budget : undefined, budget = r().at(-1)?.budget;
+    return [
+      { name: "Weight", tone: "var(--c-weight)", h: 112, step: 1, fmt: String, value: d?.trend !== undefined ? d.trend.toFixed(1) : "—", unit: "kg",
+        note: on ? d?.kg !== undefined ? `weighed ${d.kg.toFixed(1)}` : "" : q ? q.state === "on" ? "on plan" : `${q.gap.toFixed(1)} ${q.state === "ahead" ? "ahead of" : "behind"} plan` : stage().weighIns < 7 ? `${stage().weighIns} of 7 weigh-ins` : "", warn: !on && q?.state === "behind",
+        you: r().map(d => d.trend === undefined ? undefined : { date: d.date, v: d.trend }), dots: r().flatMap(d => d.kg === undefined ? [] : [{ date: d.date, v: d.kg }]),
+        plan: g?.pts.filter(q => q.date >= from()).map(q => ({ date: q.date, v: q.kg })), ahead: o && projection()!.pts.map((q, i) => ({ date: i ? q.date : today(), v: q.kg })),
+        range: o && [{ date: today(), lo: projection()!.pts[0].kg, hi: projection()!.pts[0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && ahead() ? { date: ahead()!, v: g.target, label: String(g.target) } : undefined },
+      { name: "Eaten", tone: "var(--c-energy)", h: 84, step: 250, span: 1200, fmt: v => fmtK2(toU(v)), value: eaten !== undefined ? E(eaten) : on ? "—" : E(d?.total.kcal ?? 0), unit: `${unit()}${on ? "" : avg === undefined ? " · today" : " · 7-day avg"}`, note: gap !== undefined ? `${signed(toU(gap), 0)} vs budget` : "",
+        you: r().map((d, i) => avg7()[i] === undefined ? undefined : { date: d.date, v: avg7()[i]! }), dots: r().flatMap(d => d.logged && d.eaten !== undefined ? [{ date: d.date, v: d.eaten }] : []),
+        plan: [...r().flatMap(d => d.budget === undefined ? [] : [{ date: d.date, v: d.budget }]), ...(budget && ahead() ? [{ date: ahead()!, v: budget }] : [])], goal: budget && ahead() ? { date: ahead()!, v: budget, label: fmtK2(toU(budget)) } : undefined },
+      { name: "Strength", tone: "var(--c-train)", h: 84, step: 2, span: 8, fmt: String, value: idx !== undefined && stage().strength ? idx.toFixed(1) : "—", note: on ? d?.trained ? "trained" : "" : stage().strength ? stage().trained ? liftNote() : "paused" : `week ${Math.min(1, stage().trainedWeeks)} of 2`,
+        you: stage().strength ? sWeeks().map(w => ({ date: week(w.week), v: w.index })) : [], plan: lift().map(q => ({ date: q.date, v: q.mid })), range: lift(), goal: lift().length && ahead() ? { date: ahead()!, v: lift().at(-1)!.mid, label: lift().at(-1)!.mid.toFixed(0) } : undefined },
+    ]; });
   // One scale: each line as its % change since the start of the range.
   const share = createMemo(() => {
     const pct = (v: (number | undefined)[]) => { const base = v.find(n => n !== undefined); return v.map(n => n === undefined || !base ? undefined : (n / base - 1) * 100); };
@@ -69,48 +61,12 @@ export function Hero(p: { go: (v: View) => void }) {
     return { ...n, y, kg: day(kg), eat: day(eat), s: line(sWeeks().map((w, i) => s[i] === undefined ? undefined : [x()(w.week < from() ? from() : w.week), y(s[i]!)] as Pt)) };
   });
   return <section class="tr-card" aria-label="Weight, goal, intake and training over time">
-    <div class="tr-row"><span class="lbl">{sel() === undefined ? "Timeline" : fmtD(r()[sel()!].date)}</span><Seg label="Scale" value={mode()} onChange={setMode} options={[{ v: "lanes", label: "Stacked" }, { v: "scale", label: "One scale" }]} /></div>
-    <div class="tr-cells"><For each={cells()}>{(c) => <span><span class="tr-key"><span><i data-line={c.c === "var(--c-energy)" ? undefined : ""} style={{ background: c.c }} />{c.l}</span></span><b>{c.v}</b><small class="mono">{c.s}</small></span>}</For></div>
-    <svg ref={svg} class="tr-svg" viewBox={`0 0 ${W} ${H()}`} role="img" aria-label="Weight with goal, daily intake with budget, and strength, stacked on one timeline"
-      onPointerDown={(e) => { svg.setPointerCapture(e.pointerId); pick(e); }} onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") pick(e); }}
-      onPointerUp={(e) => { if (e.pointerType !== "mouse") setSel(undefined); }} onPointerLeave={() => setSel(undefined)}>
-      <For each={periods()}>{(p) => { const a = () => x()(p.start < from() ? from() : p.start), b = () => x()(p.stop), name = () => p.phase === "lose" ? "Cut" : p.phase === "gain" ? "Gain" : "Maintain";
-        return <><rect class="goalband" x={a()} y={2} width={Math.max(0, b() - a())} height={H() - 14} /><Show when={b() - Math.max(a(), 78) > name().length * 7 + 6}><text class="lane" x={b() - 3} y={10} text-anchor="end">{name()}</text></Show></>; }}</For>
-      <Show when={mode() === "lanes"} fallback={<>
+    <div class="tr-row"><span class="lbl">{day() ? fmtD(day()!) : "Timeline"}</span><Seg label="Scale" value={mode()} onChange={setMode} options={[{ v: "lanes", label: "Stacked" }, { v: "scale", label: "One scale" }]} /></div>
+    <Show when={mode() === "lanes"} fallback={<><svg class="tr-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight, intake and strength as their change since the start">
         <For each={[share().hi, share().lo, 0]}>{(v) => <><line class={v ? "g" : "plan"} x1={0} x2={now()} y1={share().y(v)} y2={share().y(v)} /><text class="ax" x={W - P + 4} y={share().y(v) + 3}>{v > 0 ? "+" : v < 0 ? "−" : ""}{Math.abs(v)}%</text></>}</For>
-        <path class="l-line" d={share().eat} /><path class="s-line" d={share().s} /><path class="w-line" d={share().kg} /></>}>
-      <For each={[L1, L2, ...(lifts() ? [L3] : [])]}>{(l) => <><line class="g" x1={0} x2={W - P} y1={l[0]} y2={l[0]} /><line class="g" x1={0} x2={W - P} y1={l[1]} y2={l[1]} /></>}</For>
-      <text class="lane" x={0} y={L1[0] - 4}>Weight · kg</text>
-      <Show when={r().some(d => d.trend !== undefined)} fallback={<text class="ax" x={(W - P) / 2} y={(L1[0] + L1[1]) / 2 + 3} text-anchor="middle">No weigh-ins yet</text>}><text class="ax" x={W - P + 4} y={wScale().y(wScale().hi) + 3}>{wScale().hi}</text><text class="ax" x={W - P + 4} y={wScale().y(wScale().lo) + 3}>{wScale().lo}</text></Show>
-      <Show when={goalPath()}>{(g) => <path class="plan" d={line(g().pts.filter(q => q.date >= from()).map(q => [x()(q.date), wScale().y(q.kg)] as Pt))} />}</Show>
-      <Show when={ahead()}><line class="today" x1={now()} x2={now()} y1={2} y2={H() - 12} /></Show>
-      <Show when={projection()?.end}>{(o) => <><path class="w-cone" d={area([[now(), wScale().y(projection()!.pts[0].kg)], [x()(o().date), wScale().y(o().hi)]], [[now(), wScale().y(projection()!.pts[0].kg)], [x()(o().date), wScale().y(o().lo)]])} />
-        <path class="proj" d={line(projection()!.pts.map(q => [x()(q.date), wScale().y(q.kg)] as Pt))} /></>}</Show>
-      <Show when={ahead() ? goalPath() : undefined}>{(g) => <><circle class="w-ring" cx={x()(ahead()!)} cy={wScale().y(g().target)} r={4} /><text class="lane" x={W - P} y={wScale().y(g().target) + (wScale().y(g().target) > L1[1] - 16 ? -9 : 14)} text-anchor="end">{g().target} · {fmtD(g().end)}</text></>}</Show>
-      <For each={r().filter(d => d.kg !== undefined)}>{(d) => <circle class="w-dot" cx={x()(d.date)} cy={wScale().y(d.kg!)} r={1.8} />}</For>
-      <Show when={weightTrend().length >= 7}><path class="w-line" d={line(r().map(d => d.trend === undefined ? undefined : [x()(d.date), wScale().y(d.trend)] as Pt))} /></Show>
-      <text class="lane" x={0} y={L2[0] - 4}>Eaten · {unit()}/day</text>
-      <Show when={r().some(d => d.eaten !== undefined)} fallback={<text class="ax" x={(W - P) / 2} y={(L2[0] + L2[1]) / 2 + 3} text-anchor="middle">No meals yet</text>}>
-        <Show when={!r().at(-1)?.budget || eScale().y(r().at(-1)!.budget!) - L2[0] > 11}><text class="ax" x={W - P + 4} y={L2[0] + 3}>{fmtK(toU(eScale().hi))}</text></Show><text class="ax" x={W - P + 4} y={L2[1] + 3}>0</text></Show>
-      <For each={r().filter(d => d.eaten !== undefined)}>{(d) => <rect class="e-bar" x={x()(d.date) - bw() / 2} y={eScale().y(d.eaten!)} width={bw()} height={Math.max(0, L2[1] - eScale().y(d.eaten!))} opacity={d.logged ? 1 : 0.45} />}</For>
-      <Show when={r().at(-1)?.budget}><text class="ax" x={W - P + 4} y={eScale().y(r().at(-1)!.budget!) + 3}>budget</text></Show>
-      <path class="e-budget" d={steps(r().filter(d => d.budget !== undefined).map(d => [x()(d.date), eScale().y(d.budget!)] as Pt))} />
-      <Show when={stage().days >= 7}><path class="e-avg" d={line(r().map((d, i) => avg7()[i] === undefined ? undefined : [x()(d.date), eScale().y(avg7()[i]!)] as Pt))} /></Show>
-      <Show when={lifts()}>
-      <text class="lane" x={0} y={L3[0] - 4}>Strength index</text>
-      <text class="ax" x={W - P + 4} y={L3[0] + 3}>{sScale().hi}</text><text class="ax" x={W - P + 4} y={L3[1] + 3}>{sScale().lo}</text>
-      <Show when={target()}><path class="s-target" d={target()!} /></Show>
-      <Show when={sWeeks().length > 1}><path class="s-line" d={line(sWeeks().map(w => [x()(w.week < from() ? from() : w.week), sScale().y(w.index)] as Pt))} /></Show>
-      </Show>
-      </Show>
-      <Show when={mode() === "lanes" && sel() === undefined}>
-        <Show when={weightTrend().length >= 7 && r().at(-1)?.trend}><circle class="t-end" style={{ fill: "var(--c-weight)" }} cx={now()} cy={wScale().y(r().at(-1)!.trend!)} r={4} /></Show>
-        <Show when={stage().days >= 7 && avg7().at(-1) !== undefined}><circle class="t-end" style={{ fill: "var(--c-energy)" }} cx={now()} cy={eScale().y(avg7().at(-1)!)} r={4} /></Show>
-        <Show when={lifts() && sWeeks().length > 1}><circle class="t-end" style={{ fill: "var(--c-train)" }} cx={x()(sWeeks().at(-1)!.week < from() ? from() : sWeeks().at(-1)!.week)} cy={sScale().y(sWeeks().at(-1)!.index)} r={4} /></Show></Show>
-      <text class="ax" x={0} y={H() - 1}>{fmtD(from())}</text><text class="ax" x={now()} y={H() - 1} text-anchor={ahead() ? "middle" : "end"}>Today</text><Show when={ahead()}><text class="ax" x={W} y={H() - 1} text-anchor="end">{fmtD(ahead()!)}</text></Show>
-      <Show when={sel() !== undefined}><line class="cursor" x1={x()(r()[sel()!].date)} x2={x()(r()[sel()!].date)} y1={4} y2={H() - 12} /></Show>
-    </svg>
-    <Show when={goalPath()}><div class="tr-key"><span><i data-dash style={{ color: "var(--c-plan)" }} />Plan</span><span><i data-dash style={{ color: "var(--c-weight)" }} />Projection</span><Show when={projection()?.end}>{(o) => <span><i data-band />{kgBand(o())} by {fmtD(o().date)}</span>}</Show></div></Show>
+        <path class="l-line" d={share().eat} /><path class="s-line" d={share().s} /><path class="w-line" d={share().kg} /></svg><div class="tr-key"><span><i data-line style={{ background: "var(--c-weight)" }} />Weight</span><span><i data-line style={{ background: "var(--c-energy)" }} />Eaten</span><span><i data-line style={{ background: "var(--c-train)" }} />Strength</span></div></>}>
+      <PlanChart from={from()} today={today()} to={ahead()} lanes={lanes()} cursor={day()} onPick={setDay} label="Weight with goal, daily intake with budget, and strength, stacked on one timeline" />
+      <Show when={goalPath()}><div class="tr-key"><span><i data-dash style={{ color: "var(--c-plan)" }} />Plan</span><Show when={projection()?.end}>{(o) => <><span><i data-dash style={{ color: "var(--c-weight)" }} />At this pace</span><span><i data-band />{kgBand(o())}</span></>}</Show></div></Show></Show>
     <Seg class="jf-fill" label="Range" value={range()} onChange={(v) => setRange(v as Range)} options={(Object.keys(RANGE_DAYS) as Range[]).map(v => ({ v, label: v }))} />
     <div class="tr-go"><For each={[["weight", "Weight & goal"], ["energy", "Energy"], ["training", "Training"]] as const}>{([v, l]) => <button aria-label={`Open ${l}`} onClick={() => p.go(v)}>{l}<ChevronRight /></button>}</For></div>
   </section>;
@@ -187,7 +143,7 @@ function EnergyCard(p: { go: (v: View) => void; avg: ReturnType<typeof macroAver
   const kcal = () => mode() === "eaten" ? p.avg?.eaten.kcal ?? now()?.total.kcal ?? 0 : now()?.budget !== undefined ? now()!.budget! - (now()!.eaten ?? 0) : undefined;
   const grams = (k: "p" | "c" | "f") => mode() === "eaten" ? p.avg?.eaten[k] ?? now()?.total[k] ?? 0 : now()?.target ? now()!.target![k] - now()!.total[k] : undefined;
   const month = createMemo(() => { const d = rows().slice(-30).map(q => q.logged && q.eaten !== undefined && q.burn !== undefined ? q.eaten - q.burn : undefined), v = d.filter((n): n is number => n !== undefined); if (!v.length) return undefined;
-    const r = Math.ceil(Math.max(500, ...v.map(Math.abs)) / 500) * 500; return { d, r, avg: v.reduce((a, b) => a + b, 0) / v.length, y: linear(-r, r, 92, 6), step: 300 / d.length }; });
+    const n = nice(Math.min(0, ...v), Math.max(0, ...v), 250); return { d, lo: n.lo, hi: n.hi, avg: v.reduce((a, b) => a + b, 0) / v.length, y: linear(n.lo, n.hi, 92, 8), step: 300 / d.length }; });
   const pace = () => delta(weightTrend(), today(), 28);
   return <section class="tr-card" aria-label="Energy summary">
     <Head l="Energy" tone="var(--c-energy)" go={() => p.go("energy")} name="Energy"><Show when={now()?.budget !== undefined}><Seg label="Show" value={mode()} onChange={setMode} options={[{ v: "eaten", label: "Eaten" }, { v: "left", label: "Left" }]} /></Show></Head>
@@ -199,8 +155,8 @@ function EnergyCard(p: { go: (v: View) => void; avg: ReturnType<typeof macroAver
       <div class="tr-key"><span><i data-bar style={{ background: "var(--c-energy)" }} />{unit()}</span><For each={M}>{([, l, c]) => <span><i data-bar style={{ background: c }} />{l}</span>}</For><span><i data-line style={{ background: "var(--fg-faint)" }} />Target</span></div></Show>
     <Show when={month()}>{(m) => <><div class="tr-row tr-sub"><span class="lbl">Balance vs burn · 30 days</span><button class="tr-more" onClick={() => p.go("macros")}>Macros <ChevronRight /></button></div>
       <span><span class="tr-mono">30-day avg</span><br /><span class="tr-big">{signed(toU(m().avg), 0)}</span> <span class="tr-mono">{unit()}/day vs burn</span></span>
-      <svg class="tr-svg" viewBox="0 0 340 110" role="img" aria-label="Each day's intake minus burn"><For each={[m().r, 0, -m().r]}>{(v) => <><line class="g" x1={0} x2={300} y1={m().y(v)} y2={m().y(v)} /><text class="ax" x={306} y={m().y(v) + 3}>{v ? signed(toU(v), 0) : "0"}</text></>}</For>
-        <For each={m().d}>{(v, i) => <Show when={v !== undefined}><rect class="e-bar" x={(i() + 0.2) * m().step} width={m().step * 0.6} y={m().y(Math.max(0, v!))} height={Math.max(1, Math.abs(m().y(v!) - m().y(0)))} /></Show>}</For><line class="plan" x1={0} x2={300} y1={m().y(m().avg)} y2={m().y(m().avg)} /><text class="ax" x={0} y={107}>{fmtD(addDays(today(), 1 - m().d.length))}</text><text class="ax" x={300} y={107} text-anchor="end">Today</text></svg>
+      <svg class="tr-svg" viewBox="0 0 340 110" role="img" aria-label="Each day's intake minus burn"><For each={[...new Set([m().hi, 0, m().lo])]}>{(v) => <><line class="g" x1={0} x2={300} y1={m().y(v)} y2={m().y(v)} /><text class="ax" x={306} y={m().y(v) + 3}>{v ? signed(toU(v), 0) : "0"}</text></>}</For>
+        <For each={m().d}>{(v, i) => <Show when={v !== undefined}><rect class="e-bar" x={(i() + 0.2) * m().step} width={m().step * 0.6} y={m().y(Math.max(0, v!))} height={Math.max(1, Math.abs(m().y(v!) - m().y(0)))} /></Show>}</For><line class="e-mean" x1={0} x2={300} y1={m().y(m().avg)} y2={m().y(m().avg)} /><Show when={[m().hi, 0, m().lo].every(v => Math.abs(m().y(v) - m().y(m().avg)) > 10)}><text class="ax" data-mean x={306} y={m().y(m().avg) + 3}>{signed(toU(m().avg), 0)}</text></Show><text class="ax" x={0} y={107}>{fmtD(addDays(today(), 1 - m().d.length))}</text><text class="ax" x={300} y={107} text-anchor="end">Today</text></svg>
       <span class="tr-names">Predicts {signed(m().avg * 7 / KCAL_PER_KG, 2)} kg/wk<Show when={pace() && !stage().early}> · trend {signed(pace()!.kg / 4, 2)} kg/wk</Show></span></>}</Show>
   </section>;
 }
