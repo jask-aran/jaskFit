@@ -191,7 +191,7 @@ function Data() {
 function Testing() {
   const s = screen(parts.testing()), d = () => s.data;
   return <div class="sub">
-    <Cell label="jaskFit Pro"><Seg label="jaskFit Pro" value={d().plan} onChange={(is) => s.act("plan", { is })} options={[{ v: "first", label: "30 days" }, { v: "last", label: "1 day" }, { v: "ended", label: "Ended" }, { v: "pro", label: "Pro" }]} /></Cell>
+    <Cell label="jaskFit Pro"><Seg label="jaskFit Pro" value={d().plan} onChange={(is) => s.act("plan", { is })} options={[{ v: "first", label: "7 days" }, { v: "last", label: "1 day" }, { v: "ended", label: "Ended" }, { v: "pro", label: "Pro" }]} /></Cell>
     <Cell label="Paying"><Seg label="Paying" value={d().payment} onChange={(is) => s.act("payment", { is })} options={[{ v: "works", label: "Works" }, { v: "fails", label: "Fails" }, { v: "waits", label: "Waits" }]} /></Cell>
     <Row element="button" onClick={() => open({ name: "settingsPart", part: "subscription" })} label="Subscribe page" end={<ChevronRight size={16} class="faint" />} />
   </div>;

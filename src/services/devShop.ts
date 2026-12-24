@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { TRIAL_DAYS } from "../domain/access";
 import { sure } from "../port";
 import type { Shop } from "./billing";
 import { install } from "./catalog";
@@ -16,10 +17,10 @@ export function setDevShop(to: Partial<Set>) { const next = { ...get(), ...to };
 
 export const devShop: Shop = {
   async state() { const s = get(), owned = s.plan === "pro";
-    return { sells: true, known: true, owned, pending: s.pending && !owned, token: owned ? "dev:" + install() : null, since: Date.now() - (s.plan === "ended" ? 31 : s.plan === "last" ? 29 : 0) * DAY,
-      plans: [{ id: "monthly", price: "$4.99", period: "P1M" }, { id: "yearly", price: "$39.99", period: "P1Y" }] }; },
+    return { sells: true, known: true, owned, pending: s.pending && !owned, token: owned ? "dev:" + install() : null, since: Date.now() - (s.plan === "ended" ? TRIAL_DAYS + 1 : s.plan === "last" ? TRIAL_DAYS - 1 : 0) * DAY,
+      plans: [{ id: "monthly", price: "$2.00", period: "P1M" }] }; },
   async subscribe({ plan }) {
-    if (!await sure(`Pretend to pay ${plan === "yearly" ? "$39.99" : "$4.99"}? No money moves in the development app.`, "Pay")) return { done: false };
+    if (!await sure(`Pretend to pay $2.00? No money moves in the development app.`, "Pay")) return { done: false };
     const { payment } = get(); if (payment === "fails") throw new Error("Google Play couldn't take the payment");
     setDevShop(payment === "waits" ? { pending: true } : { plan: "pro", pending: false }); return { done: payment === "works" };
   },

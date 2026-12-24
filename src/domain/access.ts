@@ -1,6 +1,6 @@
 /* Whether Trends, which is what jaskFit Pro has, is open: free for a while from the first time a copy from the Play Store is opened, then with the
    subscription. A copy that can't sell it (installed by hand, or a browser) always has it open. */
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 7;
 const DAY = 864e5;
 export type Access = { is: "free" | "subscribed" } | { is: "trial" | "ended"; until: number };
 export function accessOf(o: { sells: boolean; owned: boolean; since: number; now: number }): Access {

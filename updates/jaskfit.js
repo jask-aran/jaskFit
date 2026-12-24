@@ -1,5 +1,5 @@
 // jaskFit's site and its read-only release channel.
-import { front, privacy } from "./pages.js";
+import { front, privacy, terms } from "./pages.js";
 const prefix = "jaskfit/";
 const version = "[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9]{6}";
 const apkPath = new RegExp(`^apks/${version}\\.apk$`);
@@ -13,7 +13,7 @@ export default {
     const { pathname } = new URL(request.url);
     const head = request.method === "HEAD";
     if (!head && request.method !== "GET") return new Response(null, { status: 405, headers: { ...common, allow: "GET, HEAD" } });
-    const page = { "/": front, "/privacy": privacy }[pathname];
+    const page = { "/": front, "/privacy": privacy, "/terms": terms }[pathname];
     if (page) {
       return new Response(head ? null : page, { headers: { ...common, "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
     }

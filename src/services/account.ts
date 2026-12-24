@@ -10,7 +10,7 @@ import { retrying } from "./catalog";
    and carries jaskFit Pro with it. Signing in is Google or a code by email. The key that opens the data is made on the first
    phone and never sent: another phone gets it from that one, or from the recovery code. */
 // Where the account server is. None yet for the Play copy: with no address there's nothing about accounts in the app.
-const LIVE = "", TEST = "https://jaskfit-account-test.jask-aran.com";
+const LIVE = "https://jaskfit-account.jask-aran.com", TEST = "https://jaskfit-account-test.jask-aran.com";
 declare global { var jfAccount: string | undefined }
 export const server = () => globalThis.jfAccount ?? (isDev() ? TEST : LIVE);
 
