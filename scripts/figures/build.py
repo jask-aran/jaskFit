@@ -104,14 +104,14 @@ def draw(name, mode, samples, threads):
             shots = [pics[k] for k in ex.moments]
             save(pics, MOVING / f"{slug(name)}.webp", 1000 / FPS)
     if mode in ("all", "sheet"):
-        cut([still(shots[ex.moments.index(ex.turn)])])[0].save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
+        cut([still(shots[ex.data.get("still", ex.moments.index(ex.turn))])])[0].save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
         sheet = Image.new("RGB", (640 * 3, 960), st.BG)
         for i, im in enumerate(shots):
             sheet.paste(im, (640 * (i % 3), 480 * (i // 3)))
         d = ImageDraw.Draw(sheet)
         for i, t in enumerate(("start", "quarter", "half", "three quarters", "turnaround") if "cycle" not in ex.data else ("0", "1/5", "2/5", "3/5", "4/5")):
             d.text((640 * (i % 3) + 12, 480 * (i // 3) + 10), t, fill=(150, 155, 165))
-        small = still(shots[ex.moments.index(ex.turn)])
+        small = still(shots[ex.data.get("still", ex.moments.index(ex.turn))])
         sheet.paste(small, (1280 + 80, 480 + 60))
         sheet.paste(small.resize((64, 48), Image.LANCZOS), (1280 + 320, 480 + 60))
         d.text((1360, 700), name + "\nstill as it ships, and at list size", fill=(150, 155, 165))

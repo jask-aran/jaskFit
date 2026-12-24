@@ -24,15 +24,28 @@ A named few:
 
 On Windows the interpreter is `.local\figures\Scripts\python.exe` (not tried there yet).
 
-Only the exercises in `exercises.py` are drawn, 3 of 72 so far. An animation took about 10 minutes on a 4-core machine
-drawing three at once with `--samples 24`. More cores help; `--jobs` sets how many are drawn at once.
+TIMING
 
-`--check` runs the checks without drawing (seconds); `--sheet` draws the contact sheets only (about a minute each).
 The command fails if any figure fails a check. It writes
 
-- `figures-out/v3/<slug>.webp`, the animation, 640×480 at 15 fps
+- `figures-out/v3/<slug>.webp`, the animation, 640×480 at 15 fps, under 150 KB
 - `public/figures/<slug>.webp`, the still, 192×144
 - `figures-out/sheets/<slug>.webp`, five moments of the lift to compare with how it is really done
+
+Other ways to run it, all of which also take names:
+
+| Flag | What it does |
+|---|---|
+| `--check` | Checks only, nothing drawn. About 3 minutes for all 72 on 4 cores |
+| `--draft` | Checks, and three rough pictures of each in `.local/drafts` |
+| `--sheet` | Checks, contact sheets and stills, no animations |
+| `--jobs N` | How many are drawn at once (default 2). Each takes an equal share of the cores |
+| `--samples N` | Light samples per pixel (default 16). More is slower and slightly smoother |
+
+Nothing is drawn as pure background colour: where no frame draws anything the picture is see-through, because lossy
+WebP can't hold `#1a1c1f` exactly. Put the figures on that colour.
+
+The app loads animations from `figures/v3/` on the update host, so upload them before releasing a build with this change.
 
 ## What is where
 
@@ -46,7 +59,6 @@ The command fails if any figure fails a check. It writes
 | `stage.py` | Cameras, lights, floor, materials, drawing |
 | `checks.py`, `test_checks.py` | The checks, and proof that they catch a broken figure |
 | `make_body.py` | Rebuilds `body.npz` from MakeHuman's files. Only needed to change the body |
-| `figures.json` | Muscle lists of the exercises not redrawn yet, from the old set. Goes when the last one is done |
 
 ## Add or change an exercise
 

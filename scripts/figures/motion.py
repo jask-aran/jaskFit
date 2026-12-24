@@ -102,6 +102,7 @@ class Exercise:
     feet     at (x, y), lift, yaw, pitch (toes down), knee, from (a group, or "hips"); or ball (x, y, z), to stand on the ball of the foot.
              "L" and "R" may differ.
     cables   [((group, point), (group, point), radius)]
+    still    which of the five moments is the still, if not the turnaround
     cycle    seconds, for movement that goes round instead of there and back
     """
 

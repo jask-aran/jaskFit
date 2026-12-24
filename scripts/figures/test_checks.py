@@ -19,7 +19,8 @@ def problems(name, change):
     d = copy.deepcopy(EXERCISES[name])
     change(d)
     ex = Exercise(name, d, BODY)
-    ex.progress = ex.progress[::3] if ex.progress[::3].count(1.0) else ex.progress
+    ex.progress = ex.progress[:ex.turn:3] + ex.progress[ex.turn::3]       # keeps the turnaround
+    ex.turn = max(range(len(ex.progress)), key=lambda i: ex.progress[i])
     frames = [ex.frame(s) for s in ex.progress]
     skins = [ex.body.skin(f[0]) for f in frames]
     build.frame_up(STAGE, ex, frames, skins, np)
@@ -43,6 +44,11 @@ CASES = [
     ("a fly that presses", "Chest fly, dumbbell", bench(at=Move((0, 0, .6), (.3, 0, .2))), "fixed elbow"),
     ("bells through the thighs", "Hammer curl, dumbbell", bench(at=Arc((-.08, .015, -.25), (0, 0, -1), (0, -1, 0), .358, 6, 132)), "passes through"),
     ("a hammer curl with palms up", "Hammer curl, dumbbell", bench(along=(1, 0, 0)), "palms in"),
+]
+CASES += [
+    ("knees that never bend", "Back squat, barbell", lambda d: d["body"].update(hips=(0, .0, .95)), "knee"),
+    ("a cable through the back", "Triceps pushdown, cable", lambda d: d.update(cables=[(("room", (0, .6, 1.2)), ("bar", (0, 0, 0)), .004)]), "runs through the body"),
+    ("a bar off the ankles in a deadlift", "Deadlift, barbell", lambda d: d["hands"].update(at=Move((.275, -.38, .226), (.275, -.15, .79))), "mid-foot"),
 ]
 missed = 0
 for what, name, change, expect in CASES:
