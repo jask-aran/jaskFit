@@ -1,5 +1,6 @@
 // Conduit's UI library: its fonts, tokens and the stylesheets of the pieces this app uses, in Conduit's cascade order.
 import "@/../node_modules/@fontsource-variable/geist/index.css";
+import "@fontsource-variable/geist-mono/index.css";
 import "@/components/ui/styles/reset.css";
 import "@/components/ui/styles/palettes.css";
 import "@/components/ui/styles/theme.css";

@@ -20,6 +20,9 @@ export function toast(text: string, undo?: () => unknown, action = "Undo", ms = 
 }
 export const reportSaveError = (error: unknown) => { haptic("destructive"); toast("Couldn't save: " + messageOf(error)); };
 let feltAt = -Infinity;
+/* What each feel means, so the same thing always feels the same:
+   select a value changed; press a button did something; open something appeared; hold picked up or held;
+   confirm saved or logged; dismiss put away, or taken back with Undo; destructive refused, failed or gone for good. */
 export const haptic = (kind: Feel) => { feltAt = performance.now(); ui?.feel(kind); };
 /** Whether the logic or a gesture has already been felt since then, so a touch isn't felt twice. */
 export const feltSince = (at: number) => feltAt >= at;

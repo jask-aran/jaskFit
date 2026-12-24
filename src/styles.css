@@ -4,6 +4,7 @@
 /* Every value is a token: Conduit's, or the app primitives in ui/tokens.css built from them. */
 @font-face { font-family: "Paper Mono"; src: url("./fonts/PaperMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
+body { font-variant-numeric: tabular-nums; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: var(--text-body)/var(--leading-row) var(--sans); overscroll-behavior: none; }
 #root { height: 100%; }
@@ -12,7 +13,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 input, select, textarea { font-size: var(--text-body); }
 :focus-visible:where(:not(.ui-menu, .ui-menu [data-density="menu"])) { outline: var(--stroke) solid var(--fg-strong); outline-offset: var(--space-2xs); border-radius: var(--radius-inset); }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.lbl { font-family: var(--mono); font-size: var(--text-label); letter-spacing: var(--label-tracking); font-weight: var(--weight-rest); text-transform: uppercase; color: var(--muted); }
+.lbl { font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); }
 .muted { color: var(--muted); } .faint { color: var(--faint); }
 .dot { display: inline-block; width: var(--space-sm); height: var(--space-sm); border-radius: var(--radius-round); flex: none; }
 .dot.live { background: var(--live); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--destructive); }
@@ -216,7 +217,6 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 
 /* Home, to the design board's Day screen (project/Main.dc.html): its exact sizes, spacing and colours. */
 .bd { padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
-.bd .lbl { font-size: var(--text-label); letter-spacing: var(--label-tracking); }
 .bd-hero { padding: var(--space-sm) 0 0; display: flex; align-items: center; justify-content: space-between; }
 .bd-hero > :first-child { align-self: flex-start; }
 .bd-big { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1; }
@@ -395,8 +395,11 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .analysis-period { padding-top: var(--space-lg); }
 
 /* Keep the day arrows stationary as the weekday and date change. */
-.dayscreen .pg-t b { width: 3.5ch; flex: none; }
-.dayscreen .pg-t > .lbl { width: 7ch; }
+/* Day and date in Geist Mono, the sans's fixed-width sibling: every day name is as wide as every other, so the arrows
+   stay put with no room to spare. A one-figure date keeps the room of two. */
+.dayscreen .pg-t :is(b, .lbl) { font-family: "Geist Mono Variable", var(--sans); }
+.dayscreen .pg-t b { flex: none; }
+.dayscreen .pg-t > .lbl { min-width: 6ch; }
 
 /* Trends uses the same inset pane for nutrition and exercise analysis. */
 .analysis-page { padding-bottom: calc(var(--dock-room) + var(--safe-b)); }

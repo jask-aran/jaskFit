@@ -43,7 +43,7 @@ export function workoutModel(p: { workoutId: string }) {
     if (logged().has(row.id)) { haptic("dismiss"); return save(x, { type: "removeSet", id: row.id }); }
     const prev = previousFor(state.events, blockName(name), x.at)?.[i];
     const full = fill(row, prev), set = setFromRow(full, blockName(name), isCardio(blockName(name), x.sets) || tracksOn(name) === "distance", tracksOn(name));
-    if (typeof set === "string") { haptic("dismiss"); return toast(set); }
+    if (typeof set === "string") { haptic("destructive"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
     save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, Date.now(), trendOn()(dateKey(x.at))) });

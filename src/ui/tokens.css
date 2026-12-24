@@ -65,6 +65,11 @@
   --gain: var(--c-train);
 
   /* Type: Conduit's scale, plus the big figures (a day's kcal, an amount) */
+  /* One face. Conduit's data, label and code faces are the sans here too: figures line up by tabular numerals
+     (styles.css), not by a second, monospaced type. */
+  --font-data: var(--font-sans);
+  --font-label: var(--font-sans);
+  --font-code: var(--font-sans);
   --sans: var(--font-sans);
   --mono: var(--font-data);
   --text-control: calc(0.9375 * var(--u-type));

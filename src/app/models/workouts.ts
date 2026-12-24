@@ -36,7 +36,7 @@ export function workoutsModel() {
   // What was done, as sets of each exercise in order: "3 × Bench press".
   const moves = (xs: { name: string; sets: number }[]) => { const m = new Map<string, number>(); for (const x of xs) { const k = twoPart(x.name).move; m.set(k, (m.get(k) ?? 0) + x.sets); } return [...m].map(([k, n]) => `${n} × ${k}`).join(", "); };
   const did = (w: Workout) => moves(working(w).map(s => ({ name: s.exercise, sets: 1 })));
-  const go = () => { const w = current(); haptic("confirm"); if (w) open({ name: "workout", workoutId: w.id }); else begin(); };
+  const go = () => { const w = current(); haptic(w ? "open" : "confirm"); if (w) open({ name: "workout", workoutId: w.id }); else begin(); };
   const again = (from: Preset | Workout) => { haptic("confirm"); begin(from); };
   const dropPreset = (p: Preset) => sure(`Delete the ${p.name} template?`, "Delete").then(yes => yes ? deletePreset(p.id).then(() => toast(`Deleted ${p.name}`, () => putPreset(p))) : undefined).catch(reportSaveError);
   const lifts = createMemo(() => doneExercises(state.events).slice(0, 6).flatMap(x => { const l = lately(byDay(sessions(state.events, x.name))); return l ? [{ name: x.name, held: catalog().variant(x.name).variant.tracks === "time", ...l }] : []; }));

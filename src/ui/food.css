@@ -100,50 +100,54 @@ body:has(.sheet-host:not([data-leaving]) .wo-foot) .ui-notifications[data-sonner
 .ui-notifications :is(.ui-toast-icon, .ui-toast-close) { display: none; }
 .ui-notifications .ui-toast > .ui-button[data-outline] { border-color: transparent; background: none; font-weight: var(--weight-strong); color: var(--fg); }
 
+/* A dragged toast stays under the finger. The toast library says so itself, but Conduit's own transition outranks it. */
+.ui-notifications[data-sonner-toaster] [data-sonner-toast][data-swiping="true"] { transition: none; }
+
 /* LabelForm: the unit beside a number is a quiet menu, sized like the unit text it replaces. */
 /* An add row reads as one more row of the panel, not a stray button. */
-/* DropMenu uses Conduit's Frost surface and MenuRow with the app's action tokens. */
-.ui-menu[data-slot="ui-menu-content"] {
+/* DropMenu uses Conduit's Frost surface and MenuRow with the app's action tokens. Named by .menu as well: a closing
+   menu gives up data-slot, and must not change size on its way out. */
+.ui-menu:is([data-slot="ui-menu-content"], .menu) {
   min-width: 0;
   --frost-fill: var(--menu-frost-fill);
   --frost-blur: var(--menu-frost-blur);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"] {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"] {
   font-size: var(--menu-text);
   font-weight: var(--menu-weight);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:not([data-disabled], [data-destructive], [data-checked]) {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"]:not([data-disabled], [data-destructive], [data-checked]) {
   color: var(--menu-label);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:not([data-disabled], [data-destructive], [data-checked]) > .ui-icon {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"]:not([data-disabled], [data-destructive], [data-checked]) > .ui-icon {
   color: var(--menu-icon);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"] > .ui-icon svg.lucide {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"] > .ui-icon svg.lucide {
   stroke-width: var(--menu-icon-stroke);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active):not([data-disabled], [data-destructive]) {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active):not([data-disabled], [data-destructive]) {
   color: var(--menu-active);
   background: var(--menu-active-fill);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active, [data-checked]):not([data-disabled], [data-destructive]) > .ui-icon {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active, [data-checked]):not([data-disabled], [data-destructive]) > .ui-icon {
   color: var(--menu-active);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active, [data-checked]):not([data-disabled]) > .ui-icon svg.lucide {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"]:is([data-highlighted], [data-expanded], :focus-visible, :active, [data-checked]):not([data-disabled]) > .ui-icon svg.lucide {
   stroke-width: var(--menu-active-icon-stroke);
 }
-.ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-checked]:not([data-disabled]) {
+.ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"][data-checked]:not([data-disabled]) {
   font-weight: var(--weight-current);
 }
 @media (hover: none) {
-  .ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled], [data-destructive]) {
+  .ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled], [data-destructive]) {
     color: var(--menu-label);
     font-weight: var(--menu-weight);
     background: transparent;
   }
-  .ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled], [data-destructive]) > .ui-icon {
+  .ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled], [data-destructive]) > .ui-icon {
     color: var(--menu-icon);
   }
-  .ui-menu[data-slot="ui-menu-content"] .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled]) > .ui-icon svg.lucide {
+  .ui-menu:is([data-slot="ui-menu-content"], .menu) .ui-row[data-density="menu"][data-highlighted]:not(:focus-visible, :active, [data-expanded], [data-checked], [data-disabled]) > .ui-icon svg.lucide {
     stroke-width: var(--menu-icon-stroke);
   }
 }

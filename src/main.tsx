@@ -15,6 +15,7 @@ import { startProducts } from "./services/products";
 import { connect } from "./ui/connect";
 import { startPress } from "./ui/press";
 import { startStretch } from "./ui/stretch";
+import { whenQuiet } from "./ui/quiet";
 import { loadFoodDb } from "./services/foods";
 import { indexMore, searchCommon } from "./domain/foodSearch";
 window.jaskFit = tracker;
@@ -36,10 +37,9 @@ startPress();
 startStretch();
 // The food database (0.4 MB) loads once the first screen has painted and the app is idle, so the first search finds it
 // ready instead of waiting on it.
-const idle = (run: () => void) => "requestIdleCallback" in window ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1000);
 // Then its index, a slice each time there's nothing else to do, and one search, so the first real one is quick.
-idle(() => { loadFoodDb().then((all) => {
-  const more = () => { if (indexMore(all)) searchCommon(all, "ch"); else idle(more); };
-  idle(more);
+whenQuiet(() => { loadFoodDb().then((all) => {
+  const more = () => { if (indexMore(all)) searchCommon(all, "ch"); else whenQuiet(more); };
+  whenQuiet(more);
 }).catch(() => {}); });
 if (import.meta.env.DEV) import("./markup").then((m) => m.startMarkup());
