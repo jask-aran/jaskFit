@@ -11,11 +11,12 @@ export function barcode(v) {
   return v.length === 12 ? "0" + v : v.length === 14 && v[0] === "0" ? v.slice(1) : v;
 }
 
-/** A submitted food, tidied, or undefined when it isn't one. */
+/** A submitted food, tidied, or undefined when it isn't one. One with no barcode has none here either; one with a barcode
+    that can't be right is not a food. */
 export function readFood(v) {
-  const code = barcode(v?.barcode), name = text(v?.name, 100), base = ["g", "ml", "serving"].includes(v?.base) ? v.base : undefined;
+  const code = v?.barcode ? barcode(v.barcode) : null, name = text(v?.name, 100), base = ["g", "ml", "serving"].includes(v?.base) ? v.base : undefined;
   const per = v?.per, kcal = n(per?.kcal), p = n(per?.p), c = n(per?.c), f = n(per?.f);
-  if (!code || !name || !base || [kcal, p, c, f].includes(undefined)) return undefined;
+  if (code === undefined || !name || !base || [kcal, p, c, f].includes(undefined)) return undefined;
   const units = (Array.isArray(v.units) ? v.units : []).flatMap(u => { const label = text(u?.label, 40), amt = n(u?.amt); return label && amt ? [{ label, amt }] : []; }).slice(0, 6);
   const r = x => Math.round(x * 100) / 100;
   return { barcode: code, name, brand: text(v.brand, 60), base, kcal: r(kcal), p: r(p), c: r(c), f: r(f), units };

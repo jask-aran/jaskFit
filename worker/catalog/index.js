@@ -3,7 +3,7 @@ import { choose, plausible, readFood } from "./foods.js";
 
 // jaskFit catalog Worker. It collects what people add, for everyone's benefit:
 //   POST /v1/submissions  { install, app, items: [exercise] }  custom exercises, for review in chat
-//   POST /v1/foods        { install, app, items: [food] }      foods typed in against a barcode
+//   POST /v1/foods        { install, app, items: [food] }      foods people typed in; with a barcode they are shared
 //   POST /v1/labels       photos of nutrition labels (labels.js)
 // The first two answer 202 with the ids that were kept and the ones that can't be, so a phone never resends either.
 // Nothing can be read back: phones get the results as files in the update bucket (exercises.json after review,
@@ -37,7 +37,13 @@ async function addExercises(env, install, app, items, now) {
 
 async function addFoods(env, install, app, items, now) {
   const kept = [], refused = [], codes = new Set();
-  const rows = items.flatMap(x => { const f = readFood(x), id = String(x?.id ?? "").slice(0, 100); if (!f) { refused.push(id); return []; } kept.push(id); codes.add(f.barcode); return [f]; });
+  const rows = [], own = [];
+  for (const x of items) { const f = readFood(x), id = String(x?.id ?? "").slice(0, 100); if (!f || !id) { refused.push(id); continue; } kept.push(id); if (f.barcode) { codes.add(f.barcode); rows.push(f); } else own.push({ id, ...f }); }
+  // With no barcode nothing says whose else it could be: the newest of each phone's is kept, and is never published.
+  if (own.length) await env.DB.batch(own.map(f => env.DB.prepare(
+    `INSERT INTO own_foods (install, food_id, name, brand, base, kcal, p, c, f, units, app, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (install, food_id) DO UPDATE SET
+      name = excluded.name, brand = excluded.brand, base = excluded.base, kcal = excluded.kcal, p = excluded.p, c = excluded.c, f = excluded.f, units = excluded.units, app = excluded.app, received_at = excluded.received_at`,
+  ).bind(install, f.id, f.name, f.brand ?? null, f.base, f.kcal, f.p, f.c, f.f, JSON.stringify(f.units), app, now)));
   // Every entry is kept for good; a phone's newest for a barcode is its vote.
   if (rows.length) await env.DB.batch(rows.map(f => env.DB.prepare(
     "INSERT INTO food_entries (install, barcode, name, brand, base, kcal, p, c, f, units, plausible, app, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

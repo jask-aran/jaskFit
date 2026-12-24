@@ -21,7 +21,7 @@ export const privacy = shell("Privacy · jaskFit", `<div class="policy"><h1>Priv
 <h2>Kept only on your phone</h2><p>Meals, recipes, weigh-ins, body details, progress photos, workouts, goals and settings. If Android's own backup is on, Google may keep a copy in your Google account, under Google's terms. A backup file you make goes only where you save it.</p>
 <h2>What leaves your phone</h2><ul>
 <li><b>Barcodes you scan</b> that the app doesn't know are looked up at <a href="https://world.openfoodfacts.org">Open Food Facts</a>, which sees the barcode and your internet address.</li>
-<li><b>Foods you type in against a barcode</b> are sent to jaskFit so the next person's scan finds them: name, brand, nutrition figures and serving sizes. Not when, or how much, you ate.</li>
+<li><b>Foods you type in</b> are sent to jaskFit: name, brand, nutrition figures and serving sizes. Not when, or how much, you ate. One with a barcode is shared, so the next person's scan finds it; one without isn't shown to anyone else.</li>
 <li><b>Exercises you create</b> are sent to be considered for the shared list: name, body part and equipment. Not your workouts.</li>
 <li><b>Photos of nutrition labels</b> are sent only if you turn on Send label photos in Settings, to improve how labels are read. With each go the barcode, the text the phone found and the food you saved.</li></ul>
 <p>These three carry a random number made on your phone, so mistakes and misuse can be dealt with. It isn't linked to your name, email or phone.</p>

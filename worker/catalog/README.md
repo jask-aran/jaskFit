@@ -1,7 +1,7 @@
 # jaskFit catalog Worker
 
 `jaskfit-catalog` at `jaskfit-catalog.jask-aran.com`, with the D1 database `jaskfit-catalog`. It takes exercises people
-made and foods they typed in against a barcode. There is no route that reads anything back: what's published goes out as
+made and foods they typed in. There is no route that reads anything back: what's published goes out as
 files from the update bucket. Deploy with `npx wrangler deploy` from this folder; tests are `tests/catalog-worker.test.mjs`.
 
 - Both routes take `{ install, app, items }` and answer `{ kept, refused }`, the ids of each. `install` is a random id
@@ -14,6 +14,7 @@ files from the update bucket. Deploy with `npx wrangler deploy` from this folder
   phones agreeing sets `confirmed`. Figures that can't be right are kept but never shown.
 - The daily cron writes `jaskfit/foods/<version>.json`, then `jaskfit/foods.json` naming it, only when something changed.
   Phones ask for `foods.json` once a day.
+- A food typed with no barcode goes to `own_foods`, one row for each phone and food, and is never published.
 - To settle one by hand: `UPDATE products SET … , locked = 1`. A locked row no longer moves with the votes.
 
 ## Label photos

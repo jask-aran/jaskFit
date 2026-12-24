@@ -75,3 +75,10 @@ test("too much is turned away, per phone and for everyone, and only the two rout
   assert.equal((await worker.fetch(new Request("https://x/v1/foods", { method: "POST", body: "{" }), e)).status, 400);
 });
 test("choosing needs a vote", () => { assert.equal(choose([]), undefined); assert.equal(readFood({}), undefined); });
+test("a food with no barcode is kept once for each phone and never published", async () => {
+  const e = env(), own = x => food({ id: "soup", barcode: undefined, name: "Pumpkin soup", ...x });
+  assert.deepEqual(await (await post(e, "/v1/foods", "a", [own()])).json(), { kept: ["soup"], refused: [] });
+  await post(e, "/v1/foods", "a", [own({ name: "Pumpkin soup, thick" })]); await post(e, "/v1/foods", "a", [food()]);
+  assert.deepEqual(e.db.prepare("SELECT food_id, name FROM own_foods").all().map(r => [r.food_id, r.name]), [["soup", "Pumpkin soup, thick"]]);
+  assert.deepEqual((await rows(e)).map(r => r[1]), ["Oat bar"]);
+});

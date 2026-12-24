@@ -67,6 +67,19 @@ CREATE TABLE IF NOT EXISTS products (
   locked     INTEGER NOT NULL DEFAULT 0,     -- reviewed: votes no longer change it
   updated_at INTEGER NOT NULL
 ) WITHOUT ROWID;
+-- Foods typed in with no barcode. Read by whoever runs the catalog; never published to other phones.
+CREATE TABLE IF NOT EXISTS own_foods (
+  install     TEXT NOT NULL,
+  food_id     TEXT NOT NULL,                 -- the food's id in that phone's log
+  name        TEXT NOT NULL,
+  brand       TEXT,
+  base        TEXT NOT NULL,
+  kcal        REAL NOT NULL, p REAL NOT NULL, c REAL NOT NULL, f REAL NOT NULL,
+  units       TEXT NOT NULL DEFAULT '[]',
+  app         TEXT,
+  received_at INTEGER NOT NULL,
+  PRIMARY KEY (install, food_id)
+) WITHOUT ROWID;
 -- How much each phone, and everyone, sent each day.
 CREATE TABLE IF NOT EXISTS usage (day INTEGER NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, who)) WITHOUT ROWID;
 -- Photos of labels, to tune the reading with. The photo itself is in the private bucket jaskfit-labels.
