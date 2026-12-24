@@ -198,7 +198,7 @@
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"settingsPart","part":"display"}}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"},{"id":39,"name":"settingsPart"}]}}
-{"out":{"type":"screen","id":39,"data":{"part":"display","energy":"kcal"}}}
+{"out":{"type":"screen","id":39,"data":{"part":"display","energy":"kcal","font":"geist","fonts":[{"v":"geist","label":"Geist"},{"v":"inter","label":"Inter"},{"v":"satoshi","label":"Satoshi"},{"v":"katagami","label":"Katagami"},{"v":"katagami-round","label":"Katagami Round"},{"v":"katagami-serif","label":"Katagami Serif"}]}}}
 {"in":{"type":"go","event":{"type":"CLOSE"}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"settingsPart","part":"exercises"}}}}

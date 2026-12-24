@@ -164,7 +164,7 @@ export const CONVERSATIONS = {
     await part("you"); await a.act(s, "you", { age: 31, activity: 1.375 }); assert.equal(now().age, 31); await a.close();
     await part("body"); await a.act(s, "bodyFat", { pct: 20 }); await a.act(s, "waist", { cm: 88 }); await a.act(s, "reading", { pct: 18.5, method: "dexa" }); assert.equal(now().readings.length, 1); await a.close();
     await part("weighing"); await a.act(s, "wake", { at: "06:15" }); await a.act(s, "reminder", { on: false }); assert.equal(now().wakeTime, "06:15"); await a.close(); await part("notifications"); await a.act(s, "notify", { of: "budget", on: false }); await a.act(s, "mealTime", { meal: "Lunch", at: "13:00" }); assert.equal(now().mealTimes.find(m => m.meal === "Lunch").at, "13:00"); await a.close();
-    await part("display"); await a.act(s, "unit", { is: "kJ" }); assert.equal(a.last("at").unit, "kJ"); await a.close(); await part("data"); await a.act(s, "sendLabels", { on: false }); await a.act(s, "exportEarlier"); await a.close();
+    await part("display"); await a.act(s, "unit", { is: "kJ" }); assert.equal(a.last("at").unit, "kJ"); await a.act(s, "font", { is: "inter" }); assert.equal(a.data(s).font, "inter"); await a.act(s, "font", { is: "geist" }); await a.close(); await part("data"); await a.act(s, "sendLabels", { on: false }); await a.act(s, "exportEarlier"); await a.close();
     await a.act("bar", "openPlus"); const plus = a.data("bar").plus[0].label; await a.act("bar", "plus", { label: plus }); await a.close();
   },
   async "first-run"(a) {

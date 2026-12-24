@@ -8,3 +8,6 @@ release/
 .local/
 .markup/
 __pycache__/
+
+# Fonts whose licence forbids passing the file on: scripts/fonts.mjs fetches them.
+src/fonts/satoshi/

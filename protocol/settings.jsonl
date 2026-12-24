@@ -62,11 +62,15 @@
 {"out":{"type":"at","view":"day","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":1,"name":"day"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"settingsPart","part":"display"}}}}
 {"out":{"type":"at","view":"day","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":1,"name":"day"},{"id":9,"name":"settingsPart"}]}}
-{"out":{"type":"screen","id":9,"data":{"part":"display","energy":"kcal"}}}
+{"out":{"type":"screen","id":9,"data":{"part":"display","energy":"kcal","font":"geist","fonts":[{"v":"geist","label":"Geist"},{"v":"inter","label":"Inter"},{"v":"satoshi","label":"Satoshi"},{"v":"katagami","label":"Katagami"},{"v":"katagami-round","label":"Katagami Round"},{"v":"katagami-serif","label":"Katagami Serif"}]}}}
 {"in":{"type":"act","screen":9,"name":"unit","args":{"is":"kJ"}}}
 {"out":{"type":"screen","id":0,"data":{"plus":[{"label":"Add to Lunch","icon":"food","detail":"8,201 left"},{"label":"Scan food","icon":"scan","detail":null},{"label":"Weigh in","icon":"weigh","detail":"82.4 kg"},{"label":"Start Push","icon":"workout","detail":"Today"}],"workout":null,"update":null}}}
 {"out":{"type":"at","view":"day","date":"2026-12-23","today":"2026-12-23","unit":"kJ","screens":[{"id":1,"name":"day"},{"id":9,"name":"settingsPart"}]}}
-{"out":{"type":"screen","id":9,"data":{"part":"display","energy":"kJ"}}}
+{"out":{"type":"screen","id":9,"data":{"part":"display","energy":"kJ","font":"geist","fonts":[{"v":"geist","label":"Geist"},{"v":"inter","label":"Inter"},{"v":"satoshi","label":"Satoshi"},{"v":"katagami","label":"Katagami"},{"v":"katagami-round","label":"Katagami Round"},{"v":"katagami-serif","label":"Katagami Serif"}]}}}
+{"in":{"type":"act","screen":9,"name":"font","args":{"is":"inter"}}}
+{"out":{"type":"screen","id":9,"data":{"part":"display","energy":"kJ","font":"inter","fonts":[{"v":"geist","label":"Geist"},{"v":"inter","label":"Inter"},{"v":"satoshi","label":"Satoshi"},{"v":"katagami","label":"Katagami"},{"v":"katagami-round","label":"Katagami Round"},{"v":"katagami-serif","label":"Katagami Serif"}]}}}
+{"in":{"type":"act","screen":9,"name":"font","args":{"is":"geist"}}}
+{"out":{"type":"screen","id":9,"data":{"part":"display","energy":"kJ","font":"geist","fonts":[{"v":"geist","label":"Geist"},{"v":"inter","label":"Inter"},{"v":"satoshi","label":"Satoshi"},{"v":"katagami","label":"Katagami"},{"v":"katagami-round","label":"Katagami Round"},{"v":"katagami-serif","label":"Katagami Serif"}]}}}
 {"in":{"type":"go","event":{"type":"CLOSE"}}}
 {"out":{"type":"at","view":"day","date":"2026-12-23","today":"2026-12-23","unit":"kJ","screens":[{"id":1,"name":"day"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"settingsPart","part":"data"}}}}

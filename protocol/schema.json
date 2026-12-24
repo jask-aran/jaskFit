@@ -174,6 +174,8 @@
       "enum": [
        "hold",
        "open",
+       "finish",
+       "saved",
        "press",
        "select",
        "confirm",
@@ -12906,6 +12908,143 @@
          "kJ"
         ]
        },
+       "font": {
+        "enum": [
+         "geist",
+         "inter",
+         "satoshi",
+         "katagami",
+         "katagami-round",
+         "katagami-serif"
+        ]
+       },
+       "fonts": {
+        "type": "array",
+        "items": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "v": {
+             "enum": [
+              "geist"
+             ]
+            },
+            "label": {
+             "enum": [
+              "Geist"
+             ]
+            }
+           },
+           "required": [
+            "v",
+            "label"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "v": {
+             "enum": [
+              "inter"
+             ]
+            },
+            "label": {
+             "enum": [
+              "Inter"
+             ]
+            }
+           },
+           "required": [
+            "v",
+            "label"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "v": {
+             "enum": [
+              "satoshi"
+             ]
+            },
+            "label": {
+             "enum": [
+              "Satoshi"
+             ]
+            }
+           },
+           "required": [
+            "v",
+            "label"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "v": {
+             "enum": [
+              "katagami"
+             ]
+            },
+            "label": {
+             "enum": [
+              "Katagami"
+             ]
+            }
+           },
+           "required": [
+            "v",
+            "label"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "v": {
+             "enum": [
+              "katagami-round"
+             ]
+            },
+            "label": {
+             "enum": [
+              "Katagami Round"
+             ]
+            }
+           },
+           "required": [
+            "v",
+            "label"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "v": {
+             "enum": [
+              "katagami-serif"
+             ]
+            },
+            "label": {
+             "enum": [
+              "Katagami Serif"
+             ]
+            }
+           },
+           "required": [
+            "v",
+            "label"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        }
+       },
        "part": {
         "enum": [
          "foods",
@@ -12924,6 +13063,8 @@
       },
       "required": [
        "energy",
+       "font",
+       "fonts",
        "part"
       ],
       "additionalProperties": false
@@ -13622,6 +13763,27 @@
         "enum": [
          "kcal",
          "kJ"
+        ]
+       }
+      },
+      "required": [
+       "is"
+      ]
+     }
+    },
+    "font": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "is": {
+        "enum": [
+         "geist",
+         "inter",
+         "satoshi",
+         "katagami",
+         "katagami-round",
+         "katagami-serif"
         ]
        }
       },

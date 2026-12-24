@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/fonts.mjs",
+    "prebuild": "node scripts/fonts.mjs",
     "build": "vite build",
     "test": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs --test --test-isolation=none tests/*.test.mjs tests/protocol/*.test.mjs",
     "test:protocol": "node --test tests/protocol/replay.test.mjs",
@@ -22,6 +24,7 @@
     "@capacitor/local-notifications": "^8.3.2",
     "@capgo/capacitor-updater": "^8.54.4",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@zxing/library": "0.21.3",
     "lucide-solid": "1.69.0",
     "solid-js": "1.9.18",

@@ -44,7 +44,7 @@
 {"in":{"type":"act","screen":4,"name":"finish"}}
 {"out":{"type":"screen","id":4,"data":{"id":null,"title":"Jasmine rice","about":"Cooked · Wed, 23 Dec","step":"portions","name":"","serves":4,"total":{"kcal":416,"p":8.64,"c":89.60000000000001,"f":0.96},"ingredients":[{"id":"00000000-0000-4000-8000-000000000013","name":"Jasmine rice, cooked","amount":"320 g","fromPot":null,"kcal":416,"p":8.64,"c":89.60000000000001,"f":0.96,"weighs":null,"recipe":null}],"canHalve":true,"rawG":320,"weight":"","cookedG":320,"portionG":80,"eating":0,"into":"Lunch","busy":true,"recipe":null,"goneG":0,"savesRecipe":true,"canWeigh":false,"canGoOn":false,"canSkip":false,"canSave":false}}}
 {"out":{"type":"screen","id":1,"data":{"date":"2026-12-23","isToday":true,"eaten":{"kcal":0,"p":0,"c":0,"f":0},"target":{"kcal":1960,"p":172,"c":172,"f":65,"estimated":false},"trendKg":82.40566284068323,"trendWeekKg":-0.37961778937567203,"weighedKg":null,"photo":null,"nudge":false,"now":"Lunch","goalOver":null,"meals":[{"name":"Breakfast","kcal":0,"items":[]},{"name":"Lunch","kcal":0,"items":[{"kind":"cook","id":"00000000-0000-4000-8000-000000000002","name":"Jasmine rice","portions":4,"cookedG":320}]},{"name":"Snack","kcal":0,"items":[]},{"name":"Dinner","kcal":0,"items":[]}]}}}
-{"out":{"type":"feel","kind":"confirm"}}
+{"out":{"type":"feel","kind":"saved"}}
 {"out":{"type":"at","view":"day","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":1,"name":"day"}]}}
 {"out":{"type":"say","id":7,"text":"Jasmine rice → fridge","action":null,"ms":4000}}
 {"in":{"type":"go","event":{"type":"VIEW","view":"fridge"}}}

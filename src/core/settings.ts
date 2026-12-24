@@ -13,6 +13,7 @@ import { access } from "../app/subscription";
 import { account } from "./account";
 import { accountState } from "../app/account";
 import { isDev } from "../services/build";
+import { FONTS, font, setFont, type Font } from "../services/font";
 import { devShopIs, setDevShop, type DevPayment, type DevPlan } from "../services/devShop";
 import { act, blobOf, bool, check, file, gives, maybe, num, one, orUndefined, str, type Contract } from "./contract";
 
@@ -39,7 +40,7 @@ export const settingsParts = {
   notifications: () => { const m = notificationsModel(), KIND = one("meals", "workout", "budget"), MEAL = one("Breakfast", "Lunch", "Dinner");
     return { show: () => ({ meals: on(m.n().meals), workout: on(m.n().workout), budget: on(m.n().budget), weighIn: on(m.s().weighNudge?.on), mealTimes: (Object.keys(MEAL_TIMES) as (keyof typeof MEAL_TIMES)[]).map(meal => ({ meal, at: m.time(meal) })) }),
       acts: { notify: act({ of: KIND, on: bool }, v => m.set({ [v.of]: v.on })), reminder: act({ on: bool }, v => save({ weighNudge: { ...m.s().weighNudge, on: v.on } })), mealTime: act({ meal: MEAL, at: TIME }, ({ meal, at }) => m.set({ mealTimes: { ...m.n().mealTimes, [meal]: at } })) } }; },
-  display: () => ({ show: () => ({ energy: state.settings.unit }), acts: { unit: act({ is: one("kcal", "kJ") }, ({ is }) => save({ unit: is })) } }),
+  display: () => ({ show: () => ({ energy: state.settings.unit, font: font(), fonts: FONTS.map(f => ({ ...f })) }), acts: { unit: act({ is: one("kcal", "kJ") }, ({ is }) => save({ unit: is })), font: act({ is: one<Font>(...FONTS.map(f => f.v)) }, ({ is }) => setFont(is)) } }),
   exercises: () => { const m = exercisesModel(); return { show: () => ({ exercises: m.list().map(e => ({ name: e.name, part: partLabel(e.part), gear: e.gear ?? equipLabel(e.equip), sent: !!e.submittedAt })) }), acts: {} }; },
   foods: ingredients,
   subscription,

@@ -148,9 +148,13 @@ function Notifications() {
 
 function Display() {
   const s = screen(parts.display());
-  return <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-    <Cell label="Energy"><Seg label="Energy unit" value={s.data.energy} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Cell>
-  </div>;
+  return <>
+    <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
+      <Cell label="Energy"><Seg label="Energy unit" value={s.data.energy} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Cell>
+    </div>
+    <Head>Font</Head>
+    <div class="rows"><For each={s.data.fonts}>{(f) => <Row element="button" class="jf-row" current={s.data.font === f.v} onClick={() => s.act("font", { is: f.v })} label={<span class="font-pick" data-face={f.v}>{f.label}</span>} meta={<span class="font-pick" data-face={f.v}>Fri 25 · 1,480</span>} />}</For></div>
+  </>;
 }
 
 function Exercises() {
@@ -202,7 +206,7 @@ const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () =>
   body: { title: "Body fat", body: () => <BodyFatPart /> },
   weighing: { title: "Weigh-ins", body: () => <Weighing /> },
   notifications: { title: "Notifications", body: () => <Notifications /> },
-  display: { title: "Units", body: () => <Display /> },
+  display: { title: "Display", body: () => <Display /> },
   exercises: { title: "Your exercises", body: () => <Exercises /> },
   data: { title: "Data and backup", body: () => <Data /> },
   subscription: { title: "jaskFit Pro", body: () => <Subscribe /> },
@@ -239,7 +243,7 @@ export function SettingsPage() {
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>App</div>
       <div class="rows">
         <Row element="button" onClick={go("notifications")} label="Notifications" detail={d().notifications} end={chev()} />
-        <Row element="button" onClick={go("display")} label="Units" detail={you().unit} end={chev()} />
+        <Row element="button" onClick={go("display")} label="Display" detail={you().unit} end={chev()} />
         <Show when={d().trends.is !== "free"}><Row element="button" onClick={go("subscription")} label="jaskFit Pro" detail={trendsLine(d().trends)} end={chev()} /></Show>
         <Row element="button" onClick={go("exercises")} label="Your exercises" detail={d().exercises ? `${d().exercises} added` : "None yet"} end={chev()} />
         <Row element="button" onClick={go("foods")} label="Ingredients" detail={d().foods ? `${d().foods} saved` : "None yet"} end={chev()} />

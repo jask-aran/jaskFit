@@ -8,6 +8,7 @@ import { PillBar, PillTabs, PillButton } from "./pill";
 import { plusItems } from "./plus";
 import { send, open, view, sheets } from "../app/nav";
 import { Show, createSignal, onCleanup } from "solid-js";
+import { clearMark, mark } from "./mark";
 import { fmtClock } from "../domain/training";
 
 // The dock is a PillBar (ui/pill.tsx): Conduit's frosted page switcher and the plus as a pill button beside it.
@@ -31,11 +32,12 @@ export default function Dock() {
   const page = (): Page | "settings" => { const v = view(); return v === "week" || v === "month" ? "day" : v === "recipes" ? "fridge" : v; };
   // The dock stays under a pushed screen (it moves with the tab page as the screen slides over), inert while covered.
   return <div class="dk-layer" inert={sheets().length ? true : undefined}>
-    <PillBar label="Pages" roomy={!!s.data.update}>
+    <PillBar label="Pages" roomy={!!s.data.update || !!mark()}>
       <PillTabs label="Page" value={page()} onChange={(v) => send({ type: "VIEW", view: v })} onReselect={(v) => { if (view() === v) toTop(); else send({ type: "VIEW", view: v }); }} options={PAGES.map((p) => ({ value: p.v, label: p.label, icon: <p.icon /> }))} />
       <DropMenu label="Add" up items={() => plusItems(s.data.plus, (label) => s.act("plus", { label }))}
         trigger={(toggle, isOpen) => <PillButton label="Add" icon={<Plus stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: () => { if (!isOpen) s.act("openPlus"); toggle(); } }} />} />
       <UpdateBubble s={s} />
+      <Show when={mark()} keyed>{(_shown) => <Done label="Saved" onGone={clearMark} />}</Show>
       <ActiveBar s={s} />
     </PillBar>
   </div>;
@@ -46,19 +48,18 @@ export default function Dock() {
 const LOOK = { ready: { icon: ArrowDownToLine, label: "Update ready" }, failed: { icon: TriangleAlert, label: "Update problem" } } as const;
 function UpdateBubble(p: { s: Bar }) {
   const n = () => p.s.data.update;
-  return <Show when={n()?.kind} keyed>{(kind) => { if (kind === "done") return <Installed onGone={() => p.s.act("dismissUpdate")} />;
+  return <Show when={n()?.kind} keyed>{(kind) => { if (kind === "done") { haptic("confirm"); return <Done label="Updated" onGone={() => p.s.act("dismissUpdate")} />; }
     const look = LOOK[kind];
     return <span class="up" data-kind={kind}><DropMenu label={look.label} up head={() => <div class="up-new"><b>{n()?.title}</b><Show when={n()?.notes}><p>{n()!.notes}</p></Show></div>}
       items={() => n()?.action ? [{ label: n()!.action!, run: () => p.s.act("update") }] : [{ label: "OK", run: () => p.s.act("dismissUpdate") }]}
       trigger={(toggle, isOpen) => <PillButton label={look.label} icon={<look.icon stroke-width={2.4} />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: toggle }} />} /></span>; }}</Show>;
 }
 
-// The one just installed: its ring closes, the tick draws itself, and it goes. There's nothing to tap.
-function Installed(p: { onGone: () => void }) {
+// An update just installed, or something just saved: the ring closes, the tick draws itself, and it goes. There's nothing to tap.
+function Done(p: { label: string; onGone: () => void }) {
   // The last of its animations is the leaving; with motion off there are none, so a clock sees it out.
   const t = setTimeout(() => p.onGone(), SHOWN_MS); onCleanup(() => clearTimeout(t));
-  haptic("confirm");
-  return <span class="up" data-kind="done" role="status" aria-label="Updated" onAnimationEnd={(e) => { if (e.animationName === "jf-gone") p.onGone(); }}><span class="up-done ui-frost">
+  return <span class="up" data-kind="done" role="status" aria-label={p.label} onAnimationEnd={(e) => { if (e.animationName === "jf-gone") p.onGone(); }}><span class="up-done ui-frost">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx={12} cy={12} r={10.5} pathLength={1} /><path d="M7 12.5l3.5 3.5 6.5-7.5" pathLength={1} /></svg></span></span>;
 }
 const SHOWN_MS = 4000;

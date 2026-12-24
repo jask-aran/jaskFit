@@ -65,7 +65,7 @@ export function cookModel(p: { cookId?: string; recipeId?: string; forMeal?: boo
     const command = plan(input, opened, target?.at ?? eatMeal());
     const { cook } = command, portions = eatN();
     return submit(() => saveCook(command, { recipe: opened }), result => {
-      setReady(false); offStove(stoveId); haptic("confirm");
+      setReady(false); offStove(stoveId); haptic(p.forMeal ? "confirm" : "saved");
       if (result) target?.committed(result.meal);
       if (p.forMeal) back(); else close();
       const rest = grams(cook.cookedG - (result?.item.amt ?? 0));

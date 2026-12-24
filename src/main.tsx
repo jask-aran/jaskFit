@@ -13,12 +13,14 @@ import { startUpdates } from "./services/updates";
 import { askFirst, startLabelScans } from "./services/labelScans";
 import { startProducts } from "./services/products";
 import { connect } from "./ui/connect";
+import { startFont } from "./services/font";
 import { startPress } from "./ui/press";
 import { startStretch } from "./ui/stretch";
 import { whenQuiet } from "./ui/quiet";
 import { loadFoodDb } from "./services/foods";
 import { indexMore, searchCommon } from "./domain/foodSearch";
 window.jaskFit = tracker;
+startFont();
 connect();
 // The copy reads the saved log synchronously before the store starts, so nothing this version writes is in it.
 keepBackup();

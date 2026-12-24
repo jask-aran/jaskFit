@@ -11,6 +11,7 @@ cd "$(dirname "$0")/.."
 APK=; [ "${1:-}" = "--apk" ] && { APK=1; shift; }
 B=calorie-tracker-updates/jaskfit
 V="$(date -u +%Y.%m.%d-%H%M%S)"
+node scripts/fonts.mjs
 BUNDLE_VERSION="$V" node --max-old-space-size=4096 node_modules/.bin/vite build
 T="$(mktemp -d)"; (cd dist && zip -qr "$T/$V.zip" .)
 wrangler r2 object put "$B/bundles/$V.zip" --file "$T/$V.zip" --content-type application/zip --remote >/dev/null

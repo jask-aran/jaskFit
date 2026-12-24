@@ -111,7 +111,7 @@ export function workoutModel(p: { workoutId: string }) {
       keepLayout(x.id, new Set(done.sets.map(s => s.id)));
       prunePlans(id => workouts(state.events).some(o => o.id === id));
       const n = prCount(state.events, done);
-      close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}${n ? ` · ${n} PR${n === 1 ? "" : "s"}` : ""}`);
+      haptic("finish"); close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}${n ? ` · ${n} PR${n === 1 ? "" : "s"}` : ""}`);
     }).catch(reportSaveError);
   };
   const discard = async () => {

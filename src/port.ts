@@ -1,7 +1,7 @@
 /* The one door from the app's logic to whatever UI is showing it. The logic says what happened, asks before something
    whole goes, and says what a touch should feel like; the UI connected at startup decides how that looks. Nothing under
    domain, machines, store, services or app may import a UI module (tests/architecture.test.mjs). */
-export type Feel = "select" | "press" | "confirm" | "destructive" | "hold" | "open" | "dismiss";
+export type Feel = "select" | "press" | "confirm" | "destructive" | "hold" | "open" | "dismiss" | "saved" | "finish";
 export type Say = { text: string; action?: { label: string; run: () => unknown }; ms: number };
 export type Ui = {
   say: (message: Say) => void;
@@ -22,7 +22,8 @@ export const reportSaveError = (error: unknown) => { haptic("destructive"); toas
 let feltAt = -Infinity;
 /* What each feel means, so the same thing always feels the same:
    select a value changed; press a button did something; open something appeared; hold picked up or held;
-   confirm saved or logged; dismiss put away, or taken back with Undo; destructive refused, failed or gone for good. */
+   confirm logged; saved something whole saved; finish a workout done;
+   dismiss put away, or taken back with Undo; destructive refused, failed or gone for good. */
 export const haptic = (kind: Feel) => { feltAt = performance.now(); ui?.feel(kind); };
 /** Whether the logic or a gesture has already been felt since then, so a touch isn't felt twice. */
 export const feltSince = (at: number) => feltAt >= at;

@@ -1,0 +1,24 @@
+/* The faces on offer (Settings, Display). Geist is Conduit's own; Inter (https://rsms.me/inter, OFL) comes from its
+   package; Satoshi (fontshare.com) is fetched by scripts/fonts.mjs, its licence keeping it out of git; Katagami (https://katagami.kevinliu.studio, SIL Open
+   Font License, fonts/katagami/LICENSE) is bundled here, its Latin, Greek and Cyrillic files. html[data-font], set by
+   services/font.ts, swaps the one sans everything is set in, and the fixed-width face the day and date use. */
+@font-face { font-family: "Satoshi"; src: url("/src/fonts/satoshi/Satoshi.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: "Katagami Sans"; src: url("/src/fonts/katagami/KatagamiSans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Katagami Round"; src: url("/src/fonts/katagami/KatagamiRound.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Katagami Serif"; src: url("/src/fonts/katagami/KatagamiSerif.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Katagami Mono"; src: url("/src/fonts/katagami/KatagamiMono.woff2") format("woff2"); font-weight: 100 700; font-display: swap; }
+
+:root { --font-day: "Geist Mono Variable"; }
+html[data-font="inter"] { --font-sans: "Inter Variable", sans-serif; }
+html[data-font="satoshi"] { --font-sans: "Satoshi", sans-serif; }
+html[data-font="katagami"] { --font-sans: "Katagami Sans", sans-serif; }
+html[data-font="katagami-round"] { --font-sans: "Katagami Round", sans-serif; }
+html[data-font="katagami-serif"] { --font-sans: "Katagami Serif", serif; }
+html[data-font^="katagami"] { --font-day: "Katagami Mono"; }
+/* Each choice is written in its own face. */
+.font-pick[data-face="geist"] { font-family: "Geist Variable", sans-serif; }
+.font-pick[data-face="inter"] { font-family: "Inter Variable", sans-serif; }
+.font-pick[data-face="satoshi"] { font-family: "Satoshi", sans-serif; }
+.font-pick[data-face="katagami"] { font-family: "Katagami Sans", sans-serif; }
+.font-pick[data-face="katagami-round"] { font-family: "Katagami Round", sans-serif; }
+.font-pick[data-face="katagami-serif"] { font-family: "Katagami Serif", serif; }

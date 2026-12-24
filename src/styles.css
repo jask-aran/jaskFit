@@ -1,12 +1,14 @@
 @import "./ui/tokens.css";
 @import "./ui/layout.css";
 @import "./ui/feel.css";
+@import "./ui/fonts.css";
 /* Every value is a token: Conduit's, or the app primitives in ui/tokens.css built from them. */
 @font-face { font-family: "Paper Mono"; src: url("./fonts/PaperMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
-body { font-variant-numeric: tabular-nums; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: var(--text-body)/var(--leading-row) var(--sans); overscroll-behavior: none; }
+/* After the font shorthand, which would reset it. */
+body { font-variant-numeric: tabular-nums; }
 #root { height: 100%; }
 /* In Conduit's reset layer, so its components (sized with :where) win over these. */
 @layer reset { button, input, select, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; } }
@@ -395,9 +397,9 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .analysis-period { padding-top: var(--space-lg); }
 
 /* Keep the day arrows stationary as the weekday and date change. */
-/* Day and date in Geist Mono, the sans's fixed-width sibling: every day name is as wide as every other, so the arrows
+/* Day and date in the sans's fixed-width sibling (--font-day): every day name is as wide as every other, so the arrows
    stay put with no room to spare. A one-figure date keeps the room of two. */
-.dayscreen .pg-t :is(b, .lbl) { font-family: "Geist Mono Variable", var(--sans); }
+.dayscreen .pg-t :is(b, .lbl) { font-family: var(--font-day), var(--sans); }
 .dayscreen .pg-t b { flex: none; }
 .dayscreen .pg-t > .lbl { min-width: 6ch; }
 

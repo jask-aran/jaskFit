@@ -201,7 +201,7 @@ export default function Workout(p: { workoutId: string }) {
             trigger={(o, isOpen) => <PillButton label="Start a rest" icon={<Timer />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: o }} />} /></Show>}>
             <button class="wo-act-rest ui-frost mono" aria-label="Rest" aria-expanded={restOpen()} onClick={() => { haptic("open"); setRestOpen(!restOpen()); }}><Timer />{fmtClock(restLeft())}</button></Show>
           <button class="wo-act-add ui-frost" aria-label="Add exercise" onClick={() => open({ name: "exercise", workoutId: x().id })}><Plus />{resting() ? "Add" : "Add exercise"}</button>
-          <Show when={x().sets.done} fallback={<button class="wo-finish ui-frost" data-off="" onClick={() => s.act("discard")}>Discard</button>}><button class="wo-finish" onClick={() => { haptic("confirm"); s.act("finish"); }}>Finish</button></Show>
+          <Show when={x().sets.done} fallback={<button class="wo-finish ui-frost" data-off="" onClick={() => s.act("discard")}>Discard</button>}><button class="wo-finish" onClick={() => s.act("finish")}>Finish</button></Show>
         </div>
         <Show when={resting()}><div style={{ visibility: restOpen() ? "hidden" : undefined }}>{restBar()}</div></Show></> : undefined}>
       <div class="wo-list" ref={listEl} data-lifting={lift() ? "" : undefined}>

@@ -5,7 +5,7 @@ import { addDays, allocation, cookPer100, cookRemaining, dateKey, daysBetween, g
 import { createMemo, createSignal } from "solid-js";
 import { E, close, logTime, today } from "../nav";
 import { deleteEvents, reconcileCook, saveWeighIn } from "../../store/store";
-import { toast } from "../../port";
+import { haptic, toast } from "../../port";
 import { useEditors } from "../editors";
 import { goalSpans, planLine } from "../goals";
 import { createWeighIn } from "../../machines/weigh";
@@ -80,7 +80,7 @@ export function weighForModel(p: { at: number; context: WeighContext; setContext
   const save = async () => {
     if (!active()) return;
     const w = await editor.save();
-    if (w && active()) { close(); toast(`${w.kg.toFixed(1)} kg saved`); }
+    if (w && active()) { haptic("saved"); close(); toast(`${w.kg.toFixed(1)} kg saved`); }
   };
   // The last 30 days, up to the day being weighed.
   const tr = createMemo(() => weightTrend().filter(w => w.date <= editor.date && w.date <= today()));
