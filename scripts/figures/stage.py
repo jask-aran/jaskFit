@@ -96,45 +96,74 @@ class Stage:
         b.inputs["Coat Roughness"].default_value = .3
         return m
 
-    def skin(self):
-        """Neutral grey flesh: grooves darker, fibres faint, tendons pale, and the worked muscles in their colours."""
-        m = bpy.data.materials.new("skin")
+    def _flesh_nodes(self, name, rough, coat):
+        m = bpy.data.materials.new(name)
         m.use_nodes = True
         t, N = m.node_tree, m.node_tree.nodes
         b = N["Principled BSDF"]
+        b.inputs["Roughness"].default_value = rough
+        b.inputs["Specular IOR Level"].default_value = .45
+        b.inputs["Coat Weight"].default_value = coat
+        b.inputs["Coat Roughness"].default_value = .3
 
-        def attr(name):
+        def attr(n):
             a = N.new("ShaderNodeAttribute")
-            a.attribute_name = name
+            a.attribute_name = n
             return a.outputs["Fac"]
 
-        def mix(fac, under, over, amount=1.0, mode="MIX"):
+        def mix(fac, under, over, mode="MIX"):
             x = N.new("ShaderNodeMix")
             x.data_type, x.blend_type = "RGBA", mode
-            if amount != 1:
-                k = N.new("ShaderNodeMath")
-                k.operation = "MULTIPLY"
-                k.inputs[1].default_value = amount
-                t.links.new(fac, k.inputs[0])
-                fac = k.outputs[0]
             t.links.new(fac, x.inputs["Factor"])
-            if isinstance(under, str):
-                x.inputs[6].default_value = (*linear(under), 1)
-            else:
-                t.links.new(under, x.inputs[6])
-            x.inputs[7].default_value = (*linear(over), 1)
+            for i, c in ((6, under), (7, over)):
+                if isinstance(c, str):
+                    x.inputs[i].default_value = (*linear(c), 1)
+                else:
+                    t.links.new(c, x.inputs[i])
             return x.outputs[2]
 
-        c = mix(attr("tendon"), "#a0a4ac", "#cfd2d8", .8)
-        c = mix(attr("secondary"), c, "#a08a4c")
+        return m, t, N, b, attr, mix
+
+    @staticmethod
+    def _fibres(t, N, attr):
+        """Noise stretched along the fibres: its height, and how much it darkens."""
+        v = N.new("ShaderNodeCombineXYZ")
+        for i, (a, k) in enumerate((("across", 1.0), ("along", .07))):
+            s = N.new("ShaderNodeMath")
+            s.operation = "MULTIPLY"
+            s.inputs[1].default_value = k
+            t.links.new(attr(a), s.inputs[0])
+            t.links.new(s.outputs[0], v.inputs[i])
+        grain = N.new("ShaderNodeTexNoise")
+        grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 1.0, 2
+        t.links.new(v.outputs[0], grain.inputs["Vector"])
+        r = N.new("ShaderNodeMapRange")
+        r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = .38, .6
+        r.inputs["To Min"].default_value, r.inputs["To Max"].default_value = .42, 0
+        t.links.new(grain.outputs["Fac"], r.inputs["Value"])
+        return grain, r
+
+    def frame_skin(self):
+        """What lies under: deeper muscle, a shade darker, with its own fibres; head, hands and feet, plain and light."""
+        m, t, N, b, attr, mix = self._flesh_nodes("frame skin", .5, .08)
+        _, r = self._fibres(t, N, attr)
+        c = mix(r.outputs[0], "#81858d", "#606060", "MULTIPLY")
+        t.links.new(mix(attr("plain"), c, "#a0a4ac"), b.inputs["Base Color"])
+        return m
+
+    def muscle_skin(self):
+        """Neutral grey bellies with fibres running along them and pale tendon at the ends; the worked ones in their colours."""
+        m, t, N, b, attr, mix = self._flesh_nodes("muscle", .42, .18)
+        grain, r = self._fibres(t, N, attr)
+        c = mix(attr("secondary"), "#979ba3", "#a08a4c")
         c = mix(attr("primary"), c, "#c69612")
-        c = mix(attr("fibre"), c, "#7c7c7c", .42, "MULTIPLY")
-        c = mix(attr("groove"), c, "#4c4c50", .85, "MULTIPLY")
+        c = mix(r.outputs[0], c, "#707070", "MULTIPLY")
+        c = mix(attr("pale"), c, "#c9ccd2")
         t.links.new(c, b.inputs["Base Color"])
-        b.inputs["Roughness"].default_value = .46
-        b.inputs["Specular IOR Level"].default_value = .45
-        b.inputs["Coat Weight"].default_value = .12
-        b.inputs["Coat Roughness"].default_value = .35
+        bump = N.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = .35, .002
+        t.links.new(grain.outputs["Fac"], bump.inputs["Height"])
+        t.links.new(bump.outputs[0], b.inputs["Normal"])
         return m
 
     def floor(self, centre, radius):
@@ -183,9 +212,8 @@ class Stage:
             s.levels = s.render_levels = subdiv
         return o
 
-    def person(self, verts, faces, looks):
-        """The body as a fine quad mesh; looks are the per-vertex fields the skin reads."""
-        me = bpy.data.meshes.new("body")
+    def _fine(self, name, verts, faces, mat, looks):
+        me = bpy.data.meshes.new(name)
         me.vertices.add(len(verts))
         me.vertices.foreach_set("co", np.asarray(verts, "f4").ravel())
         me.loops.add(faces.size)
@@ -194,16 +222,41 @@ class Stage:
         me.polygons.foreach_set("loop_start", np.arange(0, faces.size, 4, "i4"))
         me.update(calc_edges=True)
         me.shade_smooth()
-        me.materials.append(self.skin())
-        for name, f in looks.items():
-            me.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", np.asarray(f, "f4"))
-        self.body = bpy.data.objects.new("body", me)
-        self.scene.collection.objects.link(self.body)
-        return self.body
+        me.materials.append(mat)
+        for k, f in looks.items():
+            me.attributes.new(k, "FLOAT", "POINT").data.foreach_set("value", np.asarray(f, "f4"))
+        o = bpy.data.objects.new(name, me)
+        self.scene.collection.objects.link(o)
+        return o
 
-    def pose(self, verts):
-        self.body.data.vertices.foreach_set("co", np.asarray(verts, "f4").ravel())
-        self.body.data.update()
+    def person(self, body, anatomy, primary, secondary):
+        core, bellies, lines = anatomy
+        self.core = self._fine("core", core, body.fine, self.frame_skin(), {"plain": body.plain, "across": body.grain[0], "along": body.grain[1]})
+        self.bellies = self._fine("muscles", bellies, body.belly_faces, self.muscle_skin(), body.looks(primary, secondary))
+        cu = bpy.data.curves.new("bones", "CURVE")
+        cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = "3D", 1, 4, True
+        m = bpy.data.materials.new("bone")
+        m.use_nodes = True
+        b = m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (*linear("#c4c7cc"), 1), .5
+        cu.materials.append(m)
+        for pts, r in lines:
+            sp = cu.splines.new("POLY")
+            sp.points.add(len(pts) - 1)
+            sp.use_smooth = True
+            sp.points.foreach_set("radius", r * np.clip(np.minimum(np.arange(len(pts)), np.arange(len(pts))[::-1]) / 3 + .5, 0, 1))
+        self.bones = bpy.data.objects.new("bones", cu)
+        self.scene.collection.objects.link(self.bones)
+        self.pose(anatomy)
+
+    def pose(self, anatomy):
+        core, bellies, lines = anatomy
+        for o, v in ((self.core, core), (self.bellies, bellies)):
+            o.data.vertices.foreach_set("co", np.asarray(v, "f4").ravel())
+            o.data.update()
+        for sp, (pts, _) in zip(self.bones.data.splines, lines):
+            sp.points.foreach_set("co", np.hstack([pts, np.ones((len(pts), 1))]).astype("f4").ravel())
+        self.bones.data.update_tag()
 
     # ---- camera and lights ----
     def aim(self, view, target, per_metre):

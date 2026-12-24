@@ -100,71 +100,69 @@ class Body:
         self._hand()
 
     # ---- muscles ----
-    def flesh(self, levels=3):
-        """Lays the muscles on; only needed to draw."""
-        self.refine, self.fine, self.muscles = muscles.build(self.verts, self.faces, self.head, levels)
-        n = self.refine.shape[0]
-        # hands, feet and head keep their own shape
+    def flesh(self):
+        """Puts the muscles and bones on; only needed to draw."""
+        self.refine, self.fine, core, self.muscles, self.bone, self.grain = muscles.build(self.verts, self.faces, self.head)
+        # hands, feet and head are plain and keep their own surface
         bare = self.refine @ np.array([p.startswith(("hand", "foot", "head")) for p in self.part]).astype(float)
-        self.cover = np.clip(1.4 - 1.6 * bare, 0, 1)
+        self.core = core * np.clip(1.3 - 1.6 * bare, 0, 1)
+        self.plain = np.clip(bare * 1.6 - .3, 0, 1)
         self.fine_tri = np.vstack([self.fine[:, :3], self.fine[:, [0, 2, 3]]])
-        self.rest_length = {m: self._length(self.refine @ self.verts, mid) for m, (_, _, _, mid) in self.muscles.items()}
-        return n
+        u, k = muscles.U, muscles.K
+        faces, at = [], 0
+        for _ in self.muscles:
+            faces.append(muscles.grid_faces(u, 2 * k - 2) + at)
+            at += u * (2 * k - 2)
+        self.belly_faces = np.vstack(faces)
+        for m, b in self.muscles.items():
+            b["rest"] = self._length(b, self.refine @ self.verts)
 
-    def _length(self, v, mid):
-        return np.linalg.norm(np.diff(v[mid], axis=0), axis=1).sum()
-
-    def paint(self, primary, secondary):
-        """Fixed per-vertex looks: which muscles are lit, and the tone of the flesh (grooves dark, fibres faint, tendon pale)."""
-        n = len(self.cover)
-        names = {m for m in self.muscles}
-        lit = {k: {m + s for g in gs for m in muscles.GROUPS[g] for s in (".L", ".R")} for k, gs in (("primary", primary), ("secondary", secondary))}
-        top, fib, tendon = np.zeros(n), np.zeros(n), np.zeros(n)
-        best = {k: np.zeros(n) for k in ("primary", "secondary", "rest")}
-        for m in names:
-            i, h, f, _ = self.muscles[m]
-            relief = h / (muscles.DEEP * muscles.MUSCLES[m[:-2]][0] / 1000)
-            kind = "primary" if m in lit["primary"] else "secondary" if m in lit["secondary"] else "rest"
-            np.maximum.at(best[kind], i, h)
-            win = h > top[i]
-            j = i[win]
-            top[j], fib[j], tendon[j] = h[win], f[win], relief[win] if m[:-2] in muscles.TENDONS else 0
-            self._relief = getattr(self, "_relief", np.zeros(n))
-            self._relief[j] = relief[win]
-        out = {}
-        for k in ("primary", "secondary"):
-            other = np.max([best[o] for o in best if o != k], 0)
-            out[k] = np.clip(.5 + (best[k] - np.maximum(other, .0007)) / .0013, 0, 1)
-        # dark where muscles part, not across the bare fascia between them
-        t, wide = self.fine, self._relief.copy()
-        for _ in range(24):
-            wide = np.bincount(t.ravel(), np.repeat(wide[t].mean(1), 4), n) / np.bincount(t.ravel(), minlength=n)
-        groove = (1 - np.clip(self._relief / .7, 0, 1)) * np.clip(wide * 2.4 - .15, 0, 1)
-        out["groove"] = groove * self.cover
-        out["fibre"] = fib * self.cover * (1 - tendon)
-        out["tendon"] = tendon * self.cover
-        return out
+    def _length(self, b, v):
+        G = (b["tie"] @ v).reshape(muscles.U, muscles.K, 3)[:, muscles.K // 2]
+        return np.linalg.norm(np.diff(G, axis=0), axis=1).sum()
 
     def flex(self, skins):
-        """{muscle: swell per frame}: a muscle thickens as its ends come together, thins as it is stretched."""
-        out = {}
-        for m, (_, _, _, mid) in self.muscles.items():
-            A = self.refine[mid]
-            L = np.array([self._length(A @ v, np.arange(len(mid))) for v in skins]) / self.rest_length[m]
-            out[m] = np.clip(L ** -1.6, .6, 1.7)
-        return out
+        """{muscle: swell per frame}: a muscle thickens as its ends come together and thins as it is stretched."""
+        fine = [self.refine @ v for v in skins]
+        return {m: np.clip((np.array([self._length(b, v) for v in fine]) / b["rest"]) ** -1.7, .65, 1.8) for m, b in self.muscles.items()}
 
-    def muscled(self, v, swell, k):
-        """The fine skin of frame k, muscles raised."""
+    def looks(self, primary, secondary):
+        """Fixed per-vertex fields of the muscles for the painter."""
+        lit = {k: {m + s for g in gs for m in muscles.GROUPS[g] for s in (".L", ".R")} for k, gs in (("primary", primary), ("secondary", secondary))}
+        ring = self._ring()
+        out = {k: [] for k in ("primary", "secondary", "across", "along", "pale")}
+        for i, (m, b) in enumerate(self.muscles.items()):
+            for k in ("primary", "secondary"):
+                out[k].append(np.full(b["shape"].size // muscles.K * len(ring), float(m in lit[k])))
+            out["across"].append((b["across"][:, ring] + i * 37.0).ravel())
+            out["along"].append(b["along"][:, ring].ravel())
+            out["pale"].append(b["pale"][:, ring].ravel())
+        return {k: np.concatenate(v) for k, v in out.items()}
+
+    @staticmethod
+    def _ring():
+        k = muscles.K
+        return np.concatenate([np.arange(k), np.arange(k - 2, 0, -1)])
+
+    def anatomy(self, v, swell, k):
+        """Frame k of the posed skin v taken apart: the frame's surface, every muscle's, and lines along the bones."""
         f = self.refine @ v
-        up = np.zeros(len(f))
-        for m, (i, h, _, _) in self.muscles.items():
-            np.maximum.at(up, i, h * swell[m][k])
         t = self.fine_tri
         c = np.cross(f[t[:, 1]] - f[t[:, 0]], f[t[:, 2]] - f[t[:, 0]])
         n = np.stack([np.bincount(t.ravel(), np.repeat(c[:, a], 3), len(f)) for a in range(3)], 1)
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        return f + n * ((up - .0045) * self.cover)[:, None]
+        ring, K = self._ring(), muscles.K
+        top = np.arange(len(ring)) < K
+        parts = []
+        for m, b in self.muscles.items():
+            P, N, D = b["tie"] @ f, b["tie"] @ n, b["tie"] @ self.core
+            N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+            out = -D + (D * .9 + b["rise"] * swell[m][k]) * b["shape"].ravel() - .001      # from the frame up to a full belly
+            under = -D - .005
+            P, N, out, under = (x.reshape(muscles.U, K, -1)[:, ring] for x in (P, N, out, under))
+            parts.append((P + N * np.where(top[None, :, None], out, under)).reshape(-1, 3))
+        lines = [(b["tie"] @ (f - n * self.core[:, None]) + (b["tie"] @ n) * b["r"] * .35, b["r"]) for b in self.bone.values()]
+        return f - n * self.core[:, None], np.vstack(parts), lines
 
     # ---- skin ----
     def _relax(self, v, n=8):

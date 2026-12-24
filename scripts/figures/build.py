@@ -28,7 +28,7 @@ def frame_up(stage, ex, frames, skins, np):
     pts = []
     for (_, _, groups), v in list(zip(frames, skins))[::4]:
         pts.append(v[::9])
-        pts += [q["verts"] @ groups[q["group"]][:3, :3].T + groups[q["group"]][:3, 3] for q in ex.kit.parts if q["group"] != "room"]
+        pts += [q["verts"] @ groups[q["group"]][:3, :3].T + groups[q["group"]][:3, 3] for q in ex.kit.parts if q["group"] in ("bar", "bell.L", "bell.R")]
     pts = np.vstack(pts)
     aim, scale = (pts.min(0) + pts.max(0)) / 2, 230
     for _ in range(12):
@@ -39,7 +39,7 @@ def frame_up(stage, ex, frames, skins, np):
         off = (lo + hi) / 2 - [320, 240 + 8]
         aim = aim + (R[:, 0] * off[0] - R[:, 1] * off[1]) / scale
         fit = scale * min(470 / (hi[0] - lo[0]), 412 / (hi[1] - lo[1]))
-        scale = float(np.clip(fit, 190, 290))
+        scale = float(np.clip(fit, 170, 290))
     stage.aim(ex.data["view"], aim, scale)
     stage.floor((skins[0][:, :2].max(0) + skins[0][:, :2].min(0)) / 2, 180 / scale)
 
@@ -67,43 +67,50 @@ def draw(name, mode, samples, threads):
     stage = st.Stage(samples=samples, threads=threads)
     frame_up(stage, ex, frames, skins, np)
     problems = checks.run(ex, frames, skins, stage)
+    if mode == "draft":             # three small rough pictures, for looking at many at once
+        stage.scene.render.resolution_x, stage.scene.render.resolution_y = 400, 300
     if mode != "check":
         ex.body.flesh()
         swell = ex.body.flex(skins)
-        stage.person(ex.body.muscled(skins[0], swell, 0), ex.body.fine, ex.body.paint(ex.data["muscles"], ex.data["secondary"]))
+        stage.person(ex.body, ex.body.anatomy(skins[0], swell, 0), ex.data["muscles"], ex.data["secondary"])
         groups = {}
         for i, q in enumerate(ex.kit.parts):
             groups.setdefault(q["group"], []).append(stage.mesh(f"kit{i}", q["verts"], q["faces"], q["mat"], q["smooth"], q["bevel"]))
 
         def shot(k):
-            stage.pose(ex.body.muscled(skins[k], swell, k))
+            stage.pose(ex.body.anatomy(skins[k], swell, k))
             for g, obs in groups.items():
                 for o in obs:
                     o.matrix_world = Matrix(frames[k][2][g].tolist())
             return stage.shoot()
 
-        top = ex.progress.index(1.0)
         n = len(frames)
-        if mode == "sheet":
-            quarter = lambda s: min(range(top + 1), key=lambda i: abs(ex.progress[i] - s))
-            shots = [shot(k) for k in (0, quarter(.25), quarter(.5), quarter(.75), top)]
+        if mode == "draft":
+            sheet = Image.new("RGB", (1200, 300), st.BG)
+            for i, k in enumerate((0, ex.moments[2], ex.moments[4]) if "cycle" not in ex.data else ex.moments[:3]):
+                sheet.paste(shot(k), (400 * i, 0))
+            ImageDraw.Draw(sheet).text((8, 4), name, fill=(200, 205, 215))
+            (ROOT / ".local/drafts").mkdir(parents=True, exist_ok=True)
+            sheet.save(ROOT / f".local/drafts/{slug(name)}.png")
+        elif mode == "sheet":
+            shots = [shot(k) for k in ex.moments]
         else:
             done = {}
             for k in range(n):
                 if ex.progress[k] not in done:
                     done[ex.progress[k]] = shot(k)
             pics = [done[s] for s in ex.progress]
-            quarter = lambda s: min(range(top + 1), key=lambda i: abs(ex.progress[i] - s))
-            shots = [pics[k] for k in (0, quarter(.25), quarter(.5), quarter(.75), top)]
+            shots = [pics[k] for k in ex.moments]
             save(pics, MOVING / f"{slug(name)}.webp", 1000 / FPS)
-            still(shots[4 if ex.data.get("still", "turn") == "turn" else 0]).save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
+            still(shots[ex.moments.index(ex.turn)]).save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
+    if mode in ("all", "sheet"):
         sheet = Image.new("RGB", (640 * 3, 960), st.BG)
         for i, im in enumerate(shots):
             sheet.paste(im, (640 * (i % 3), 480 * (i // 3)))
         d = ImageDraw.Draw(sheet)
-        for i, t in enumerate(("start", "quarter", "half", "three quarters", "turnaround")):
+        for i, t in enumerate(("start", "quarter", "half", "three quarters", "turnaround") if "cycle" not in ex.data else ("0", "1/5", "2/5", "3/5", "4/5")):
             d.text((640 * (i % 3) + 12, 480 * (i // 3) + 10), t, fill=(150, 155, 165))
-        small = still(shots[4 if ex.data.get("still", "turn") == "turn" else 0])
+        small = still(shots[ex.moments.index(ex.turn)])
         sheet.paste(small, (1280 + 80, 480 + 60))
         sheet.paste(small.resize((64, 48), Image.LANCZOS), (1280 + 320, 480 + 60))
         d.text((1360, 700), name + "\nstill as it ships, and at list size", fill=(150, 155, 165))
@@ -133,12 +140,13 @@ if __name__ == "__main__":
     ap.add_argument("names", nargs="*")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--sheet", action="store_true")
+    ap.add_argument("--draft", action="store_true", help="checks and three small pictures in .local/drafts")
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--jobs", type=int, default=2, help="exercises drawn at once")
     ap.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
-    mode = "check" if a.check else "sheet" if a.sheet else "all"
+    mode = "check" if a.check else "sheet" if a.sheet else "draft" if a.draft else "all"
     if a.one:
         import os
         sys.exit(not draw(a.names[0], mode, a.samples, max(1, (os.cpu_count() or 4) // a.jobs)))

@@ -1,4 +1,5 @@
-"""The muscles, as anatomy: every one a sheet of fibres from its origin to its insertion, laid on the character at rest.
+"""The muscles and the bones that show between them. Every muscle is a closed 3D body of its own: a belly that tapers into
+tendon at both ends and is anchored on the frame beneath, from its origin to its insertion.
 
 A muscle is a few rows of points, origin first, insertion last; each row runs across the fibres. Points are named by
 where they lie on the body, and found on its surface:
@@ -48,11 +49,15 @@ MUSCLES = {
     "palmaris": (5, [[FA(.02, 252), FA(.02, 272)], [FA(.25, 232), FA(.25, 274)], [FA(.5, 224), FA(.5, 268)], [FA(.94, 246), FA(.94, 272)]]),
     "flexor radialis": (5, [[FA(.02, 272), FA(.02, 292)], [FA(.25, 276), FA(.25, 324)], [FA(.5, 270), FA(.5, 326)], [FA(.94, 286), FA(.94, 318)]]),
     # trunk
-    "abs 1": (6, [[F(.008, 1.262), F(.056, 1.256)], [F(.007, 1.205), F(.066, 1.202)]]),
-    "abs 2": (6, [[F(.007, 1.2), F(.067, 1.197)], [F(.007, 1.145), F(.07, 1.142)]]),
-    "abs 3": (6, [[F(.007, 1.14), F(.07, 1.137)], [F(.007, 1.085), F(.069, 1.082)]]),
-    "abs 4": (5, [[F(.007, 1.08), F(.069, 1.077)], [F(.006, 1.0), F(.056, 1.0)], [F(.004, .935), F(.022, .935)]]),
-    "oblique": (6, [[S(-.01, 1.225), S(.03, 1.165), S(.045, 1.075)], [S(-.05, 1.2), S(-.03, 1.13), S(-.01, 1.055)], [F(.1, 1.18), F(.115, 1.1), F(.13, 1.03)], [F(.074, 1.17), F(.077, 1.08), F(.088, .995)]]),
+    "abs 1": (4.5, [[F(.005, 1.282), F(.064, 1.262)], [F(.004, 1.204), F(.07, 1.2)]]),
+    "abs 2": (4.5, [[F(.004, 1.202), F(.07, 1.198)], [F(.004, 1.142), F(.073, 1.138)]]),
+    "abs 3": (4.5, [[F(.004, 1.14), F(.073, 1.136)], [F(.004, 1.08), F(.073, 1.076)]]),
+    "abs 4": (4, [[F(.004, 1.078), F(.073, 1.074)], [F(.004, 1.0), F(.06, 1.0)], [F(.003, .925), F(.026, .925)]]),
+    "oblique": (4.5, [[S(.0, 1.235), S(.035, 1.165), S(.045, 1.075)], [S(-.05, 1.225), S(-.03, 1.14), S(-.01, 1.058)], [F(.112, 1.215), F(.12, 1.115), F(.135, 1.02)], [F(.075, 1.235), F(.078, 1.09), F(.075, .965)]]),
+    "infrahyoid": (3, [[F(.003, 1.462), F(.02, 1.462)], [F(.003, 1.5), F(.022, 1.5)], [F(.003, 1.54), F(.02, 1.54)]]),
+    "scalenes": (3, [[F(.05, 1.478), F(.085, 1.485)], [S(-.045, 1.522), S(-.012, 1.525)], [S(-.02, 1.575), S(.004, 1.575)]]),
+    "pectineus": (4, [[F(.045, .945), F(.1, .955)], [F(.05, .9), F(.085, .91)], [TH(.24, 312), TH(.24, 330)]]),
+    "gracilis": (4, [[F(.018, .878), F(.03, .89)], [TH(.4, 246), TH(.4, 260)], [TH(.75, 250), TH(.75, 266)], [TH(1.0, 244), TH(1.0, 252)]]),
     "serratus 1": (6, [[S(-.02, 1.345), S(-.015, 1.318)], [S(-.055, 1.335), S(-.055, 1.312)], [F(.165, 1.302), F(.158, 1.288)]]),
     "serratus 2": (6, [[S(-.01, 1.315), S(-.005, 1.287)], [S(-.05, 1.306), S(-.05, 1.28)], [F(.148, 1.274), F(.138, 1.26)]]),
     "serratus 3": (6, [[S(.0, 1.284), S(.008, 1.254)], [S(-.045, 1.275), S(-.045, 1.249)], [F(.126, 1.246), F(.114, 1.23)]]),
@@ -60,7 +65,10 @@ MUSCLES = {
     "trap upper": (6, [[B(.006, 1.6), B(.006, 1.555), B(.006, 1.5)], [B(.045, 1.575), B(.045, 1.54), B(.05, 1.49)], [T(.075, -.03), T(.08, 0), B(.1, 1.485)], [T(.125, -.03), T(.14, -.01), T(.15, .02)]]),
     "trap middle": (6, [[B(.006, 1.495), B(.006, 1.45), B(.006, 1.41)], [B(.05, 1.485), B(.05, 1.45), B(.05, 1.42)], [B(.1, 1.48), B(.1, 1.458), B(.092, 1.437)], [T(.152, .026), B(.145, 1.462), B(.125, 1.447)]]),
     "trap lower": (6, [[B(.006, 1.405), B(.006, 1.33), B(.006, 1.24)], [B(.045, 1.412), B(.035, 1.355), B(.02, 1.28)], [B(.088, 1.432), B(.076, 1.42), B(.066, 1.406)]]),
-    "infraspinatus": (7, [[B(.078, 1.418), B(.074, 1.38), B(.078, 1.345)], [B(.12, 1.422), B(.12, 1.395), B(.115, 1.36)], [B(.165, 1.412), B(.168, 1.4), B(.168, 1.388)]]),
+    "infraspinatus": (7, [[B(.075, 1.422), B(.07, 1.38), B(.076, 1.342)], [B(.12, 1.43), B(.12, 1.395), B(.118, 1.355)], [B(.175, 1.42), B(.18, 1.4), B(.182, 1.382)]]),
+    "coracobrachialis": (4, [[F(.19, 1.41), F(.2, 1.385)], [UA(.2, 330), UA(.2, 306)], [UA(.45, 312), UA(.45, 296)]]),
+    "popliteal": (4, [[TH(.86, 170), TH(.86, 200)], [TH(1.0, 160), TH(1.0, 208)], [SH(.12, 172), SH(.12, 188)]]),
+    "iliopsoas": (4, [[F(.09, .97), F(.128, .972)], [F(.085, .93), F(.115, .93)], [TH(.2, 335), TH(.2, 352)]]),
     "teres major": (7, [[B(.08, 1.34), B(.09, 1.308)], [B(.125, 1.358), B(.135, 1.33)], [B(.178, 1.385), B(.186, 1.362)]]),
     "rhomboid": (4, [[B(.036, 1.352), B(.026, 1.3)], [B(.058, 1.385), B(.05, 1.325)], [B(.072, 1.402), B(.076, 1.342)]]),
     "lat": (8, [[B(.01, 1.235), B(.012, 1.17), B(.03, 1.11), B(.075, 1.06)], [B(.055, 1.285), B(.075, 1.225), B(.09, 1.165), B(.115, 1.105)],
@@ -73,12 +81,12 @@ MUSCLES = {
     "tensor fasciae": (6, [[S(-.075, 1.02), S(-.045, 1.04)], [S(-.07, .97), S(-.035, .985)], [S(-.05, .89), S(-.02, .895)]]),
     "it band": (2, [[S(-.045, .885), S(-.012, .92)], [TH(.45, 88), TH(.45, 106)], [TH(.75, 84), TH(.75, 104)], [TH(.99, 80), TH(.99, 96)]]),
     "rectus femoris": (8, [[F(.112, .94), F(.135, .94)], [TH(.25, 0), TH(.25, 34)], [TH(.5, 348), TH(.5, 32)], [TH(.74, 350), TH(.74, 22)], [TH(.9, 355), TH(.9, 12)]]),
-    "vastus lateralis": (8, [[TH(.13, 62), TH(.13, 82)], [TH(.35, 36), TH(.35, 90)], [TH(.6, 32), TH(.6, 88)], [TH(.82, 24), TH(.82, 76)], [TH(.94, 22), TH(.94, 46)]]),
+    "vastus lateralis": (8, [[TH(.09, 58), TH(.09, 92)], [TH(.35, 36), TH(.35, 90)], [TH(.6, 32), TH(.6, 88)], [TH(.82, 24), TH(.82, 76)], [TH(.94, 22), TH(.94, 46)]]),
     "vastus medialis": (8, [[TH(.42, 332), TH(.42, 346)], [TH(.62, 306), TH(.62, 348)], [TH(.82, 284), TH(.82, 348)], [TH(.97, 300), TH(.97, 340)]]),
     "sartorius": (5, [[F(.13, .985), F(.146, .985)], [F(.075, .885), F(.1, .885)], [TH(.42, 298), TH(.42, 322)], [TH(.68, 270), TH(.68, 294)], [TH(.98, 252), TH(.98, 272)]]),
     "adductors": (5, [[F(.028, .9), F(.07, .915)], [TH(.22, 262), TH(.22, 312)], [TH(.38, 254), TH(.38, 298)], [TH(.62, 254), TH(.62, 268)]]),
-    "hamstring outer": (8, [[TH(.2, 160), TH(.2, 182)], [TH(.45, 116), TH(.45, 178)], [TH(.7, 112), TH(.7, 176)], [TH(.88, 112), TH(.88, 146)], [TH(1.02, 108), TH(1.02, 122)]]),
-    "hamstring inner": (8, [[TH(.2, 184), TH(.2, 212)], [TH(.45, 180), TH(.45, 246)], [TH(.7, 180), TH(.7, 248)], [TH(.88, 212), TH(.88, 248)], [TH(1.02, 234), TH(1.02, 250)]]),
+    "hamstring outer": (8, [[TH(.15, 152), TH(.15, 182)], [TH(.45, 116), TH(.45, 178)], [TH(.7, 112), TH(.7, 176)], [TH(.88, 112), TH(.88, 146)], [TH(1.02, 108), TH(1.02, 122)]]),
+    "hamstring inner": (8, [[TH(.15, 184), TH(.15, 222)], [TH(.45, 180), TH(.45, 246)], [TH(.7, 180), TH(.7, 248)], [TH(.88, 212), TH(.88, 248)], [TH(1.02, 234), TH(1.02, 250)]]),
     "patella": (4, [[TH(.94, 345), TH(.94, 18)], [SH(.0, 340), SH(.0, 20)], [SH(.05, 350), SH(.05, 10)]]),
     # shin
     "calf outer": (9, [[TH(.97, 146), TH(.97, 170)], [SH(.1, 112), SH(.1, 178)], [SH(.24, 104), SH(.24, 178)], [SH(.37, 118), SH(.37, 176)], [SH(.45, 140), SH(.45, 170)]]),
@@ -90,7 +98,19 @@ MUSCLES = {
     "extensor longus": (4, [[SH(.08, 50), SH(.08, 66)], [SH(.35, 48), SH(.35, 68)], [SH(.65, 34), SH(.65, 64)], [SH(.96, 356), SH(.96, 30)]]),
     "peroneus": (5, [[SH(.06, 70), SH(.06, 88)], [SH(.3, 68), SH(.3, 94)], [SH(.6, 68), SH(.6, 106)], [SH(.92, 90), SH(.92, 122)]]),
 }
-TENDONS = {"triceps tendon", "it band", "patella", "achilles"}
+TENDONS = {"triceps tendon", "it band", "patella", "achilles"}      # sheets of tendon from end to end
+SHEETS = {"pec clavicular", "pec sternal", "lat", "trap upper", "trap middle", "trap lower", "oblique", "infrahyoid", "glute max", "abs 1", "abs 2", "abs 3", "abs 4", "rhomboid"}   # broad: meet the bone along a line
+#   bones near the surface: (radius in mm, rows as above but one point each: a line)
+BONES = {
+    "clavicle": (7, [F(.014, 1.455), F(.06, 1.467), F(.11, 1.478), F(.155, 1.483)]),
+    "scapula spine": (6, [B(.075, 1.425), B(.115, 1.442), B(.15, 1.458), T(.18, .012)]),
+    "scapula edge": (5, [B(.078, 1.42), B(.072, 1.37), B(.088, 1.312)]),
+    "iliac crest": (7, [F(.13, .985), S(-.06, 1.04), S(.0, 1.066), B(.085, 1.066), B(.045, 1.035)]),
+    "tibia": (7, [SH(.03, 350), SH(.2, 352), SH(.5, 345), SH(.8, 325), SH(.98, 290)]),
+    "ulna": (5.5, [FA(.0, 178), FA(.2, 172), FA(.5, 165), FA(.95, 160)]),
+    "trochanter": (9, [TH(.02, 95), TH(.07, 96)]),
+}
+MIDLINE = {"sternum": (10, [F(0, 1.44), F(0, 1.38), F(0, 1.32), F(0, 1.285)]), "spine": (6, [B(0, 1.53), B(0, 1.4), B(0, 1.27), B(0, 1.14), B(0, 1.03)])}
 GROUPS = {
     "pectorals": ["pec clavicular", "pec sternal"], "delts": ["delt front", "delt side", "delt rear"],
     "triceps": ["triceps lateral", "triceps long", "triceps medial"], "biceps": ["biceps long", "biceps short"],
@@ -155,40 +175,225 @@ def spline(P, t):
     return .5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f ** 2 + (3 * b - a - 3 * c + d) * f ** 3)
 
 
-def lay(V, base, faces, heads):
-    """Lays every muscle on the fine rest skin V. Returns, per muscle: the vertices it covers, its relief there in metres
-    (rounded belly, zero at the outline), its fibre pattern, and the run of vertices along its middle (for its length)."""
-    find, tree = Surface(base, faces, heads), cKDTree(V)
-    out = {}
-    U, K = 80, 56
-    for name, (mm, rows) in MUSCLES.items():
-        P = np.stack([spline(np.array([find(p) for p in r]), np.linspace(0, 1, K)) for r in rows])
-        G = spline(P, np.linspace(0, 1, U))      # U x K x 3
-        G = V[tree.query(G.reshape(-1, 3))[1]].reshape(U, K, 3) * .5 + G * .5
-        width = np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1)
-        length = np.linalg.norm(np.diff(G, axis=0), axis=2).sum(0)
-        grid = cKDTree(G.reshape(-1, 3))
-        near = np.nonzero(((V > G.min((0, 1)) - .012) & (V < G.max((0, 1)) + .012)).all(1))[0]
-        d, j = grid.query(V[near], k=4)
-        ok = d[:, 0] < .013
-        near, d, j = near[ok], d[ok], j[ok]
-        w = 1 / (d + 1e-4) ** 2
-        w /= w.sum(1, keepdims=True)
-        u, v = ((j // K) * w).sum(1) / (U - 1), ((j % K) * w).sum(1) / (K - 1)
-        wide, long_ = np.interp(u, np.linspace(0, 1, U), width), np.interp(v, np.linspace(0, 1, K), length)
-        round_ = lambda x: np.sqrt(np.clip(1 - (1 - np.clip(x, 0, 1)) ** 2, 0, 1))
-        side = round_(np.minimum(v, 1 - v) * wide / np.minimum(wide / 2, .017))
-        end = round_(np.minimum(u, 1 - u) * long_ / np.minimum(long_ / 3, .03))
-        h = DEEP * mm / 1000 * side * end
-        strands = max(3, round(width.max() / .0085))
-        # strands of uneven width that drift and fade along the belly, as bundles of fibre do
-        drift = .55 * np.sin(5.1 * v * strands / 4 + 2.3 * u) + .3 * np.sin(9.7 * v * strands / 5 - 3.1 * u + 1)
-        fibre = .5 + .5 * np.cos(2 * np.pi * v * strands + 2.2 * drift)
-        fibre *= .62 + .38 * np.sin(7 * v * strands / 3 + 4 * u + strands)
-        keep = h > mm * 2e-5
-        mid = tree.query(G[::8, K // 2])[1]
-        out[name] = near[keep], h[keep], fibre[keep] * side[keep], mid
-    return out
+CORE = .0105                # how far under the skin the frame lies where muscle covers it
+BARE = .0035                # and where bone is close to the surface
+
+
+def grid_faces(u, w):
+    """A closed tube of u rings of w points, capped."""
+    a = np.arange(u * w).reshape(u, w)
+    b = np.roll(a, -1, 1)
+    q = np.stack([a[:-1], a[1:], b[1:], b[:-1]], 2).reshape(-1, 4)
+    caps = [[r[i], r[i + 1], r[w - 2 - i], r[w - 1 - i]] for r in (a[0], a[-1][::-1]) for i in range(w // 2 - 1)]
+    return np.vstack([q, caps])
+
+
+def tie(P, V, tree, smooth):
+    """Binds points (u x v x 3) to the skin: a matrix that finds them again on the skin in any pose."""
+    import scipy.sparse as sp
+    u, k = P.shape[:2]
+    d, j = tree.query(P.reshape(-1, 3), k=6)
+    w = 1 / (d + .002) ** 2
+    w /= w.sum(1, keepdims=True)
+    M = sp.csr_matrix((w.ravel(), (np.repeat(np.arange(u * k), 6), j.ravel())), (u * k, len(V)))
+    # even the lie of it over its neighbours, outline fixed
+    a = np.arange(u * k).reshape(u, k)
+    rows, cols, val = [], [], []
+    for du, dk in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        x, y = np.clip(np.arange(u) + du, 0, u - 1), np.clip(np.arange(k) + dk, 0, k - 1)
+        rows.append(a.ravel()), cols.append(a[np.ix_(x, y)].ravel()), val.append(np.full(u * k, .25))
+    L = sp.csr_matrix((np.concatenate(val), (np.concatenate(rows), np.concatenate(cols))), (u * k, u * k))
+    for _ in range(smooth):
+        M = L @ M
+    return M.tocsr()
+
+
+U, K = 40, 22                # rings along a belly, points across it
+
+
+def outline(name, rows, find, V, tree):
+    """A muscle's own ground at rest, before it meets its neighbours: U rings of K points on the skin."""
+    P = np.stack([spline(np.array([find(p) for p in r]), np.linspace(0, 1, K)) for r in rows])
+    P = spline(P, np.linspace(0, 1, U))
+    if name not in SHEETS:              # drawn in towards its ends, so it runs out into a tendon
+        e = np.clip(np.minimum(np.arange(U), np.arange(U)[::-1]) / (U - 1) / .16, 0, 1)[:, None, None]
+        mid = P.mean(1, keepdims=True)
+        P = mid + (P - mid) * (.55 + .45 * e * (2 - e))
+    return V[tree.query(P.reshape(-1, 3))[1]].reshape(U, K, 3) * .6 + P * .4
+
+
+INTO_ARM = {"lat", "pec sternal", "pec clavicular"}      # end under the shoulder, not against the next muscle
+REACH, LAP = .045, .0085     # how far a muscle will spread to meet a neighbour, and how far they then overlap
+
+
+def meet(G, others, tag, me, V, tree):
+    """Spreads a muscle sideways (and sheets lengthways) until it presses on whatever lies next to it, as muscles do."""
+    def march(edge, inner):
+        """New border points beyond `edge`, going away from `inner`."""
+        step, d = .002, unit_rows(edge - inner)
+        q, reach, open_ = edge.copy(), np.zeros(len(edge)), np.ones(len(edge), bool)
+        path = [edge.copy()]
+        for _ in range(int(REACH / step)):
+            n = q + d * step
+            on = V[tree.query(n, k=4)[1]].mean(1)
+            moved = np.where(open_[:, None], on, q)
+            d = np.where(open_[:, None], unit_rows(.7 * d + .3 * unit_rows(moved - q)), d)
+            q = moved
+            reach += step * open_
+            path.append(q.copy())
+            dist, who = others.query(q, k=12)
+            hit = ((dist < .0045) & (tag[who] != me)).any(1)
+            open_ &= ~hit
+        gap = np.where(open_, .012, reach)              # nobody there: bone. Go a little way and stop
+        ext = np.where(open_, .012, gap / 2 + LAP)
+        k = np.hanning(13)[1:-1]
+        ext = np.convolve(np.pad(ext, 5, mode="edge"), k / k.sum(), "valid")
+        path = np.array(path)
+        x = np.clip(ext / step, 0, len(path) - 1.001)
+        a = x.astype(int)
+        f = (x - a)[:, None]
+        i = np.arange(len(edge))
+        out = path[a, i] * (1 - f) + path[a + 1, i] * f
+        for _ in range(12):             # a clean border, not one that follows every bump of its neighbour's
+            out[1:-1] = .5 * out[1:-1] + .25 * (out[:-2] + out[2:])
+        return out
+
+    a, b = march(G[:, 0], G[:, 2]), march(G[:, -1], G[:, -3])
+    return a, b
+
+
+def unit_rows(x):
+    return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+
+
+def respace(P, n):
+    """Evenly spaced points along each row of P (rows x points x 3)."""
+    d = np.linalg.norm(np.diff(P, axis=1), axis=2)
+    t = np.concatenate([np.zeros((len(P), 1)), np.cumsum(d, 1)], 1)
+    return np.stack([np.stack([np.interp(np.linspace(0, x[-1], n), x, p[:, c]) for c in range(3)], 1) for x, p in zip(t, P)])
+
+
+def grow(grounds, V, tree):
+    """All muscles at once, both sides of the body, so each meets the others where they really are."""
+    flip = lambda G: G * [-1, 1, 1]
+    for sheets in (False, True):        # first sideways, then the broad ones along their fibres
+        names = list(grounds)
+        pts = np.concatenate([grounds[n].reshape(-1, 3) for n in names] + [flip(grounds[n]).reshape(-1, 3) for n in names])
+        tag = np.repeat(np.arange(2 * len(names)), U * K)
+        others = cKDTree(pts)
+        new = {}
+        for i, n in enumerate(names):
+            G = grounds[n]
+            if n in TENDONS and n != "it band":
+                new[n] = G
+                continue
+            if sheets:
+                if n not in SHEETS:
+                    new[n] = G
+                    continue
+                H = G.transpose(1, 0, 2)
+                a, b = meet(H, others, tag, i, V, tree)
+                if n in INTO_ARM:
+                    b = H[:, -1] + (H[:, -1] - H[:, -2]) * .5
+                new[n] = respace(np.concatenate([a[:, None], H, b[:, None]], 1), U).transpose(1, 0, 2)
+            else:
+                a, b = meet(G, others, tag, i, V, tree)
+                e = np.ones(U) if n in SHEETS else np.clip(np.minimum(np.arange(U), np.arange(U)[::-1]) / (U - 1) / .08, .55, 1)
+                a, b = G[:, 0] + (a - G[:, 0]) * e[:, None], G[:, -1] + (b - G[:, -1]) * e[:, None]
+                new[n] = respace(np.concatenate([a[:, None], G, b[:, None]], 1), K)
+        grounds = new
+    return grounds
+
+
+def belly(name, mm, P, V, tree):
+    M = tie(P, V, tree, 5)
+    G = (M @ V).reshape(U, K, 3)
+    width = np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1)
+    length = np.linalg.norm(np.diff(G, axis=0), axis=2).sum(0).mean()
+    u, v = np.linspace(0, 1, U)[:, None], np.linspace(0, 1, K)[None]
+    wide = width[:, None]
+    arc = lambda x: np.sqrt(np.clip(1 - (1 - np.clip(x, 0, 1)) ** 2, 0, 1))
+    side = arc(np.minimum(v, 1 - v) * wide / np.minimum(wide / 2, .02))
+    run = np.minimum(u, 1 - u) * length
+    sheet, sinew = name in SHEETS, name in TENDONS
+    reach = min(length * (.12 if sheet else .3), .018 if sheet else .06)
+    full = np.broadcast_to(arc(run / reach), side.shape)
+    thick = side * full if not sinew else side * np.clip(run / .012, 0, 1) * .6
+    if sheet or sinew:
+        pale = np.clip(1 - run / (.006 if sheet else 9), 0, 1) * (0 if name.startswith(("abs", "oblique")) else 1)
+    else:
+        pale = np.clip(1.4 - run / min(length * .09, .02), 0, 1)
+    strands = max(3.0, width.max() / .007)
+    return dict(tie=M, rise=mm / 1000 * DEEP, shape=thick, across=np.broadcast_to(v * strands, side.shape), along=np.broadcast_to(u * length / .007, side.shape),
+                pale=np.broadcast_to(pale, side.shape) if not sinew else np.ones(side.shape), length=length)
+
+
+def deep_grain(V, heads):
+    """Fibre directions for the layer underneath: along each limb's bone, and round the trunk."""
+    across, along, best = np.degrees(np.arctan2(V[:, 0], -V[:, 1])) / 4.5, V[:, 2] / .007, np.full(len(V), .16)
+    across, along = V[:, 2] / .009, np.abs(V[:, 0]) / .007
+    for a, b in (("upperarm01", "lowerarm01"), ("lowerarm01", "wrist"), ("upperleg01", "lowerleg01"), ("lowerleg01", "foot")):
+        for s in (".L", ".R"):
+            p, q = np.asarray(heads[a + s], float), np.asarray(heads[b + s], float)
+            L = np.linalg.norm(q - p)
+            z = (q - p) / L
+            t = (V - p) @ z
+            r = V - p - np.outer(t, z)
+            d = np.linalg.norm(r, axis=1) + 2 * np.maximum(0, np.maximum(-t - .02, t - L))
+            if a.startswith("upperleg"):
+                d += 4 * np.maximum(0, V[:, 2] - .93)
+            i = d < np.minimum(best, .13 if "leg" in a else .075)
+            x = np.array([0, -1., 0]) - z * -z[1]
+            x /= np.linalg.norm(x)
+            across[i] = (np.arctan2(r @ np.cross(z, x), r @ x) * .05 / .007)[i]
+            along[i], best[i] = (t / .007)[i], d[i]
+    return across, along
+
+
+def build(verts, faces, heads, levels=2):
+    """Everything under the skin, bound to it; kept in the temporary folder between runs. Returns the refining matrix, the
+    refined faces, how deep the frame lies under each point, and the muscles and bones."""
+    import pickle
+    import scipy.sparse as sp
+    key = hashlib.sha256(Path(__file__).read_bytes() + verts.tobytes() + bytes([levels])).hexdigest()[:16]
+    path = Path(tempfile.gettempdir()) / f"jaskfit-muscles-{key}.pkl"
+    if path.exists():
+        return pickle.loads(path.read_bytes())
+    A, f, n = None, faces, len(verts)
+    for _ in range(levels):
+        M, f = subdivide(n, f)
+        A, n = M if A is None else M @ A, M.shape[0]
+    V = A @ verts
+    tree, find = cKDTree(V), Surface(verts, faces, heads)
+    mirror = tree.query(V * [-1, 1, 1])[1]
+    flip = lambda M: sp.csr_matrix((M.data, mirror[M.indices], M.indptr), M.shape)
+    muscles, bones, cover = {}, {}, np.zeros(n)
+    grounds = grow({n: outline(n, rows, find, V, tree) for n, (_, rows) in MUSCLES.items()}, V, tree)
+    for name, (mm, _) in MUSCLES.items():
+        b = belly(name, mm, grounds[name], V, tree)
+        muscles[name + ".L"], muscles[name + ".R"] = b, dict(b, tie=flip(b["tie"]))
+        if name not in TENDONS:
+            G = (b["tie"] @ V)[b["shape"].ravel() > .5]
+            near = tree.query_ball_point(G, .009)
+            i = np.unique(np.concatenate([np.asarray(x, int) for x in near]))
+            cover[i] = cover[mirror[i]] = 1
+    for name, (mm, line) in {**BONES, **MIDLINE}.items():
+        P = spline(np.array([find(p) for p in line]), np.linspace(0, 1, 30))[:, None]
+        M = tie(P, V, tree, 14)
+        bones[name + ".L"] = dict(tie=M, r=mm / 1000)
+        if name in BONES:
+            bones[name + ".R"] = dict(tie=flip(M), r=mm / 1000)
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 3]], f[:, [3, 0]]]), 1)
+    N = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr()
+    N = ((N + N.T) > 0).astype(float)
+    N = (sp.diags(1 / np.asarray(N.sum(1)).ravel()) @ N).tocsr()
+    for _ in range(14):
+        cover = N @ cover
+    data = A, f.astype("i4"), BARE + (CORE - BARE) * cover, muscles, bones, deep_grain(V, heads)
+    tmp = path.with_suffix(f".{__import__('os').getpid()}")
+    tmp.write_bytes(pickle.dumps(data))
+    tmp.replace(path)
+    return data
 
 
 def subdivide(n, faces):
@@ -225,40 +430,3 @@ def subdivide(n, faces):
         prev = np.where(i == 0, np.where(tri[rows], 2, 3), i - 1)
         quads.append(np.stack([F[rows, i], n + e_of[rows, i], n + k + rows, n + e_of[rows, prev]], 1))
     return sp.vstack([vert, edge, face]).tocsr(), np.concatenate(quads)
-
-
-def build(verts, faces, heads, levels):
-    """Refining matrix, fine faces and every muscle on the fine skin; kept in the temporary folder between runs."""
-    import pickle
-    key = hashlib.sha256(Path(__file__).read_bytes() + verts.tobytes() + bytes([levels])).hexdigest()[:16]
-    path = Path(tempfile.gettempdir()) / f"jaskfit-muscles-{key}.pkl"
-    if path.exists():
-        return pickle.loads(path.read_bytes())
-    A, f, n = None, faces, len(verts)
-    for _ in range(levels):
-        M, f = subdivide(n, f)
-        A, n = M if A is None else M @ A, M.shape[0]
-    V = A @ verts
-    left = lay(V, verts, faces, heads)
-    mirror = cKDTree(V).query(V * [-1, 1, 1])[1]
-    # settle each relief over its neighbours, so outlines run smooth instead of along the mesh
-    import scipy.sparse as sp
-    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 3]], f[:, [3, 0]]]), 1)
-    N = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr()
-    N = ((N + N.T) > 0).astype(float)
-    N = (.4 * sp.eye(n) + .6 * sp.diags(1 / np.asarray(N.sum(1)).ravel()) @ N).tocsr()
-    out = {}
-    for name, (i, h, fibre, mid) in left.items():
-        full, fib = np.zeros(n), np.zeros(n)
-        full[i], fib[i] = h, fibre
-        for _ in range(7):
-            full = N @ full
-        full[full < 4e-5] = 0
-        for side, (a, b, m) in {".L": (full, fib, mid), ".R": (full[mirror], fib[mirror], mirror[mid])}.items():
-            k = np.nonzero(a)[0]
-            out[name + side] = k, a[k].astype("f4"), b[k].astype("f4"), m
-    data = A.astype("f4"), f.astype("i4"), out
-    tmp = path.with_suffix(f".{__import__('os').getpid()}")
-    tmp.write_bytes(pickle.dumps(data))
-    tmp.replace(path)
-    return data
