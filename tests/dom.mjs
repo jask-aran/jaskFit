@@ -127,10 +127,10 @@ async function meals() {
   type("Amount", "0.5");
   click(button("Save"));
   window.__app.send({ type: "CLOSE" });
-  window.__app.send({ type: "OPEN", sheet: { name: "weigh" } });
   // The write can wait for an origin-wide Web Lock. Observe its
-  // consequence instead of assuming a single task is enough.
+  // consequence instead of assuming a single task is enough. The day's totals roll once it's in view.
   await until(() => fixture.shown(".bd-big")?.textContent.trim() === "260", "260 kcal on Day");
+  window.__app.send({ type: "OPEN", sheet: { name: "weigh" } });
   assert(byLabel("Weight in kg"), "A late save closed a new editor");
   click(byLabel("Back"));
   await home();

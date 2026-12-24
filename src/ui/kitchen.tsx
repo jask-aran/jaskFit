@@ -36,8 +36,8 @@ export const Figure = (p: { n: string; of?: string; children?: JSX.Element }) =>
 const grams = (v: number) => v >= 10 || Math.round(v * 10) % 10 === 0 ? Math.round(v).toLocaleString("en-AU") : v.toFixed(1);
 const MACROS = [["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]] as const;
 /** What a food, dish or meal is made of: its energy inside a ring of where that comes from, and the grams of each macro. */
-export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => { const v = rolling(() => ({ kcal: p.kcal, p: p.m.p, c: p.m.c, f: p.m.f }), ["kcal", "p", "c", "f"]); return <div class="mk">
-  <div class="mk-ring"><Ring m={{ p: v.p(), c: v.c(), f: v.f() }} plus /><span><b>{E(v.kcal())}</b><small class="mono">{unit()}</small></span></div>
+export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => { const v = rolling(() => ({ kcal: p.kcal, p: p.m.p, c: p.m.c, f: p.m.f, on: p.m.p + p.m.c + p.m.f > 0 ? 1 : 0 }), ["kcal", "p", "c", "f", "on"]); return <div class="mk">
+  <div class="mk-ring"><Ring m={{ p: v.p(), c: v.c(), f: v.f() }} fill={v.on()} plus /><span><b>{E(v.kcal())}</b><small class="mono">{unit()}</small></span></div>
   <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(v[k]())}<small class="mono">g</small></b></div>}</For></div>
   <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>; };
 /** The number pad, at the thumb. onNext adds a tall key that moves on to the next figure. */

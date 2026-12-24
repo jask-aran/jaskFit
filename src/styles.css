@@ -356,11 +356,10 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 html { touch-action: manipulation; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
-.bd-bar i { width: 100%; transform-origin: left; transition: transform var(--duration-gentle) var(--ease-arrive); }
+.bd-bar i { width: 100%; transform-origin: left; }
 .commit, .it-add, .wk-day, .dl-row { transition: transform var(--duration-quick) var(--ease-arrive); }
 .commit:not(:disabled)[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .it-add[data-pressed], .wk-day[data-pressed] { transform: scale(var(--press)); opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .bd-bar i { transition: none; } }
 /* A list row's lead here is sometimes a time, not an icon: it takes its content's width, never less than an icon's. */
 .ui-row-lead:where([data-density="list"] *) { width: auto; min-width: var(--icon); }
 /* Conduit keeps a list row's context slot even when empty; empty, it would take half the row from the title. */
@@ -421,7 +420,7 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .nutrition-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-sm); margin-top: var(--space-md); }
 .nutrition-bars > div { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); }
 .nutrition-bar { height: var(--size-4xl); width: 100%; display: flex; justify-content: center; align-items: end; }
-.nutrition-bar i { display: block; width: 50%; border-radius: var(--radius-inset) var(--radius-inset) 0 0; background: var(--fg-quiet); }
+.nutrition-bar i { display: block; transition: height var(--duration-gentle) var(--ease-arrive); width: 50%; border-radius: var(--radius-inset) var(--radius-inset) 0 0; background: var(--fg-quiet); }
 .exercise-pane > .ts-r { margin-top: var(--space-lg); }
 .exercise-heading { margin-top: var(--space-2xl); }
 .exercise-heading .bd-kc { margin-top: var(--space-xs); }
@@ -488,3 +487,7 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 /* Estimate is one page you never scroll: its grid of likenesses is packed as before. */
 .full.es .es-like { gap: var(--space-xs); margin-top: var(--space-sm); }
 .full.es .es-like button { padding-block: var(--space-xs); }
+/* The weigh-in pill is as tall with a picture as without, so nothing under it moves from one day to the next. */
+.bd-w { min-height: calc(var(--control-sm) + 2 * var(--space-sm) + 2px); }
+.bd-pic img { animation: fade var(--duration-quick) ease; }
+.wo-bar:not([data-rest]) .wo-bar-ring circle[data-part] { transition: stroke-dashoffset var(--duration-gentle) var(--ease-arrive); }

@@ -15,13 +15,16 @@ type PCF = { p: number; c: number; f: number };
 // and, with a plus inside it, it is the add button.
 // Its drawing area ends at the ring's outer edge, so a ring lines up wherever its box does; CSS sizes it (--ring,
 // --ring-add).
-export function Ring(p: { m: PCF; plus?: boolean; done?: boolean }) {
+/** fill: how far round it is drawn, 0 to 1, for a ring that sweeps in. */
+export function Ring(p: { m: PCF; plus?: boolean; done?: boolean; fill?: number }) {
   const r = () => p.plus ? 10 : 8, sw = () => p.plus ? 2.2 : 3.2, o = () => r() + sw() / 2;
   const segs = () => {
     // A macro under 5% of the energy is left out and the rest close up, so the ring reads at a glance.
     const raw = [p.m.p * 4, p.m.c * 4, p.m.f * 9], all = raw[0] + raw[1] + raw[2];
     if (!(all > 0)) return [];
     const kept = raw.map((v, k) => ({ v, col: ["var(--p)", "var(--c)", "var(--f)"][k] })).filter(x => x.v / all >= 0.05);
+    const fill = p.fill ?? 1;
+    if (fill < 1) { const drawn = kept.reduce((t, x) => t + x.v, 0); kept.push({ v: drawn * (1 / Math.max(0.01, fill) - 1), col: "var(--fill-faint)" }); }
     return ringParts(kept.map(x => x.v), 12, r(), sw(), 1.2).map((d, k) => ({ d, col: kept[k].col }));
   };
   return <svg class="mring" data-plus={p.plus ? "" : undefined} viewBox={`${12 - o()} ${12 - o()} ${2 * o()} ${2 * o()}`} aria-hidden="true">

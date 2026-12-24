@@ -1,7 +1,8 @@
+import { rolling } from "../ui/arrive";
 import * as core from "../core/food";
 import { screen } from "../ui/screen";
 import { Row } from "@/components/ui/row";
-import { For, Show } from "solid-js";
+import { For, Show, Index } from "solid-js";
 import { addDays, weekStart, parseKey } from "../domain/calc";
 import { send, E, unit, today, open, toU } from "../app/nav";
 import { FoodLogPeriod, AnalysisPeriod } from "../ui/AnalysisNav";
@@ -78,16 +79,17 @@ export function Month() {
 function RangeHeader(p: { of: Average; days: Cell[] }) {
   const macro = (k: "p" | "c" | "f") => p.of.macros.find(x => x.macro === k)!;
   const max = () => Math.max(1, ...p.days.map((d) => Math.max(d.eaten.kcal, d.target?.kcal ?? 0)));
+  const shown = rolling(() => ({ kcal: p.of.kcal, p: macro("p").g, c: macro("c").g, f: macro("f").g }), ["kcal", "p", "c", "f"]);
   return <div class="nutrition-summary">
     <div class="nutrition-summary-top">
-      <div><div class="lbl">Daily average</div><div class="bd-kc"><span class="mono bd-big" data-over={p.of.over ? "" : undefined}>{p.of.logged ? E(p.of.kcal).replace(/ .*/, "") : "—"}</span><Show when={p.of.targetKcal}><span class="mono bd-den"> / {E(p.of.targetKcal!)} {unit()}</span></Show></div></div>
+      <div><div class="lbl">Daily average</div><div class="bd-kc"><span class="mono bd-big" data-over={p.of.over ? "" : undefined}>{p.of.logged ? E(shown.kcal()).replace(/ .*/, "") : "—"}</span><Show when={p.of.targetKcal}><span class="mono bd-den"> / {E(p.of.targetKcal!)} {unit()}</span></Show></div></div>
       <div class="nutrition-count"><span class="lbl">Logged days</span><span class="mono">{p.of.logged} / {p.of.days}</span></div>
     </div>
     <div class="bd-mac"><For each={[{ name: "Protein", key: "p" as const, col: "var(--p)" }, { name: "Carbs", key: "c" as const, col: "var(--c)" }, { name: "Fat", key: "f" as const, col: "var(--f)" }]}>{(x) => <div>
-      <div class="bd-mrow"><span class="lbl">{x.name}</span><span class="mono">{Math.round(macro(x.key).g)}<Show when={macro(x.key).targetG}>/{macro(x.key).targetG}</Show>g</span></div>
-      <div class="bd-bar"><i style={{ transform: `scaleX(${macro(x.key).targetG ? Math.min(1, macro(x.key).g / macro(x.key).targetG!) : 0})`, background: x.col }} /></div>
+      <div class="bd-mrow"><span class="lbl">{x.name}</span><span class="mono">{Math.round(shown[x.key]())}<Show when={macro(x.key).targetG}>/{macro(x.key).targetG}</Show>g</span></div>
+      <div class="bd-bar"><i style={{ transform: `scaleX(${macro(x.key).targetG ? Math.min(1, shown[x.key]() / macro(x.key).targetG!) : 0})`, background: x.col }} /></div>
     </div>}</For></div>
     <div class="nutrition-total">Total <span class="mono">{E(p.of.totalKcal)} / {E(p.of.totalTargetKcal)} {unit()}</span></div>
-    <Show when={p.days.length === 7}><div class="nutrition-chart"><div class="lbl">Daily intake</div><div class="nutrition-bars"><Show when={!p.of.logged}><span class="nutrition-chart-empty">No meals logged</span></Show><For each={p.days}>{(d) => <div><span class="nutrition-bar"><i style={{ height: `${d.logged ? Math.max(4, d.eaten.kcal / max() * 100) : 0}%` }} /></span><span>{parseKey(d.date).toLocaleDateString("en-AU", { weekday: "short" })}</span></div>}</For></div></div></Show>
+    <Show when={p.days.length === 7}><div class="nutrition-chart"><div class="lbl">Daily intake</div><div class="nutrition-bars"><Show when={!p.of.logged}><span class="nutrition-chart-empty">No meals logged</span></Show><Index each={p.days}>{(d) => <div><span class="nutrition-bar"><i style={{ height: `${d().logged ? Math.max(4, d().eaten.kcal / max() * 100) : 0}%` }} /></span><span>{parseKey(d().date).toLocaleDateString("en-AU", { weekday: "short" })}</span></div>}</Index></div></div></Show>
   </div>;
 }
