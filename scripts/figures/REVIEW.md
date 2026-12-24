@@ -4,7 +4,7 @@ All 72 pass every check in `checks.py`. The checks measure grips, feet, penetrat
 cables, framing and what each lift must do.
 
 **What "by eye" means here.** Every exercise was looked at in at least three moments of the movement and as its still.
-Only the three pilots (bench press, chest fly, hammer curl) have been drawn as full animations, so for the other 69 the
+Seven have been drawn as full animations (the three pilots, Smith squat, rowing machine, assisted pull-up, lunge). For the other 65 the
 motion between those moments is covered by the checks, not by watching it. Watch them once they are drawn.
 
 | Exercise | By eye |
