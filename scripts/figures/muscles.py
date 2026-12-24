@@ -260,5 +260,5 @@ def build(verts, faces, heads, levels):
     data = A.astype("f4"), f.astype("i4"), out
     tmp = path.with_suffix(f".{__import__('os').getpid()}")
     tmp.write_bytes(pickle.dumps(data))
-    tmp.rename(path)
+    tmp.replace(path)
     return data

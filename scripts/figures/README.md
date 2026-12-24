@@ -22,6 +22,11 @@ A named few:
 .local/figures/bin/python scripts/figures/build.py "Hammer curl, dumbbell" "Bench press, barbell"
 ```
 
+On Windows the interpreter is `.local\figures\Scripts\python.exe` (not tried there yet).
+
+Only the exercises in `exercises.py` are drawn, 3 of 72 so far. An animation took about 10 minutes on a 4-core machine
+drawing three at once with `--samples 24`. More cores help; `--jobs` sets how many are drawn at once.
+
 `--check` runs the checks without drawing (seconds); `--sheet` draws the contact sheets only (about a minute each).
 The command fails if any figure fails a check. It writes
 
