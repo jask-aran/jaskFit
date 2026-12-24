@@ -8,7 +8,7 @@ const FOODS = [food("rice", "Jasmine rice, cooked", 130, 2.7, 28, 0.3, [{ label:
 const eat = (id, f, amt) => ({ id, name: f.name, src: { kind: "food", id: f.id }, base: "g", per: f.per, amt });
 const lift = (id, kg, reps) => ({ id, exercise: "Bench press, barbell", kind: "strength", loadKg: kg, reps });
 /** Six weeks of someone's log. */
-const LOG = {
+export const LOG = {
   settings: { sex: "m", age: 30, heightCm: 180, activity: 1.55, unit: "kcal", onboarded: true }, foods: FOODS, presets: [{ id: "push", name: "Push", exercises: [{ name: "Bench press, barbell", sets: [{ kg: 80, reps: 6 }, { kg: 80, reps: 6 }] }], days: [2] }], exercises: [],
   recipes: [{ id: "bowl", name: "Rice bowl", ingredients: [eat("b1", FOODS[0], 800), eat("b2", FOODS[1], 600)], serves: 4 }],
   events: [
