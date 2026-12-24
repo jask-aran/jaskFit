@@ -976,7 +976,7 @@ async function verifyFeel() {
   assert(getComputedStyle(list).transform === "none", "Stretch did not settle");
   send({ type: "VIEW", view: "day" }); await settle();
   await home();
-  return "Tabs switch instantly and keep their scroll; screens slide over the page and swipe back; every control shows a press at once; lists stretch and settle";
+  return "Tabs switch instantly and keep their scroll; screens slide over the page and swipe back; a control shows its press; lists stretch and settle";
 }
 
 await runChrome(async ({ navigate, evaluate }) => {
