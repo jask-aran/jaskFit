@@ -470,3 +470,21 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 /* Goal periods: aims, the strength target, the budget path, reviews of past periods. */
 .bd-w[data-nudge] { box-shadow: inset 0 0 0 1px var(--live); }
 .set-part { padding-bottom: var(--measure-2xs); }
+
+/* Room to read: rows and the sections holding them stand a step further apart. Trends uses none of these. */
+.page .pn-sec, .full .pn-sec { padding-block: var(--space-2xl); }
+.page .pn-sec > .wo-lead, .full .pn-sec > .wo-lead, .page .pn-sec > .wo-find, .full .pn-sec > .wo-find { padding-block: 0; }
+.page .pn-row, .full .pn-row { padding-block: var(--space-lg); }
+.set-body .ui-row, .set-part .ui-row { padding-block: var(--space-lg); }
+.set-body .rows, .set-part .rows { margin-top: var(--space-sm); }
+.set-body > .lbl:not(:first-child) { margin-top: var(--space-4xl) !important; }
+.full .pn-sec > .tp-mus { padding-block: var(--space-xs); }
+.full .pn-sec > .pn-h + .tp-mus { margin-top: var(--space-md); }
+.full .pn-sec > .fe-scan { margin-bottom: var(--space-lg); }
+.set-part .grid2 { row-gap: var(--space-2xl); column-gap: var(--space-lg); }
+.set-part .rows { margin-top: var(--space-md); }
+.set-part .ui-row :is(.ui-row-detail, .ui-row-context) { white-space: normal; }
+/* Estimate is one page you never scroll: its sections keep their old spacing. */
+/* Estimate is one page you never scroll: its grid of likenesses is packed as before. */
+.full.es .es-like { gap: var(--space-xs); margin-top: var(--space-sm); }
+.full.es .es-like button { padding-block: var(--space-xs); }

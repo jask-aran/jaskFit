@@ -1,7 +1,7 @@
 /* The goal screen: what you burn, where you want to be, what that means eating, then the plan drawn out. */
 .full-pane { margin: var(--space-xs); padding-block: var(--space-xl) var(--space-3xl) !important; border-radius: var(--radius-card); background: var(--card); scrollbar-width: none; }
-.goal { display: flex; flex-direction: column; gap: var(--space-3xl); }
-.goal-sec { display: flex; flex-direction: column; gap: var(--space-md); }
+.goal { display: flex; flex-direction: column; gap: var(--space-4xl); }
+.goal-sec { display: flex; flex-direction: column; gap: var(--space-lg); }
 .goal-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-lg); }
 .goal-fig { font-size: var(--text-hero); font-weight: var(--weight-lift); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .goal-fig small { font-size: var(--text-row); font-weight: var(--weight-rest); color: var(--muted); }

@@ -8,6 +8,8 @@
 .wo-spark { width: 100%; height: var(--icon-lg); overflow: visible; }
 .wo-spark polyline { fill: none; stroke: var(--c-train); stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .wo-mv { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-4xl) var(--size-5xl); }
+/* With the movement drawn, the row is four things, not three. */
+.wo-mv[data-fig] { grid-template-columns: auto minmax(0, 1fr) var(--size-4xl) var(--size-5xl); }
 .wo-mv-n { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; } .pn-row .wo-mv-n b { color: var(--fg); font-weight: var(--weight-rest); } .pn-row .wo-mv-n em { font-size: var(--text-label); }
 
 /* A workout: header, progress, then a section per exercise. */

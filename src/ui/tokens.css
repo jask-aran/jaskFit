@@ -111,3 +111,22 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
+
+/* Reading sizes. Conduit's phone sizes are a dense tool's; a diary is read at arm's length, so its small text is a step
+   up: rows 15px (from 13.5), captions 13 (from 12), labels 11 (from 10). Conduit declares these again on its own
+   surfaces (menus, cards, toasts), so they're named there too. */
+html[data-density="phone"], html[data-density="phone"] :is([data-density], .ui-menu, .ui-card, .ui-overlay, .ui-toast-frame) {
+  --row-text-units: 0.9375;
+  --row-text: calc(var(--row-text-units) * var(--u-type)); --text-row: var(--row-text);
+  --text-caption: calc(0.8125 * var(--u-type));
+  --text-label: calc(0.6875 * var(--u-type)); --label-size: var(--text-label);
+}
+/* Trends is left as it was drawn: its own sizes, unchanged by the step above. Segmented controls are one size on every
+   screen, Trends included, so they keep Trends's. */
+html[data-density="phone"] .ui-seg, html[data-density="phone"] .ui-seg *,
+html[data-density="phone"] .screen:has(> .tr), html[data-density="phone"] .screen:has(> .tr) :is([data-density], .ui-menu, .ui-card, .ui-overlay) {
+  --row-text-units: 0.84375;
+  --row-text: calc(var(--row-text-units) * var(--u-type)); --text-row: var(--row-text);
+  --text-caption: calc(0.75 * var(--u-type));
+  --text-label: calc(0.625 * var(--u-type)); --label-size: var(--text-label);
+}
