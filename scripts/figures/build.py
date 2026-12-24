@@ -1,44 +1,161 @@
-"""Draws the exercise figures: figures.json here has one per built-in exercise, by its name in src/domain/exercises.ts.
+"""Draws the exercise figures. See README.md.
 
-    uv run --no-project --with numpy --with pillow python scripts/figures/build.py OUT [name…]
-
-OUT/<slug>.webp is the animation, for the update bucket (jaskfit/figures/v2/); public/figures/<slug>.webp is a small still
-that ships in the app. A new look needs a new folder in the bucket (v3) and in src/ui/Figure.tsx: phones keep these for good.
-muscles is the first of musclesOf() for the movement, secondary the rest.
+    python scripts/figures/build.py                 every exercise: animation, still, contact sheet, checks
+    python scripts/figures/build.py "Pec deck" …    only these
+    python scripts/figures/build.py --check …       the checks alone, no drawing (seconds)
+    python scripts/figures/build.py --sheet …       checks and contact sheets, no animation
 """
 
-import json
+import argparse
 import re
+import subprocess
 import sys
-from multiprocessing import Pool
+import time
 from pathlib import Path
 
-import render
-
 HERE = Path(__file__).parent
-STILLS = HERE.parent.parent / "public" / "figures"
+ROOT = HERE.parent.parent
+MOVING, SHEETS, STILLS = ROOT / "figures-out/v3", ROOT / "figures-out/sheets", ROOT / "public/figures"
 
 
 def slug(name):
     return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", name.lower()))
 
 
-def draw(job):
-    name, fig, out = job
-    problems = render.problems(fig) if len(fig["poses"]) > 1 else []
-    keys = render.render(fig, only_keys=True)
-    keys[min(1, len(keys) - 1)].resize((192, 144), render.Image.LANCZOS).save(STILLS / f"{slug(name)}.webp", quality=78, method=6)
-    frames = render.render(fig) if len(keys) > 1 else keys
-    render.save(frames, out / f"{slug(name)}.webp")
-    return name, problems
+def frame_up(stage, ex, frames, skins, np):
+    """One framing rule: person and moving load fill the safe width or the height, whichever comes first, within a small
+    range of scales, so figures keep the same size next to each other."""
+    pts = []
+    for (_, _, groups), v in list(zip(frames, skins))[::4]:
+        pts.append(v[::9])
+        pts += [q["verts"] @ groups[q["group"]][:3, :3].T + groups[q["group"]][:3, 3] for q in ex.kit.parts if q["group"] != "room"]
+    pts = np.vstack(pts)
+    aim, scale = (pts.min(0) + pts.max(0)) / 2, 230
+    for _ in range(12):
+        stage.aim(ex.data["view"], aim, scale)
+        px = stage.project(pts)
+        lo, hi = px.min(0), px.max(0)
+        R = np.array(stage.cam.matrix_world)[:3, :3]
+        off = (lo + hi) / 2 - [320, 240 + 8]
+        aim = aim + (R[:, 0] * off[0] - R[:, 1] * off[1]) / scale
+        fit = scale * min(470 / (hi[0] - lo[0]), 412 / (hi[1] - lo[1]))
+        scale = float(np.clip(fit, 190, 290))
+    stage.aim(ex.data["view"], aim, scale)
+    stage.floor((skins[0][:, :2].max(0) + skins[0][:, :2].min(0)) / 2, 180 / scale)
+
+
+def draw(name, mode, samples, threads):
+    import stage as st          # noqa: brings up Blender
+    import bpy
+    import numpy as np
+    from mathutils import Matrix
+    from PIL import Image, ImageDraw
+
+    import checks
+    from exercises import EXERCISES
+    from motion import FPS, Exercise
+
+    began = time.time()
+    ex = Exercise(name, EXERCISES[name])
+    memo = {}
+    for s in ex.progress:
+        if s not in memo:
+            f = ex.frame(s)
+            memo[s] = f, ex.body.skin(f[0])
+    frames, skins = [memo[s][0] for s in ex.progress], [memo[s][1] for s in ex.progress]
+
+    stage = st.Stage(samples=samples, threads=threads)
+    frame_up(stage, ex, frames, skins, np)
+    problems = checks.run(ex, frames, skins, stage)
+    if mode != "check":
+        ex.body.flesh()
+        swell = ex.body.flex(skins)
+        stage.person(ex.body.muscled(skins[0], swell, 0), ex.body.fine, ex.body.paint(ex.data["muscles"], ex.data["secondary"]))
+        groups = {}
+        for i, q in enumerate(ex.kit.parts):
+            groups.setdefault(q["group"], []).append(stage.mesh(f"kit{i}", q["verts"], q["faces"], q["mat"], q["smooth"], q["bevel"]))
+
+        def shot(k):
+            stage.pose(ex.body.muscled(skins[k], swell, k))
+            for g, obs in groups.items():
+                for o in obs:
+                    o.matrix_world = Matrix(frames[k][2][g].tolist())
+            return stage.shoot()
+
+        top = ex.progress.index(1.0)
+        n = len(frames)
+        if mode == "sheet":
+            quarter = lambda s: min(range(top + 1), key=lambda i: abs(ex.progress[i] - s))
+            shots = [shot(k) for k in (0, quarter(.25), quarter(.5), quarter(.75), top)]
+        else:
+            done = {}
+            for k in range(n):
+                if ex.progress[k] not in done:
+                    done[ex.progress[k]] = shot(k)
+            pics = [done[s] for s in ex.progress]
+            quarter = lambda s: min(range(top + 1), key=lambda i: abs(ex.progress[i] - s))
+            shots = [pics[k] for k in (0, quarter(.25), quarter(.5), quarter(.75), top)]
+            save(pics, MOVING / f"{slug(name)}.webp", 1000 / FPS)
+            still(shots[4 if ex.data.get("still", "turn") == "turn" else 0]).save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
+        sheet = Image.new("RGB", (640 * 3, 960), st.BG)
+        for i, im in enumerate(shots):
+            sheet.paste(im, (640 * (i % 3), 480 * (i // 3)))
+        d = ImageDraw.Draw(sheet)
+        for i, t in enumerate(("start", "quarter", "half", "three quarters", "turnaround")):
+            d.text((640 * (i % 3) + 12, 480 * (i // 3) + 10), t, fill=(150, 155, 165))
+        small = still(shots[4 if ex.data.get("still", "turn") == "turn" else 0])
+        sheet.paste(small, (1280 + 80, 480 + 60))
+        sheet.paste(small.resize((64, 48), Image.LANCZOS), (1280 + 320, 480 + 60))
+        d.text((1360, 700), name + "\nstill as it ships, and at list size", fill=(150, 155, 165))
+        SHEETS.mkdir(parents=True, exist_ok=True)
+        sheet.save(SHEETS / f"{slug(name)}.webp", quality=88, method=6)
+    size = f", {(MOVING / f'{slug(name)}.webp').stat().st_size / 1024:.0f} KB" if mode == "all" else ""
+    print(f"{'FAIL' if problems else 'ok  '} {name} ({time.time() - began:.0f} s{size})", *("     " + p for p in problems), sep="\n", flush=True)
+    return not problems
+
+
+def still(im):
+    from PIL import Image
+    return im.resize((192, 144), Image.LANCZOS)
+
+
+def save(pics, path, ms):
+    """Animated WebP; the background is one exact colour in every frame."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for q in (80, 72, 64, 56, 48):
+        pics[0].save(path, save_all=True, append_images=pics[1:], duration=[round((i + 1) * ms) - round(i * ms) for i in range(len(pics))], loop=0, quality=q, method=6, minimize_size=True)
+        if path.stat().st_size < 150 * 1024:
+            return
 
 
 if __name__ == "__main__":
-    out, only = Path(sys.argv[1]), sys.argv[2:]
-    out.mkdir(parents=True, exist_ok=True)
-    STILLS.mkdir(parents=True, exist_ok=True)
-    figures = json.loads((HERE / "figures.json").read_text())
-    with Pool(6) as pool:
-        for name, problems in pool.imap_unordered(draw, [(n, f, out) for n, f in figures.items() if not only or n in only]):
-            for p in problems:
-                print(f"{name}: {p}")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("names", nargs="*")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--sheet", action="store_true")
+    ap.add_argument("--samples", type=int, default=32)
+    ap.add_argument("--jobs", type=int, default=2, help="exercises drawn at once")
+    ap.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
+    a = ap.parse_args()
+    sys.path.insert(0, str(HERE))
+    mode = "check" if a.check else "sheet" if a.sheet else "all"
+    if a.one:
+        import os
+        sys.exit(not draw(a.names[0], mode, a.samples, max(1, (os.cpu_count() or 4) // a.jobs)))
+    names = a.names
+    if not names:
+        import bpy  # noqa: F401
+        from exercises import EXERCISES
+        names = list(EXERCISES)
+    # a process each: Blender keeps one scene per process
+    from concurrent.futures import ThreadPoolExecutor
+    flags = [f"--{mode}"] if mode != "all" else []
+    go = lambda n: subprocess.run([sys.executable, __file__, "--one", *flags, "--samples", str(a.samples), "--jobs", str(a.jobs), n], capture_output=True, text=True)
+    bad = 0
+    with ThreadPoolExecutor(4 if a.check else a.jobs) as pool:
+        for n, r in zip(names, pool.map(go, names)):
+            lines = [x for x in r.stdout.splitlines() if x.startswith(("ok  ", "FAIL", "     "))]
+            print(*(lines or [f"FAIL {n} did not finish", r.stderr[-3000:]]), sep="\n", flush=True)
+            bad += r.returncode != 0
+    print(f"{len(names) - bad} of {len(names)} passed")
+    sys.exit(bool(bad))
