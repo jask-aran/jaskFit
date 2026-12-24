@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal, onCleanup } from "solid-js";
+import { canSaveFiles, saveFile } from "../app/device";
 import { createSettingField, type NumericSetting } from "../machines/profile";
 import Ingredients from "./Ingredients";
 import type { Access } from "../domain/access";
@@ -165,14 +166,17 @@ function Exercises() {
 
 function Data() {
   const s = screen(parts.data()), d = () => s.data;
+  const [busy, setBusy] = createSignal(false), hold = async (run: () => Promise<unknown>) => { setBusy(true); try { await run(); } finally { setBusy(false); } };
+  const backUp = () => hold(async () => { const b = await s.ask("backup") as { name: string; file: Blob; photos: number; missing: number } | undefined; if (!b) return;
+    try { if (await saveFile(b.name, b.file)) toast(b.missing ? `Saved. ${b.missing} ${b.missing === 1 ? "photo isn't" : "photos aren't"} on this phone` : b.photos ? `Saved with ${b.photos} ${b.photos === 1 ? "photo" : "photos"}` : "Saved"); } catch (error) { toast("Couldn't save: " + messageOf(error)); } });
   const copy = async (what: "export" | "exportEarlier", said: string) => { const got = await s.ask(what) as { json: string | null } | undefined; if (!got?.json) return;
     try { await navigator.clipboard.writeText(got.json); toast(said); } catch (error) { toast("Copy failed: " + messageOf(error)); } };
   return <>
-    <Note><span>{d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Copy it now and then to keep it safe.")}</span></Note>
+    <Note><span>{d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Back it up now and then, somewhere else.")}</span></Note>
     <Row label="Send label photos" end={<Switch label="Send label photos" checked={d().sendsLabels} onChange={(on) => s.act("sendLabels", { on })} />} />
     <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
-      <Button variant="secondary" onClick={() => copy("export", "Copied all data as JSON")}>Copy all data</Button>
-      <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Import</Button><input type="file" accept="application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void f.text().then(json => s.act("import", { json })); e.currentTarget.value = ""; }} />
+      <Show when={canSaveFiles()} fallback={<Button variant="secondary" onClick={() => copy("export", "Copied all data as JSON")}>Copy all data</Button>}><Button variant="secondary" disabled={busy()} onClick={backUp}>Back up</Button></Show>
+      <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()} disabled={busy()}>Restore</Button><input type="file" accept="application/zip,.zip,application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void hold(() => s.ask("restoreFile", { file: f })); e.currentTarget.value = ""; }} />
     </div>
     <Show when={d().earlier}>{(b) => <>
       <Head>Before the last update</Head>

@@ -9,7 +9,7 @@ import { startNotifications } from "./app/notify";
 import { startCatalogSync } from "./services/catalogSync";
 import { startBilling } from "./services/billing";
 import { startUpdates } from "./services/updates";
-import { startLabelScans } from "./services/labelScans";
+import { askFirst, startLabelScans } from "./services/labelScans";
 import { startProducts } from "./services/products";
 import { connect } from "./ui/connect";
 import { startPress } from "./ui/press";
@@ -20,6 +20,7 @@ window.jaskFit = tracker;
 connect();
 // The copy reads the saved log synchronously before the store starts, so nothing this version writes is in it.
 keepBackup();
+askFirst();
 startStore();
 if (import.meta.hot) import.meta.hot.dispose(stopStore);
 render(() => <App />, document.getElementById("root")!);

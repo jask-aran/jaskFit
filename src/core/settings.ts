@@ -6,11 +6,11 @@ import { equipLabel, partLabel } from "../domain/exercises";
 import { MEAL_TIMES, on } from "../domain/notify";
 import type { Activity, BodyFatMethod, Settings } from "../domain/types";
 import type { Sheet, SettingsPart } from "../machines/app";
-import { appUpdateRowModel, bodyFatModel, dataModel, exercisesModel, importData, notificationsModel, restore, save, settingsModel, settingsPageModel } from "../app/models/settings";
+import { appUpdateRowModel, backUp, restoreFile, bodyFatModel, dataModel, exercisesModel, importData, notificationsModel, restore, save, settingsModel, settingsPageModel } from "../app/models/settings";
 import { ingredients } from "./food";
 import { subscription } from "./subscription";
 import { access } from "../app/subscription";
-import { act, bool, check, gives, maybe, num, one, orUndefined, str, type Contract } from "./contract";
+import { act, blobOf, bool, check, file, gives, maybe, num, one, orUndefined, str, type Contract } from "./contract";
 
 const M = maybe(num), ACTIVITY = check<Activity>({ enum: [1.2, 1.375, 1.55, 1.725, 1.9] }, v => [1.2, 1.375, 1.55, 1.725, 1.9].includes(v as number)), TIME = check<string>({ type: "string", pattern: "^\\d\\d:\\d\\d$" }, v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
 const METHOD = one<Exclude<BodyFatMethod, "guide" | "formula">>("dexa", "scale", "tape");
@@ -40,7 +40,8 @@ export const settingsParts = {
   foods: ingredients,
   subscription,
   data: () => { const m = dataModel(); return { show: () => ({ kept: storeStatus().backend, note: storeStatus().note ?? null, sendsLabels: m.send(), earlier: m.backups()[0] ? { at: m.backups()[0].at } : null }),
-    acts: { sendLabels: act({ on: bool }, v => { setLabelsOn(v.on); m.setSend(v.on); }), export: gives(act(() => ({ json: exportData() }))), import: act({ json: str }, ({ json }) => importData({ text: async () => json })), exportEarlier: gives(act(() => ({ json: m.backups()[0]?.raw ?? null }))), restoreEarlier: act(() => m.backups()[0] && restore(m.backups()[0])) } }; },
+    acts: { sendLabels: act({ on: bool }, v => { setLabelsOn(v.on); m.setSend(v.on); }), export: gives(act(() => ({ json: exportData() }))), import: act({ json: str }, ({ json }) => importData({ text: async () => json })),
+      backup: gives(act(async () => { const { name, file: made, photos, missing } = await backUp(); return { name, photos, missing, file: made }; })), restoreFile: act({ file }, async ({ file: f }) => restoreFile(blobOf(f))), exportEarlier: gives(act(() => ({ json: m.backups()[0]?.raw ?? null }))), restoreEarlier: act(() => m.backups()[0] && restore(m.backups()[0])) } }; },
 } satisfies Record<SettingsPart, () => Contract>;
 export const SETTINGS_PARTS = Object.keys(settingsParts) as SettingsPart[];
 export const settingsPart = (s: { part: SettingsPart }) => { const c = settingsParts[s.part](); return { show: () => ({ part: s.part, ...c.show() }), acts: c.acts as Contract["acts"] }; };

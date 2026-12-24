@@ -803,6 +803,20 @@ async function verifyFits() {
   window.__app.send({ type: "CLOSE" }); await home(); root.removeProperty("--safe-t"); root.removeProperty("--safe-b");
   return "Nothing that fits a phone is scrolled: " + said.join(", ");
 }
+// A backup has the photos in it: with one gone from the phone, restoring the file brings it back as it was.
+async function verifyBackup() {
+  const { assert, until, button, click, home, sheet, top, open } = fixture;
+  const db = await new Promise((r, j) => { const q = indexedDB.open("jaskfit-progress", 1); q.onupgradeneeded = () => q.result.createObjectStore("photos"); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+  const ask = (mode, f) => new Promise((r, j) => { const tx = db.transaction("photos", mode), q = f(tx.objectStore("photos")); tx.oncomplete = () => r(q?.result); tx.onabort = () => j(tx.error); });
+  const log = () => window.jaskFit && JSON.parse(localStorage.getItem("cal.v1")), all = JSON.stringify(log()).match(/local-photo:[\w-]+/g) ?? [], there = []; for (const id of new Set(all)) if (await ask("readonly", s => s.get(id))) there.push(id);
+  assert(there.length, "No photo to back up"); const id = there[0], hash = async b => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await b.arrayBuffer()))].join(), was = await hash(await ask("readonly", s => s.get(id)));
+  await home(); open({ name: "settingsPart", part: "data" }); await sheet("Data and backup"); const real = HTMLAnchorElement.prototype.click; let saved; HTMLAnchorElement.prototype.click = function () { saved = fetch(this.href).then(r => r.blob()).then(b => ({ name: this.download, blob: b })); };
+  try { click(button("Back up")); await until(() => saved, "the backup"); } finally { HTMLAnchorElement.prototype.click = real; }
+  const file = await saved; assert(/^jaskfit-\d{4}-\d\d-\d\d\.zip$/.test(file.name), file.name); await ask("readwrite", s => { s.delete(id); }); assert(!await ask("readonly", s => s.get(id)), "The photo is still there");
+  const input = top().querySelector("input[type=file]"), give = new DataTransfer(); give.items.add(new File([file.blob], file.name)); input.files = give.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+  await until(() => /Restored \d+ entries, \d+ photos?/.test(document.body.innerText), "the restore"); assert(await hash(await ask("readonly", s => s.get(id))) === was, "The photo came back different"); db.close(); window.__app.send({ type: "CLOSE" }); await home();
+  return `A backup of ${Math.round(file.blob.size / 1024)} KB brings a lost photo back`;
+}
 // Once the free days are over Trends is what it costs and how to get it, in view without scrolling, and paying opens it.
 async function verifySubscription() {
   const { assert, until, button, click, home } = fixture, send = e => window.__app.send(e), page = () => fixture.shown(".page"), google = { sells: true, known: true, owned: false, pending: false, plans: [{ id: "monthly", price: "$4.99", period: "P1M" }, { id: "yearly", price: "$39.99", period: "P1Y" }] };
@@ -978,6 +992,7 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(verifyHeads));
   console.log(await evaluate(verifyFits));
   console.log(await evaluate(verifySubscription));
+  console.log(await evaluate(verifyBackup));
   console.log(await evaluate(verifyPlus));
   console.log(await evaluate(verifyFeel));
 });

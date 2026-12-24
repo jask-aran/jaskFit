@@ -10,6 +10,7 @@ import { startingBodyFat } from "../../domain/expenditure";
 import { MEAL_TIMES, on, type Meal } from "../../domain/notify";
 import { labelsOn } from "../../services/labelScans";
 import { listBackups, restoreBackup, type Backup } from "../../services/backups";
+import { makeBackup, readBackupFile } from "../../services/fullBackup";
 import { appUpdate, installApp, updateApp } from "../../services/apkUpdates";
 import { applyUpdate, checkWeb, webUpdate } from "../../services/updates";
 import { goals, parseKey } from "../../domain/calc";
@@ -22,6 +23,14 @@ export const importData = async (file: { text(): Promise<string> }) => {
     const result = await mergeBackup(JSON.parse(await file.text()));
     toast(`Imported ${result.events} entries, ${result.foods} foods`);
   } catch (error) { toast("Import failed: " + messageOf(error)); }
+};
+/** Everything, photos too, as one file. */
+export const backUp = async () => { const b = await makeBackup(); return { ...b, name: `jaskfit-${today()}.zip` }; };
+export const restoreFile = async (file: Blob) => {
+  try {
+    const r = await readBackupFile(file), n = (k: number, what: string) => `${k} ${what}${k === 1 ? "" : "s"}`;
+    toast(`Restored ${r.events} entries${r.photos ? `, ${n(r.photos, "photo")}` : ""}`);
+  } catch (error) { toast("Couldn't restore: " + (error instanceof SyntaxError ? "this isn't a jaskFit backup" : messageOf(error))); }
 };
 // The copy kept before this update, as the exact saved text.
 export const restore = async (b: Backup) => {

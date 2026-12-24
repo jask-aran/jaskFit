@@ -44,6 +44,17 @@ export async function savePhoto(blob: Blob): Promise<string> {
   return id;
 }
 
+/** A photo out of a backup, under the id the log knows it by. One that's already here stays as it is, and gives false. */
+export async function keepPhoto(id: string, blob: Blob) {
+  if (!id.startsWith(PREFIX) || await localPhoto(id)) return false;
+  await localPhoto(id, blob); return true;
+}
+export async function dropPhotos(ids: string[]) {
+  if (!ids.length) return;
+  const db = await openPhotos();
+  try { await new Promise<void>((resolve, reject) => { const tx = db.transaction(TABLE, "readwrite"); for (const id of ids) tx.objectStore(TABLE).delete(id); tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error); }); } finally { db.close(); }
+}
+
 export type Photo = string | Blob;
 export async function resolvePhoto(photo: Photo): Promise<Photo | undefined> {
   if (typeof photo !== "string" || photo.startsWith("blob:")) return photo;

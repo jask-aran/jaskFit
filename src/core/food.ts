@@ -29,6 +29,7 @@ import { recipeModel } from "../app/models/recipe";
 import { scanModel } from "../app/models/scan";
 import { weighForModel, weighModel } from "../app/models/small";
 import { BAND, potOf } from "./kitchen";
+import { goalOver } from "./goals";
 import { act, blobOf, bool, dataUrlOf, foodRow, gives, int, lib, list, macros, maybe, num, obj, one, orUndefined, picture, str, type Contract } from "./contract";
 
 type Of<N extends Sheet["name"]> = Extract<Sheet, { name: N }>;
@@ -38,17 +39,18 @@ const foodOf = (f: Food) => { const e = fromFood(f);
 
 type Line = { kind: "cook"; id: string; name: string; portions: number | null; cookedG: number } | Omit<ReturnType<typeof foodRow>, "amount"> & { kind: "food"; meal: string; amount: string | null };
 export const day = () => {
-  const m = dayModel(), mealOf = (id: string) => m.dv().meals.find(x => x.id === id);
+  const over = goalOver(), m = dayModel(), mealOf = (id: string) => m.dv().meals.find(x => x.id === id);
   // On the day a food says how much only where its name doesn't: a dish, or so many of something.
   const much = (e: Entry) => e.src.kind === "cook" ? takenText(e, lib()) : isDish(e) || e.unit ? fmtQty(e, entryUnits(e, state.foods, state.recipes)) : null;
   return {
-    show: () => ({ date: date(), isToday: m.isToday(), eaten: macros(m.dv().total), target: { ...macros(m.ref()), estimated: m.ref().est }, trendKg: m.kg() ?? null, trendWeekKg: m.tr(), weighedKg: m.lastW()?.kg ?? null, photo: m.lastW()?.photos[0] ?? null, nudge: m.nudge(), now: m.nowBand() ?? null,
+    show: () => ({ date: date(), isToday: m.isToday(), eaten: macros(m.dv().total), target: { ...macros(m.ref()), estimated: m.ref().est }, trendKg: m.kg() ?? null, trendWeekKg: m.tr(), weighedKg: m.lastW()?.kg ?? null, photo: m.lastW()?.photos[0] ?? null, nudge: m.nudge(), now: m.nowBand() ?? null, goalOver: m.isToday() ? over.show() : null,
       meals: m.bands().map(b => ({ name: b.name, kcal: b.total, items: b.items.flatMap((i): Line[] => i.kind === "cook" ? [{ kind: "cook", id: i.c.id, name: i.c.name, portions: potServes(i.c, state.recipes) ?? null, cookedG: i.c.cookedG }] : i.m.items.map(e => ({ kind: "food", meal: i.m.id, ...foodRow(e), amount: much(e) }))) })) }),
     acts: {
       openMeal: act({ name: BAND }, ({ name }) => open({ name: "meal", at: m.atBand(name) })),
       scanInto: act({ name: BAND }, ({ name }) => { open({ name: "meal", at: m.atBand(name) }); open({ name: "add", target: "meal", scan: true }); }),
       changeAmount: act({ meal: str, food: str }, ({ meal, food }) => { const e = mealOf(meal)?.items.find(i => i.id === food); if (e) { open({ name: "meal", mealId: meal }); open({ name: "amount", entry: e, target: "meal", editing: true }); } }),
       remove: act({ meal: str, food: str }, ({ meal, food }) => { const x = mealOf(meal), e = x?.items.find(i => i.id === food); return x && e && takeOut(x, e); }),
+      ...over.acts,
     },
   };
 };

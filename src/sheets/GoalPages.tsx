@@ -80,22 +80,16 @@ export function EndGoal() {
     </Full>; }}</Show>;
 }
 
-type Over = GoalReviewed & { title: string; putOff: boolean; daysSince: number; daysEarly: number; easing: number[] | null; next: "new" | "maintain" | "later"; busy: boolean };
+type Over = GoalReviewed & { title: string; daysEarly: number; easing: number[] | null; next: "new" | "maintain" | "later"; busy: boolean };
 /** On Trends once a goal is over, until the next one: how it went and what to do next. Put off, it's one quiet line. */
 export function GoalOver(p: { over: Over | null; onNext: (is: Over["next"]) => void; onGo: () => void }) {
-  return <Show when={p.over}>{(r) => {
-    const early = () => r().daysEarly, plain = (sign: string) => kgChange(r()).replace(sign, "");
-    return <Show when={!r().putOff} fallback={<section class="tr-card goal-none" aria-label="No goal"><span class="pn-two"><b>No goal</b><span class="tr-mono">easing to maintenance · day {r().daysSince}</span></span><Button variant="secondary" onClick={() => open({ name: "goals" })}>Set goal</Button></section>}>
-      <section class="tr-card goal-over" aria-label="Goal finished">
-        <span class="lbl" data-good={r().status === "reached" ? "" : undefined}>{r().status === "reached" ? "Goal reached" : r().status === "stopped" ? "Goal ended" : "Goal finished"}</span>
-        <h2>{r().title}</h2><span class="tr-mono">{dayOf(r().to)}{early() > 0 ? ` · ${early()} ${early() === 1 ? "day" : "days"} early` : ""}</span>
-        <div class="pn-tiles"><Tile l={r().phase === "gain" ? "Gained" : r().phase === "lose" ? "Lost" : "Change"} v={r().phase === "maintain" ? kgChange(r()) : plain(r().phase === "gain" ? "+" : "−")} s={`in ${weeksIn(r())}`} />
-          <Tile l="Pace" v={perWeek(r()) !== undefined ? signed(perWeek(r())!, 2) : "—"} s={`kg/wk${planWeek(r()) !== undefined ? ` · plan ${signed(planWeek(r())!, 2)}` : ""}`} />{strengthTile(r())}
-          <Tile l="Logged" v={`${Math.round(r().eating.loggedDays / r().eating.days * 100)}%`} s={r().eating.loggedDays ? `${vsBudget(r())} ${unit()}/day vs budget` : undefined} /></div>
-        <button class="goal-link-row" onClick={() => open({ name: "goalReview", goalId: r().id })}>Review <ChevronRight /></button>
-        <div class="goal-part"><span class="lbl">Between goals</span><Show when={r().easing}>{(to) => <div class="tr-row"><span>Budget</span><span class="mono">{to().map(E).join(" → ")}</span></div>}</Show><div class="tr-row"><span class="pn-quiet">Strength</span><span class="tr-mono">hold</span></div></div>
-        <span class="lbl goal-part">What next</span>
-        <Choice label="What next" value={r().next} pick={p.onNext} options={[["new", "Set a new goal"], ["maintain", "Maintain for now"], ["later", "Remind me later"]]} />
-        <Button variant="primary" size="lg" class="block" disabled={r().busy} onClick={() => p.onGo()}>Continue</Button>
-      </section></Show>; }}</Show>;
+  return <Show when={p.over}>{(r) => <section class="goal-over" aria-label="Goal finished">
+    <div class="tr-row"><span class="lbl" data-good={r().status === "reached" ? "" : undefined}>{`${r().status === "reached" ? "Goal reached" : r().status === "stopped" ? "Goal ended" : "Goal finished"} · ${dayOf(r().to)}`}</span><button class="goal-link-row" onClick={() => open({ name: "goalReview", goalId: r().id })}>Review <ChevronRight /></button></div>
+    <h2>{r().title}</h2>
+    <Choice label="What next" value={r().next} pick={p.onNext} options={[["new", "New goal"], ["maintain", "Maintain"], ["later", "Later"]]} />
+    <Show when={r().next === "maintain" && r().easing}>{(to) => <div class="tr-row"><span class="pn-quiet">Budget</span><span class="mono">{to().map(E).join(" → ")}</span></div>}</Show>
+    <Button variant="primary" size="lg" class="block" disabled={r().busy} onClick={() => p.onGo()}>Continue</Button>
+  </section>}</Show>;
 }
+/** Between goals, on Trends. */
+export const NoGoal = (p: { days: number }) => <section class="tr-card goal-none" aria-label="No goal"><span class="pn-two"><b>No goal</b><span class="tr-mono">easing to maintenance · day {p.days}</span></span><Button variant="secondary" onClick={() => open({ name: "goals" })}>Set goal</Button></section>;

@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-solid";
 import { E, unit, today, open, toU } from "../../app/nav";
 import { Seg } from "../../ui/kit";
 import { parseKey, addDays } from "../../domain/calc";
-import { GoalOver } from "../../sheets/GoalPages";
+import { NoGoal } from "../../sheets/GoalPages";
 import { dateScale, kgMark, line, linear, signed, nice, ticks, type Pt } from "../../ui/charts";
 import { PlanChart, type Lane } from "../../ui/PlanChart";
 
@@ -80,7 +80,7 @@ export function Home(p: { go: (v: View) => void; range: () => JSX.Element }) {
   // A month's change once there is one; before that, what you weigh.
   const change = () => { const m = d().changeKg.month, kg = s.line("days").filter(q => q.trend !== null).at(-1)?.trend; return !m || kg == null || stage().early ? { l: "Weight", v: kg == null ? undefined : `${kg.toFixed(1)} kg` } : { l: stage().days < 30 ? "Weight since start" : "Weight · 1 month", v: `${signed(m.kg)} kg`, was: `${(kg - m.kg).toFixed(1)} → ${kg.toFixed(1)}` }; };
   return <>
-    <GoalOver over={d().goalOver} onNext={(is) => s.act("next", { is })} onGo={() => s.act("goOn")} />
+    <Show when={d().noGoalDays !== null}><NoGoal days={d().noGoalDays!} /></Show>
     <div class="tr-top">
       <span><span class="lbl">{change().l}</span><Show when={change().v} fallback={<button class="tr-big" onClick={weighIn}>Weigh in</button>}><b class="tr-big">{change().v}</b></Show><Show when={change().was}><span class="tr-mono">{change().was}</span></Show></span>
       <span><Show when={d().standing} fallback={<Show when={goal()} fallback={<Show when={!d().betweenGoals}><button class="tr-pill mono" onClick={() => open({ name: "goals" })}>Set goal</button></Show>}>{(c) =>

@@ -10,6 +10,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -137,13 +140,27 @@ public class LiveWorkout extends BroadcastReceiver {
         try { NotificationManagerCompat.from(context).notify(id, notification); } catch (SecurityException notAllowed) { /* notifications are off */ }
     }
 
+    private static final Handler TIMER = new Handler(Looper.getMainLooper());
+    private static PowerManager.WakeLock awake;
+
     private static void alarm(Context context, long until) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         PendingIntent end = send(context, REST_END, 0);
         alarms.cancel(end);
+        TIMER.removeCallbacksAndMessages(null);
+        if (awake != null && awake.isHeld()) awake.release();
         if (until <= System.currentTimeMillis()) return;
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, until, end);
-        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, until, end);
+        else {
+            // Android would let this one slip by minutes. The workout's service keeps the app running, so it stays awake for
+            // the rest and ends it itself; the alarm is only there in case it's stopped.
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, until, end);
+            long wait = until - System.currentTimeMillis();
+            Context app = context.getApplicationContext();
+            awake = ((PowerManager) app.getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jaskFit:rest");
+            awake.acquire(wait + 5000);
+            TIMER.postDelayed(() -> app.sendBroadcast(new Intent(app, LiveWorkout.class).setAction(REST_END)), wait);
+        }
     }
 
     @Override public void onReceive(Context context, Intent intent) {
@@ -152,7 +169,8 @@ public class LiveWorkout extends BroadcastReceiver {
         long now = System.currentTimeMillis(), until = card.optLong("restUntil"), total = card.optLong("restTotal");
         try {
             if (REST_END.equals(intent.getAction())) {
-                if (until > now + 1000) return;
+                // Ended already, by whichever of the two came first.
+                if (until == 0 || until > now + 1000) return;
                 card.put("restUntil", 0);
                 kept(context).edit().putString("card", card.toString()).apply();
                 draw(context, card);

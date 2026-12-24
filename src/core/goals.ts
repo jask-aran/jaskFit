@@ -7,7 +7,7 @@ import { today } from "../app/nav";
 import { saveSettings } from "../app/settings";
 import { LIFT, goalName, goalSeries, goalSpans, liftChanges, phase, planLine, reviewOf } from "../app/goals";
 import { ZONES, goalsModel } from "../app/models/goals";
-import { endGoalModel, goalReviewPageModel, pastGoalsModel } from "../app/models/goalPages";
+import { endGoalModel, goalOverModel, goalReviewPageModel, pastGoalsModel, type Next } from "../app/models/goalPages";
 import { act, bool, int, maybe, named, num, obj, one, orUndefined, str } from "./contract";
 
 const MOST_PACE = 3;   // % of body weight a week, however it's typed
@@ -38,6 +38,10 @@ export const goals = () => {
 const spanOf = ({ g, to, status }: Span) => ({ id: g.id, name: goalName(g), phase: phase(g), from: g.from, to, status, targetKg: g.targetKg ?? null, targetDate: g.targetDate ?? null, until: g.until ?? null });
 /** A goal and how it went. */
 export const goalReviewed = (s: Span) => { const r = reviewOf(s); return { ...spanOf(s), weeks: r.weeks, startKg: r.startKg ?? null, endKg: r.outcome.endKg ?? null, planKg: r.planKg ?? null, eating: r.eating, budgets: r.budgets, budgetMoves: r.moves, sessions: { perWeek: r.training.perWeek, target: r.training.target ?? null }, strength: { index: r.index ?? null, target: r.line ?? null } }; };
+/** Once a goal is over, until you've said what's next: how it went, and the choice. It's on the day, which is always free. */
+export const goalOver = () => { const over = goalOverModel();
+  return { show: () => over.s() && over.r() && !over.off() ? { ...goalReviewed(over.s()!), title: over.title(), daysEarly: over.early(), easing: over.burn() ? over.easing() : null, next: over.next(), busy: over.busy() } : null,
+    acts: { next: act({ is: one<Next>("new", "maintain", "later") }, ({ is }) => over.setNext(is)), goOn: act(() => over.go()) } }; };
 export type GoalReviewed = ReturnType<typeof goalReviewed>;
 /** Goals drawn over time: each one's days and plan, and what the days between really were. */
 const timeline = (goals: Span[], from: string, to: string) => { const last = goals.at(-1);

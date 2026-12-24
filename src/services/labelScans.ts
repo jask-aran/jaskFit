@@ -8,7 +8,9 @@ import { BUNDLE } from "./updates";
 // model can't be asked either. What can't go now waits in the Cache API, so a shop without reception loses nothing.
 const CACHE = "jf.scans", AT = "https://jaskfit.local/scan/", OFF = "jf.scans.off", MOST = 200;
 export const labelsOn = () => { try { return localStorage.getItem(OFF) !== "1"; } catch { return false; } };
-export const setLabelsOn = (on: boolean) => { try { if (on) { localStorage.removeItem(OFF); void flush(); } else { localStorage.setItem(OFF, "1"); void globalThis.caches?.delete(CACHE); } } catch { /* stays as it was */ } };
+/** Someone new isn't sending photos until they say so. Call before the store starts, while no log means a new phone. */
+export const askFirst = () => { try { if (localStorage.getItem(OFF) === null && localStorage.getItem("cal.v1") === null) localStorage.setItem(OFF, "1"); } catch { /* nothing's kept, and nothing's sent */ } };
+export const setLabelsOn = (on: boolean) => { try { if (on) { localStorage.setItem(OFF, "0"); void flush(); } else { localStorage.setItem(OFF, "1"); void globalThis.caches?.delete(CACHE); } } catch { /* stays as it was */ } };
 export const sendsLabels = () => canSend() && labelsOn() && typeof caches !== "undefined";
 
 type Meta = { id: string; barcode?: string; words?: unknown; near?: unknown; phone?: Label; sure?: boolean; ask?: boolean; final?: Omit<Food, "id"> };

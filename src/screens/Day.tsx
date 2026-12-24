@@ -12,6 +12,7 @@ import { Page } from "../ui/kit";
 import { Button } from "@/components/ui/controls";
 import { DropMenu, Ring, holdable } from "../ui/food";
 import { foodMenu } from "../ui/foodMenu";
+import { GoalOver } from "../sheets/GoalPages";
 
 const DIARY = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 const RANGE: Record<string, string> = { Breakfast: "06–10", Lunch: "11–14", Snack: "14–17", Dinner: "17–21" };
@@ -41,6 +42,7 @@ export default function Day() {
     {/* The day, a quiet line per meal with its hours and its two ways to add, then under it each food item with
         a ring of where its energy comes from, its name and its kcal. Hold a food for its menu. */}
     <div class="dayscroll">
+      <GoalOver over={d().goalOver} onNext={(is) => s.act("next", { is })} onGo={() => s.act("goOn")} />
       <For each={DIARY}>{(name) => { const b = () => d().meals.find((x) => x.name === name)!; return <div class="dl">
         <div class="dl-head">
           <button class="dl-band" onClick={() => s.act("openMeal", { name })} aria-label={name}><span>{name}</span><span class="mono">{RANGE[name]}</span></button>

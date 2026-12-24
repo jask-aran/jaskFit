@@ -4,7 +4,7 @@ import { connectUi, messageOf, reportSaveError, type Feel } from "../port";
 import { createEditors, EditorContext } from "../app/editors";
 import { date, send as navigate, sheets, today, unit, view } from "../app/nav";
 import { bar } from "./bar";
-import { takes, type Contract } from "./contract";
+import { dataUrlOf, takes, type Contract } from "./contract";
 import { PUSHED, TABS } from "./screens";
 
 /* The app for a UI that isn't this one. Everything that crosses is a line of JSON: what's on each screen goes out
@@ -31,6 +31,9 @@ export type In = { ref?: number } & (
   | { type: "answer"; id: number; yes: boolean });
 /** The bar's screen: always there, and always this one. */
 export const BAR = 0;
+
+/** What an action answered, as it crosses: a file in it as a data URL. */
+const wire = async (value: unknown) => typeof value === "object" && value !== null ? Object.fromEntries(await Promise.all(Object.entries(value).map(async ([k, v]) => [k, v instanceof Blob ? await dataUrlOf(v) : v]))) : value;
 
 export function startCore(out: (line: string) => void) {
   const tell = (m: Out) => out(JSON.stringify(m));
@@ -80,7 +83,7 @@ export function startCore(out: (line: string) => void) {
           const a = c.acts[m.name], args = m.args ?? (a.args ? {} : undefined);
           if (!takes(a, args)) return refuse(`${m.name} was given the wrong arguments`);
           const failed = (e: unknown) => { reportSaveError(e); if (a.gives) refuse(messageOf(e)); };
-          try { return void Promise.resolve(a.run(args as never)).then(value => { if (a.gives) tell({ type: "result", ref, value }); }, failed); } catch (e) { return failed(e); }
+          try { return void Promise.resolve(a.run(args as never)).then(value => { if (a.gives) return wire(value).then(v => tell({ type: "result", ref, value: v })); }, failed); } catch (e) { return failed(e); }
         }
         default: return refuse("No such line");
       }

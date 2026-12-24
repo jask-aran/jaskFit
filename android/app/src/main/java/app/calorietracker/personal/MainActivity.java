@@ -10,9 +10,10 @@ import java.io.File;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // The app's own plugins: the platform's haptics, app (APK) updates, reading text in a photo, the camera, the live workout, and the subscription.
+        // The app's own plugins: the platform's haptics, saving files, reading text in a photo, the camera, the live workout, and the subscription.
         registerPlugin(ConduitHapticsPlugin.class);
-        registerPlugin(JaskFitUpdaterPlugin.class);
+        Own.register(this);
+        registerPlugin(JaskFitFilesPlugin.class);
         registerPlugin(JaskFitTextPlugin.class);
         registerPlugin(JaskFitCameraPlugin.class);
         registerPlugin(JaskFitLivePlugin.class);

@@ -1,11 +1,11 @@
+import { daysBetween } from "../domain/calc";
+import { today } from "../app/nav";
 import { createMemo, createSignal } from "solid-js";
-import { goalOverModel, type Next } from "../app/models/goalPages";
 import { lastGoal } from "../app/goals";
 import { budgetDays, chartDays, current, from, goalPath, habits, periods, projection, range, rows, setRange, stage, standing, type Range } from "../app/trends";
 import { energyCardModel, habitsCardModel, heroModel, homeModel, startingModel, trainingCardModel, weightCardModel, type View } from "../app/models/trendsHome";
 import { energyViewModel, habitsViewModel, macrosViewModel, trainingViewModel, weightViewModel } from "../app/models/trendsViews";
 import { act, gaps, macros, named, one, type Act, type Contract } from "./contract";
-import { goalReviewed } from "./goals";
 import { subscription } from "./subscription";
 import { locked } from "../app/subscription";
 
@@ -17,7 +17,7 @@ const plan = () => { const c = current(), g = c?.g; return { plan: c && g ? { ph
   periods: periods().map(p => ({ id: p.g.id, start: p.start, stop: p.stop, phase: p.phase })), path: goalPath() ?? null, projection: projection() ?? null, standing: standing() ?? null }; };
 
 const home = () => {
-  const hero = heroModel(), m = homeModel(), weight = weightCardModel(), training = trainingCardModel(), start = startingModel(), over = goalOverModel(), energy = energyCardModel({ get avg() { return m.avg(); } }), habit = habitsCardModel();
+  const hero = heroModel(), m = homeModel(), weight = weightCardModel(), training = trainingCardModel(), start = startingModel(), energy = energyCardModel({ get avg() { return m.avg(); } }), habit = habitsCardModel();
   return {
     show: () => { const now = rows().at(-1), b = m.balance(); return { stage: stage(), starting: start.lines(), days: rows().map(day), ...chartDays(r => r.trend !== undefined || r.eaten !== undefined || r.trained), ...plan(), eatenAverage: gaps(hero.avg7()), strength: hero.sWeeks().map(w => ({ week: w.week, index: w.index })), strengthPlan: hero.lift(), aims: { weight: hero.regime(), strength: hero.liftAim(), strengthIs: hero.liftNote() },
       burn: m.burnNow(), burnMeasured: !!m.burn(), budget: m.budget() ?? null, gap: m.gap() ?? null, betweenGoals: !!lastGoal(), betweenBudget: m.between() ?? null, eatenToday: m.fedToday(), offBurn: m.off() ?? null, averages: m.avg() ?? null,
@@ -25,8 +25,8 @@ const home = () => {
       today: { total: macros(now!.total), target: now!.target ? macros(now!.target) : null }, week: m.week().map(d => ({ date: d.date, logged: d.eaten !== undefined, total: { ...macros(d.total), kcal: d.eaten ?? 0 }, target: d.target ? macros(d.target) : null })),
       balance: b ? { days: gaps(b.days), avg: b.avg, kgPerWeek: b.kgPerWeek } : null,
       training: { index: training.now()?.index ?? null, is: training.state4() ?? null, since: training.since().map(([what, pct]) => ({ what, pct })), records: training.prs(), sessionsPerWeek: training.sessions() }, habit: { of: habit.h(), count: habit.n(), run: habit.run() }, habitDays: habits(),
-      goalOver: over.s() && over.r() ? { ...goalReviewed(over.s()!), title: over.title(), putOff: over.off(), daysSince: over.since(), daysEarly: over.early(), easing: over.burn() ? over.easing() : null, next: over.next(), busy: over.busy() } : null }; },
-    acts: { habit: act({ of: HABIT }, ({ of }) => habit.setH(of)), begin: act({ what: one("weight", "food", "training") }, ({ what }) => start.start(what)), next: act({ is: one<Next>("new", "maintain", "later") }, ({ is }) => over.setNext(is)), goOn: act(() => over.go()) },
+      noGoalDays: (g => g ? Math.max(0, daysBetween(g.to, today())) : null)(lastGoal()) }; },
+    acts: { habit: act({ of: HABIT }, ({ of }) => habit.setH(of)), begin: act({ what: one("weight", "food", "training") }, ({ what }) => start.start(what)) },
   };
 };
 /** Each part of Trends. trends() is whichever one is showing; a UI in the same process can open a part by itself. */
@@ -52,5 +52,5 @@ export const trends = () => {
   // Every part's acts are named here, so the schema has them; one that isn't part of what's showing does nothing.
   const pass = (name: string, a: Act) => ({ ...a, run: (args: never) => locked() ? undefined : (part().acts as Contract["acts"])[name]?.run(args) });
   return { show: () => ({ ...frame.show(), ...(locked() ? { subscription: offer.show() } : part().show()) }),
-    acts: { ...frame.acts, ...offer.acts, ...Object.fromEntries(Object.entries({ habit: act({ of: HABIT }, () => {}), begin: act({ what: one("weight", "food", "training") }, () => {}), next: act({ is: one<Next>("new", "maintain", "later") }, () => {}), goOn: act(() => {}) }).map(([k, a]) => [k, pass(k, a)])) } };
+    acts: { ...frame.acts, ...offer.acts, ...Object.fromEntries(Object.entries({ habit: act({ of: HABIT }, () => {}), begin: act({ what: one("weight", "food", "training") }, () => {}) }).map(([k, a]) => [k, pass(k, a)])) } };
 };

@@ -5,6 +5,7 @@ export { hasNativeCam, openNativeCam } from "../services/nativeCam";
 export { createPhotoUrl } from "../services/photos";
 export { lookupProduct } from "../services/products";
 export { setLabelsOn } from "../services/labelScans";
+export { canSaveFiles, saveFile } from "../services/saveFile";
 export { BUNDLE } from "../services/updates";
 export { canUpdateApp } from "../services/apkUpdates";
 export type { Backup } from "../services/backups";

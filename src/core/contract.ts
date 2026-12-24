@@ -50,6 +50,8 @@ export const gaps = (line: readonly (number | undefined)[]) => line.map(v => v !
 export const orUndefined = <T>(v: T | null | undefined) => v ?? undefined;
 /** A picture: a data URL over JSON. A UI in the same process hands over the file itself. */
 export const picture = check<string | Blob>({ type: "string", pattern: "^data:" }, v => v instanceof Blob || typeof v === "string" && v.startsWith("data:"));
+/** Any file, the same way. */
+export const file = check<string | Blob>({ type: "string", pattern: "^data:" }, v => v instanceof Blob || typeof v === "string" && v.startsWith("data:"));
 export function blobOf(dataUrl: string | Blob) {
   if (typeof dataUrl !== "string") return dataUrl;
   const [, type, body] = /^data:([\w.+-]+\/[\w.+-]+);base64,(.*)$/s.exec(dataUrl) ?? []; if (!type) throw new Error("A photo has to be a base64 data URL");

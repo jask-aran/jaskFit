@@ -1,4 +1,5 @@
-// Public, read-only distribution of the existing jaskFit release channel.
+// jaskFit's site and its read-only release channel.
+import { front, privacy } from "./pages.js";
 const prefix = "jaskfit/";
 const version = "[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9]{6}";
 const apkPath = new RegExp(`^apks/${version}\\.apk$`);
@@ -6,15 +7,15 @@ const foodsPath = /^foods\/[0-9]{1,16}\.json$/;
 const figurePath = /^figures\/v[0-9]{1,3}\/[a-z0-9-]{1,80}\.webp$/;
 const bundlePath = new RegExp(`^bundles/${version}\\.zip$`);
 const common = { "access-control-allow-origin": "*", "cache-control": "no-store" };
-const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>jaskFit</title><h1>jaskFit</h1><p><a href="/download.apk">Download Android APK</a></p></html>`;
 
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     const head = request.method === "HEAD";
     if (!head && request.method !== "GET") return new Response(null, { status: 405, headers: { ...common, allow: "GET, HEAD" } });
-    if (pathname === "/") {
-      return new Response(head ? null : page, { headers: { ...common, "content-type": "text/html; charset=utf-8" } });
+    const page = { "/": front, "/privacy": privacy }[pathname];
+    if (page) {
+      return new Response(head ? null : page, { headers: { ...common, "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
     }
     if (pathname === "/download.apk") {
       const object = await env.B.get(prefix + "apk.json");
