@@ -25,10 +25,10 @@ export async function submit(route: "submissions" | "foods", items: ({ customId:
 }
 
 /** Runs a send again until it works: at once, then after 5 s, 10 s and so on up to an hour. One at a time. */
-export function retrying(run: () => Promise<void>) {
+export function retrying(run: () => Promise<void>, may = canSend) {
   let busy = false, again = false, wait = 5000, timer: ReturnType<typeof setTimeout> | undefined;
   return async function go(): Promise<void> {
-    if (!canSend()) return;
+    if (!may()) return;
     if (busy) { again = true; return; }
     busy = true; clearTimeout(timer);
     try { await run(); wait = 5000; }

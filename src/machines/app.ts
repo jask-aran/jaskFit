@@ -8,7 +8,7 @@ import type { Label } from "../domain/label";
 export const VIEWS = ["day", "week", "month", "fridge", "recipes", "trends", "workouts", "settings"] as const;
 export type View = typeof VIEWS[number];
 export type Target = "meal" | "cook" | "log" | "library";
-export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "foods" | "data" | "subscription";
+export type SettingsPart = "you" | "body" | "weighing" | "notifications" | "display" | "exercises" | "foods" | "data" | "subscription" | "account" | "testing";
 export type Sheet =
   | { name: "scan"; target?: Target; label?: { barcode?: string; name0?: string; /** Only how much is in a whole one of this food. */ sizes?: string } }
   | { name: "add"; target: "meal" | "cook"; scan?: boolean; /** The ingredient it replaces. */ swap?: string }

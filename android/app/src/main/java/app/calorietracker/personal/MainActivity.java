@@ -10,7 +10,7 @@ import java.io.File;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // The app's own plugins: the platform's haptics, saving files, reading text in a photo, the camera, the live workout, and the subscription.
+        // The app's own plugins: the platform's haptics, saving files, reading text in a photo, the camera, the live workout, the subscription, and signing in with Google.
         registerPlugin(ConduitHapticsPlugin.class);
         Own.register(this);
         registerPlugin(JaskFitFilesPlugin.class);
@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(JaskFitCameraPlugin.class);
         registerPlugin(JaskFitLivePlugin.class);
         registerPlugin(JaskFitBillingPlugin.class);
+        registerPlugin(JaskFitGooglePlugin.class);
         super.onCreate(savedInstanceState);
         clearCameraFiles();
     }

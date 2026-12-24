@@ -11,6 +11,7 @@
     "test:performance": "node --max-old-space-size=4096 --conditions=browser --import ./tests/register.mjs tests/performance.mjs",
     "test:accuracy": "node --max-old-space-size=4096 --import ./tests/register.mjs tests/accuracy.mjs",
     "test:recovery": "node --max-old-space-size=4096 tests/recovery.mjs",
+    "test:account": "node tests/account.mjs",
     "test:dom": "node --max-old-space-size=4096 tests/dom.mjs",
     "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit"
   },

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Told apart from the Google Play copy on the same phone. -->
+<resources>
+    <string name="app_name">jaskFit dev</string>
+    <string name="title_activity_main">jaskFit dev</string>
+</resources>

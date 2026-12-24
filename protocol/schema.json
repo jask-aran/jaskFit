@@ -2358,6 +2358,16 @@
            }
           ]
          },
+         "daysLeft": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         },
          "plans": {
           "type": "array",
           "items": {
@@ -2391,6 +2401,7 @@
         "required": [
          "is",
          "until",
+         "daysLeft",
          "plans",
          "pending",
          "busy"
@@ -2420,6 +2431,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -2427,7 +2477,8 @@
        "part",
        "range",
        "from",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      },
@@ -3083,6 +3134,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -3107,7 +3197,8 @@
        "part",
        "range",
        "from",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      },
@@ -3458,6 +3549,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -3473,7 +3603,8 @@
        "part",
        "range",
        "from",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      },
@@ -3703,6 +3834,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -3713,7 +3883,8 @@
        "part",
        "range",
        "from",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      },
@@ -4017,6 +4188,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -4033,7 +4243,8 @@
        "sessionsPlanned",
        "part",
        "range",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      },
@@ -4122,6 +4333,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -4132,7 +4382,8 @@
        "part",
        "range",
        "from",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      },
@@ -5370,6 +5621,45 @@
        },
        "locked": {
         "type": "boolean"
+       },
+       "badge": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "object",
+          "properties": {
+           "pro": {
+            "type": "boolean"
+           },
+           "days": {
+            "type": "null"
+           }
+          },
+          "required": [
+           "pro",
+           "days"
+          ],
+          "additionalProperties": false
+         }
+        ]
        }
       },
       "required": [
@@ -5410,7 +5700,8 @@
        "part",
        "range",
        "from",
-       "locked"
+       "locked",
+       "badge"
       ],
       "additionalProperties": false
      }
@@ -6032,6 +6323,42 @@
         "additionalProperties": false
        }
       ]
+     },
+     "account": {
+      "type": "object",
+      "properties": {
+       "is": {
+        "enum": [
+         "new",
+         "none",
+         "out",
+         "locked",
+         "in"
+        ]
+       },
+       "email": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "waiting": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "is",
+       "email",
+       "waiting"
+      ],
+      "additionalProperties": false
+     },
+     "testing": {
+      "type": "boolean"
      }
     },
     "required": [
@@ -6050,7 +6377,9 @@
      "canUpdate",
      "update",
      "hasGoal",
-     "trends"
+     "trends",
+     "account",
+     "testing"
     ],
     "additionalProperties": false
    },
@@ -12245,6 +12574,16 @@
          }
         ]
        },
+       "daysLeft": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
        "plans": {
         "type": "array",
         "items": {
@@ -12284,13 +12623,16 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
       "required": [
        "is",
        "until",
+       "daysLeft",
        "plans",
        "pending",
        "busy",
@@ -12382,7 +12724,9 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
@@ -12440,7 +12784,9 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
@@ -12474,7 +12820,9 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
@@ -12533,7 +12881,9 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
@@ -12566,7 +12916,9 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
@@ -12616,12 +12968,63 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
       "required": [
        "exercises",
+       "part"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "on": {
+        "type": "boolean"
+       },
+       "plan": {
+        "enum": [
+         "ended",
+         "first",
+         "last",
+         "pro"
+        ]
+       },
+       "payment": {
+        "enum": [
+         "works",
+         "fails",
+         "waits"
+        ]
+       },
+       "waiting": {
+        "type": "boolean"
+       },
+       "part": {
+        "enum": [
+         "foods",
+         "exercises",
+         "body",
+         "subscription",
+         "you",
+         "weighing",
+         "notifications",
+         "display",
+         "data",
+         "account",
+         "testing"
+        ]
+       }
+      },
+      "required": [
+       "on",
+       "plan",
+       "payment",
+       "waiting",
        "part"
       ],
       "additionalProperties": false
@@ -12678,7 +13081,9 @@
          "weighing",
          "notifications",
          "display",
-         "data"
+         "data",
+         "account",
+         "testing"
         ]
        }
       },
@@ -12842,6 +13247,166 @@
        "into",
        "foods",
        "offers"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "is": {
+        "enum": [
+         "new",
+         "none",
+         "out",
+         "locked",
+         "in"
+        ]
+       },
+       "email": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "busy": {
+        "type": "boolean"
+       },
+       "wrong": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "sentTo": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "google": {
+        "type": "boolean"
+       },
+       "recoveryCode": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "digits": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "synced": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "devices": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "lastSeen": {
+           "type": "number"
+          },
+          "here": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "id",
+          "name",
+          "lastSeen",
+          "here"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "waiting": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "string"
+          },
+          "digits": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "name",
+          "digits"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "part": {
+        "enum": [
+         "foods",
+         "exercises",
+         "body",
+         "subscription",
+         "you",
+         "weighing",
+         "notifications",
+         "display",
+         "data",
+         "account",
+         "testing"
+        ]
+       }
+      },
+      "required": [
+       "is",
+       "email",
+       "busy",
+       "wrong",
+       "sentTo",
+       "google",
+       "recoveryCode",
+       "digits",
+       "synced",
+       "devices",
+       "waiting",
+       "part"
       ],
       "additionalProperties": false
      }

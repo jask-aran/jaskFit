@@ -2,6 +2,7 @@ import { Paced } from "../ui/Paced";
 import { Match, Show, Switch } from "solid-js";
 import * as core from "../core/trends";
 import { Page, Seg } from "../ui/kit";
+import { open } from "../app/nav";
 import { screen } from "../ui/screen";
 import { Home, RANGES, type View } from "./trends/Home";
 import { EnergyView, HabitsView, MacrosView, TrainingView, WeightView } from "./trends/Views";
@@ -15,7 +16,8 @@ const TITLES: Record<View, string> = { home: "Trends", weight: "Weight & goal", 
 export default function Trends() {
   const s = screen(core.trendsAt()), view = () => s.data.part, go = (to: View) => s.act("go", { to });
   const range = () => <Seg class="jf-fill" label="Range" value={s.data.range} onChange={(to) => s.act("range", { to })} options={[...RANGES]} />;
-  return <Page title={s.data.locked ? "Trends" : TITLES[view()]} onBack={s.data.locked || view() === "home" ? undefined : () => go("home")}>
+  const badge = () => <Show when={s.data.badge}>{(b) => <button class="pro-badge" data-pro={b().pro ? "" : undefined} data-soon={!b().pro && b().days! <= 3 ? "" : undefined} onClick={() => open({ name: "settingsPart", part: "subscription" })}>{b().pro ? "Pro" : `${b().days} ${b().days === 1 ? "day" : "days"} left`}</button>}</Show>;
+  return <Page right={badge()} title={s.data.locked ? "Trends" : TITLES[view()]} onBack={s.data.locked || view() === "home" ? undefined : () => go("home")}>
     <Show when={!s.data.locked} fallback={<Subscribe />}><div class="tr" data-bleed><Paced>
       <Show when={view() !== "habits" && view() !== "home"}>{range()}</Show>
       <Switch>

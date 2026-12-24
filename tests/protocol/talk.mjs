@@ -15,11 +15,14 @@ export function talk() {
 }
 
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+const CODE = /^(\w{4}-){4}\w{4}$|^\d{4} \d{4} \d{4}$/;
 /** Two lines are the same if they say the same thing: a core makes its own ids, and floating point may differ in the last place. */
 export function sameness() {
   const there = new Map(), back = new Map();
   const same = (want, got, at) => {
     if (typeof want === "string" && typeof got === "string") {
+      // A recovery code, and the digits two phones compare, are made new each time: having one is what counts.
+      if (CODE.test(want) && CODE.test(got)) return;
       const a = want.match(ID) ?? [], b = got.match(ID) ?? [];
       if (want.replace(ID, "#") !== got.replace(ID, "#")) return `${at}: wanted ${JSON.stringify(want)}, got ${JSON.stringify(got)}`;
       for (const [i, x] of a.entries()) { if ((there.get(x) ?? b[i]) !== b[i] || (back.get(b[i]) ?? x) !== x) return `${at}: a different id from the one it had`; there.set(x, b[i]); back.set(b[i], x); }

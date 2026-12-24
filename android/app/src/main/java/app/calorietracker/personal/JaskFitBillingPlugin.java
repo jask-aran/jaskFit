@@ -29,12 +29,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Trends subscription, sold by Google Play (src/services/billing.ts). It's the app's only one, so any subscription
+ * jaskFit Pro, the subscription, sold by Google Play (src/services/billing.ts). It's the app's only one, so any subscription
  * the Play account has here is it. Only a copy installed from the Play Store sells it: Google refuses any other.
  */
 @CapacitorPlugin(name = "JaskFitBilling")
 public class JaskFitBillingPlugin extends Plugin {
-    static final String PRODUCT = "trends";
+    static final String PRODUCT = "pro";
     private BillingClient client;
     private PluginCall buying;
 
@@ -77,7 +77,7 @@ public class JaskFitBillingPlugin extends Plugin {
                 if (r.getResponseCode() == BillingResponseCode.OK) {
                     boolean owned = false, pending = false;
                     for (Purchase p : purchases) {
-                        if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && !p.isSuspended()) { owned = true; acknowledge(p); }
+                        if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && !p.isSuspended()) { owned = true; told.put("token", p.getPurchaseToken()); acknowledge(p); }
                         if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) pending = true;
                     }
                     told.put("known", true).put("owned", owned).put("pending", pending);

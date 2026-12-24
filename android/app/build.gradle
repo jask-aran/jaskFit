@@ -45,6 +45,12 @@ android {
     }
 }
 
+// The copy in Google Play is another app to Android, so it sits beside this one with a log of its own. This one keeps the
+// id it has always had: changing it would leave the log behind. Google Play never lets an id change once it's uploaded.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { it.applicationId.set("com.jaskfit.app") }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
@@ -64,8 +70,12 @@ dependencies {
     implementation "androidx.camera:camera-lifecycle:$cameraxVersion"
     implementation "androidx.camera:camera-view:$cameraxVersion"
     implementation "com.google.mlkit:barcode-scanning:$mlkitBarcodeVersion"
-    // The Trends subscription (JaskFitBillingPlugin), in copies installed from Google Play.
+    // jaskFit Pro, the subscription (JaskFitBillingPlugin), in copies installed from Google Play.
     implementation "com.android.billingclient:billing:$playBillingVersion"
+    // Sign in with Google (JaskFitGooglePlugin).
+    implementation "androidx.credentials:credentials:$credentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$credentialsVersion"
+    implementation "com.google.android.libraries.identity.googleid:googleid:$googleIdVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

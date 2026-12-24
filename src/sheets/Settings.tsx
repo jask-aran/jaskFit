@@ -12,6 +12,7 @@ import { createSettingField, type NumericSetting } from "../machines/profile";
 import Ingredients from "./Ingredients";
 import type { Access } from "../domain/access";
 import type { SettingsPart } from "../machines/app";
+import { Account } from "./Account";
 import { Subscribe } from "./Subscribe";
 import { Full, NumInput, Seg, Switch, Page } from "../ui/kit";
 import type { Activity, Settings } from "../domain/types";
@@ -186,6 +187,16 @@ function Data() {
   </>;
 }
 
+// The development copy's own: every state the subscription can be in, without paying or waiting.
+function Testing() {
+  const s = screen(parts.testing()), d = () => s.data;
+  return <div class="sub">
+    <Cell label="jaskFit Pro"><Seg label="jaskFit Pro" value={d().plan} onChange={(is) => s.act("plan", { is })} options={[{ v: "first", label: "30 days" }, { v: "last", label: "1 day" }, { v: "ended", label: "Ended" }, { v: "pro", label: "Pro" }]} /></Cell>
+    <Cell label="Paying"><Seg label="Paying" value={d().payment} onChange={(is) => s.act("payment", { is })} options={[{ v: "works", label: "Works" }, { v: "fails", label: "Fails" }, { v: "waits", label: "Waits" }]} /></Cell>
+    <Row element="button" onClick={() => open({ name: "settingsPart", part: "subscription" })} label="Subscribe page" end={<ChevronRight size={16} class="faint" />} />
+  </div>;
+}
+
 const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () => any }> = {
   you: { title: "About you", body: () => <AboutYou /> },
   body: { title: "Body fat", body: () => <BodyFatPart /> },
@@ -194,7 +205,9 @@ const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () =>
   display: { title: "Units", body: () => <Display /> },
   exercises: { title: "Your exercises", body: () => <Exercises /> },
   data: { title: "Data and backup", body: () => <Data /> },
-  subscription: { title: "Trends", body: () => <Subscribe /> },
+  subscription: { title: "jaskFit Pro", body: () => <Subscribe /> },
+  account: { title: "Account", body: () => <Account /> },
+  testing: { title: "Testing", body: () => <Testing /> },
 };
 export function SettingsPartPage(p: { part: SettingsPart }) {
   if (p.part === "foods") return <Ingredients />;
@@ -204,7 +217,7 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
 // The Settings tab: your goal, then a short list of sections, each line saying how it's set now.
 // The app itself (APK): check, download and install in place. Android's own installer asks before it replaces the app.
 // One row for both kinds of update: a new app to install, or a new interface to restart into. A new app comes first.
-const trendsLine = (a: Access) => a.is === "subscribed" ? "Subscribed" : "until" in a ? `Free ${a.is === "trial" ? "until" : "days ended"} ${day(a.until)}` : "";
+const trendsLine = (a: Access) => a.is === "subscribed" ? "Subscribed" : "until" in a ? a.is === "trial" ? `Trends is free until ${day(a.until)}` : `Trends was free until ${day(a.until)}` : "";
 export function SettingsPage() {
   const s = screen(core.settingsTab()), d = () => s.data, you = () => d().you, go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
   const chev = () => <ChevronRight size={16} class="faint" />;
@@ -227,14 +240,16 @@ export function SettingsPage() {
       <div class="rows">
         <Row element="button" onClick={go("notifications")} label="Notifications" detail={d().notifications} end={chev()} />
         <Row element="button" onClick={go("display")} label="Units" detail={you().unit} end={chev()} />
-        <Show when={d().trends.is !== "free"}><Row element="button" onClick={go("subscription")} label="Trends" detail={trendsLine(d().trends)} end={chev()} /></Show>
+        <Show when={d().trends.is !== "free"}><Row element="button" onClick={go("subscription")} label="jaskFit Pro" detail={trendsLine(d().trends)} end={chev()} /></Show>
         <Row element="button" onClick={go("exercises")} label="Your exercises" detail={d().exercises ? `${d().exercises} added` : "None yet"} end={chev()} />
         <Row element="button" onClick={go("foods")} label="Ingredients" detail={d().foods ? `${d().foods} saved` : "None yet"} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Data</div>
       <div class="rows">
+        <Show when={d().account.is !== "none"}><Row element="button" onClick={go("account")} label="Account" detail={d().account.waiting ? "A phone is asking to be let in" : d().account.email ?? "Not signed in"} end={chev()} /></Show>
         <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={d().version} />
+        <Show when={d().testing}><Row element="button" onClick={go("testing")} label="Testing" end={chev()} /></Show>
         <Row quiet label="Food data: AUSNUT 2023" detail="© Food Standards Australia New Zealand, CC BY" />
         <Show when={d().canUpdate}><Row element="button" class="jf-row" disabled={d().update.busy} label="App update" detail={d().update.notes ?? undefined} meta={d().update.offers} onClick={() => s.act("update")} /></Show>
       </div>

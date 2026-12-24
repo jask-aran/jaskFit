@@ -19,7 +19,7 @@ test("what Google says decides it, and what it last said stands while it can't b
     const billing = await import("../src/services/billing.ts"), { subscription } = await import("../src/core/subscription.ts"), { trends } = await import("../src/core/trends.ts"), s = subscription(), acts = s.acts;
     assert.equal(s.show().is, "free", "before a shop has answered"); await billing.refreshShop(); assert.equal(s.show().is, "trial"); assert.equal(s.show().until, NOW + TRIAL_DAYS * DAY);
     now = NOW + 40 * DAY; await billing.refreshShop(); assert.equal(s.show().is, "ended", "the free days don't start again");
-    const t = trends(); assert.equal(t.show().locked, true); assert.deepEqual(Object.keys(t.show()).sort(), ["from", "locked", "part", "range", "subscription"], "nothing of Trends itself is said"); assert.equal(t.show().subscription.plans[0].price, "$4.99");
+    const t = trends(); assert.equal(t.show().locked, true); assert.deepEqual(Object.keys(t.show()).sort(), ["badge", "from", "locked", "part", "range", "subscription"], "nothing of Trends itself is said"); assert.equal(t.show().subscription.plans[0].price, "$4.99");
     await acts.subscribe.run({ plan: "monthly" }); assert.deepEqual(asked, [{ plan: "monthly" }]); assert.equal(s.show().is, "ended", "closing Google's sheet buys nothing");
     google.owned = true; await acts.subscribe.run({ plan: "monthly" }); assert.equal(s.show().is, "subscribed"); assert.equal(t.show().locked, false); assert.ok("days" in t.show());
     google.known = false; google.owned = false; google.plans = []; await billing.refreshShop(); assert.equal(s.show().is, "subscribed", "offline, someone who has paid is still in"); assert.equal(JSON.parse(storage.getItem("jf.trends")).owned, true);

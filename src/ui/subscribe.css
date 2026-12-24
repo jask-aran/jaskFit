@@ -3,3 +3,16 @@
 .sub h2 { font-size: var(--text-title); font-weight: var(--weight-lift); color: var(--fg); }
 .sub p { font-size: var(--text-control); line-height: 1.45; color: var(--fg-rest); }
 .sub button { width: 100%; }
+.pro-badge { display: inline-flex; align-items: center; min-height: var(--control-sm); padding-inline: var(--space-md); border-radius: var(--control-sm); background: var(--fill); color: var(--fg-strong); font-size: var(--text-caption); font-weight: var(--weight-lift); white-space: nowrap; }
+.pro-badge[data-pro] { background: var(--fg); color: var(--on-fg); }
+.pro-badge[data-soon] { color: var(--c-warn); }
+/* The account: a field and its button, and digits to be compared or written down. */
+.acct-ask { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-md); }
+.acct-in { width: 100%; min-height: var(--size-field); padding-inline: var(--space-lg); border: 0; border-radius: var(--radius-field); background: var(--fill); color: var(--fg); font-size: var(--text-control); }
+.acct-code { padding: var(--space-lg); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font-size: var(--text-title); text-align: center; overflow-wrap: anywhere; user-select: text; }
+.acct-wait { display: flex; flex-direction: column; gap: var(--space-md); padding-bottom: var(--space-xl); border-bottom: var(--hairline) solid var(--line); }
+.sub .row-btns { display: flex; gap: var(--space-md); }
+.sub .rows button { width: 100%; }
+.sub .rows .btn, .sub .rows [data-end] button { width: auto; }
+.acct-wrong { color: var(--c-warn) !important; }
+.sub .acct-del { color: var(--c-warn); }
