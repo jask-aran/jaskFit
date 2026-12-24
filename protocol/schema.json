@@ -2045,6 +2045,103 @@
      {
       "type": "object",
       "properties": {
+       "subscription": {
+        "type": "object",
+        "properties": {
+         "is": {
+          "enum": [
+           "ended",
+           "free",
+           "subscribed",
+           "trial"
+          ]
+         },
+         "until": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         },
+         "plans": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "price": {
+             "type": "string"
+            },
+            "period": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "id",
+            "price",
+            "period"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "pending": {
+          "type": "boolean"
+         },
+         "busy": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "is",
+         "until",
+         "plans",
+         "pending",
+         "busy"
+        ],
+        "additionalProperties": false
+       },
+       "part": {
+        "enum": [
+         "training",
+         "home",
+         "weight",
+         "energy",
+         "macros",
+         "habits"
+        ]
+       },
+       "range": {
+        "enum": [
+         "1M",
+         "3M",
+         "6M",
+         "1Y"
+        ]
+       },
+       "from": {
+        "type": "string"
+       },
+       "locked": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "subscription",
+       "part",
+       "range",
+       "from",
+       "locked"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
        "spans": {
         "type": "array",
         "items": {
@@ -2691,6 +2788,9 @@
        },
        "from": {
         "type": "string"
+       },
+       "locked": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -2714,7 +2814,8 @@
        "days",
        "part",
        "range",
-       "from"
+       "from",
+       "locked"
       ],
       "additionalProperties": false
      },
@@ -3062,6 +3163,9 @@
        },
        "from": {
         "type": "string"
+       },
+       "locked": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -3076,7 +3180,8 @@
        "logAgainstScale",
        "part",
        "range",
-       "from"
+       "from",
+       "locked"
       ],
       "additionalProperties": false
      },
@@ -3303,6 +3408,9 @@
        },
        "from": {
         "type": "string"
+       },
+       "locked": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -3312,7 +3420,8 @@
        "onTarget",
        "part",
        "range",
-       "from"
+       "from",
+       "locked"
       ],
       "additionalProperties": false
      },
@@ -3613,6 +3722,9 @@
          "6M",
          "1Y"
         ]
+       },
+       "locked": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -3628,7 +3740,8 @@
        "sessionsPerWeek",
        "sessionsPlanned",
        "part",
-       "range"
+       "range",
+       "locked"
       ],
       "additionalProperties": false
      },
@@ -3714,6 +3827,9 @@
        },
        "from": {
         "type": "string"
+       },
+       "locked": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -3723,7 +3839,8 @@
        "byWeekday",
        "part",
        "range",
-       "from"
+       "from",
+       "locked"
       ],
       "additionalProperties": false
      },
@@ -5226,6 +5343,9 @@
        },
        "from": {
         "type": "string"
+       },
+       "locked": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -5265,7 +5385,8 @@
        "days",
        "part",
        "range",
-       "from"
+       "from",
+       "locked"
       ],
       "additionalProperties": false
      }
@@ -5311,6 +5432,26 @@
        "to"
       ]
      }
+    },
+    "subscribe": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "plan": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "plan"
+      ]
+     }
+    },
+    "restore": {
+     "takes": null
+    },
+    "manage": {
+     "takes": null
     },
     "habit": {
      "takes": {
@@ -5850,6 +5991,44 @@
      },
      "hasGoal": {
       "type": "boolean"
+     },
+     "trends": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "is": {
+          "enum": [
+           "free",
+           "subscribed"
+          ]
+         }
+        },
+        "required": [
+         "is"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "is": {
+          "enum": [
+           "ended",
+           "trial"
+          ]
+         },
+         "until": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "is",
+         "until"
+        ],
+        "additionalProperties": false
+       }
+      ]
      }
     },
     "required": [
@@ -5867,7 +6046,8 @@
      "version",
      "canUpdate",
      "update",
-     "hasGoal"
+     "hasGoal",
+     "trends"
     ],
     "additionalProperties": false
    },
@@ -12044,6 +12224,80 @@
      {
       "type": "object",
       "properties": {
+       "is": {
+        "enum": [
+         "ended",
+         "free",
+         "subscribed",
+         "trial"
+        ]
+       },
+       "until": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "plans": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "price": {
+           "type": "string"
+          },
+          "period": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "price",
+          "period"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "pending": {
+        "type": "boolean"
+       },
+       "busy": {
+        "type": "boolean"
+       },
+       "part": {
+        "enum": [
+         "foods",
+         "exercises",
+         "body",
+         "subscription",
+         "you",
+         "weighing",
+         "notifications",
+         "display",
+         "data"
+        ]
+       }
+      },
+      "required": [
+       "is",
+       "until",
+       "plans",
+       "pending",
+       "busy",
+       "part"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
        "about": {
         "type": "number"
        },
@@ -12120,6 +12374,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",
@@ -12177,6 +12432,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",
@@ -12210,6 +12466,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",
@@ -12268,6 +12525,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",
@@ -12300,6 +12558,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",
@@ -12349,6 +12608,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",
@@ -12410,6 +12670,7 @@
          "foods",
          "exercises",
          "body",
+         "subscription",
          "you",
          "weighing",
          "notifications",

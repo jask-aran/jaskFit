@@ -485,7 +485,9 @@ async function cookForMeal() {
   assert(!fixture.shown(".fr-pot:not([data-ended])"), "An empty pot stayed in the fridge");
   // Finished, it's still listed for a day, and what went last goes back in, whether it was binned or eaten.
   const over = () => fixture.shown('.fr-pot[data-ended] button[aria-label="Meal prep"]');
-  click(await until(over, "Meal prep under Finished")); await sheet("Meal prep"); click(await until(() => button("Put back"), "Put back on a finished pot"));
+  click(await until(over, "Meal prep under Finished")); await sheet("Meal prep"); await until(() => button("Put back"), "Put back on a finished pot");
+  // Named, not the first one offered: before half past twelve, lunch is later than what was just thrown out.
+  click(byLabel("Put back 150 g"));
   await until(() => wasted() === "75" && button("Eat"), "the portions back in the pot");
   const eaten = () => events("meal").flatMap(m => m.items).filter(i => i.src.id === cook.id).length, had = eaten(), before = new Set(document.querySelectorAll("[data-sonner-toast]"));
   click([...top().querySelectorAll('[aria-label^="Put back"]')].find(b => /portion/.test(b.getAttribute("aria-label")))); await until(() => eaten() === had - 1, "the eaten portion back in the pot");
@@ -801,6 +803,18 @@ async function verifyFits() {
   window.__app.send({ type: "CLOSE" }); await home(); root.removeProperty("--safe-t"); root.removeProperty("--safe-b");
   return "Nothing that fits a phone is scrolled: " + said.join(", ");
 }
+// Once the free days are over Trends is what it costs and how to get it, in view without scrolling, and paying opens it.
+async function verifySubscription() {
+  const { assert, until, button, click, home } = fixture, send = e => window.__app.send(e), page = () => fixture.shown(".page"), google = { sells: true, known: true, owned: false, pending: false, plans: [{ id: "monthly", price: "$4.99", period: "P1M" }, { id: "yearly", price: "$39.99", period: "P1Y" }] };
+  globalThis.jfShop = { state: async () => ({ ...google }), subscribe: async () => { google.owned = true; return { done: true }; }, manage: async () => {}, addListener: async () => ({ remove() {} }) };
+  const kept = localStorage.getItem("jf.trends"); localStorage.setItem("jf.trends", JSON.stringify({ sells: true, owned: false, since: Date.now() - 40 * 864e5 }));
+  document.dispatchEvent(new Event("visibilitychange")); await home(); send({ type: "VIEW", view: "trends" }); await until(() => page()?.querySelector(".sub"), "the subscription in place of Trends");
+  const text = page().textContent; for (const what of ["$4.99 a month", "$39.99 a year", "renews", "Cancel any time", "The rest of jaskFit is free"]) assert(text.includes(what), "It has to say " + what);
+  assert(!page().querySelector(".tr-card"), "Trends is behind it"); const end = [...page().querySelectorAll(".sub button")].at(-1).getBoundingClientRect(), dock = document.querySelector(".dock")?.getBoundingClientRect(); assert(end.bottom < (dock?.top ?? innerHeight), "It's all in view");
+  click([...page().querySelectorAll(".sub button")][0]); await until(() => page()?.querySelector(".tr-card, .tr"), "Trends, paid for");
+  google.sells = false; document.dispatchEvent(new Event("visibilitychange")); send({ type: "VIEW", view: "settings" }); await until(() => !page().textContent.includes("Subscribed"), "nothing about it where it isn't sold"); delete globalThis.jfShop; kept === null ? localStorage.removeItem("jf.trends") : localStorage.setItem("jf.trends", kept);
+  return "Trends is paid for once its free days are over, and says what it costs";
+}
 // The plus belongs to the page: its first row is that page's own, food is on every one, and it adds to the day in view.
 async function verifyPlus() {
   const { assert, until, byLabel, click, sheet, home, top } = fixture, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -963,6 +977,7 @@ await runChrome(async ({ navigate, evaluate }) => {
   console.log(await evaluate(verifyGutters));
   console.log(await evaluate(verifyHeads));
   console.log(await evaluate(verifyFits));
+  console.log(await evaluate(verifySubscription));
   console.log(await evaluate(verifyPlus));
   console.log(await evaluate(verifyFeel));
 });

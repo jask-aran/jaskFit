@@ -5,6 +5,7 @@ import { Page, Seg } from "../ui/kit";
 import { screen } from "../ui/screen";
 import { Home, RANGES, type View } from "./trends/Home";
 import { EnergyView, HabitsView, MacrosView, TrainingView, WeightView } from "./trends/Views";
+import { Subscribe } from "../sheets/Subscribe";
 import "../ui/trends.css";
 
 const TITLES: Record<View, string> = { home: "Trends", weight: "Weight & goal", energy: "Energy", macros: "Macros", training: "Training", habits: "Habits" };
@@ -14,8 +15,8 @@ const TITLES: Record<View, string> = { home: "Trends", weight: "Weight & goal", 
 export default function Trends() {
   const s = screen(core.trendsAt()), view = () => s.data.part, go = (to: View) => s.act("go", { to });
   const range = () => <Seg class="jf-fill" label="Range" value={s.data.range} onChange={(to) => s.act("range", { to })} options={[...RANGES]} />;
-  return <Page title={TITLES[view()]} onBack={view() === "home" ? undefined : () => go("home")}>
-    <div class="tr" data-bleed><Paced>
+  return <Page title={s.data.locked ? "Trends" : TITLES[view()]} onBack={s.data.locked || view() === "home" ? undefined : () => go("home")}>
+    <Show when={!s.data.locked} fallback={<Subscribe />}><div class="tr" data-bleed><Paced>
       <Show when={view() !== "habits" && view() !== "home"}>{range()}</Show>
       <Switch>
         <Match when={view() === "home"}><Home go={go} range={range} /></Match>
@@ -25,6 +26,6 @@ export default function Trends() {
         <Match when={view() === "training"}><TrainingView /></Match>
         <Match when={view() === "habits"}><HabitsView /></Match>
       </Switch>
-    </Paced></div>
+    </Paced></div></Show>
   </Page>;
 }

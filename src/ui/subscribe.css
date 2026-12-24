@@ -1,0 +1,5 @@
+/* What Trends costs, on its own page and in Settings. */
+.sub { display: flex; flex-direction: column; gap: var(--space-lg); padding-block: var(--space-xl); }
+.sub h2 { font-size: var(--text-title); font-weight: var(--weight-lift); color: var(--fg); }
+.sub p { font-size: var(--text-control); line-height: 1.45; color: var(--fg-rest); }
+.sub button { width: 100%; }

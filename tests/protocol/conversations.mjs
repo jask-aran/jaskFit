@@ -27,10 +27,11 @@ export const CONVERSATIONS = {
     await start(a);
     for (const v of ["day", "week", "month", "fridge", "recipes", "workouts", "settings", "trends"]) { await a.view(v); assert.ok(a.data(v), v); }
     for (const to of ["weight", "energy", "macros", "training", "habits", "home"]) await a.act("trends", "go", { to });
+    for (const s of ["trends", "settingsPart"]) { if (s === "settingsPart") await a.open({ name: s, part: "subscription" }); assert.equal((s === "trends" ? a.data(s).locked : a.data(s).is), s === "trends" ? false : "free"); await a.act(s, "subscribe", { plan: "monthly" }); await a.act(s, "restore"); await a.act(s, "manage"); if (s === "settingsPart") await a.close(); }
     await a.act("trends", "range", { to: "1M" });
     for (const s of [{ name: "meal", mealId: "m40" }, { name: "add", target: "meal" }, { name: "estimate" }, { name: "cook", recipeId: "bowl" }, { name: "cook", cookId: "pot" }, { name: "eatCook", cookId: "pot" }, { name: "reconcile", cookId: "pot" }, { name: "recipe", recipeId: "bowl" }, { name: "recipe" }, { name: "weigh" }, { name: "food", foodId: "rice" }, { name: "food", then: "meal" }, { name: "scan", target: "log" },
       { name: "goals" }, { name: "pastGoals" }, { name: "goalReview", goalId: "g1" }, { name: "endGoal" }, { name: "training" }, { name: "workout", workoutId: "t5" }, { name: "exercise" }, { name: "exercisePage", exercise: "Bench press, barbell" }, { name: "movement", exercise: "Bench press" }, { name: "newExercise" }, { name: "settings", first: true },
-      ...["you", "body", "weighing", "notifications", "display", "exercises", "foods", "data"].map(part => ({ name: "settingsPart", part }))]) { await a.open(s); assert.ok(a.data(s.name), JSON.stringify(s)); await a.close(); }
+      ...["you", "body", "weighing", "notifications", "display", "exercises", "foods", "data", "subscription"].map(part => ({ name: "settingsPart", part }))]) { await a.open(s); assert.ok(a.data(s.name), JSON.stringify(s)); await a.close(); }
   },
   async "fridge"(a) {
     await start(a); await a.view("fridge");

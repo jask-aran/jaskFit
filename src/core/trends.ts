@@ -6,6 +6,8 @@ import { energyCardModel, habitsCardModel, heroModel, homeModel, startingModel, 
 import { energyViewModel, habitsViewModel, macrosViewModel, trainingViewModel, weightViewModel } from "../app/models/trendsViews";
 import { act, gaps, macros, named, one, type Act, type Contract } from "./contract";
 import { goalReviewed } from "./goals";
+import { subscription } from "./subscription";
+import { locked } from "../app/subscription";
 
 const HABIT = one("food", "weight", "training");
 /** A day of the range: what you weighed and ate, and what you burned. The first is where the range starts, the last is today. */
@@ -44,11 +46,11 @@ export const TRENDS = {
 export const TREND_PARTS = Object.keys(TRENDS) as View[];
 /** Which part of Trends is showing, over which days. */
 export const trendsAt = () => { const [at, go] = createSignal<View>("home");
-  return { show: () => ({ part: at(), range: range(), from: from() }), acts: { go: act({ to: one<View>(...TREND_PARTS) }, ({ to }) => go(to)), range: act({ to: one<Range>("1M", "3M", "6M", "1Y") }, ({ to }) => setRange(to)) } }; };
+  return { show: () => ({ part: at(), range: range(), from: from(), locked: locked() }), acts: { go: act({ to: one<View>(...TREND_PARTS) }, ({ to }) => go(to)), range: act({ to: one<Range>("1M", "3M", "6M", "1Y") }, ({ to }) => setRange(to)) } }; };
 export const trends = () => {
-  const frame = trendsAt(), at = createMemo(() => frame.show().part), part = createMemo(() => TRENDS[at()]());
+  const frame = trendsAt(), at = createMemo(() => frame.show().part), part = createMemo(() => TRENDS[at()]()), offer = subscription();
   // Every part's acts are named here, so the schema has them; one that isn't part of what's showing does nothing.
-  const pass = (name: string, a: Act) => ({ ...a, run: (args: never) => (part().acts as Contract["acts"])[name]?.run(args) });
-  return { show: () => ({ ...frame.show(), ...part().show() }),
-    acts: { ...frame.acts, ...Object.fromEntries(Object.entries({ habit: act({ of: HABIT }, () => {}), begin: act({ what: one("weight", "food", "training") }, () => {}), next: act({ is: one<Next>("new", "maintain", "later") }, () => {}), goOn: act(() => {}) }).map(([k, a]) => [k, pass(k, a)])) } };
+  const pass = (name: string, a: Act) => ({ ...a, run: (args: never) => locked() ? undefined : (part().acts as Contract["acts"])[name]?.run(args) });
+  return { show: () => ({ ...frame.show(), ...(locked() ? { subscription: offer.show() } : part().show()) }),
+    acts: { ...frame.acts, ...offer.acts, ...Object.fromEntries(Object.entries({ habit: act({ of: HABIT }, () => {}), begin: act({ what: one("weight", "food", "training") }, () => {}), next: act({ is: one<Next>("new", "maintain", "later") }, () => {}), goOn: act(() => {}) }).map(([k, a]) => [k, pass(k, a)])) } };
 };

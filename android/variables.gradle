@@ -15,5 +15,6 @@ ext {
     mlkitTextVersion = '16.0.1'
     mlkitBarcodeVersion = '17.3.0'
     cameraxVersion = '1.4.2'
+    playBillingVersion = '9.2.1'
     cordovaAndroidVersion = '14.0.1'
 }
