@@ -197,7 +197,7 @@ class Exercise:
 
     def carrier(self, side):
         """The group a foot stands on."""
-        f = self.data["body"]["feet"]
+        f = value(self.data["body"], 0.0)["feet"]
         g = f.get(side, f).get("from", "room") if isinstance(f, dict) else "room"
         return g[:-1] + side if g.endswith(".*") else g
 
@@ -221,7 +221,7 @@ class Exercise:
             toes = f.get("toes", 0)
             if "ball" in f:             # the ball of the foot stays put with the toes flat, the heel goes where pitch says
                 at = np.asarray(f["ball"], float) + [0, 0, ball[2]] - turn @ (ball - rest)
-                toes = f.get("toes", np.clip(pitch, 0, 58))
+                toes = f.get("toes", np.clip(pitch, -30, 78))
             else:
                 at = np.array([f["at"][0], f["at"][1], rest[2] + f.get("lift", 0)], float)
             pole = np.array(f.get("knee", [math.sin(math.radians(f.get("yaw", 0))), -1, .4]), float)
@@ -258,6 +258,8 @@ class Exercise:
                 G = rigid(t=mid * [0, 1, 1])
             elif src != "room":
                 G = groups[src[:-1] + k if src.endswith(".*") else src]
+            if q.get("carried"):            # the elbow's direction turns with what the hand holds on to
+                pole = G[:3, :3] @ pole
             a = dict(at=put(G, at), pole=pole, radius=q.get("radius", .014), cock=q.get("cock", 12), close=q.get("close", 1.0),
                      elevate=d.get("elevate", 0), protract=d.get("protract", 0))
             if q.get("fingers") is not None:
@@ -269,6 +271,14 @@ class Exercise:
                 a.update(hand=G[:3, :3] @ M @ L @ M, close=q.get("close", .12), radius=.03)
             else:
                 a["along"] = G[:3, :3] @ along
+            if "along" in a and (q.get("on") == "bells" or q.get("loose")):     # a loose handle turns to suit the wrist
+                for _ in range(4):
+                    got = self.body.solve(dict(st, arms={**{x: dict(a, close=0) for x in "LR"}, k: dict(a, close=0)}))[1]["arm" + k]
+                    f = unit(got["wrist_at"] - got["elbow_at"])
+                    lean = f @ unit(a["along"])
+                    keep = np.clip(lean, -.17, .17)
+                    a["along"] = unit(unit(a["along"]) - f * (lean - keep))
+            a["settle"] = "along" in a and not q.get("pinned") and not a["close"] == 0
             arms[k] = a
             if q.get("on") == "bells":
                 up = M @ np.asarray(q.get("up", [0, 0, 1]), float)

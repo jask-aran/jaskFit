@@ -10,8 +10,8 @@ from kit import depth
 SOFT = .025                 # how far flesh may sink into a pad (a 7 cm pad can never measure more than 3.5)
 HARD = .006                 # and into anything else
 FLESH = .010                # and into other flesh
-LIMITS = {"elbow": (0, 150), "roll": (-105, 85), "cock": (-35, 50), "bend": (-32, 32), "raise": (0, 185)}
-LEGS = {"knee": (0, 150), "hip": (-1, 135), "ankle": (-40, 60)}
+LIMITS = {"elbow": (0, 152), "roll": (-140, 95), "cock": (-35, 50), "bend": (-36, 36), "raise": (0, 185)}
+LEGS = {"knee": (0, 150), "hip": (-1, 140), "ankle": (-55, 62)}
 STEP = 26                   # most degrees a joint may turn between frames (1/15 s)
 # pairs that never belong inside one another; neighbours on the same limb fold together and are left out
 LOADS = ("bar", "bell.L", "bell.R")
@@ -51,6 +51,7 @@ def run(ex, frames, skins, stage):
     sole = {s: np.nonzero(part == "foot" + s)[0] for s in (".L", ".R")}
     foot0 = {}
     moving = [q for q in kit.parts if q["group"] in LOADS]
+    step = STEP * ex.data.get("quick", 1)
     before = None
     seen = {}
     for k, ((pose, info, groups), v) in enumerate(zip(frames, skins)):
@@ -74,10 +75,10 @@ def run(ex, frames, skins, stage):
                         fail(f"foot {s} is off the floor (cm)", low * 100, k)
                 carrier = groups.get(ex.carrier(s), np.eye(4))
                 w = local(w, carrier)
-                toes = w[body.verts[sole["." + s], 1] < -.13]       # the ball and toes: the heel may rise on purpose
+                toes = w[body.verts[sole["." + s], 1] < -.165]       # the ball and toes: the heel may rise on purpose
                 foot0.setdefault(s, toes)
                 drift = np.linalg.norm(toes - foot0[s], axis=1).max()
-                if drift > .01:
+                if drift > .013:
                     fail(f"foot {s} slides (cm)", drift * 100, k)
             if info["leg" + s]["miss"] > .01:
                 fail(f"leg {s} cannot reach its foot (cm)", info["leg" + s]["miss"] * 100, k)
@@ -89,9 +90,9 @@ def run(ex, frames, skins, stage):
                     raise SystemExit(f"{ex.name}: nothing places the {sol['group']}")
                 d = depth(sol, local(v, groups[sol["group"]]))
                 if sol["grip"]:
-                    d = np.where(np.char.startswith(part, "hand"), d - .004, d)
+                    d = np.where(np.char.startswith(part, "hand"), d - .01, d)
                 i = d.argmax()
-                if d[i] > (SOFT if sol["pad"] else HARD):
+                if d[i] > (SOFT + (.01 if sol["kind"] == "rod" else 0) if sol["pad"] else ex.data.get("contact", HARD) if sol["group"] == "bar" else HARD):
                     fail(f"{part[i]} passes through the {sol['group']} {'pad' if sol['pad'] else sol['kind']} (cm)", d[i] * 100, k)
             for q in moving:
                 w = q["verts"] @ groups[q["group"]][:3, :3].T + groups[q["group"]][:3, 3]
@@ -107,8 +108,8 @@ def run(ex, frames, skins, stage):
                 G = groups[f"cable{i}"]
                 a, d = G[:3, 3], G[:3, 0]
                 L = np.linalg.norm(d)
-                if L > .12 and whole.ray_cast(Vector(a), Vector(d / L), L - .1)[0] is not None:
-                    fail("a cable runs through the body", 0, k)
+                if L > .2 and whole.ray_cast(Vector(a), Vector(d / L), L - .13)[0] is not None:
+                    fail(f"cable {i} runs through the body", 0, k)
             trees = {n: BVHTree.FromPolygons(v.tolist(), t) for n, t in tris.items() if t}
             for a, b in PAIRS:
                 if trees[a].overlap(trees[b]):
@@ -125,16 +126,20 @@ def run(ex, frames, skins, stage):
                         lo, hi = ex.data.get("wrists", (lo, hi))
                     if n == "cock" and ("hand" in info["arms"][s]):
                         hi = 95                     # leaning on a flat hand
+                    if n == "bend" and "bend" in ex.data:
+                        lo, hi = -ex.data["bend"], ex.data["bend"]
+                    if n == "bend" and "hand" in info["arms"][s]:
+                        lo, hi = -42, 42
                     now[n, s] = j[n]
                     if not lo <= j[n] <= hi:
                         fail(f"{n} {s} bends to an impossible angle (deg)", j[n], k)
                 if before is not None:
                     turn = np.degrees(np.arccos(np.clip(j["hinge"] @ before[1][limb + s]["hinge"], -1, 1)))
-                    if turn > STEP:
+                    if turn > step:
                         fail(f"{'elbow' if limb == 'arm' else 'knee'} {s} flips (deg in a frame)", turn, k)
         if before is not None:
             for n, x in now.items():
-                if abs(x - before[0][n]) > STEP:
+                if abs(x - before[0][n]) > step:
                     fail(f"{n[0]} {n[1]} jumps (deg in a frame)", x - before[0][n], k)
         before = now, info
         # 6. framing

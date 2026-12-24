@@ -126,9 +126,9 @@ class Body:
         fine = [self.refine @ v for v in skins]
         return {m: np.clip((np.array([self._length(b, v) for v in fine]) / b["rest"]) ** -1.7, .65, 1.8) for m, b in self.muscles.items()}
 
-    def looks(self, primary, secondary):
+    def looks(self, primary, secondary, sides="LR"):
         """Fixed per-vertex fields of the muscles for the painter."""
-        lit = {k: {m + s for g in gs for m in muscles.GROUPS[g] for s in (".L", ".R")} for k, gs in (("primary", primary), ("secondary", secondary))}
+        lit = {k: {m + s for g in gs for m in muscles.GROUPS[g] for s in (".L", ".R") if s[1] in sides} for k, gs in (("primary", primary), ("secondary", secondary))}
         ring = self._ring()
         out = {k: [] for k in ("primary", "secondary", "across", "along", "pale")}
         for i, (m, b) in enumerate(self.muscles.items()):
@@ -328,6 +328,8 @@ class Body:
                 if abs(want - lift) < .05:
                     break
                 lift = want
+            if arm.get("settle"):
+                got = self._reach(pose, side, self._settled(pose, side, arm))
             info["arm" + side] = got
             info["leg" + side] = self._step(pose, side, s["legs"][side])
         return pose, info
@@ -341,6 +343,19 @@ class Body:
             P, o = pose[p]
             k = {1: local}.get(share, about(Z, -forward * m * share) @ about(Y, -up * m * share))
             pose[b] = [P @ k, o + P @ (self.head[b] - self.head[p])]
+
+    def _settled(self, pose, side, arm):
+        """On a fixed handle the elbow swings a little, as far as it takes to keep the wrist straight. A weighted mean over
+        nearby elbow positions, so it moves smoothly from frame to frame."""
+        w0, S = self._reach(pose, side, dict(arm, close=0)), None
+        axis = unit(w0["wrist_at"] - w0["shoulder"])
+        pole = np.asarray(arm["pole"], float)
+        turns, cost = np.arange(-70, 71, 14), []
+        for t in turns:
+            g = self._reach(pose, side, dict(arm, pole=about(axis, t) @ pole, close=0, quick=True))
+            cost.append((max(0, abs(g["bend"]) - 10) / 9) ** 2 + (max(0, g["roll"] - 75, -95 - g["roll"]) / 10) ** 2 + (t / 32) ** 2)
+        w = np.exp(-(np.array(cost) - min(cost)) * 1.2)
+        return dict(arm, pole=about(axis, float(w @ turns / w.sum())) @ pole)
 
     def _reach(self, pose, side, arm):
         """Puts a hand on its grip. arm: grip point `at`, handle direction `along` (towards the thumb), `radius`, elbow
@@ -378,7 +393,7 @@ class Body:
             sign = np.sign(np.cross(p["f"], p["a"]) @ p["n"])
             f = unit(G - S - u * ((G - S) @ u))
             e = np.radians(arm.get("cock", 12))
-            for _ in range(30):
+            for _ in range(9 if arm.get("quick") else 30):
                 n = sign * np.cross(f, u)
                 Rh = np.stack([f, u, n], 1) @ base.T
                 E, W, hx, miss = bend(G + Rh @ (p["w"] - c0))

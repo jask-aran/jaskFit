@@ -166,17 +166,18 @@ class Kit:
         self.beam((0, front + .1, .03), (0, q[1] + .04, .03), .05, .04)
         self.beam(p + d * .1 - np.array([0, -np.sin(a), np.cos(a)]) * .09, q, .05, .04)
 
-    def smith(self, y=0, x=.58, tall=2.05):
+    def smith(self, y=0, x=.58, tall=2.05, back=.42):
+        """Two polished rails the bar rides on; the frame that holds them stands `back` behind, out of the way."""
         with self.at(free=("bar",)):
             for s in (1, -1):
-                self.rod((s * x, y, .05), (s * x, y, tall), .016, "steel")
-                self.beam((s * x, y + .12, .03), (s * x, y + .12, tall), .06, .06)
-                self.beam((s * x, y - .45, .03), (s * x, y + .45, .03), .06, .06)
-                self.beam((s * x, y, tall), (s * x, y + .12, tall), .05, .05)
+                self.rod((s * x, y, .06), (s * x, y, tall), .016, "steel")
+                self.beam((s * x, y + back, .03), (s * x, y + back, tall), .05, .05)
+                self.beam((s * x, y - .4, .03), (s * x, y + back + .1, .03), .05, .05)
+                self.beam((s * x, y, tall), (s * x, y + back, tall), .05, .05)
                 for z in np.arange(.4, tall - .2, .15):
-                    self.rod((s * x, y + .08, z), (s * x, y + .045, z), .009, "steel", 12)
-            self.beam((-x, y + .12, tall), (x, y + .12, tall), .06, .06)
-            self.beam((-x, y + .12, .03), (x, y + .12, .03), .06, .06)
+                    self.rod((s * x, y + back - .02, z), (s * x, y + back - .06, z), .009, "steel", 12)
+            self.beam((-x, y + back, tall), (x, y + back, tall), .05, .05)
+            self.beam((-x, y + back, .06), (x, y + back, .06), .05, .05)
 
     def smith_bar(self, plates=((.19, .045),)):
         """The Smith machine's own bar, with the sleeves that ride its rails."""
@@ -185,12 +186,12 @@ class Kit:
             for s in (1, -1):
                 self.rod((s * .58, 0, -.045), (s * .58, 0, .045), .028, "rim", solid=False)
 
-    def tower(self, x=0, y=0, yaw=0, pulley=2.0, tall=2.15, arm=.2, stack=True):
+    def tower(self, x=0, y=0, yaw=0, pulley=2.0, tall=2.15, arm=.2, stack=True, base=.3):
         """A cable station: weights between two posts; the pulley sits `arm` in front of it (towards -Y before turning)."""
         with self.at(x, y, 0, yaw):
             for s in (1, -1):
                 self.beam((s * .2, 0, .03), (s * .2, 0, tall), .05, .07)
-                self.beam((s * .2, -.3, .025), (s * .2, .22, .025), .05, .05)
+                self.beam((s * .2, -base, .025), (s * .2, .22, .025), .05, .05)
                 if stack:
                     self.rod((s * .08, 0, .06), (s * .08, 0, tall - .03), .009, "steel", 12)
             self.beam((-.225, 0, tall), (.225, 0, tall), .07, .06)
@@ -260,9 +261,9 @@ class Kit:
 
     def kettlebell(self):
         with self.at(group="bar"):
-            self.rod((-.055, 0, 0), (.055, 0, 0), .015, "steel", grip=True)
+            self.rod((-.09, 0, 0), (.09, 0, 0), .015, "steel", grip=True)
             for s in (1, -1):
-                self.rod((s * .055, 0, 0), (s * .075, 0, -.07), .015, "steel", 16, solid=False)
+                self.rod((s * .09, 0, 0), (s * .075, 0, -.09), .015, "steel", 16, solid=False)
             a = np.linspace(.12, np.pi - .12, 14)
             self.lathe((0, 0, -.15), Z, [(-.095 * np.cos(t), .095 * np.sin(t)) for t in a], "rubber")
             self._solid("rod", a=(0, 0, -.22), b=(0, 0, -.08), r=.085)
@@ -273,7 +274,15 @@ class Kit:
             self.rod((0, 0, 0), (0, 0, -2 * grip), .016, "steel", solid=False)
             for z, d in ((0, 1), (-2 * grip, -1)):
                 self.lathe((0, 0, z), Z * d, [(0, .02), (0, r * .86), (.01, r), (head - .012, r), (head, r * .84), (head, .02)], "rubber", 40)
-                self._solid("rod", False, True, a=(0, 0, z), b=(0, 0, z + d * head), r=r)
+                self._solid("rod", False, True, a=(0, 0, z), b=(0, 0, z + d * head), r=r - .006)
+
+    def ball(self, r=.1):
+        """A medicine ball, held between the palms."""
+        with self.at(group="bar"):
+            a = np.linspace(.06, np.pi - .06, 22)
+            self.lathe((0, 0, 0), X, [(-r * np.cos(t), r * np.sin(t)) for t in a], "rubber", 56)
+            self.lathe((-.006, 0, 0), X, [(0, r * .9), (0, r + .002), (.012, r + .002), (.012, r * .9)], "rim", 56)
+            self._solid("rod", False, True, a=(-r * .8, 0, 0), b=(r * .8, 0, 0), r=r * .7)
 
     def ez_bar(self, plates=((.14, .035),)):
         with self.at(group="bar"):
@@ -290,16 +299,21 @@ class Kit:
 
     def wheel(self):
         with self.at(group="bar"):
-            self.rod((-.17, 0, 0), (.17, 0, 0), .014, "rubber", grip=True)
+            self.rod((-.21, 0, 0), (.21, 0, 0), .014, "rubber", grip=True)
             self.lathe((-.03, 0, 0), X, [(0, .02), (0, .06), (.008, .085), (.014, .095), (.046, .095), (.052, .085), (.06, .06), (.06, .02)], "rubber", 56)
             self.lathe((-.032, 0, 0), X, [(0, .015), (0, .055), (.064, .055), (.064, .015)], "rim", 40)
 
     # ---- frames to hang from and lean on ----
-    def pullup_rig(self, z=2.15, x=.72, y=0):
+    def pullup_rig(self, z=2.1, x=.72, back=0):
+        """A bar between two posts; with `back` the posts stand that far behind it and hold it on arms."""
         for s in (1, -1):
-            self.beam((s * x, y + .0, .03), (s * x, y + .0, z), .06, .06)
-            self.beam((s * x, y - .45, .03), (s * x, y + .45, .03), .06, .06)
-        self.rod((-x, y, z), (x, y, z), .016, "steel", grip=True)
+            self.beam((s * x, back, .03), (s * x, back, z + (.03 if back else 0)), .06, .06)
+            self.beam((s * x, back - .45, .03), (s * x, back + .45, .03), .06, .06)
+            if back:
+                self.beam((s * x, back, z), (s * x, -.02, z), .05, .05)
+        if back:
+            self.beam((-x, back, z), (x, back, z), .05, .05)
+        self.rod((-x, 0, z), (x, 0, z), .016, "steel", grip=True)
 
     def dip_bars(self, z=1.2, x=.27, front=-.32, back=.34):
         for s in (1, -1):
@@ -317,9 +331,10 @@ class Kit:
     def belt_plate(self):
         """A plate hung from a dip belt; origin at the front of the hips."""
         with self.at(group="belt"):
-            self.lathe((-.02, 0, -.33), X, [(0, .025), (0, .12), (.005, .125), (.035, .125), (.04, .12), (.04, .025)], "rubber", 48)
+            self.lathe((0, -.02, -.44), Y, [(0, .025), (0, .19), (.005, .2), (.04, .2), (.045, .19), (.045, .025)], "rubber", 56)
+            self.lathe((0, -.022, -.44), Y, [(0, .025), (0, .05), (.049, .05), (.049, .025)], "steel", 36)
             for s in (1, -1):
-                self.rod((s * .1, .04, 0), (0, 0, -.22), .005, "cable", 10, solid=False)
+                self.rod((s * .13, .05, .01), (s * .012, 0, -.42), .006, "cable", 10, solid=False)
 
     def seat(self, y=0, z=.48, back=88, height=.72, depth=.4, width=.36, post=True):
         """A machine's seat: y is where the back pad's face meets the seat; back is its angle, None for no back pad."""
@@ -339,18 +354,27 @@ class Kit:
             self.foot_bar(y - depth, .44)
             self.foot_bar(y + .5, .5)
 
-    def side_grips(self, y, z, x=.23, tilt=0):
-        """Handles beside a seat to hold on to."""
+    def side_grips(self, y, z, x=.23, tilt=40, across=False):
+        """Handles beside a seat to hold on to, their front ends raised by tilt."""
+        a = np.radians(tilt)
+        d = np.array([0, -np.cos(a), np.sin(a)])
         for s in (1, -1):
-            self.rod((s * x, y - .075, z), (s * x, y + .075, z), .015, "rubber", grip=True)
-            self.rod((s * x, y + .07, z), (s * .1, y + .07, z - .12), .012, "steel", 14, solid=False)
+            c = np.array([s * x, y, z])
+            if across:
+                d = X
+            self.rod(c - d * .075, c + d * .075, .015, "rubber", grip=True)
+            self.rod(c - d * .07, (s * .1, y + .1, z - .12), .012, "steel", 14, solid=False)
 
     def lever(self, group, pivot, hand, x=.38, grip=(.19, .36), along="x"):
         """A press or row arm: from its pivot down (or out) to a handle on each side, joined across at the pivot."""
         with self.at(group=group, free=("room",)):
             for s in (1, -1):
                 self.beam((s * x, pivot[1], pivot[2]), (s * x, hand[1], hand[2]), .045, .045, up=X)
-                if along == "x":
+                if along == "z":
+                    self.rod((s * grip[0], hand[1], hand[2] - .07), (s * grip[0], hand[1], hand[2] + .07), .016, "rubber", grip=True)
+                    for e in (-.065, .065):
+                        self.rod((s * grip[0], hand[1], hand[2] + e), (s * x, hand[1], hand[2] + e), .012, "steel", 14, solid=False)
+                elif along == "x":
                     self.rod((s * x, hand[1], hand[2]), (s * grip[0], hand[1], hand[2]), .016, "rubber", grip=True)
                 else:
                     self.rod((s * grip[0], hand[1] - .07, hand[2]), (s * grip[0], hand[1] + .07, hand[2]), .016, "rubber", grip=True)
@@ -369,22 +393,22 @@ class Kit:
             for i in range(12):
                 self.box((0, 0, .1 + i * .048), (.29, .1, .042), "rubber")
 
-    def posts(self, *ends, w=.06, free=()):
+    def posts(self, ends, w=.06, free=()):
         with self.at(free=free or self.free):
             for a, b in ends:
                 self.beam(a, b, w, w)
 
-    def rollers(self, group, *ends):
+    def rollers(self, group, ends):
         with self.at(group=group, free=("room",)):
             for a, b, r in ends:
                 self.roller(a, b, r)
 
-    def moving(self, group, *ends, w=.045):
+    def moving(self, group, ends, w=.045):
         with self.at(group=group, free=("room",)):
             for a, b in ends:
                 self.beam(a, b, w, w, up=X if abs(unit(np.subtract(b, a)) @ X) < .9 else Z)
 
-    def slabs(self, *pads, group=None, mat="pad"):
+    def slabs(self, pads, group=None, mat="pad"):
         """(a, b, width, thickness, up) each."""
         with self.at(group=group, free=("room",) if group else ()):
             for a, b, w, t, up in pads:
@@ -400,9 +424,10 @@ class Kit:
                 self.plate(-.12, .17, .045, 1)
                 self.plate(-.07, .17, .045, 1)
             for s in (1, -1):
-                self.rod((s * .07, grip_y - .065, pivot[2] + .035), (s * .07, grip_y + .065, pivot[2] + .035), .014, "rubber", grip=True)
-                self.rod((s * .07, grip_y, pivot[2] + .03), (0, grip_y, pivot[2]), .012, "steel", 14, solid=False)
-        self.box((0, pivot[1] + .02, .03), (.3, .2, .05), "frame")
+                self.rod((s * .09, grip_y - .065, pivot[2] + .035), (s * .09, grip_y + .065, pivot[2] + .035), .014, "rubber", grip=True)
+                self.rod((s * .09, grip_y, pivot[2] + .03), (0, grip_y, pivot[2]), .012, "steel", 14, solid=False)
+        with self.at(free=("bar",)):
+            self.box((0, pivot[1] + .02, .03), (.3, .2, .05), "frame")
 
     def decline_bench(self, angle=17, top=.66):
         """Head end low; padded rolls hold the ankles."""
@@ -423,13 +448,13 @@ class Kit:
         """A 45 degree back extension bench: hip pad, footplate, ankle roll."""
         a = np.radians(angle)
         up, n = np.array([0, -np.sin(a), np.cos(a)]), np.array([0, -np.cos(a), -np.sin(a)])      # headwards, and out of the body's front
-        c = np.array([0, 0, .98]) + n * .118
-        self.slab(c - up * .3, c - up * .02, .34, .08, -n)
+        c = np.array([0, 0, .98]) + n * .14
+        self.slab(c - up * .36, c - up * .1, .34, .08, -n)
         self.beam(c - up * .16 + n * .08, (0, -.12, .1), .07, .06)
         self.beam((0, -.4, .04), (0, .8, .04), .07, .06)
         self.foot_bar(-.4)
         self.foot_bar(.8)
-        self.slab((0, .52, .245), (0, .74, .435), .4, .03, -up, "rubber")
+        self.slab((0, .55, .145), (0, .77, .335), .4, .03, -up, "rubber")
         self.beam((0, .64, .3), (0, .64, .05), .06, .06)
         self.beam((0, -.12, .12), (0, .62, .28), .05, .05)
         f = np.array([0, .625, .352]) - n * .11 + up * .1
@@ -450,13 +475,13 @@ class Kit:
         n = np.array([0, -r[2], r[1]])                     # out of the back pad
         hip = np.array([0, .03, 1.03])
         with self.at(group="sled", free=("room",)):
-            b = hip - n * .118
+            b = hip - n * .128
             self.slab(b - r * .16, b + r * .72, .34, .07, n)
-            sh = hip + r * .505 + n * .02
+            sh = hip + r * .52 + n * .02
             for s in (1, -1):
-                self.slab(sh + X * s * .16 - n * .1, sh + X * s * .16 + n * .1, .11, .07, -r)
+                self.slab(sh + X * s * .125 - n * .1, sh + X * s * .125 + n * .06, .085, .07, -r)
                 self.beam(sh + X * s * .16 - n * .15 + r * .05, sh + X * s * .16 + n * .1 + r * .05, .04, .03)
-                g = np.array([s * .25, -.155, 1.50])
+                g = np.array([s * .31, -.05, 1.40])
                 self.rod(g - r * .07, g + r * .07, .015, "rubber", grip=True)
                 self.rod(g + r * .07, sh + X * s * .16 + n * .1 + r * .05, .012, "steel", 14, solid=False)
                 q = b - n * .1
@@ -466,12 +491,12 @@ class Kit:
         for s in (1, -1):
             self.beam(q + X * s * .2 - r * .95, q + X * s * .2 + r * .85, .05, .05)
             self.beam(q + X * s * .2 + r * .8, (s * .2, q[1] + r[1] * .8 + .12, .05), .06, .06)
-            self.beam((s * .2, -.6, .03), (s * .2, 1.0, .03), .06, .05)
-        a = np.radians(22)
+            self.beam((s * .2, -.72, .03), (s * .2, 1.0, .03), .06, .05)
+        a = np.radians(30)
         d, u = np.array([0, -np.cos(a), np.sin(a)]), np.array([0, np.sin(a), np.cos(a)])
-        p = np.array([0, -.36, .274]) - u * .074
+        p = np.array([0, -.43, .274]) - u * .077
         self.slab(p - d * .1, p + d * .3, .56, .03, u, "rubber")
-        self.beam(p + d * .2 - u * .04, (0, -.62, .05), .06, .05)
+        self.beam(p + d * .2 - u * .04, (0, -.68, .05), .06, .05)
 
     def shin_arm(self, pivot, length, front=True, along=(0, 0, -1), x=.26):
         """The turning arm of a leg machine, at zero: from the knee's axis to a roll in front of (or behind) the ankle."""
@@ -490,12 +515,12 @@ class Kit:
             with self.at(group="arm." + k, free=("room",)):
                 x, y = pivot
                 self.slab((s * x, y - reach + .06, z), (s * x, y - reach - .24, z), .12, .025, Z, "rubber")
-                self.beam((s * x, y - reach, z - .03), (s * (x + .123), y - reach + .03, .32), .035, .035)
+                self.beam((s * (x + .075), y - reach, z - .03), (s * (x + .123), y - reach + .03, .32), .035, .035)
 
     def bar_pad(self):
         with self.at(group="bar"):
-            self.rod((-.17, 0, 0), (.17, 0, 0), .042, "pad", 32, .015, solid=False)
-            self._solid("rod", True, a=(-.17, 0, 0), b=(.17, 0, 0), r=.042)
+            self.rod((-.17, 0, 0), (.17, 0, 0), .036, "pad", 32, .015, solid=False)
+            self._solid("rod", True, a=(-.17, 0, 0), b=(.17, 0, 0), r=.036)
 
     def calf_machine(self):
         """Shoulder pads on a rising yoke, and a block for the balls of the feet."""
@@ -515,7 +540,7 @@ class Kit:
         self.beam((-.24, -.52, 1.98), (.24, -.52, 1.98), .08, .06)
         for i in range(12):
             self.box((0, -.56, .1 + i * .048), (.29, .1, .042), "rubber")
-        self.box((0, -.165, .11), (.46, .2, .1), "rubber", bevel=.02)
+        self.box((0, -.165, .102), (.46, .2, .1), "rubber", bevel=.02)
         self.box((0, -.2, .05), (.46, .3, .06), "frame")
 
     def seated_calf(self):
@@ -525,29 +550,31 @@ class Kit:
         self.foot_bar(.25)
         self.foot_bar(-1.0)
         self.box((0, -.6, .1), (.42, .17, .08), "rubber", bevel=.02)
-        self.beam((0, -.95, .05), (0, -.95, .5), .06, .06)
+        self.beam((0, -.95, .05), (0, -.95, .57), .06, .06)
         with self.at(group="arm", free=("room",)):
-            self.beam((0, -.95, .5), (0, -.52, .77), .05, .05)
-            self.cushion((0, -.41, .72), (.42, .15, .07), about(X, 8))
-            self.beam((0, -.52, .77), (0, -.36, .77), .05, .04)
-            self.rod((-.2, -.48, .80), (.2, -.48, .80), .015, "rubber", grip=True)
-            with self.at(0, -.95, .56):
+            self.beam((0, -.95, .57), (0, -.52, .84), .05, .05)
+            self.cushion((0, -.41, .79), (.42, .15, .07), about(X, 8))
+            self.beam((0, -.52, .84), (0, -.36, .84), .05, .04)
+            self.rod((-.24, -.44, .885), (.24, -.44, .885), .015, "rubber", grip=True)
+            with self.at(0, -.95, .63):
                 for s in (1, -1):
                     self.rod((0, 0, 0), (s * .24, 0, 0), .022, "steel", solid=False)
                     self.plate(s * .06, .16, .045, s)
                     self.plate(s * .11, .16, .045, s)
 
-    def preacher(self):
-        """Seat, post and the sloping pad the upper arms lie on."""
-        self.slab((0, -.06, .46), (0, .32, .46), .34)
-        self.beam((0, .12, .37), (0, .12, .04), .06, .06)
-        self.beam((0, .35, .04), (0, -.6, .04), .07, .05)
-        self.foot_bar(.35)
+    def preacher(self, shoulder, slope=40):
+        """Seat, post and the sloping pad the upper arms lie on, set to a shoulder at (y, z)."""
+        self.slab((0, -.02, .46), (0, .36, .46), .34)
+        self.beam((0, .16, .37), (0, .16, .04), .06, .06)
+        self.beam((0, .38, .04), (0, -.6, .04), .07, .05)
+        self.foot_bar(.38)
         self.foot_bar(-.6)
-        a = np.array([0, -.145, 1.0])
-        d = np.array([0, -np.cos(np.radians(52)), -np.sin(np.radians(52))])
-        self.slab(a, a + d * .34, .5, .07, np.array([0, -.79, .62]))
-        self.beam((0, -.19, .82), (0, -.19, .05), .07, .06)
+        a = np.radians(slope)
+        d, n = np.array([0, -np.cos(a), -np.sin(a)]), np.array([0, -np.sin(a), np.cos(a)])
+        p = np.array([0, *shoulder]) + d * .2 - n * .05
+        self.slab(p, p + d * .3, .5, .07, n)
+        q = p + d * .16 - n * .07
+        self.beam(q, (0, q[1], .05), .07, .06)
 
     # ---- cardio ----
     def rower(self, y0=-1.05, y1=.85, z=.33):
@@ -570,7 +597,7 @@ class Kit:
         n = np.array([0, np.sin(a), np.cos(a)])
         for s in (1, -1):
             p = np.array([s * .11, y, z])
-            self.slab(p - d * .19, p + d * .1, .12, .02, n, "rubber")
+            self.slab(p - n * .003 - d * .13, p - n * .003 + d * .13, .12, .02, n, "rubber")
 
     def bike(self, crank=(0, -.12, .36), saddle=(0, .16, .98), bars=(-.6, 1.12)):
         cy, cz = crank[1], crank[2]
@@ -583,10 +610,8 @@ class Kit:
         self.beam((0, cy, cz - .02), (0, cy, .06))
         self.foot_bar(bars[0] - .06, .5)
         self.foot_bar(.42, .5)
-        self.slab((0, saddle[1] - .13, saddle[2] + .005), (0, saddle[1] + .13, saddle[2]), .2, .06)
-        self.rod((-.2, bars[0], bars[1]), (.2, bars[0], bars[1]), .015, "steel")
-        for s in (1, -1):
-            self.rod((s * .2, bars[0], bars[1]), (s * .2, bars[0] - .16, bars[1] + .03), .016, "rubber", grip=True)
+        self.slab((0, saddle[1] - .13, saddle[2] + .005), (0, saddle[1] + .13, saddle[2]), .15, .05)
+        self.rod((-.27, bars[0], bars[1]), (.27, bars[0], bars[1]), .016, "rubber", grip=True)
         self.lathe((-.075, cy, cz), X, [(0, .02), (0, .05), (.15, .05), (.15, .02)], "rim", 32)
         with self.at(group="crank"):
             for s in (1, -1):

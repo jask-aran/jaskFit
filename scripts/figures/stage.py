@@ -18,7 +18,7 @@ W, H = 640, 480
 SAFE = .76                  # the app fades the outer 12% of each side
 LENS = 85                   # long enough that near limbs don't balloon
 # azimuth from straight ahead of the person (they face -Y), towards their right; height above the horizon
-CAMERAS = {"side": (90, 7), "front": (0, 8), "front34": (42, 24), "rear34": (142, 20)}
+CAMERAS = {"side": (80, 8), "front": (0, 8), "front34": (42, 24), "rear34": (142, 20)}
 
 
 def linear(hex_):
@@ -41,7 +41,7 @@ def quiet():
 
 
 class Stage:
-    def __init__(self, samples=40, scale=1.0, threads=0):
+    def __init__(self, samples=16, scale=1.0, threads=0):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         addon_utils.enable("cycles")
         sc = self.scene = bpy.context.scene
@@ -51,8 +51,9 @@ class Stage:
         sc.cycles.use_adaptive_sampling = False
         sc.cycles.use_denoising = True
         sc.cycles.denoiser = "OPENIMAGEDENOISE"
+        sc.cycles.denoising_quality = "BALANCED"
         sc.cycles.seed = 1                       # the same grain every frame, so nothing shimmers
-        sc.cycles.max_bounces = 4
+        sc.cycles.max_bounces = 2
         sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
         sc.render.use_persistent_data = True
         sc.render.film_transparent = True
@@ -229,10 +230,10 @@ class Stage:
         self.scene.collection.objects.link(o)
         return o
 
-    def person(self, body, anatomy, primary, secondary):
+    def person(self, body, anatomy, primary, secondary, sides="LR"):
         core, bellies, lines = anatomy
         self.core = self._fine("core", core, body.fine, self.frame_skin(), {"plain": body.plain, "across": body.grain[0], "along": body.grain[1]})
-        self.bellies = self._fine("muscles", bellies, body.belly_faces, self.muscle_skin(), body.looks(primary, secondary))
+        self.bellies = self._fine("muscles", bellies, body.belly_faces, self.muscle_skin(), body.looks(primary, secondary, sides))
         cu = bpy.data.curves.new("bones", "CURVE")
         cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = "3D", 1, 4, True
         m = bpy.data.materials.new("bone")

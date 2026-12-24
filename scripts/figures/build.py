@@ -30,6 +30,7 @@ def frame_up(stage, ex, frames, skins, np):
         pts.append(v[::9])
         pts += [q["verts"] @ groups[q["group"]][:3, :3].T + groups[q["group"]][:3, 3] for q in ex.kit.parts if q["group"] in ("bar", "bell.L", "bell.R")]
     pts = np.vstack(pts)
+    pts = np.vstack([pts, [*pts[:, :2].mean(0), 0]])        # and always the floor under them
     aim, scale = (pts.min(0) + pts.max(0)) / 2, 230
     for _ in range(12):
         stage.aim(ex.data["view"], aim, scale)
@@ -72,7 +73,7 @@ def draw(name, mode, samples, threads):
     if mode != "check":
         ex.body.flesh()
         swell = ex.body.flex(skins)
-        stage.person(ex.body, ex.body.anatomy(skins[0], swell, 0), ex.data["muscles"], ex.data["secondary"])
+        stage.person(ex.body, ex.body.anatomy(skins[0], swell, 0), ex.data["muscles"], ex.data["secondary"], ex.data.get("sides", "LR"))
         groups = {}
         for i, q in enumerate(ex.kit.parts):
             groups.setdefault(q["group"], []).append(stage.mesh(f"kit{i}", q["verts"], q["faces"], q["mat"], q["smooth"], q["bevel"]))
@@ -102,8 +103,8 @@ def draw(name, mode, samples, threads):
             pics = [done[s] for s in ex.progress]
             shots = [pics[k] for k in ex.moments]
             save(pics, MOVING / f"{slug(name)}.webp", 1000 / FPS)
-            still(shots[ex.moments.index(ex.turn)]).save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
     if mode in ("all", "sheet"):
+        cut([still(shots[ex.moments.index(ex.turn)])])[0].save(STILLS / f"{slug(name)}.webp", quality=88, method=6)
         sheet = Image.new("RGB", (640 * 3, 960), st.BG)
         for i, im in enumerate(shots):
             sheet.paste(im, (640 * (i % 3), 480 * (i // 3)))
@@ -126,13 +127,30 @@ def still(im):
     return im.resize((192, 144), Image.LANCZOS)
 
 
+def cut(pics):
+    """Where no frame draws anything the picture is see-through: lossy WebP cannot hold #1a1c1f exactly, the page can.
+    One mask for the whole loop, in blocks of eight, costs next to nothing."""
+    import numpy as np
+    from PIL import Image
+
+    import stage as st
+    a = [np.asarray(p.convert("RGB")) for p in pics]
+    h, w = a[0].shape[:2]
+    seen = np.any([np.abs(x.astype(int) - np.array(st.BG)).max(2).reshape(h // 8, 8, w // 8, 8).max((1, 3)) > 1 for x in a], 0)
+    seen = np.kron(seen, np.ones((8, 8), bool)) * np.uint8(255)
+    return [Image.fromarray(np.dstack([x, seen]), "RGBA") for x in a]
+
+
 def save(pics, path, ms):
-    """Animated WebP; the background is one exact colour in every frame."""
+    """Animated WebP under 150 KB, with a whole frame every dozen so nothing that has moved on leaves specks behind."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    for q in (80, 72, 64, 56, 48):
-        pics[0].save(path, save_all=True, append_images=pics[1:], duration=[round((i + 1) * ms) - round(i * ms) for i in range(len(pics))], loop=0, quality=q, method=6, minimize_size=True)
+    pics = cut(pics)
+    times = [round((i + 1) * ms) - round(i * ms) for i in range(len(pics))]
+    for q in (80, 72, 64, 56, 48, 40, 32):
+        pics[0].save(path, save_all=True, append_images=pics[1:], duration=times, loop=0, quality=q, method=6, kmin=9, kmax=12)
         if path.stat().st_size < 150 * 1024:
             return
+    raise SystemExit(f"FAIL {path.name} is over 150 KB")
 
 
 if __name__ == "__main__":
@@ -141,7 +159,7 @@ if __name__ == "__main__":
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--sheet", action="store_true")
     ap.add_argument("--draft", action="store_true", help="checks and three small pictures in .local/drafts")
-    ap.add_argument("--samples", type=int, default=32)
+    ap.add_argument("--samples", type=int, default=16)
     ap.add_argument("--jobs", type=int, default=2, help="exercises drawn at once")
     ap.add_argument("--one", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()

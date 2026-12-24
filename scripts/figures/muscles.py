@@ -119,7 +119,7 @@ GROUPS = {
     "traps": ["trap upper", "trap middle", "trap lower"], "spine": ["erector"], "glutes": ["glute max"],
     "hamstrings": ["hamstring outer", "hamstring inner"], "quads": ["rectus femoris", "vastus lateralis", "vastus medialis"],
     "calves": ["calf outer", "calf inner", "soleus outer", "soleus inner"], "abductors": ["glute med", "tensor fasciae"],
-    "abs": ["abs 1", "abs 2", "abs 3", "abs 4"],
+    "abs": ["abs 1", "abs 2", "abs 3", "abs 4", "oblique"],
 }
 DEEP = 1.25                 # overall relief: enough to read at the size of a phone's list
 
