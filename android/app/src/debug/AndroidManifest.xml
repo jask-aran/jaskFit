@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the copy installed by hand (the debug build, scripts/release.sh --apk). Google Play allows neither. -->
+<!-- Only the copy installed by hand (the debug build, from scripts/release.sh). Google Play allows neither. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- App updates: opening the installer on a downloaded release (Android still asks first). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
