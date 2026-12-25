@@ -38,8 +38,9 @@ export function NumberKeys() {
   };
   const onSide = (s: number[]) => { const el = on(), b = bar(); if (!el || b === undefined) return;
     const t = loaded(s, b); setSide(s); setTotal(t); settled(el); dirty = true; el.value = String(t); el.dispatchEvent(new Event("input", { bubbles: true })); };
-  // The same weight on another bar, and the field's owner keeps the choice.
-  const onBar = (kg: number) => { const el = on(); if (!el) return; el.dataset.load = String(kg); setBar(kg); setSide(platesFor(total(), kg).side); el.dispatchEvent(new CustomEvent("barchange", { detail: kg })); };
+  // Another bar under the same plates: what changes is the weight. The field's owner keeps the choice.
+  const onBar = (kg: number) => { const el = on(); if (!el) return; el.dataset.load = String(kg); setBar(kg); el.dispatchEvent(new CustomEvent("barchange", { detail: kg }));
+    if (el.value || side().length) onSide(side()); };
   const next = () => { haptic("select"); const n = after(); if (n) n.focus({ preventScroll: true }); else on()?.blur(); };
   onMount(() => {
     const into = (e: FocusEvent) => { const el = e.target; if (el instanceof HTMLInputElement && el.matches(FIELD)) { fresh = true; dirty = false; if (el.value) el.setAttribute("data-fresh", ""); setOn(el); load(el); } };

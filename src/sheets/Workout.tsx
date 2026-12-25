@@ -5,7 +5,7 @@ import { haptic } from "../port";
 import { numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
 import { Drain } from "../ui/Drain";
-import { For, Index, Show, createSignal, onCleanup } from "solid-js";
+import { createMemo, For, Index, Show, createSignal, onCleanup } from "solid-js";
 import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "lucide-solid";
 import { REST_CHOICES, fmtClock, fmtDur, fmtNum } from "../domain/training";
 import { close, open } from "../app/nav";
@@ -103,6 +103,9 @@ export default function Workout(p: { workoutId: string }) {
     return live() ? [d.status === "paused" ? "Paused" : "", d.saved ? fmtClock(ran()) : ""].filter(Boolean).join(" · ") || (all ? "" : d.name)
       : `${new Date(d.at).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${fmtDur(ran())}`; };
   const menu = (): MenuItem[] => [{ label: "Do again", run: () => s.act("again") }, { label: "Delete", danger: true, run: () => s.act("delete") }];
+  // The rest that's running, or the last one, which stays on screen while it closes; and its time when it last ran.
+  const lastRest = createMemo<NonNullable<typeof s.data>["rest"]>((was) => resting() ? s.data?.rest ?? was : was, null);
+  const lastLeft = createMemo<number>((was) => restLeft() || was, 0);
   // Hold an exercise's grip to lift it: every exercise folds to one line and the held one follows the finger.
   const [lift, setLift] = createSignal<{ name: string; from: number; slot: number; dy: number } | undefined>();
   let listEl: HTMLDivElement | undefined;
@@ -198,19 +201,20 @@ export default function Workout(p: { workoutId: string }) {
             <DropMenu label="Finish workout" up align="right" items={() => [{ label: "Finish and save", run: () => s.act("finish") }, { label: "Discard workout", danger: true, run: () => s.act("discard") }]}
               trigger={(o, isOpen) => <button class="wo-finish" aria-expanded={isOpen} onClick={o}>Finish</button>} /></Show>
         </div>
-        {/* A rest is a slim line under the foot, with its time and controls in it. */}
-        <Show when={resting() && s.data?.rest}>{(q) => <div class="wo-rest" role="group" aria-label="Rest controls">
+        {/* A rest is a slim line under the foot, with its time and controls in it. It opens and closes under it. */}
+        <div class="wo-restbox" data-open={resting() ? "" : undefined} inert={!resting()}><div><Show when={lastRest()}>{(q) => <div class="wo-rest" role="group" aria-label="Rest controls">
           <button class="mono" onClick={() => s.act("nudgeRest", { secs: -15 })} aria-label="15 seconds less">−15</button>
           <div class="wo-restline"><Drain until={q().until} total={q().total} /></div>
-          <b class="mono" role="timer" aria-label="Rest left">{fmtClock(restLeft())}</b>
+          <b class="mono" role="timer" aria-label="Rest left">{fmtClock(lastLeft())}</b>
           <button class="mono" onClick={() => s.act("nudgeRest", { secs: 15 })} aria-label="15 seconds more">+15</button>
-          <button onClick={() => s.act("skipRest")} aria-label="Skip rest">Skip</button></div>}</Show></> : undefined}>
+          <button onClick={() => s.act("skipRest")} aria-label="Skip rest">Skip</button></div>}</Show></div></div></> : undefined}>
       <div class="wo-list" ref={listEl} data-lifting={lift() ? "" : undefined}>
         <For each={x().blocks}>{(b, index) => {
           const name = b.id, plain = () => b.tracks === "time" || b.tracks === "reps";
           const held = () => lift()?.name === name;
           // The rest this exercise set off, while it runs.
           const running = () => { const q = x().rest; return restLeft() > 0 && q?.block === name ? q : undefined; };
+          const ran = createMemo<ReturnType<typeof running>>((was) => running() ?? was);
           // While another exercise is lifted, this one shifts to show where the held one will land.
           const shift = () => { const l = lift(); if (!l || held()) return 0; const i = index();
             return l.from < i && l.slot >= i ? -1 : l.from > i && l.slot <= i ? 1 : 0; };
@@ -227,7 +231,7 @@ export default function Workout(p: { workoutId: string }) {
               <span class="wo-count mono">{b.sets.filter(r => r.done).length} / {b.sets.length}</span>
               <DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
                 trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={b.restSecs || running() ? "" : undefined} data-running={running() ? "" : undefined} aria-label={`Rest for ${b.exercise}: ${restLabel(b.restSecs)}`} aria-expanded={isOpen} onClick={o}>
-                  <Show when={running()}>{(q) => <Drain until={q().until} total={q().total} />}</Show>
+                  <Show when={ran()}>{(q) => <Drain until={q().until} total={q().total} />}</Show>
                   <Timer />Rest {running() ? fmtClock(restLeft()) : b.restSecs ? restLabel(b.restSecs) : "off"}</button>} />
               <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} />
             </div>

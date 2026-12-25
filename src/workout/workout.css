@@ -44,8 +44,10 @@
 .wo-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wo-count { display: none; font-size: var(--text-caption); color: var(--muted); }
 .wo-restchip { display: inline-flex; align-items: center; gap: var(--space-xs); height: var(--control-xs); padding-inline: var(--space-md); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
-.wo-restchip[data-running] { position: relative; isolation: isolate; overflow: hidden; color: var(--fg); }
-.wo-restchip > .drain { z-index: -1; opacity: .45; }
+.wo-restchip { position: relative; isolation: isolate; overflow: hidden; } .wo-restchip[data-running] { color: var(--fg); }
+.wo-restchip { transition: color var(--duration-gentle) var(--ease-arrive); }
+.wo-restchip > .drain { z-index: -1; opacity: 0; transition: opacity var(--duration-gentle) var(--ease-leave); } .wo-restchip[data-running] > .drain { opacity: .45; animation: wo-fade var(--duration-gentle) var(--ease-arrive); }
+@keyframes wo-fade { from { opacity: 0; } }
 .wo-restchip svg { width: var(--icon-xs); height: var(--icon-xs); } .wo-restchip[data-on] { color: var(--c-rest); }
 
 .wo-sets { display: grid; grid-template-columns: var(--control-sm) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--control-lg); column-gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
@@ -85,7 +87,9 @@
 
 /* A rest lives at the foot. It has its own colour: gold is training, green is what's done. */
 /* A rest: a slim line under the foot, its time beside it and less, more and skip as words. */
-.wo-rest { display: flex; align-items: center; gap: var(--space-xs); margin-bottom: calc(-1 * var(--space-xs)); }
+.wo-restbox { display: grid; grid-template-rows: 0fr; margin-bottom: calc(-1 * var(--space-xs)); opacity: 0; transition: grid-template-rows var(--duration-gentle) var(--ease-leave), opacity var(--duration-gentle) var(--ease-leave); }
+.wo-restbox[data-open] { grid-template-rows: 1fr; opacity: 1; transition-timing-function: var(--ease-arrive); } .wo-restbox > div { min-height: 0; overflow: hidden; }
+.wo-rest { display: flex; align-items: center; gap: var(--space-xs); }
 .wo-rest button { flex: none; min-width: var(--size-touch); height: var(--size-touch); color: var(--fg-rest); font-size: var(--text-caption); font-weight: var(--weight-lift); } .wo-rest button[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .wo-rest > b { flex: none; min-width: 4ch; text-align: right; color: var(--c-rest); font-size: var(--text-caption); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .wo-restline { position: relative; flex: 1; min-width: 0; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-strong); overflow: hidden; }
@@ -165,3 +169,4 @@
 .pn-sec > :has(+ .wo-empty), .pn-sec > :has(+ .wo-empty) .pn-row { border-bottom: 0; } .wo-empty { margin-top: var(--space-lg); } .pn-sec > .wo-lead { padding-block: 0; }
 .wo-lift { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--size-5xl); gap: var(--space-lg); } .pn-row > svg.wo-trace { width: calc(var(--size-5xl) * 1.1); height: auto; } .wo-trace path { fill: none; stroke: var(--c-train); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .wo-trace circle { fill: var(--c-train); }
 .wo-now { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); white-space: nowrap; } .wo-now b { font-size: var(--text-title); font-weight: var(--weight-strong); line-height: 1.1; font-variant-numeric: tabular-nums; } .wo-now small { font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .wo-now .mono[data-up] { color: var(--c-good); } .wo-now .mono[data-down] { color: var(--c-warn); }
+@media (prefers-reduced-motion: reduce) { .wo-restbox, .wo-restchip, .wo-restchip > .drain { transition: none; animation: none; } }
