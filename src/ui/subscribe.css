@@ -16,3 +16,5 @@
 .sub .rows .btn, .sub .rows [data-end] button { width: auto; }
 .acct-wrong { color: var(--c-warn) !important; }
 .sub .acct-del { color: var(--c-warn); }
+.pro-mini { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-2xs); min-width: var(--control-sm); min-height: var(--size-touch); padding-inline: var(--space-2xs); border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.pro-mini svg { width: var(--icon-sm); height: var(--icon-sm); } .pro-mini[data-soon] { color: var(--c-warn); }

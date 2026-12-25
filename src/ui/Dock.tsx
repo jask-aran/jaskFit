@@ -16,8 +16,9 @@ import { fmtClock } from "../domain/training";
 const PAGES = [
   { v: "workouts", label: "Workouts", icon: Dumbbell },
   { v: "day", label: "Day", icon: CalendarDays },
-  { v: "trends", label: "Trends", icon: TrendingUp },
   { v: "fridge", label: "Kitchen", icon: Refrigerator },
+  // Last: it's the one that's paid for.
+  { v: "trends", label: "Trends", icon: TrendingUp },
 ] as const;
 type Page = (typeof PAGES)[number]["v"];
 

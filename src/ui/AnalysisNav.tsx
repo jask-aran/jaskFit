@@ -1,5 +1,4 @@
 import { ChevronLeft, ChevronRight } from "lucide-solid";
-import { Show } from "solid-js";
 import { send, today } from "../app/nav";
 import { Seg } from "./kit";
 
@@ -15,7 +14,7 @@ export function AnalysisPeriod(p: { value: "week" | "month"; label: string; curr
       <b>{p.label}</b>
       <button aria-label={`Next ${p.value}`} onClick={() => p.go(1)}><ChevronRight /></button>
     </div>
-    <Show when={!p.current}><button class="pg-today lbl" onClick={() => send({ type: "DATE", date: today() })}>Today</button></Show>
+    <button class="pg-today lbl" data-away={p.current ? undefined : ""} onClick={() => send({ type: "DATE", date: today() })}>Today</button>
   </div>;
 }
 

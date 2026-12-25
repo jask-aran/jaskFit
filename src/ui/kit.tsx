@@ -1,4 +1,5 @@
 import { Paced } from "./Paced";
+import { ProBadge } from "./ProBadge";
 import { messageOf } from "../port";
 import { numberField } from "./NumberKeys";
 import { send, view } from "../app/nav";
@@ -52,7 +53,7 @@ export function Full(p: { title: string; onBack: () => void; action?: JSX.Elemen
 // Every tab uses one header with an inline title, optional date or subtitle, and controls on the right.
 // Period pages also provide previous/next navigation and swipe between periods.
 export type PeriodNav = { prev: string; next: string; go: (dir: -1 | 1) => void; current: boolean; today: () => void };
-export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; nav?: PeriodNav; swipe?: (dir: -1 | 1) => void; onBack?: () => void; children: JSX.Element }) {
+export function Page(p: { title: string; sub?: string; right?: JSX.Element; class?: string; nav?: PeriodNav; swipe?: (dir: -1 | 1) => void; onBack?: () => void; pro?: boolean; children: JSX.Element }) {
   return <div class={`screen page ${p.class ?? ""}`} data-period={p.nav ? "" : undefined} ref={(el) => { if (p.nav) periodSwipe(el, (d) => p.nav!.go(d), p.class?.includes("dayscreen") ? ".dayscroll" : undefined); else if (p.swipe) periodSwipe(el, p.swipe, ".analysis-pane"); }}>
     <header class="pg-head">
       <div class="pg-date">
@@ -61,9 +62,10 @@ export function Page(p: { title: string; sub?: string; right?: JSX.Element; clas
         <div class="pg-t"><b>{p.title}</b><Show when={p.sub}><span class="lbl">{p.sub}</span></Show>
           </div>
         <Show when={p.nav}>{(n) => <Button variant="ghost" size="icon" class="pg-chev" aria-label={n().next} onClick={() => n().go(1)}><ChevronRight /></Button>}</Show>
-        <Show when={p.nav && !p.nav.current}><button class="pg-today lbl" onClick={() => p.nav!.today()}>Today</button></Show>
+        {/* Always there; struck through while you're looking at some other day, and a tap goes back. */}
+        <Show when={p.nav}><button class="pg-today lbl" data-away={p.nav!.current ? undefined : ""} onClick={() => p.nav!.today()}>Today</button></Show>
       </div>
-      <div class="pg-r">{p.right}<Show when={view() !== "settings"}><Button variant="ghost" size="icon" aria-label="Settings" onClick={() => send({ type: "VIEW", view: "settings" })}><Settings /></Button></Show></div>
+      <div class="pg-r"><Show when={p.pro !== false}><ProBadge /></Show>{p.right}<Show when={view() !== "settings"}><Button variant="ghost" size="icon" aria-label="Settings" onClick={() => send({ type: "VIEW", view: "settings" })}><Settings /></Button></Show></div>
     </header>
     {p.children}
   </div>;

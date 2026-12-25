@@ -205,8 +205,10 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .dl-band { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-touch); text-align: left; font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .dl-band .mono { color: var(--faint); }
 /* Two columns run down the page: scanning over the calories, adding over the ring. */
 .dl { --dl-col: var(--control-sm); }
-.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); } .dl-acts[data-now] { background: var(--fill-faint); }
-.dl-acts button { position: relative; display: grid; place-items: center; width: var(--dl-col); height: var(--control-sm); border-radius: var(--radius-round); color: var(--faint); } .dl-acts[data-now] button { color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
+.dl-acts { flex: none; display: flex; border-radius: var(--radius-round); } 
+/* The meal it's time for: its whole row washed, past the text on both sides so nothing inside it moves. */
+.dl-head[data-now] { position: relative; isolation: isolate; } .dl-head[data-now]::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--space-md)); z-index: -1; border-radius: var(--radius-round); background: var(--fill-faint); }
+.dl-acts button { position: relative; display: grid; place-items: center; width: var(--dl-col); height: var(--control-sm); border-radius: var(--radius-round); color: var(--faint); } .dl-head[data-now] .dl-acts button { color: var(--fg-strong); } .dl-head[data-now] .dl-band { color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
 .dl-acts button::after { content: ""; position: absolute; inset: calc((var(--control-sm) - var(--size-touch)) / 2) 0; }
 .bd .dl-row { --macro-ring: var(--icon-lg); } .bd .dl-row > .mring { margin-inline: calc((var(--dl-col) - var(--macro-ring)) / 2); }
 .dl-row { display: flex; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); text-align: left; }
@@ -229,7 +231,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-mac { padding: var(--space-xl) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
 .bd-mrow { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-xs); white-space: nowrap; } .bd-mrow .mono { font-size: var(--text-caption); color: var(--muted); } .bd-pane > .bd-mac .bd-mrow .mono { font-size: var(--text-label); }
 /* The day's two numbers and the weigh-in share a line, whatever their lengths. */
-.bd-hero .bd-kc, .bd-w { white-space: nowrap; } .bd-hero .bd-den { font-size: var(--text-caption); } .bd-hero .bd-w { flex: none; padding-inline-end: var(--space-lg); } .bd-hero .bd-w:not(:has(.bd-pic)) { padding-inline-start: var(--space-lg); }
+.bd-hero .bd-kc, .bd-w { white-space: nowrap; } .bd-hero .bd-den { font-size: var(--text-caption); } .bd-hero .bd-w { flex: none; padding-inline-end: var(--space-lg); }
 .bd-bar { height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); margin-top: var(--space-sm); overflow: hidden; } .bd-bar i { display: block; height: 100%; border-radius: var(--radius-track); }
 .bd .dayscroll { flex: 1; overflow-y: auto; padding: var(--space-xl) 0 calc(var(--dock-room) + var(--safe-b)); }
 .bd .dl-items { gap: var(--space-2xs); }
@@ -375,7 +377,7 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 .pg-chev { --ink: var(--icon-lg); width: var(--size-touch); height: var(--size-touch); flex: none; border: 0; color: var(--muted-foreground); }
 .pg-chev svg { width: var(--icon-lg); height: var(--icon-lg); }
 .page[data-period] .pg-date .pg-t { margin-inline: calc((var(--icon-lg) - var(--size-touch)) / 2 + var(--space-md)); }
-.pg-today { flex: none; color: var(--fg); }
+.pg-today { flex: none; color: var(--muted); } .pg-today[data-away] { color: var(--fg); text-decoration: line-through; }
 .pg-zoom .ui-seg button { min-width: var(--control-sm); }
 /* No ground-black wells: a secondary button and a text field are a raised fill with no edge (the Weigh-in pill's),
    not Conduit's dark well with a hairline. A field shows focus by its edge. */
@@ -467,7 +469,12 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 
 
 /* Goal periods: aims, the strength target, the budget path, reviews of past periods. */
-.bd-w[data-nudge] { box-shadow: inset 0 0 0 1px var(--live); }
+/* The weigh-in says where today stands: still to do, it's in the weight's colour; done, it's quiet with a green tick. */
+.bd-w { position: relative; border: var(--hairline) solid transparent; }
+.bd-pic svg { width: var(--icon-sm); height: var(--icon-sm); }
+.bd-w[data-done] .bd-pic { color: var(--c-good); background: color-mix(in oklch, var(--c-good), transparent 82%); }
+.bd-w[data-due] { border-color: var(--c-weight); background: color-mix(in oklch, var(--c-weight), transparent 82%); }
+.bd-w[data-due] .bd-pic { background: var(--c-weight); color: var(--bg); } .bd-w[data-due] .bd-kg { color: var(--c-weight); font-weight: var(--weight-lift); }
 .set-part { padding-bottom: var(--measure-2xs); }
 
 /* Room to read: rows and the sections holding them stand a step further apart. Trends uses none of these. */
@@ -491,3 +498,8 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .bd-w { min-height: calc(var(--control-sm) + 2 * var(--space-sm) + 2px); }
 .bd-pic img { animation: fade var(--duration-quick) ease; }
 .wo-bar:not([data-rest]) .wo-bar-ring circle[data-part] { transition: stroke-dashoffset var(--duration-gentle) var(--ease-arrive); }
+
+/* Room either side of the day for a row's wash: the list reaches out and pads back, so its text stays where it was. */
+.dayscroll { margin-inline: calc(-1 * var(--space-md)); } .dayscroll > * { margin-inline: var(--space-md); }
+/* The Food log's Today sits at the end of its date's line, and takes no line of its own. */
+.analysis-period { position: relative; } .analysis-period > .pg-today { position: absolute; right: 0; top: 50%; translate: 0 -50%; margin: 0; }

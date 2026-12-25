@@ -17,7 +17,7 @@ export default function Trends() {
   const s = screen(core.trendsAt()), view = () => s.data.part, go = (to: View) => s.act("go", { to });
   const range = () => <Seg class="jf-fill" label="Range" value={s.data.range} onChange={(to) => s.act("range", { to })} options={[...RANGES]} />;
   const badge = () => <Show when={s.data.badge}>{(b) => <button class="pro-badge" data-pro={b().pro ? "" : undefined} data-soon={!b().pro && b().days! <= 3 ? "" : undefined} onClick={() => open({ name: "settingsPart", part: "subscription" })}>{b().pro ? "Pro" : `${b().days} ${b().days === 1 ? "day" : "days"} left`}</button>}</Show>;
-  return <Page right={badge()} title={s.data.locked ? "Trends" : TITLES[view()]} onBack={s.data.locked || view() === "home" ? undefined : () => go("home")}>
+  return <Page pro={false} right={badge()} title={s.data.locked ? "Trends" : TITLES[view()]} onBack={s.data.locked || view() === "home" ? undefined : () => go("home")}>
     <Show when={!s.data.locked} fallback={<Subscribe />}><div class="tr" data-bleed><Paced>
       <Show when={view() !== "habits" && view() !== "home"}>{range()}</Show>
       <Switch>

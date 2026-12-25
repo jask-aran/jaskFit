@@ -5,7 +5,7 @@ import { fmt } from "../domain/amount";
 import { parseKey } from "../domain/calc";
 import { arrivals, rolling } from "../ui/arrive";
 import { For, Show } from "solid-js";
-import { CalendarDays, Plus, Refrigerator, ScanBarcode } from "lucide-solid";
+import { CalendarDays, Plus, Refrigerator, ScanBarcode, Check, Scale } from "lucide-solid";
 import { send, open, E, unit, today } from "../app/nav";
 import { Page } from "../ui/kit";
 import { Button } from "@/components/ui/controls";
@@ -33,9 +33,10 @@ export default function Day() {
         {/* The day in two numbers: eaten, then the day's target (maintenance when no goal is set), and the unit. */}
         <div class="bd-kc"><span class="mono bd-big" data-over={d().eaten.kcal > d().target.kcal && !d().target.estimated ? "" : undefined}>{E(shown.kcal()).replace(/ .*/, "")}</span><span class="mono bd-den"> / {E(d().target.kcal)} {unit()}</span></div>
       </div>
-      <button class="bd-w" aria-label="Weight" data-nudge={d().nudge ? "" : undefined} onClick={() => open({ name: "weigh" })}>
+      <button class="bd-w" aria-label="Weight" data-due={d().isToday && d().weighedKg === null ? "" : undefined} data-done={d().weighedKg !== null ? "" : undefined} onClick={() => open({ name: "weigh" })}>
         {/* The picture's place is kept from the start: the photo loads a moment later, and the pill mustn't change size then. */}
-        <Show when={d().photo}><span class="bd-pic"><Show when={photoUrl()}><img alt="" src={photoUrl()} /></Show></span></Show>
+        {/* One round slot in every state: scales until you've weighed, then a tick, or the photo you took with a tick on it. */}
+        <span class="bd-pic"><Show when={d().photo} fallback={<Show when={d().weighedKg !== null} fallback={<Scale />}><Check /></Show>}><Show when={photoUrl()}><img alt="" src={photoUrl()} /></Show></Show></span>
         <span><span class="mono bd-kg">{d().weighedKg !== null ? `${d().weighedKg!.toFixed(1)} kg` : "Weigh in"}</span><Show when={d().trendKg}><span class="bd-tr">trend {d().trendKg!.toFixed(1)}{Math.abs(d().trendWeekKg) < 0.05 ? "" : d().trendWeekKg < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>
@@ -48,9 +49,9 @@ export default function Day() {
     <div class="dayscroll">
       <GoalOver over={d().goalOver} onNext={(is) => s.act("next", { is })} onGo={() => s.act("goOn")} />
       <For each={DIARY}>{(name) => { const b = () => d().meals.find((x) => x.name === name)!; return <div class="dl">
-        <div class="dl-head">
+        <div class="dl-head" data-now={d().now === name ? "" : undefined}>
           <button class="dl-band" onClick={() => s.act("openMeal", { name })} aria-label={name}><span>{name}</span><span class="mono">{RANGE[name]}</span></button>
-          <span class="dl-acts" data-now={d().now === name ? "" : undefined}><button aria-label={`Scan into ${name}`} onClick={() => s.act("scanInto", { name })}><ScanBarcode aria-hidden="true" /></button>
+          <span class="dl-acts"><button aria-label={`Scan into ${name}`} onClick={() => s.act("scanInto", { name })}><ScanBarcode aria-hidden="true" /></button>
             <button aria-label={`Add to ${name}`} onClick={() => s.act("openMeal", { name })}><Plus aria-hidden="true" /></button></span></div>
         <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(e) => e.kind === "food"
