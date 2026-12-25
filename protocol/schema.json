@@ -10147,6 +10147,38 @@
       ],
       "additionalProperties": false
      },
+     "activity": {
+      "enum": [
+       1.2,
+       1.375,
+       1.55,
+       1.725,
+       1.9
+      ]
+     },
+     "bodyFat": {
+      "type": "object",
+      "properties": {
+       "about": {
+        "type": "number"
+       },
+       "pct": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       }
+      },
+      "required": [
+       "about",
+       "pct"
+      ],
+      "additionalProperties": false
+     },
      "weightKg": {
       "anyOf": [
        {
@@ -10755,6 +10787,8 @@
      "burn",
      "burnGive",
      "burnFrom",
+     "activity",
+     "bodyFat",
      "weightKg",
      "weightFrom",
      "needsWeight",
@@ -11003,6 +11037,40 @@
        }
       },
       "required": []
+     }
+    },
+    "activity": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "is": {
+        "enum": [
+         1.2,
+         1.375,
+         1.55,
+         1.725,
+         1.9
+        ]
+       }
+      },
+      "required": [
+       "is"
+      ]
+     }
+    },
+    "bodyFat": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "pct": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "pct"
+      ]
      }
     },
     "queue": {
@@ -12781,6 +12849,19 @@
        "burn": {
         "type": "number"
        },
+       "weightKg": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "bodyFat": {
+        "type": "number"
+       },
        "sex": {
         "enum": [
          "m",
@@ -12826,6 +12907,8 @@
       },
       "required": [
        "burn",
+       "weightKg",
+       "bodyFat",
        "sex",
        "age",
        "heightCm",

@@ -17,6 +17,8 @@ import { saveGoal } from "../../store/store";
 import { uid } from "../../domain/id";
 import { close, replace } from "../nav";
 import { toast } from "../../port";
+import { saveSettings } from "../settings";
+import { bodyFatModel } from "./settings";
 
 export const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 // The pace bar's stretches, in % of body weight a week. The usual ranges are the ones worth aiming for.
@@ -102,12 +104,14 @@ export function goalsModel() {
   // Your main lifts now and where that strength target puts them by the end, as estimated one-rep maxes.
   const growth = () => growBy(liftRate(), days());
   const lifts = createMemo(() => mainLifts(from));
+  const fat = bodyFatModel({ get s() { return state.settings; }, change: saveSettings });
   const start = () => {
     if (!preview().valid) return;
     const next = editor.build(form, now(), profile()), s0 = strength().at(-1)?.index;
     const goal = { ...next.goal, phase: phaseOf(pace()), strength: target(), ...(current()?.sessionsPerWeek ? { sessionsPerWeek: current()!.sessionsPerWeek } : {}),
       ...(preview().byDate ? { pacePct: Math.round(pace() * 1000) / 1000, path: "percent" as const, kcal: Math.round(budget()) } : { until: end() }),
-      ...(next.goal.baseline && s0 ? { baseline: { ...next.goal.baseline, strength: s0 } } : {}) } as typeof next.goal;
+      // What you said of yourself as it started, kept with it: both change over time.
+      ...(next.goal.baseline ? { baseline: { ...next.goal.baseline, ...(s0 ? { strength: s0 } : {}), activity: profile().activity, bodyFat: Math.round(fat.est().pct * 10) / 10 } } : {}) } as typeof next.goal;
     const q = queued() && currentEnd() ? startsOn() : undefined;
     return submit(() => saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }),
       () => { if (q) close(); else replace({ name: "training" }); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
@@ -125,5 +129,5 @@ export function goalsModel() {
     return b.evidenceAge > STALE_DAYS ? { t: `From your log, ${ago(b.evidenceAge)}`, warn: true } : { t: "From your log" }; };
   // With no weight at all there is nothing to work out yet.
   const started = () => !noWeight() || !!lastW;
-  return { busy, from, est, form, setForm, preview, pace, kgWeek, end, zone, hold, holdOn, setPace, slide, kcalPerPct, pctFor, minKcal, g, presetName, bump, pickAim, aimOn, current, currentEnd, queued, setQueued, startsOn, later, likely, lift, setLift, liftRate, liftWord, liftWarning, budget, burn, gap, points, ate, low, growth, lifts, start, history, kgRange, noWeight, weightFrom, burnFrom, started };
+  return { busy, fat, from, est, form, setForm, preview, pace, kgWeek, end, zone, hold, holdOn, setPace, slide, kcalPerPct, pctFor, minKcal, g, presetName, bump, pickAim, aimOn, current, currentEnd, queued, setQueued, startsOn, later, likely, lift, setLift, liftRate, liftWord, liftWarning, budget, burn, gap, points, ate, low, growth, lifts, start, history, kgRange, noWeight, weightFrom, burnFrom, started };
 }

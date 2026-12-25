@@ -1,3 +1,4 @@
+import type { Activity } from "../domain/types";
 import type { Entry, Macros } from "../domain/types";
 import { state } from "../app/log";
 import { figureOf, twoPart } from "../app/names";
@@ -58,3 +59,4 @@ export function blobOf(dataUrl: string | Blob) {
   return new Blob([Uint8Array.from(atob(body), c => c.charCodeAt(0))], { type });
 }
 export async function dataUrlOf(blob: Blob) { let s = ""; for (const b of new Uint8Array(await blob.arrayBuffer())) s += String.fromCharCode(b); return `data:${blob.type || "application/octet-stream"};base64,${btoa(s)}`; }
+export const ACTIVITY = check<Activity>({ enum: [1.2, 1.375, 1.55, 1.725, 1.9] }, v => [1.2, 1.375, 1.55, 1.725, 1.9].includes(v as number));

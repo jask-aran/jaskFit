@@ -12,6 +12,7 @@ import { Full, Seg } from "../ui/kit";
 import { Ruler } from "../ui/Ruler";
 import { alongBar } from "../ui/charts";
 import GoalChart from "../ui/GoalChart";
+import { ACT, Pick, activityOptions, fatOptions } from "../ui/about";
 import "../ui/trends.css";
 import "../ui/goal.css";
 const short = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(k.slice(0, 4) !== dateKey(Date.now()).slice(0, 4) ? { year: "2-digit" } : {}) });
@@ -47,6 +48,10 @@ export default function Goals() {
           <Show when={d().burnFrom.profile} fallback={<span class="goal-src" data-warn={d().burnFrom.old ? "" : undefined}>{d().burnFrom.says}</span>}><button class="goal-src" onClick={() => open({ name: "settingsPart", part: "you" })}>{d().burnFrom.says} ›</button></Show></div>
         <label class="goal-now" data-missing={d().needsWeight ? "" : undefined}><span class="lbl">Weight now</span><span><input {...numberField()} aria-label="Current weight" value={d().weightKg ?? ""} onInput={(e) => s.act("weight", { kg: typed(e) })} />kg</span>
           <span class="goal-src" data-warn={d().weightFrom.old ? "" : undefined}>{d().weightFrom.says}</span></label>
+      </div>
+      <div>
+        <Pick label="Activity" value={ACT.find(a => a.v === d().activity)?.t ?? "—"} options={activityOptions(d().activity, (is) => s.act("activity", { is }))} />
+        <Pick label="Body fat" value={`About ${d().bodyFat.about.toFixed(0)}%`} options={fatOptions(d().bodyFat.pct, (pct) => s.act("bodyFat", { pct }))} />
       </div>
       <Show when={d().ready}>
 

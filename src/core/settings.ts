@@ -1,4 +1,4 @@
-import { activeGoal, diary, energyOn, state, storeStatus } from "../app/log";
+import { activeGoal, diary, energyOn, state, storeStatus, weightTrend } from "../app/log";
 import { today } from "../app/nav";
 import { BUNDLE, canUpdateApp, setLabelsOn } from "../app/device";
 import { exportData } from "../store/store";
@@ -15,9 +15,9 @@ import { accountState } from "../app/account";
 import { isDev } from "../services/build";
 import { FONTS, font, setFont, type Font } from "../services/font";
 import { devShopIs, setDevShop, type DevPayment, type DevPlan } from "../services/devShop";
-import { act, blobOf, bool, check, file, gives, maybe, num, one, orUndefined, str, type Contract } from "./contract";
+import { ACTIVITY, act, blobOf, bool, check, file, gives, maybe, num, one, orUndefined, str, type Contract } from "./contract";
 
-const M = maybe(num), ACTIVITY = check<Activity>({ enum: [1.2, 1.375, 1.55, 1.725, 1.9] }, v => [1.2, 1.375, 1.55, 1.725, 1.9].includes(v as number)), TIME = check<string>({ type: "string", pattern: "^\\d\\d:\\d\\d$" }, v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
+const M = maybe(num), TIME = check<string>({ type: "string", pattern: "^\\d\\d:\\d\\d$" }, v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v));
 const METHOD = one<Exclude<BodyFatMethod, "guide" | "formula">>("dexa", "scale", "tape");
 const you = (s: Settings) => ({ sex: s.sex, age: s.age ?? null, heightCm: s.heightCm ?? null, activity: s.activity, unit: s.unit });
 type Change = (patch: Partial<Settings>) => unknown;
@@ -34,7 +34,7 @@ export const settings = (s: Extract<Sheet, { name: "settings" }>) => {
 };
 /** Each part of Settings. */
 export const settingsParts = {
-  you: () => { return { show: () => ({ ...you(state.settings), burn: energyOn()(today()).kcal }), acts: youActs(save) }; },
+  you: () => { const f = bodyFatModel({ get s() { return state.settings; }, change: save }); return { show: () => ({ ...you(state.settings), burn: energyOn()(today()).kcal, weightKg: weightTrend().at(-1)?.trend ?? null, bodyFat: f.est().pct }), acts: youActs(save) }; },
   body: () => fat(() => state.settings, save),
   weighing: () => ({ show: () => ({ wakeTime: state.settings.wakeTime ?? "07:00", reminder: on(state.settings.weighNudge?.on) }), acts: { wake: act({ at: TIME }, ({ at }) => save({ wakeTime: at })), reminder: act({ on: bool }, v => save({ weighNudge: { ...state.settings.weighNudge, on: v.on } })) } }),
   notifications: () => { const m = notificationsModel(), KIND = one("meals", "workout", "budget"), MEAL = one("Breakfast", "Lunch", "Dinner");

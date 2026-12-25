@@ -1,0 +1,9 @@
+/* Figures about you: the name on the left, and a column on the right that every control fills, so their edges line up. */
+.ab-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); width: 100%; min-height: var(--size-field); padding: var(--space-sm) 0; border: 0; border-bottom: var(--hairline) solid var(--line); background: none; color: var(--fg); font: inherit; font-size: var(--text-row); text-align: left; }
+:not(.fdrop) > .ab-line:last-child, .fdrop:last-child > .ab-line { border-bottom: 0; }
+/* Each control ends on the row's right edge: a switch as it is drawn everywhere, a figure typed in place with no box. */
+.ab-c { display: flex; flex: none; justify-content: flex-end; }
+.ab-c .input-unit { width: var(--size-5xl); } .ab-line .ab-c .input-unit input[data-keys] { width: 100%; border-color: transparent; background: transparent; box-shadow: none; text-align: right; padding-inline: 0 calc(3ch + var(--space-xs)); }
+.ab-c .input-unit > span { right: 0; width: 3ch; text-align: right; }
+.ab-value { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm); color: var(--fg-rest); white-space: nowrap; } .ab-value svg { width: var(--icon-sm); height: var(--icon-sm); color: var(--muted); }
+.pn-sec > .lbl + div > .goal-fig { display: inline-block; margin-top: var(--space-xs); }

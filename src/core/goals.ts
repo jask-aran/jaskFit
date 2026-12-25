@@ -2,13 +2,13 @@ import { createMemo } from "solid-js";
 import { AIMS, strengthLine, type Span } from "../domain/periods";
 import { PRESETS, addDays, daysBetween } from "../domain/calc";
 import type { Sheet } from "../machines/app";
-import { strength, weightTrend } from "../app/log";
+import { state, strength, weightTrend } from "../app/log";
 import { today } from "../app/nav";
 import { saveSettings } from "../app/settings";
 import { LIFT, goalName, goalSeries, goalSpans, liftChanges, phase, planLine, reviewOf } from "../app/goals";
 import { ZONES, goalsModel } from "../app/models/goals";
 import { endGoalModel, goalOverModel, goalReviewPageModel, pastGoalsModel, type Next } from "../app/models/goalPages";
-import { act, bool, int, maybe, named, num, obj, one, orUndefined, str } from "./contract";
+import { ACTIVITY, act, bool, int, maybe, named, num, obj, one, orUndefined, str } from "./contract";
 
 const MOST_PACE = 3;   // % of body weight a week, however it's typed
 const held = (pct: number) => Math.max(-MOST_PACE, Math.min(MOST_PACE, pct));
@@ -20,7 +20,7 @@ export const goals = () => {
   const before = createMemo(() => { const to = m.startsOn(), from = addDays(to, -Math.round(Math.max(7, m.points().at(-1)!.day) * 0.25)), since = <T extends { date: string }>(l: T[]) => l.filter(q => q.date >= from && q.date <= to);
     return { weight: since(weightTrend()).map(w => ({ date: w.date, v: w.trend })), eaten: since(m.ate()), strength: since(strength().map(w => ({ date: w.week, v: w.index }))) }; });
   return {
-    show: () => { const p = m.preview(), e = m.est(), b = m.burnFrom(), w = m.weightFrom(), next = m.currentEnd(); return { busy: m.busy(), ready: m.started(), valid: p.valid, burn: m.burn(), burnGive: e ? e.hi - e.kcal : null, burnFrom: { says: b.t, old: !!b.warn, profile: !!b.part }, weightKg: m.form.currentKg ?? null, weightFrom: { says: w.t, old: !!w.warn }, needsWeight: m.noWeight(),
+    show: () => { const p = m.preview(), e = m.est(), b = m.burnFrom(), w = m.weightFrom(), next = m.currentEnd(); return { busy: m.busy(), ready: m.started(), valid: p.valid, burn: m.burn(), burnGive: e ? e.hi - e.kcal : null, burnFrom: { says: b.t, old: !!b.warn, profile: !!b.part }, activity: state.settings.activity, bodyFat: { about: m.fat.est().pct, pct: state.settings.bodyFatSource === "guide" ? state.settings.bodyFat ?? null : null }, weightKg: m.form.currentKg ?? null, weightFrom: { says: w.t, old: !!w.warn }, needsWeight: m.noWeight(),
       nowKg: p.kg, targetKg: m.form.targetKg ?? null, targetRange: m.kgRange, byDate: p.byDate, endsOn: shown(m.end()), soonest: shown(addDays(m.from, 7)), startsOn: m.startsOn(), holding: m.hold(),
       pacePct: m.pace(), kgPerWeek: m.kgWeek(), kcalPerPct: { losing: m.kcalPerPct(-1), gaining: m.kcalPerPct(1) }, zone: m.zone().name, way: m.zone().way, zones: ZONES.map(z => ({ name: z.name, way: z.way, to: Number.isFinite(z.to) ? z.to : null, usual: !!z.usual })), aim: m.aimOn(), aims: aims.map(a => ({ aim: a, name: AIMS[a].label })),
       budget: m.budget(), gap: m.gap(), tooLow: m.low(), leastKcal: m.minKcal(), split: { ...m.form.split }, splitName: m.presetName(), splits: Object.entries(PRESETS).map(([name, split]) => ({ name, split })), grams: m.g(),
@@ -31,6 +31,7 @@ export const goals = () => {
       // Along the bar, many times a second. until: the date the whole drag keeps; without it, it keeps the target.
       slide: act({ pct: num, until: maybe(str) }, ({ pct, until }) => m.slide(held(pct), until ? meant(until) : undefined)),
       aim: act({ is: one(...aims) }, ({ is }) => m.pickAim(is)), split: act({ to: obj({ p: num, c: num, f: num }) }, ({ to }) => m.setForm("split", to)), macro: act({ macro: one("p", "c", "f"), by: num }, ({ macro, by }) => m.bump(macro, by)), strength: act({ rate: maybe(num) }, ({ rate }) => m.setLift(rate == null ? undefined : Math.max(LIFT.min, Math.min(LIFT.max, rate)))),
+      activity: act({ is: ACTIVITY }, ({ is }) => saveSettings({ activity: is })), bodyFat: act({ pct: num }, ({ pct }) => saveSettings({ bodyFat: pct, bodyFatSource: "guide" })),
       queue: act({ on: bool }, ({ on }) => m.setQueued(on)), unit: act({ is: one("kcal", "kJ") }, ({ is }) => saveSettings({ unit: is })), start: act(() => m.start()) },
   };
 };

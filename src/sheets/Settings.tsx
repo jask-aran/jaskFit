@@ -3,7 +3,7 @@ import { screen } from "../ui/screen";
 import { messageOf, toast } from "../port";
 import { back, backFromSettings, open, E, unit } from "../app/nav";
 import { Note } from "@/components/ui/state";
-import { ChevronRight } from "lucide-solid";
+import { Check, ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal, onCleanup } from "solid-js";
@@ -16,11 +16,9 @@ import { Account } from "./Account";
 import { Subscribe } from "./Subscribe";
 import { Full, NumInput, Seg, Switch, Page } from "../ui/kit";
 import type { Activity, Settings } from "../domain/types";
+import "../ui/goal.css";
+import { ACT, GUIDE, activityOptions } from "../ui/about";
 
-const ACT: { v: Activity; t: string; s: string; short: string }[] = [
-  { v: 1.2, t: "Desk, little exercise", s: "× 1.2", short: "Desk" }, { v: 1.375, t: "Light: 1–3 sessions a week", s: "× 1.375", short: "Light" },
-  { v: 1.55, t: "Moderate: 3–5 a week", s: "× 1.55", short: "Moderate" }, { v: 1.725, t: "Hard: 6–7 a week", s: "× 1.725", short: "Hard" },
-  { v: 1.9, t: "Athlete or physical job", s: "× 1.9", short: "Athlete" }];
 const parts = core.settingsParts;
 const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 type You = ReturnType<ReturnType<typeof parts.you>["show"]>;
@@ -32,19 +30,24 @@ export default function Settings(p: { first?: boolean }) {
   const s = screen(core.settings({ name: "settings", ...p })), d = () => s.data;
   return <Full title={p.first ? "About you" : "Settings"} onBack={() => s.act("leave")} close={p.first} pane
     foot={<Button variant="primary" size="lg" class="block" disabled={!d().canGoOn} onClick={() => s.act("done")}>{p.first ? d().needsWeight ? "Enter your weight" : "Next: set a goal" : "Done"}</Button>}>
-    <div class="grid2">
-      <Cell label="Sex"><Seg label="Sex" value={d().sex} onChange={(sex) => s.act("you", { sex })} options={[...SEXES]} /></Cell>
-      <Cell label="Age"><NumInput label="Age" value={d().age ?? undefined} onInput={(v) => s.act("you", { age: v ?? null })} /></Cell>
-      <Cell label="Height"><NumInput label="Height" value={d().heightCm ?? undefined} unit="cm" onInput={(v) => s.act("you", { heightCm: v ?? null })} /></Cell>
-      <Cell label="Weight"><NumInput label="Weight" value={d().weightKg ?? undefined} unit="kg" onInput={(v) => s.act("weight", { kg: v ?? null })} /></Cell>
-      <Cell label="Energy"><Seg label="Energy unit" value={d().unit} onChange={(to) => s.act("you", { unit: to })} options={[...UNITS]} /></Cell>
-    </div>
-    <BodyFat of={d().bodyFat} onGuide={(pct) => s.act("bodyFat", { pct })} onWaist={(cm) => s.act("waist", { cm })} />
-    <Activity on={d().activity} pick={(activity) => s.act("you", { activity })} />
+    <section class="pn-sec">
+      <Line label="Sex"><Seg label="Sex" value={d().sex} onChange={(sex) => s.act("you", { sex })} options={[...SEXES]} /></Line>
+      <Line label="Age"><NumInput label="Age" value={d().age ?? undefined} unit="yr" onInput={(v) => s.act("you", { age: v ?? null })} /></Line>
+      <Line label="Height"><NumInput label="Height" value={d().heightCm ?? undefined} unit="cm" onInput={(v) => s.act("you", { heightCm: v ?? null })} /></Line>
+      <Line label="Weight"><NumInput label="Weight" value={d().weightKg ?? undefined} unit="kg" onInput={(v) => s.act("weight", { kg: v ?? null })} /></Line>
+      <Line label="Energy"><Seg label="Energy unit" value={d().unit} onChange={(to) => s.act("you", { unit: to })} options={[...UNITS]} /></Line>
+    </section>
   </Full>;
 }
 
 const Cell = (p: { label: string; children: any }) => <div><div class="lbl" style={{ "margin-bottom": "var(--space-sm)" }}>{p.label}</div>{p.children}</div>;
+// A figure to give: what it is on the left, where it's given on the right.
+const Line = (p: { label: string; children: any }) => <div class="ab-line"><span>{p.label}</span><span class="ab-c">{p.children}</span></div>;
+// Set when a goal is started, so here it only says what it is; a tap goes there.
+const Set = (p: { label: string; value: string }) => <button class="ab-line" aria-label={p.label} onClick={() => open({ name: "goals" })}><span>{p.label}</span><span class="ab-value">{p.value}<ChevronRight /></span></button>;
+// One of a few, each with what it means under it; the one that's on is ticked.
+const Choice = (p: { label: string; detail?: string; on: boolean; pick: () => void }) => <button class="pn-row" aria-pressed={p.on} onClick={p.pick}>
+  <span class="pn-two"><b>{p.label}</b><Show when={p.detail}><span class="ab-detail">{p.detail}</span></Show></span><Show when={p.on}><Check class="ab-on" /></Show></button>;
 const Head = (p: { children: any; first?: boolean }) => <div class="lbl" style={{ "margin-top": p.first ? "var(--space-md)" : "var(--space-2xl)" }}>{p.children}</div>;
 
 // Typed numbers save when you leave the field, leave the page or put the app away.
@@ -61,36 +64,32 @@ function numberFields(saved: () => You, save: (v: Partial<Record<"age" | "height
   return field;
 }
 
-function Activity(p: { on: Activity; pick: (v: Activity) => void }) {
-  return <>
-    <Head>Activity</Head>
-    <div class="rows">{ACT.map((a) => <Row element="button" class="jf-row" current={p.on === a.v} onClick={() => p.pick(a.v)} label={a.t} meta={a.s} />)}</div>
-  </>;
-}
-
 function AboutYou() {
   const s = screen(parts.you()), d = () => s.data, field = numberFields(d, (v) => s.ask("you", v)), age = field("age"), height = field("heightCm");
   return <>
-    <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <Cell label="Sex"><Seg label="Sex" value={d().sex} onChange={(sex) => s.act("you", { sex })} options={[...SEXES]} /></Cell>
-      <Cell label="Age"><NumInput label="Age" value={age.value()} onInput={age.input} onCommit={age.commit} /></Cell>
-      <Cell label="Height"><NumInput label="Height" value={height.value()} unit="cm" onInput={height.input} onCommit={height.commit} /></Cell>
-    </div>
-    <Activity on={d().activity} pick={(activity) => s.act("you", { activity })} />
-    <div class="rows"><Row label="Maintenance today" meta={`${E(d().burn)} ${unit()}`} /></div>
+    <section class="pn-sec"><span class="lbl">Maintenance today</span><div><span class="goal-fig">{E(d().burn)} <small>{unit()}</small></span></div></section>
+    <section class="pn-sec">
+      <Line label="Sex"><Seg label="Sex" value={d().sex} onChange={(sex) => s.act("you", { sex })} options={[...SEXES]} /></Line>
+      <Line label="Age"><NumInput label="Age" value={age.value()} unit="yr" onInput={age.input} onCommit={age.commit} /></Line>
+      <Line label="Height"><NumInput label="Height" value={height.value()} unit="cm" onInput={height.input} onCommit={height.commit} /></Line>
+    </section>
+    <section class="pn-sec"><span class="lbl">Set with your goal</span>
+      <Set label="Weight" value={d().weightKg ? `${d().weightKg!.toFixed(1)} kg` : "Weigh in"} />
+      <Set label="Activity" value={ACT.find(a => a.v === d().activity)?.t ?? "—"} />
+      <Set label="Body fat" value={`About ${d().bodyFat.toFixed(0)}%`} />
+    </section>
   </>;
 }
 
 // Body fat: a rough start is fine. Pick the closest description, enter your waist for a formula, or add a DEXA or
 // smart-scale reading; the expenditure model holds it as a range and tracks it from there (Expenditure model board).
-const GUIDE = [[10, "Visible abs"], [15, "Some definition"], [20, "Soft outline"], [25, "Little definition"], [30, "Rounder all over"]] as const;
 type Reading = { pct: number; method: "dexa" | "scale" | "tape" };
 function BodyFat(p: { of: Fat; onGuide: (pct: number) => void; onWaist: (cm: number | null) => void; onReading?: (r: Reading) => void }) {
   const [adding, setAdding] = createSignal<Partial<Reading> & { method: Reading["method"] }>();
   const save = () => { const a = adding(); if (!a?.pct) return; setAdding(undefined); p.onReading!({ pct: a.pct, method: a.method }); };
   return <>
-    <Head first={!!p.onReading}>Closest description · now about {p.of.about.toFixed(0)}% ± {p.of.give}</Head>
-    <div class="rows">{GUIDE.map(([pct, label]) => <Row element="button" class="jf-row" current={p.of.from === "guide" && p.of.pct === pct} onClick={() => p.onGuide(pct)} label={label} meta={`about ${pct}%`} />)}</div>
+    <Head first>Closest description · now about {p.of.about.toFixed(0)}% ± {p.of.give}</Head>
+    <For each={GUIDE}>{([pct, label]) => <Choice label={label} detail={`About ${pct}%`} on={p.of.from === "guide" && p.of.pct === pct} pick={() => p.onGuide(pct)} />}</For>
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
       <Cell label="Waist · optional"><NumInput label="Waist" value={p.of.waistCm ?? undefined} unit="cm" onInput={(v) => p.onWaist(v ?? null)} /></Cell>
       <Show when={p.onReading}><Cell label="Measured"><Button variant="secondary" onClick={() => setAdding({ method: "dexa" })}>Add a reading</Button></Cell></Show>
@@ -215,6 +214,7 @@ const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () =>
 };
 export function SettingsPartPage(p: { part: SettingsPart }) {
   if (p.part === "foods") return <Ingredients />;
+  if (p.part === "you") return <Full title={PARTS[p.part].title} onBack={back} pane><AboutYou /></Full>;
   return <Full title={PARTS[p.part].title} onBack={back}><div class="set-part">{PARTS[p.part].body()}</div></Full>;
 }
 
@@ -236,7 +236,7 @@ export function SettingsPage() {
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>You</div>
       <div class="rows">
-        <Row element="button" onClick={go("you")} label="About you" detail={`${you().sex === "m" ? "Male" : "Female"} · ${you().age} · ${you().heightCm} cm · ${ACT.find(a => a.v === you().activity)?.short ?? ""}`} end={chev()} />
+        <Row element="button" onClick={go("you")} label="About you" detail={`${you().sex === "m" ? "Male" : "Female"} · ${you().age} · ${you().heightCm} cm · ${ACT.find(a => a.v === you().activity)?.t ?? ""}`} end={chev()} />
         <Row element="button" onClick={go("body")} label="Body fat" detail={`About ${d().bodyFat.toFixed(0)}%${d().bodyFatFrom === "reading" ? " · from your reading" : d().bodyFatFrom === "guide" ? " · from the description" : ""}`} end={chev()} />
         <Row element="button" onClick={go("weighing")} label="Weigh-ins" detail={`Wake ${d().wakeTime} · morning reminder ${d().weighReminder ? "on" : "off"}`} end={chev()} />
       </div>

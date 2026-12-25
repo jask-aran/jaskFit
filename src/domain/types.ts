@@ -54,7 +54,7 @@ export type StrengthTarget =
 export type LiftTarget = { exercise: string; kg: number; reps: number; by?: string };
 export type GoalPeriod = {
   id: string; kind: "goal"; at: number; from: string; kcal: number; split: Omit<Macros, "kcal">;
-  baseline?: { kg: number; maintenance: number; strength?: number };
+  baseline?: { kg: number; maintenance: number; strength?: number; activity?: Activity; bodyFat?: number };
   phase?: Phase;
   pacePct?: number;             // % of body weight a week the period was planned at (negative loses)
   path?: "percent" | "linear";  // how the weight path is drawn; missing reads as linear (as saved before)
