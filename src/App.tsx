@@ -25,6 +25,7 @@ import Scan from "./sheets/Scan";
 import Cook from "./sheets/Cook";
 import {  Reconcile, Weigh } from "./sheets/Small";
 import { NumberKeys } from "./ui/NumberKeys";
+import { watchStatusBar } from "./ui/statusBar";
 import { stepBack } from "@/components/ui/back";
 import { DecisionDialogs } from "@/components/ui/decision-dialog";
 import { closeKeys } from "./ui/KeySheet";
@@ -92,6 +93,8 @@ const page = (v: View, show: () => JSX.Element) => () => <HeldLog.Provider value
 
 export default function App() {
   let base: HTMLDivElement | undefined;
+  const statusBar = watchStatusBar();
+  createEffect(() => { view(); sheets().length; statusBar(); });
   // The saved flag and the stack are the whole first-run state. A
   // restored log can require onboarding even after a previous visit.
   createEffect(() => {

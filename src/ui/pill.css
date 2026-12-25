@@ -4,7 +4,7 @@
 .jf-pillbar {
   --pill-slot: var(--size-field); --pill-slot-height: var(--size-field); --pill-gap: var(--space-2xs);
   --pill-pad: var(--space-xs); --pill-size: calc(var(--pill-slot) + 2 * var(--pill-pad)); --pill-icon: var(--icon-xl);
-  position: fixed; left: 0; right: 0; bottom: calc(var(--space-xl) + var(--safe-b)); z-index: var(--layer-dock);
+  position: fixed; left: 0; right: 0; bottom: calc(var(--space-sm) + var(--safe-b)); z-index: var(--layer-dock);
   display: flex; justify-content: center; align-items: center; gap: var(--space-md); pointer-events: none;
 }
 .jf-pillbar > * { pointer-events: auto; }
