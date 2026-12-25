@@ -10,6 +10,8 @@ export type Variant = { id: string; name: string; label: string; equipment: Equi
 export type Movement = { id: string; name: string; region: Part; pattern?: Pattern; variants: Variant[]; muscles?: string[]; source: "official" | "custom" };
 // The muscles a movement works, the main one first, from its name; then its body part. The first rule that matches wins.
 const MUSCLE_RULES: [RegExp, string[]][] = [
+  [/straight-arm/i, ["Lats"]], [/reverse pec/i, ["Rear delts", "Upper back"]], [/adduction/i, ["Adductors"]], [/glute bridge|kickback/i, ["Glutes", "Hamstrings"]], [/step-up/i, ["Quads", "Glutes"]], [/side plank/i, ["Obliques", "Abs"]],
+  [/arnold/i, ["Front delts", "Side delts", "Triceps"]], [/front raise/i, ["Front delts"]],
   [/incline.*(press|bench)/i, ["Upper chest", "Front delts", "Triceps"]], [/close-grip bench/i, ["Triceps", "Chest", "Front delts"]],
   [/bench press|chest press|push-up|decline/i, ["Chest", "Front delts", "Triceps"]], [/^dip/i, ["Chest", "Triceps", "Front delts"]], [/chest fly|crossover|pec deck/i, ["Chest"]],
   [/pulldown|pull-up/i, ["Lats", "Upper back", "Biceps"]], [/chin-up/i, ["Lats", "Biceps"]], [/pullover/i, ["Lats"]],
@@ -31,10 +33,10 @@ const split = (name: string) => { const i = name.lastIndexOf(", "); return i < 0
 
 // The movement pattern from the name, then the body part. Order matters: "leg curl" is legs before "curl" is pull.
 const RULES: [RegExp, Pattern][] = [
-  [/deadlift|hip thrust|back extension|good morning|kettlebell swing/i, "hinge"],
+  [/deadlift|hip thrust|glute bridge|kickback|back extension|good morning|kettlebell swing/i, "hinge"],
   [/squat|leg press|lunge|leg extension|leg curl|calf|abduction|adduction|step-up/i, "legs"],
   [/carry/i, "carry"],
-  [/row|pull-up|chin-up|pulldown|pullover|shrug|curl|face pull|reverse fly/i, "pull"],
+  [/row|pull-up|chin-up|pulldown|pullover|shrug|curl|face pull|reverse fly|reverse pec/i, "pull"],
   [/press|bench|fly|crossover|pec deck|push-up|dip|raise|triceps|skull|pushdown|extension/i, "push"],
 ];
 export function patternOf(name: string, part: Part): Pattern | undefined {

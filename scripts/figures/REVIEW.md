@@ -1,10 +1,10 @@
 # Review
 
-All 72 pass every check in `checks.py`. The checks measure grips, feet, penetration, joint limits, sudden jumps, the loop,
+All 92 pass every check in `checks.py`. The checks measure grips, feet, penetration, joint limits, sudden jumps, the loop,
 cables, framing and what each lift must do.
 
 **What "by eye" means here.** Every exercise was looked at in at least three moments of the movement and as its still.
-Seven have been drawn as full animations (the three pilots, Smith squat, rowing machine, assisted pull-up, lunge). For the other 65 the
+Seven have been drawn as full animations (the three pilots, Smith squat, rowing machine, assisted pull-up, lunge). For the rest the
 motion between those moments is covered by the checks, not by watching it. Watch them once they are drawn.
 
 | Exercise | By eye |
@@ -81,6 +81,26 @@ motion between those moments is covered by the checks, not by watching it. Watch
 | Rowing machine | Legs, back, arms, and the reverse on the way in. The order was set by numbers, not watched. |
 | Exercise bike | Feet follow the pedals, knee nearly straight at the bottom. |
 | Treadmill | A run at natural pace, one foot off the ground at a time or both. Gait judged from single moments only. |
+| Bench press, Smith | Bar rides straight down the rails to mid-chest, seen from the feet. |
+| Incline chest press, machine | A steeper seat than the flat chest press. The machine's uprights cross in front of the body. |
+| Incline chest fly, dumbbell | The same wide arc as the flat fly, on the tilted bench. |
+| Chest-supported row, dumbbell | Chest on a slanted pad, bells drawn to the ribs. |
+| Straight-arm pulldown, cable | Long arms sweep from head height to the thighs. |
+| Sumo deadlift, barbell | Wide stance, toes out, hands inside the legs. |
+| Step-up, dumbbell | Onto a low box. The trailing foot comes off the floor early. |
+| Reverse lunge, dumbbell | One foot steps back and returns. |
+| Glute bridge | Shoulders on the floor, hips up. The gold is small from the side. |
+| Cable kickback | Ankle on a low cable, holding a rail. |
+| Hip adduction, machine | Pads inside the knees close. The gold is partly hidden by the legs when closed. |
+| Arnold press, dumbbell | Palms start facing the body and turn out on the way up. |
+| Front raise, dumbbell | Straight arms to shoulder height. |
+| Reverse pec deck | Facing the pad, arms sweep back. |
+| Bicep curl, EZ bar | As the barbell curl, with the cranked bar. |
+| Incline curl, dumbbell | Arms hang behind the body from the tilted bench. |
+| Triceps pushdown, rope | The rope's ends part at the bottom. |
+| Crunch | Hands by the ears, shoulders off the floor. |
+| Side plank (seconds as reps) | On the forearm, other hand on the hip. A hold, so it barely moves. |
+| Elliptical | Pedals go round, the arms swing against the legs. |
 
 ## Muscle lists
 

@@ -24,7 +24,7 @@ A named few:
 
 On Windows the interpreter is `.local\figures\Scripts\python.exe` (not tried there yet).
 
-Allow 6 to 7 minutes of one core per animation, so all 72 take about 2 hours on 4 cores and 1 hour on 8. Set `--jobs` to
+Allow 6 to 7 minutes of one core per animation, so all 92 take about 2.5 hours on 4 cores and 75 minutes on 8. Set `--jobs` to
 the number of cores; each needs about 1 GB of memory. Names can be given to redraw part of the set.
 
 The command fails if any figure fails a check. It writes
@@ -37,7 +37,7 @@ Other ways to run it, all of which also take names:
 
 | Flag | What it does |
 |---|---|
-| `--check` | Checks only, nothing drawn. About 3 minutes for all 72 on 4 cores |
+| `--check` | Checks only, nothing drawn. About 4 minutes for all 92 on 4 cores |
 | `--draft` | Checks, and three rough pictures of each in `.local/drafts` |
 | `--sheet` | Checks, contact sheets and stills, no animations |
 | `--jobs N` | How many are drawn at once (default 2). Each takes an equal share of the cores |

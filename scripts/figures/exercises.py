@@ -223,6 +223,26 @@ def twist_hands(s):
     return (.0, .0, .0), a
 
 
+def oval(s):
+    """How far an elliptical's deck has gone round from the middle: forward over the top."""
+    a = 2 * math.pi * s
+    return np.array([0, -.2 * math.sin(a), .065 * math.cos(a) + .065])
+
+
+def oval_foot(s):
+    _, y, z = oval(s)
+    return dict(at=(.14, .02 + float(y)), lift=.14 + float(z), pitch=10 + 9 * math.sin(2 * math.pi * s - 1.9), yaw=3, knee=(.05, -1, .3))
+
+
+def reaching(x, radius, a, b):
+    """An arc about the shoulder whose radius eases from one to the other by half way: the shoulder gives as the arm
+    goes up, and a straight arm has to reach further."""
+    return lambda s: Arc((x, 0, 0), AHEAD, (0, 0, -1), radius[0] + (radius[1] - radius[0]) * min(1, 2 * s), a, b).at(s)
+
+
+swing_arm = lambda s: 13 * math.sin(2 * math.pi * (s + .5))
+
+
 EXERCISES = {
     # ---- pressing on a bench ----
     "Bench press, barbell": dict(
@@ -704,4 +724,137 @@ EXERCISES = {
         body=run, hands={"on": None, "from": "shoulder", "at": lambda s: running_arm(s, .55), "along": (-.2, -.3, 1), "loose": True, "radius": .02, "cock": 0, "elbow": (.35, 1, -.4), "close": .9,
                          "R": {"at": lambda s: running_arm(s, .05)}},
         quick=1.9, planted=None, expect=[("leg range", "knee", 35, 70)]),
+    # ---- added: more presses, rows and hinges ----
+    "Bench press, Smith": dict(
+        view="front34", muscles=["pectorals"], secondary=["delts", "triceps"], first="lower",
+        kit=[("flat_bench", {}), ("smith", dict(y=-.11)), ("smith_bar", {})], body=lying(),
+        hands=bar(Move((.38, -.11, 1.12), (.38, -.11, .708)), Move((.75, -.55, -.5), (.62, -.42, -1)), frm="room", cock=14),
+        expect=[("touch", "bar", "torso", .025), ("on rails",), ("elbow range", 25, 85)]),
+    "Incline chest press, machine": dict(
+        view="front34", muscles=["pectorals"], secondary=["delts", "triceps"], first="lift",
+        groups={"arm": ("turn", (0, -.1, 1.82), X, Move(0, -23))},
+        kit=[("seat", dict(z=.5, back=66)), ("weights", dict(y=.66, tall=1.85)), ("posts", dict(ends=[((s * .43, .66, .03), (s * .43, .66, 1.82)) for s in (1, -1)] + [((s * .43, .66, 1.82), (s * .43, -.1, 1.82)) for s in (1, -1)] + [((-.43, .66, 1.82), (.43, .66, 1.82)), ((-.43, .66, .05), (.43, .66, .05))])),
+             ("lever", dict(group="arm", pivot=(0, -.1, 1.82), hand=(0, -.2, 1.05), grip=(.2, .38)))],
+        body=seated(back=66),
+        hands=grips((.29, -.2, 1.05), Move((1, .7, -.75), (1, .3, -.7)), IN, "arm", cock=10),
+        expect=[("elbow range", 35, 100), ("trunk still", 2)]),
+    "Incline chest fly, dumbbell": dict(
+        view="front34", muscles=["pectorals"], secondary=["delts"], first="lower",
+        kit=[("angled_bench", dict(angle=30)), *TWO_BELLS], body=inclined(),
+        hands=bells(Arc((0, -.03, 0), UP, OUT, .605, -7, 88), Move((1, -.2, -.1), (0, -.1, -1)), (0, 1, 0), cock=8),
+        expect=[("fixed elbow", 15, 45, 8), ("level", "elbow_at", .09)]),
+    "Chest-supported row, dumbbell": dict(
+        view="side", muscles=["upper back"], secondary=["lats", "biceps"], first="lift",
+        kit=[("slabs", dict(pads=[((0, -.04, .745), (0, -.36, 1.02), .26, .07, (0, .65, .76))])), ("posts", dict(ends=[((0, -.14, .76), (0, -.14, .04)), ((0, .25, .04), (0, -.55, .04)), ((-.25, .2, .04), (.25, .2, .04)), ((-.25, -.5, .04), (.25, -.5, .04))])), *TWO_BELLS],
+        body=dict(hips=(0, .2, .84), tilt=50, spine=dict(lumbar=-4, thoracic=0), neck=dict(flex=-14), elevate=0, protract=Move(10, -14),
+                  rests=[("front", (0, -.14, .83), (0, .65, .76), .012)], feet=dict(ball=(.2, .4, 0), pitch=30, yaw=8, knee=(.15, -1, 0))),
+        hands=bells(Move((.08, -.02, -.62), (.08, .2, -.27), via=(.09, .06, -.47)), Move((.5, 1, 0), (.35, 1, .7)), AHEAD, cock=0),
+        planted="fixed", expect=[("trunk still", 2), ("travels", "hands", .3)]),
+    "Straight-arm pulldown, cable": dict(
+        view="side", muscles=["lats"], secondary=[], first="lift",
+        kit=[("tower", dict(y=-1.05, yaw=180, pulley=2.05)), ("cable_bar", dict(half=.3))], cables=[(("room", (0, -.85, 2.05)), ("bar", (0, 0, .05)), .004)],
+        body=standing(tilt=22, hips=(0, .12, .93), spine=dict(lumbar=-4, thoracic=0), neck=dict(flex=-8), feet=dict(at=(.13, .02), yaw=8)),
+        hands=bar(reaching(.07, (.655, .616), -36, 72), (1, .2, -.3), IN, "shoulder", cock=-6, pinned=True),
+        expect=[("fixed elbow", 8, 40, 14), ("trunk still", 2), ("travels", "hands", .6)]),
+    "Sumo deadlift, barbell": dict(
+        view="front34", muscles=["glutes"], secondary=["adductors", "quads", "spine"], first="lift", still=1, kit=[("barbell", dict(plates=((.225, .05), (.225, .05))))],
+        body=dict(hips=(0, .2, .56), shoulders=Move((-.13, .855), (.0, 1.33), via=(-.14, 1.1)), tilt=Move(50, 0, via=34), spine=dict(lumbar=-3, thoracic=0), neck=dict(flex=Move(-18, 2)), protract=Move(4, -4), elevate=-2,
+                  feet=dict(at=(.41, -.04), yaw=42, knee=(1.05, -1, .2))),
+        hands=bar(Move((.14, -.145, .226), (.14, -.19, .72), via=(.14, -.175, .5)), (.7, 1, 0), frm="room", cock=0),
+        contact=.013,
+        expect=[("over midfoot", .15), ("elbow range", 25, 0), ("leg range", "knee", 44, 85)]),
+    # ---- added: legs and hips ----
+    "Step-up, dumbbell": dict(
+        view="side", muscles=["quads"], secondary=["glutes"], first="lift",
+        kit=[("slabs", dict(pads=[((0, -.62, .4), (0, -.14, .4), .6, .08, UP)])), ("posts", dict(ends=[((s * .25, y, .32), (s * .25, y, .03)) for s in (1, -1) for y in (-.58, -.18)])), *TWO_BELLS],
+        body=dict(hips=Move((0, -.02, .9), (0, -.36, 1.34), via=(0, -.24, 1.02)), tilt=Move(12, 2, via=24), spine=dict(lumbar=-4, thoracic=0), neck=dict(flex=2), protract=-4, elevate=-2,
+                  feet={"L": dict(at=(.11, -.36), lift=.4, yaw=5), "R": dict(at=Move((.11, .06), (.11, -.34), via=(.11, -.02)), lift=Move(0, .4, via=.5), yaw=5, pitch=Move(0, 0, via=42))}),
+        hands=bells((.07, .0, -.62), (.4, 1, 0), AHEAD, cock=0), planted=None,
+        expect=[("travels", "hips", .4), ("elbow range", 25, 5)]),
+    "Reverse lunge, dumbbell": dict(
+        view="side", muscles=["quads"], secondary=["glutes"], first="lower", kit=TWO_BELLS,
+        body=dict(hips=Move((0, 0, .945), (0, .2, .55)), tilt=Move(3, 9), spine=dict(lumbar=-2, thoracic=0), neck=dict(flex=0), protract=-4, elevate=-2,
+                  feet={"L": dict(at=(.12, 0), yaw=4, knee=(.06, -1, .2)), "R": dict(ball=Move((.12, -.14, 0), (.12, .5, 0), via=(.12, .18, .12)), pitch=Move(0, 58), yaw=2, knee=(.05, -1, -.3))}),
+        hands=bells((.06, .0, -.62), (.4, 1, 0), AHEAD, cock=0), planted=None,
+        expect=[("leg range", "knee", 25, 80), ("elbow range", 25, 5)]),
+    "Glute bridge": dict(
+        view="side", muscles=["glutes"], secondary=["hamstrings"], first="lift", kit=[],
+        body=dict(hips=(0, -.3, .2), shoulders=Move((.2, .12), (.19, .12)), tilt=Move(-90, -114), spine=dict(lumbar=Move(2, -2), thoracic=Move(4, 8)), neck=dict(flex=Move(6, 26)), protract=-4, elevate=0,
+                  feet=dict(at=(.15, -.66), yaw=8, knee=(.15, -.2, 1))),
+        hands={"on": None, "from": "room", "at": (.34, -.14, .045), "fingers": (.05, -1, 0), "palm": (0, 0, -1), "elbow": (1, .2, .1), "close": 0},
+        expect=[("travels", "hips", .18), ("leg range", "hip", 20, 50)]),
+    "Cable kickback": dict(
+        view="side", muscles=["glutes"], secondary=["hamstrings"], first="lift", sides="R",
+        groups={"cuff": ("on", "foot.R", (-.11, .0, .11))},
+        kit=[("tower", dict(y=-.95, yaw=180, pulley=.2)), ("pullup_rig", dict(z=1.02, x=.42))], cables=[(("room", (0, -.75, .2)), ("cuff", (0, 0, 0)), .004)],
+        body=dict(hips=(0, .36, .9), tilt=28, spine=dict(lumbar=-4, thoracic=0), neck=dict(flex=-10), protract=0, elevate=0,
+                  feet={"L": dict(at=(.11, .34), yaw=6), "R": dict(at=Move((.11, .28), (.11, .86)), lift=Move(.04, .26), pitch=Move(16, 52), yaw=2, knee=(.05, -1, .2))}),
+        hands=grips((.24, 0, 1.02), (.7, .5, -1), IN, radius=.016, cock=0), planted=None,
+        expect=[("travels", "ankle", .4), ("trunk still", 2)]),
+    "Hip adduction, machine": dict(
+        view="front34", muscles=["adductors"], secondary=[], first="lift", still=2,
+        groups={"arm.*": ("turn", (.112, -.12, 0), UP, Move(36, -3))},
+        kit=[("seat", dict(z=.5, back=82, depth=.42)), ("weights", dict(y=.62, tall=1.35)), ("side_grips", dict(y=.09, z=.5, x=.24)), ("knee_arms", dict(pivot=(.235, -.12, 0), reach=.42, z=.62, inside=True)), ("foot_rests", dict(pivot=(.112, -.12), reach=.45, z=.155))],
+        body=seated(back=82, feet={"from": "arm.*", "at": (.115, -.57), "lift": .172, "pitch": -4, "yaw": 2, "knee": (0, -1, 1)}),
+        hands=holding(.09, .5, .24), planted="fixed", expect=[("travels", "knee", .25), ("trunk still", 1)]),
+    # ---- added: shoulders ----
+    "Arnold press, dumbbell": dict(
+        view="front34", muscles=["delts"], secondary=["triceps"], first="lift",
+        kit=[("seat", dict(z=PAD, back=82, post=True)), *TWO_BELLS], body=seated(seat=PAD, back=82, protract=0),
+        # starts with the palms facing you in front of the shoulders, and turns out on the way up
+        hands=bells(Move((-.02, -.2, .13), (-.03, -.02, .655), via=(.17, -.13, .38)), Move((.6, -.45, -1), (1, -.2, -.4)), Arc((0, 0, 0), OUT, (0, 1, 0), 1, 25, 180), cock=6),
+        expect=[("elbow range", 45, 110), ("trunk still", 2)]),
+    "Front raise, dumbbell": dict(
+        view="front34", muscles=["delts"], secondary=[], first="lift", kit=TWO_BELLS, body=standing(),
+        hands=bells(Arc((.06, 0, 0), (0, 0, -1), AHEAD, .61, 21, 94), Move((1, .3, -.2), (1, .1, -.3)), IN, cock=0),
+        expect=[("fixed elbow", 8, 45, 10), ("trunk still", 2), ("travels", "hands", .5)]),
+    "Reverse pec deck": dict(
+        view="rear34", muscles=["delts"], secondary=["upper back"], first="lift",
+        groups={"arm.*": ("turn", (.2, -.12, 0), UP, Move(-89, -4))},
+        kit=[("seat", dict(z=.5, back=None)), ("slabs", dict(pads=[((0, -.245, .74), (0, -.245, 1.12), .22, .07, (0, 1, 0))])), ("weights", dict(y=-.82, tall=1.6)),
+             ("posts", dict(ends=[((s * .2, -.82, 1.6), (s * .2, -.12, 1.6)) for s in (1, -1)] + [((0, -.34, .93), (0, -.82, .93))])), ("fly_arms", dict(pivot=(.2, -.12, 0), reach=.63, hand_z=1.04, high=1.53))],
+        body=seated(tilt=3, rests=[("seat", (0, 0, .5), UP, .018), ("front", (0, -.245, .93), (0, 1, 0), .012)], protract=Move(14, -14)),
+        hands=grips((.83, -.12, 1.04), Move((.6, 1, -.35), (1, .2, -.35)), UP, "arm.*", radius=.017, cock=6),
+        expect=[("fixed elbow", 8, 66, 34), ("trunk still", 2)]),
+    # ---- added: arms ----
+    "Bicep curl, EZ bar": dict(
+        view="front34", muscles=["biceps"], secondary=[], first="lift", kit=[("ez_bar", {})], body=standing(),
+        hands=bar(Arc((.2, -.02, -.25), (0, 0, -1), AHEAD, .355, 24, 128), (.02, .015, -.25), OUT, cock=0, radius=.013, pinned=True),
+        expect=[("still", "elbow_at", .07), ("elbow range", 35, 115)]),
+    "Incline curl, dumbbell": dict(
+        view="side", muscles=["biceps"], secondary=[], first="lift", kit=[("angled_bench", dict(angle=50)), *TWO_BELLS], body=inclined(50),
+        hands=bells(Arc((.13, .05, -.28), (0, 0, -1), AHEAD, .33, 2, 118), (.15, .55, -.8), Move((.05, -1, 0), (1, -.1, .1), via=(.75, -.75, .1)), cock=0),
+        expect=[("still", "elbow_at", .07), ("elbow range", 40, 115)]),
+    "Triceps pushdown, rope": dict(
+        view="side", muscles=["triceps"], secondary=[], first="lift",
+        kit=[("tower", dict(y=-.82, yaw=180, pulley=1.98)), ("rope_ends", {})], groups={"knot": ("toward", ["bell.L", "bell.R"], (0, -.62, 1.98), .17)},
+        cables=[(("room", (0, -.62, 1.98)), ("knot", (0, 0, 0)), .004), (("knot", (0, 0, 0)), ("bell.L", (.02, 0, 0)), .011), (("knot", (0, 0, 0)), ("bell.R", (.02, 0, 0)), .011)],
+        body=standing(tilt=9, hips=(0, .05, .945), feet=dict(at=(.12, .02), yaw=8)),
+        # the ends part at the bottom
+        hands=bells(Arc((.17, -.03, -.245), AHEAD, (0, 0, -1), .355, -30, 74), Move((.02, -.0, -.25), (.02, -.0, -.25)), (0, -.25, 1), frm="shoulder", radius=.013, cock=0, pinned=True),
+        expect=[("still", "elbow_at", .06), ("elbow range", 40, 95), ("trunk still", 1)]),
+    # ---- added: trunk and cardio ----
+    "Crunch": dict(
+        view="side", muscles=["abs"], secondary=[], first="lift", kit=[],
+        groups={"skull": ("on", "head", (0, -.05, 1.68), True)},
+        body=dict(hips=(0, 0, .12), tilt=-90, spine=dict(lumbar=Move(-2, 24), thoracic=Move(0, 34)), neck=dict(flex=Move(4, 14)), protract=6, elevate=0,
+                  rests=[("seat", (0, 0, 0), UP, .012)], feet=dict(at=(.14, -.54), yaw=8, knee=(.15, -.2, 1))),
+        hands={"on": None, "from": "skull", "at": (.21, -.02, -.05), "fingers": (-.35, .4, .85), "palm": (-1, .1, -.2), "elbow": (1, -.1, .1), "close": .2, "carried": True},
+        planted="fixed", expect=[("travels", "shoulder", .12)]),
+    "Side plank (seconds as reps)": dict(
+        view="front", muscles=["abs"], secondary=[], sides="L", cycle=4, kit=[],
+        # on the left forearm, feet stacked, the right hand on the hip
+        body=lambda s: dict(hips=(0, 0, .3 + wave(s, .004)), tilt=0, roll=74, spine=dict(lumbar=0, thoracic=0, side=wave(s, .8)), neck=dict(flex=0), protract=0, elevate=0,
+                            feet={"L": dict(at=(-.84, .02), lift=-.02, yaw=0, pitch=0, knee=(0, -1, 0)), "R": dict(at=(.8, -.02), lift=.1, yaw=0, pitch=0, knee=(0, -1, 0))}),
+        hands={"on": None, "from": "room", "at": (.44, -.24, .055), "fingers": (0, -1, 0), "palm": (-1, 0, 0), "elbow": (.2, .3, -1), "close": .8,
+               "R": {"on": None, "from": "shoulder", "at": (.536, -.01, -.084), "fingers": (1, -.1, -.3), "palm": (-.3, 0, -1), "elbow": (0, -.2, 1), "close": .2}},
+        planted=None, expect=[]),
+    "Elliptical": dict(
+        view="side", muscles=[], secondary=[], cycle=1.3, kit=[("elliptical", {})],
+        groups={"pedal.L": ("slide", lambda s: oval(s)), "pedal.R": ("slide", lambda s: oval(s + .5)),
+                "swing.L": ("turn", (0, -.66, .72), X, lambda s: swing_arm(s)), "swing.R": ("turn", (0, -.66, .72), X, lambda s: swing_arm(s + .5))},
+        body=lambda s: dict(hips=(wave(s, .008), .02, 1.06 + .018 * math.cos(4 * math.pi * s)), tilt=8, yaw=wave(s, 4, .2), spine=dict(lumbar=0, twist=-wave(s, 7, .2)), neck=dict(flex=-4), protract=0, elevate=0,
+                            feet={"L": oval_foot(s), "R": oval_foot(s + .5)}),
+        hands=dict(grips((.23, -.41, 1.3), (.5, .9, -1), (0, -.3, 1), "swing.L", radius=.019, cock=0), R={"from": "swing.R"}), planted=None,
+        expect=[("leg range", "knee", 29, 66), ("trunk still", 4)]),
 }

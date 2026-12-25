@@ -239,14 +239,18 @@ class Kit:
                 self.rod((s * (x + reach), y, hand_z + .11), (s * (x + reach), y, hand_z - .09), .017, "rubber", grip=True)
                 self.rod((s * x, y, high - .05), (s * x, y, high + .06), .035, "steel")
 
-    def knee_arms(self, pivot, reach, z):
-        """Hip abduction pads, closed: outside each knee, turning about an upright pin by the hip."""
+    def knee_arms(self, pivot, reach, z, inside=False):
+        """Hip abduction pads, closed: outside each knee, turning about an upright pin by the hip; inside each, for
+        adduction."""
         for k, s in (("L", 1), ("R", -1)):
             with self.at(group="arm." + k, free=("room",)):
                 x, y, _ = pivot
                 self.beam((s * x, y, z - .3), (s * x, y - reach, z - .3), .05, .05)
                 self.beam((s * x, y - reach + .03, z - .3), (s * x, y - reach + .03, z), .04, .04, up=X)
-                self.slab((s * (x - .045), y - reach - .1, z), (s * (x - .045), y - reach + .14, z), .17, .05, -X * s)
+                a = x - (.218 if inside else .045)
+                self.slab((s * a, y - reach - .1, z), (s * a, y - reach + .14, z), .17, .05, X * s if inside else -X * s)
+                if inside:
+                    self.beam((s * x, y - reach + .02, z - .09), (s * (a - .02), y - reach + .02, z - .09), .03, .03)
 
     def rope_ends(self):
         for k in "LR":
@@ -619,6 +623,27 @@ class Kit:
         for k, s in (("L", 1), ("R", -1)):
             with self.at(group="pedal." + k):
                 self.box((s * .15, 0, -.012), (.1, .09, .022), "rubber")
+
+    def elliptical(self, flywheel=(0, .72, .3)):
+        """Two decks going round with the flywheel behind, and two arms swinging from a shaft in front."""
+        y, z = flywheel[1], flywheel[2]
+        self.lathe((-.04, y, z), X, [(0, .05), (0, .22), (.01, .24), (.07, .24), (.08, .22), (.08, .05)], "rubber", 64)
+        self.lathe((-.045, y, z), X, [(0, .03), (0, .09), (.09, .09), (.09, .03)], "rim", 40)
+        self.beam((0, -.68, .06), (0, y + .22, .06), .08, .05)
+        self.beam((0, -.68, .06), (0, -.74, 1.28), .06, .07, up=X)
+        self.beam((0, y, .06), (0, y, z), .06, .06)
+        self.foot_bar(-.68, .56)
+        self.foot_bar(y + .2, .56)
+        self.box((0, -.77, 1.34), (.26, .05, .16), "rubber", R=about(X, -20))
+        self.rod((-.2, -.66, .72), (.2, -.66, .72), .022, "steel", solid=False)
+        for s, side in ((1, "L"), (-1, "R")):
+            with self.at(group="pedal." + side, free=("room",)):
+                self.box((s * .14, 0, -.02), (.13, .36, .03), "rubber")
+                self.beam((s * .14, .15, -.04), (s * .14, .42, -.02), .03, .03, "steel")
+            with self.at(group="swing." + side, free=("room",)):
+                self.beam((s * .23, -.66, .72), (s * .23, -.42, 1.22), .035, .035, up=X)
+                self.rod((s * .23, -.38, 1.2), (s * .23, -.44, 1.4), .019, "rubber", grip=True)
+                self.beam((s * .23, -.66, .72), (s * .23, -.55, .28), .03, .03, up=X)
 
     def treadmill(self, y0=-.85, y1=.8, z=.16):
         self.box((0, (y0 + y1) / 2, z - .05), (.5, y1 - y0, .08), "rubber")

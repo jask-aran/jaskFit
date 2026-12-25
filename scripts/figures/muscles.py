@@ -118,7 +118,7 @@ GROUPS = {
     "lats": ["lat", "teres major"], "upper back": ["trap middle", "trap lower", "rhomboid", "infraspinatus", "teres major"],
     "traps": ["trap upper", "trap middle", "trap lower"], "spine": ["erector"], "glutes": ["glute max"],
     "hamstrings": ["hamstring outer", "hamstring inner"], "quads": ["rectus femoris", "vastus lateralis", "vastus medialis"],
-    "calves": ["calf outer", "calf inner", "soleus outer", "soleus inner"], "abductors": ["glute med", "tensor fasciae"],
+    "calves": ["calf outer", "calf inner", "soleus outer", "soleus inner"], "abductors": ["glute med", "tensor fasciae"], "adductors": ["adductors"],
     "abs": ["abs 1", "abs 2", "abs 3", "abs 4", "oblique"],
 }
 DEEP = 1.25                 # overall relief: enough to read at the size of a phone's list
