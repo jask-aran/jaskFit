@@ -1,7 +1,7 @@
 import { createMemo } from "solid-js";
 import { workouts } from "../../domain/workout";
 import { catalog, state, trendOn } from "../log";
-import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, seedPlan, setRest, setRestDefault } from "../plan";
+import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, seedPlan, setBarDefault, setRest, setRestDefault } from "../plan";
 import { blockName, exerciseOrder, fill, fmtDur, insertAt, isCardio, layoutOf, loggedIds, moveTo, previousFor, restFor, rowFromSet, rowsFor, sameBlock, setFromRow, stamp, type PlanRow, withLayout } from "../../domain/training";
 import { cancelWorkout, deleteEvent, putEvent, updateWorkout } from "../../store/store";
 import { haptic, reportSaveError, sure, toast } from "../../port";
@@ -102,6 +102,7 @@ export function workoutModel(p: { workoutId: string }) {
     setRestDefault(blockName(name), secs);
     if (!secs && rest()?.workoutId === x.id && sameBlock(rest()!.exercise, name)) setRest(undefined);
   };
+  const setBar = (name: string, kg: number) => setBarDefault(blockName(name), kg);
   const restNow = (secs: number) => { const x = w(); if (x?.status === "running") { haptic("press"); setRest({ workoutId: x.id, exercise: "", until: Date.now() + secs * 1000, total: secs }); } };
   const finish = () => {
     const x = w(); if (!x) return;
@@ -131,5 +132,5 @@ export function workoutModel(p: { workoutId: string }) {
   // For an empty workout: what you've done lately, one tap each.
   const recent = createMemo(() => live() && !order().length ? doneExercises(state.events).slice(0, 6) : []);
   const nudge = (s: number) => { haptic("select"); nudgeRest(s); }, skipRest = () => { haptic("dismiss"); setRest(undefined); };
-  return { w, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
+  return { w, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setBar, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
 }

@@ -234,7 +234,8 @@ export default function Workout(p: { workoutId: string }) {
                   const put = (v: string) => { const n = Number(v); s.act("set", { ...at(), [field]: v === "" || !Number.isFinite(n) ? null : n }); };
                   // A ticked set is in the log: it changes when you leave the field, not with every digit, and goes back if it isn't valid.
                   let typed = false;
-                  return <input class="wo-in mono" {...numberField()} aria-label={`Set ${row().label} ${aria}`}
+                  return <input class="wo-in mono" {...numberField()} data-load={field === "kg" ? b.bar ?? undefined : undefined}
+                    ref={(el) => el.addEventListener("barchange", (e) => s.act("bar", { block: name, kg: (e as CustomEvent<number>).detail }))} aria-label={`Set ${row().label} ${aria}`}
                     placeholder={row().before?.[field] != null ? fmtNum(row().before![field]!) : ""} value={row()[field] ?? ""}
                     onInput={(e) => { if (row().done) typed = true; else put(e.currentTarget.value); }}
                     onBlur={(e) => { if (!typed) return; typed = false; put(e.currentTarget.value); e.currentTarget.value = String(row()[field] ?? ""); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />; };

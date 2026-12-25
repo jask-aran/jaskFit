@@ -118,6 +118,8 @@ export type Settings = Profile & {
   groupFoods?: boolean;
   // Your rest for each exercise, in seconds, by its name in lower case.
   rest?: Record<string, number>;
+  // The bar you load for each exercise, in kg, by its name in lower case; 0 for none.
+  bar?: Record<string, number>;
   // Your training week (Training page): the days, split and focus the workouts were made from.
   training?: Training;
   // One previous profile per effective date, end-exclusive. No rows on a fresh install.

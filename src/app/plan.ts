@@ -42,6 +42,10 @@ export function setRestDefault(exercise: string, secs: number) {
   saveSettings({ rest: { ...restDefaults(), [exercise.trim().toLowerCase()]: secs } }).then(() => { try { localStorage.removeItem(REST_DEFAULTS); } catch { /* it's in the log either way */ } }).catch(reportSaveError);
 }
 
+export function setBarDefault(exercise: string, kg: number) {
+  saveSettings({ bar: { ...state.settings.bar, [exercise.trim().toLowerCase()]: kg } }).catch(reportSaveError);
+}
+
 export type Rest = { workoutId: string; exercise: string; until: number; total: number };
 const [rest, setRestSig] = createSignal<Rest | undefined>(read<Rest | undefined>(REST, undefined));
 export { rest };

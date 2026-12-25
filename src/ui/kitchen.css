@@ -123,7 +123,17 @@
 input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill); }
 .keypad [data-k="⌫"] { display: grid; place-items: center; } .keypad [data-k="⌫"] svg { width: var(--space-2xl); height: var(--space-2xl); stroke-width: 1.75; }
 .keypad[data-signed] > [data-k="0"] { grid-column: 2; } .keypad[data-signed] > [data-k="±"] { grid-area: 4 / 3; }
-.keys-away { display: grid; place-items: center; width: 100%; height: var(--control-lg); color: var(--muted); } .keys-away svg { width: var(--icon); height: var(--icon); }
+.keys-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; } .keys-tool { grid-area: 1 / 1; justify-self: start; display: grid; place-items: center; width: var(--size-field); height: var(--control-lg); border-radius: var(--radius-field); color: var(--muted); } .keys-tool[aria-pressed="true"] { background: var(--fill); color: var(--fg); } .keys-tool svg { width: var(--icon); height: var(--icon); }
+/* Plates stand where the keys were, at their height: the keys stay laid out underneath to give it. */
+.keys-body { position: relative; } .keys-body[data-tool] > .keypad { visibility: hidden; }
+.pk { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-sm); }
+.pk-head { display: flex; align-items: center; justify-content: space-between; } .pk-head > span { display: flex; align-items: baseline; gap: var(--space-xs); } .pk-head b { font-size: var(--text-title); font-weight: var(--weight-lift); } .pk-head small { color: var(--muted); } .pk-head em { margin-inline-start: var(--space-sm); color: var(--muted); font-style: normal; font-size: var(--text-caption); }
+.pk-bar { min-height: var(--size-touch); padding: 0 var(--space-md); border-radius: var(--radius-field); background: var(--fill-faint); }
+.pk-end { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; gap: var(--space-2xs); padding-inline-start: var(--space-2xl); overflow-x: auto; scrollbar-width: none; }
+.pk-end > i { position: absolute; inset-inline: 0; height: var(--space-md); background: var(--line); }
+.pk-on { position: relative; flex: none; width: var(--space-3xl); height: calc(var(--pk) * 100%); min-height: var(--space-2xl); border-radius: var(--radius-inset); background: var(--fg-rest); color: var(--bg); font-size: var(--text-caption); }
+.pk-add { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-xs); } .pk-add button, .pk-next { height: var(--size-field); border-radius: var(--radius-field); background: var(--fill-faint); } .pk-next { font-size: var(--text-row); font-weight: var(--weight-lift); } .pk :is(button)[data-pressed] { background: var(--fill); }
+.keys-away { display: grid; place-items: center; grid-area: 1 / 2; min-width: var(--measure-2xs); height: var(--control-lg); color: var(--muted); } .keys-away svg { width: var(--icon); height: var(--icon); }
 .keys .keypad { padding: 0; gap: var(--space-sm); } .keys .keypad button { height: var(--size-field); }
 .full-pane::after, [data-keys-room]::after { content: ""; display: block; height: var(--keys-room, 0); }
 @media (prefers-reduced-motion: reduce) { .keys, .keys[data-open] { transition: none; } }

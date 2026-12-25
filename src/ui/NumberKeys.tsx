@@ -1,6 +1,9 @@
 import { haptic } from "../port";
 import { createSignal, onCleanup, onMount } from "solid-js";
+import { Disc3 } from "lucide-solid";
 import { typeKey } from "../domain/amount";
+import { loaded, platesFor } from "../domain/plates";
+import { PlateKeys } from "./PlateKeys";
 import { KeySheet } from "./KeySheet";
 
 /** Spread on an input that only takes a number: the app's own keys come up for it in place of the phone's keyboard.
@@ -18,6 +21,11 @@ const typedInto = (kind: string, was: string, k: string) => {
     keyboard would, so each field goes on saving the way it already does. */
 export function NumberKeys() {
   const [on, setOn] = createSignal<HTMLInputElement>();
+  // A field that says what bar it loads can be filled by plates instead. The choice stays from field to field.
+  const [plates, setPlates] = createSignal(false), [bar, setBar] = createSignal<number>(), [total, setTotal] = createSignal(0), [side, setSide] = createSignal<number[]>([]);
+  // The weight as typed, or last time's while nothing is typed.
+  const load = (el: HTMLInputElement) => { const b = el.dataset.load === undefined ? undefined : Number(el.dataset.load), t = Number(el.value || el.placeholder) || 0;
+    setBar(b); setTotal(t); setSide(b === undefined ? [] : platesFor(t, b).side); };
   // The first key replaces what was there; delete takes its last digit off.
   let fresh = false, dirty = false;
   const settled = (el: HTMLElement) => { fresh = false; el.removeAttribute("data-fresh"); };
@@ -26,11 +34,15 @@ export function NumberKeys() {
   const key = (k: string) => {
     const el = on(); if (!el) return; haptic("select");
     const v = typedInto(el.dataset.keys!, fresh && /^[\d.]$/.test(k) ? "" : el.value, k); settled(el); dirty = true;
-    el.value = v; el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); load(el);
   };
+  const onSide = (s: number[]) => { const el = on(), b = bar(); if (!el || b === undefined) return;
+    const t = loaded(s, b); setSide(s); setTotal(t); settled(el); dirty = true; el.value = String(t); el.dispatchEvent(new Event("input", { bubbles: true })); };
+  // The same weight on another bar, and the field's owner keeps the choice.
+  const onBar = (kg: number) => { const el = on(); if (!el) return; el.dataset.load = String(kg); setBar(kg); setSide(platesFor(total(), kg).side); el.dispatchEvent(new CustomEvent("barchange", { detail: kg })); };
   const next = () => { haptic("select"); const n = after(); if (n) n.focus({ preventScroll: true }); else on()?.blur(); };
   onMount(() => {
-    const into = (e: FocusEvent) => { const el = e.target; if (el instanceof HTMLInputElement && el.matches(FIELD)) { fresh = true; dirty = false; if (el.value) el.setAttribute("data-fresh", ""); setOn(el); } };
+    const into = (e: FocusEvent) => { const el = e.target; if (el instanceof HTMLInputElement && el.matches(FIELD)) { fresh = true; dirty = false; if (el.value) el.setAttribute("data-fresh", ""); setOn(el); load(el); } };
     const out = (e: FocusEvent) => {
       const el = on(); if (!el || e.target !== el) return; settled(el);
       // A browser only tells a field it changed when it did the typing.
@@ -44,5 +56,7 @@ export function NumberKeys() {
     document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
     onCleanup(() => { document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
   });
-  return <KeySheet open={!!on()} at={on()} lit={on} keep={FIELD} signed={on()?.dataset.keys === "signed"} label="Number keys" onKey={key} onClose={() => on()?.blur()} onNext={next} nextLabel={after() ? "Next" : "Done"} />;
+  const tool = () => bar() === undefined ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Disc3 />, on: plates(), toggle: () => setPlates(!plates()),
+    panel: <PlateKeys total={total()} bar={bar()!} side={side()} onSide={onSide} onBar={onBar} onNext={next} nextLabel={after() ? "Next" : "Done"} /> };
+  return <KeySheet tool={tool()} open={!!on()} at={on()} lit={on} keep={FIELD} signed={on()?.dataset.keys === "signed"} label="Number keys" onKey={key} onClose={() => on()?.blur()} onNext={next} nextLabel={after() ? "Next" : "Done"} />;
 }

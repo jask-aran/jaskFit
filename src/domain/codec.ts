@@ -199,6 +199,7 @@ function readBodySettings(v: Record<string, unknown>): Partial<Settings> {
   }
   if (v.training !== undefined) out.training = readTraining(v.training);
   if (v.rest !== undefined) out.rest = Object.fromEntries(Object.entries(record(v.rest, "rest times")).map(([k, s]) => [k, numberIn(s, "rest time", 0, 3600)]));
+  if (v.bar !== undefined) out.bar = Object.fromEntries(Object.entries(record(v.bar, "bar weights")).map(([k, w]) => [k, numberIn(w, "bar weight", 0, 100)]));
   return out;
 }
 

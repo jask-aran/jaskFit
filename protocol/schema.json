@@ -14495,6 +14495,16 @@
             ]
            }
           },
+          "bar": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "number"
+            }
+           ]
+          },
           "sets": {
            "type": "array",
            "items": {
@@ -14672,6 +14682,7 @@
           "cardio",
           "restSecs",
           "records",
+          "bar",
           "sets",
           "figure",
           "move",
@@ -14869,6 +14880,16 @@
             ]
            }
           },
+          "bar": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "number"
+            }
+           ]
+          },
           "sets": {
            "type": "array",
            "items": {
@@ -15046,6 +15067,7 @@
           "cardio",
           "restSecs",
           "records",
+          "bar",
           "sets",
           "figure",
           "move",
@@ -15297,6 +15319,24 @@
       "required": [
        "block",
        "to"
+      ]
+     }
+    },
+    "bar": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "kg": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "block",
+       "kg"
       ]
      }
     },

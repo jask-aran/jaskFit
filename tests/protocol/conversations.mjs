@@ -69,7 +69,7 @@ export const CONVERSATIONS = {
   },
   async "a-workout"(a) {
     await start(a); await a.view("workouts"); await a.act("workouts", "start", { template: "push" });
-    const b = () => a.data("workout").blocks[0]; await a.act("workout", "restAfter", { block: b().id, secs: 120 }); await a.act("workout", "set", { block: b().id, set: b().sets[0].id, kg: 82.5 }); await a.act("workout", "tick", { block: b().id, set: b().sets[0].id }); assert.equal(a.data("workout").rest.total, 120); assert.ok(a.data("bar").workout.rest);
+    const b = () => a.data("workout").blocks[0]; await a.act("workout", "restAfter", { block: b().id, secs: 120 }); assert.equal(b().bar, 20); await a.act("workout", "bar", { block: b().id, kg: 15 }); assert.equal(b().bar, 15); await a.act("workout", "set", { block: b().id, set: b().sets[0].id, kg: 82.5 }); await a.act("workout", "tick", { block: b().id, set: b().sets[0].id }); assert.equal(a.data("workout").rest.total, 120); assert.ok(a.data("bar").workout.rest);
     await a.act("workout", "nudgeRest", { secs: 15 }); await a.act("workout", "skipRest"); await a.act("workout", "addExercises", { names: ["Pull-up"] }); await a.act("workout", "moveExercise", { block: "Pull-up", to: 0 }); await a.act("workout", "removeExercise", { block: "Pull-up" });
     await a.act("workout", "removeSet", { block: b().id, set: b().sets[1].id }); await a.undo(); assert.equal(b().sets.length, 2); await a.clock(NOW + 25 * 6e4); await a.act("workout", "finish"); assert.match(a.last("say").text, /Push saved/); assert.equal(a.data("workouts").history.length, 7);
   },
