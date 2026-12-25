@@ -6025,8 +6025,28 @@
       "items": {
        "type": "object",
        "properties": {
-        "records": {
-         "type": "number"
+        "did": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "pr": {
+            "type": "boolean"
+           },
+           "move": {
+            "type": "string"
+           },
+           "sets": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "pr",
+           "move",
+           "sets"
+          ],
+          "additionalProperties": false
+         }
         },
         "template": {
          "type": "boolean"
@@ -6045,36 +6065,16 @@
         },
         "activeMs": {
          "type": "number"
-        },
-        "did": {
-         "type": "array",
-         "items": {
-          "type": "object",
-          "properties": {
-           "move": {
-            "type": "string"
-           },
-           "sets": {
-            "type": "number"
-           }
-          },
-          "required": [
-           "move",
-           "sets"
-          ],
-          "additionalProperties": false
-         }
         }
        },
        "required": [
-        "records",
+        "did",
         "template",
         "id",
         "name",
         "at",
         "sets",
-        "activeMs",
-        "did"
+        "activeMs"
        ],
        "additionalProperties": false
       }

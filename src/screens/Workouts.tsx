@@ -53,14 +53,14 @@ export default function Workouts() {
           trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={`${w.name}, ${day(w.at)}`} {...holdable(menu, () => open({ name: "workout", workoutId: w.id }))}>
             <span class="wo-did"><span><b>{w.name}</b><span class="mono">{day(w.at)}</span></span><Moves of={w.did} />
               <span class="mono">{count(w.sets, "set")} · {fmtDur(w.activeMs)}</span></span>
-            <span class="wo-side"><Show when={w.records}><span class="wo-pr">{count(w.records, "PR")}</span></Show><Start name={`${w.name} again`} go={again} /></span></div>} />; }}</For></section>
+            <Start name={`${w.name} again`} go={again} /></div>} />; }}</For></section>
     </div>
   </Page>;
 }
 
 // What a workout holds, a line for each movement.
-function Moves(p: { of: { move: string; sets: number }[] }) {
-  return <span class="wo-moves"><For each={p.of}>{(x) => <span><span>{x.sets}×</span>{x.move}</span>}</For></span>;
+function Moves(p: { of: { move: string; sets: number; pr?: boolean }[] }) {
+  return <span class="wo-moves"><For each={p.of}>{(x) => <span><span>{x.sets}×</span>{x.move}<Show when={x.pr}><em>PR</em></Show></span>}</For></span>;
 }
 
 // An exercise's best over the last three months, by date, ending on where it is now.

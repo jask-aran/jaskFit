@@ -34,7 +34,7 @@ export const workouts = () => {
   const past = createMemo(mapArray(m.done, w => ({ id: w.id, name: w.name, at: w.at, sets: working(w).length, activeMs: w.activeMs, did: m.did(w) })));
   return {
     show: () => { const w = current(); return { running: w ? { id: w.id, name: w.name } : null, templates: m.templates().map(p => ({ id: p.id, name: p.name, when: m.when(p), lastAt: m.lastOf(p.name)?.at ?? null, exercises: m.moves(p.exercises.map(x => ({ name: x.name, sets: x.sets.length }))) })), week: m.week().map(d => ({ day: d.d, planned: d.plan, done: d.n })), sessionsPlanned: m.planned() ?? null, hasPlan: !!state.settings.training,
-      strength: m.lifts().map(l => ({ ...named(l.name), hold: l.held, unit: l.unit, now: l.now, points: l.pts, change: l.change ?? null })), history: past().map(x => ({ ...x, records: m.prMap().get(x.id) ?? 0, template: state.presets.some(p => sameName(p.name, x.name)) })) }; },
+      strength: m.lifts().map(l => ({ ...named(l.name), hold: l.held, unit: l.unit, now: l.now, points: l.pts, change: l.change ?? null })), history: past().map(x => ({ ...x, did: x.did.map(d => ({ ...d, pr: !!m.prMap().get(x.id)?.has(d.move) })), template: state.presets.some(p => sameName(p.name, x.name)) })) }; },
     acts: { start: act({ template: maybe(str) }, ({ template }) => { const p = template ? preset(template) : undefined; return p ? m.again(p) : m.go(); }), again: act({ workout: str }, ({ workout }) => { const w = was(workout); return w && m.again(w); }),
       saveAsTemplate: act({ workout: str }, ({ workout }) => { const w = was(workout); if (w) saveTemplate(w); }), deleteTemplate: act({ template: str }, ({ template }) => { const p = preset(template); return p && m.dropPreset(p); }) },
   };

@@ -3,7 +3,7 @@ import { workouts } from "../../domain/workout";
 import { activeGoal, catalog, state } from "../log";
 import { type Preset, type Workout } from "../../domain/types";
 import { sameName } from "../../domain/exercises";
-import { byDay, doneExercises, lately, prCount, sessions } from "../../domain/progress";
+import { byDay, doneExercises, lately, prsIn, sessions } from "../../domain/progress";
 import { dueIn } from "../../domain/quick";
 import { open, today } from "../nav";
 import { addDays, dateKey } from "../../domain/calendar";
@@ -25,7 +25,8 @@ export const save = (w: Workout) => {
 export function workoutsModel() {
   const done = createMemo(() => workouts(state.events).filter((w): w is Extract<Workout, { status: "completed" }> => w.status === "completed").sort((a, b) => b.at - a.at));
   const lastOf = (name: string) => done().find(w => sameName(w.name, name));
-  const prMap = createMemo(() => new Map(done().map(w => [w.id, prCount(state.events, w)])));
+  // The movements each workout set a record on.
+  const prMap = createMemo(() => new Map(done().map(w => [w.id, new Set(prsIn(state.events, w).map(x => twoPart(x.exercise).move))])));
   const planDays = createMemo(() => state.presets.flatMap(p => p.days ?? []));
   const due = (p: Preset) => dueIn(p, today());
   const when = (p: Preset) => p.days?.length ? due(p) ? p.days.map(d => WEEKDAY[d]).join(", ") : "Today" : "";
