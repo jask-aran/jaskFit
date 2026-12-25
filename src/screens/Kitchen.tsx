@@ -7,7 +7,7 @@ import { dateKey } from "../domain/calc";
 import { open, send, E, unit, today } from "../app/nav";
 import { Page, Seg } from "../ui/kit";
 import type { PotShown } from "../core/kitchen";
-import { rolling } from "../ui/arrive";
+import { arrivals, rolling } from "../ui/arrive";
 import { DropMenu, Ring, holdable, type MenuItem } from "../ui/food";
 import { AddRow, Figure, Find, HitBar, HoldRow, IconAct } from "../ui/kitchen";
 import type { Macros } from "../domain/types";
@@ -23,6 +23,8 @@ export default function Kitchen(props: { page: KPage }) {
 
 function Fridge() {
   const s = screen(kitchen.fridge()), pots = () => s.data.pots, count = rolling(() => ({ n: s.data.portions || s.data.pots.length, kcal: s.data.kcal }), ["n", "kcal"]);
+  // A pot cooked or put back slides into its list.
+  const newPot = arrivals();
   const potMenu = (it: PotShown): MenuItem[] => [{ label: it.of ? "Eat a portion" : "Eat some", icon: <Utensils />, run: () => it.of ? s.act("eat", { pot: it.id }) : open({ name: "eatCook", cookId: it.id }) },
     { label: "Weigh what's left", icon: <Scale />, run: () => open({ name: "reconcile", cookId: it.id }) }, { label: "Edit this cook", icon: <Pencil />, run: () => open({ name: "cook", cookId: it.id }) },
     ...(it.recipeId ? [{ label: "Open the recipe", icon: <BookOpen />, run: () => open({ name: "recipe", recipeId: it.recipeId! }) }] : [])];
@@ -34,7 +36,7 @@ function Fridge() {
     <Show when={pots().length} fallback={<Show when={!s.data.cooking.length}><section class="pn-sec fr-none"><HitBar n={4} left={0} /><b>Nothing cooked</b>
         <div class="kt-two"><button onClick={() => open({ name: "cook" })}>Cook something</button><button onClick={() => send({ type: "VIEW", view: "recipes" })}>From a recipe</button></div></section></Show>}>
       <section class="pn-sec"><Figure n={String(Math.round(count.n()))} of={s.data.portions ? s.data.portions === 1 ? "portion" : "portions" : pots().length === 1 ? "pot" : "pots"}><span class="kt-side mono"><b>{E(count.kcal())}</b>{unit()}</span></Figure></section>
-      <section class="pn-sec fr-list"><For each={pots()}>{(it) => <PotRow it={it} menu={() => potMenu(it)} onOpen={() => open({ name: "eatCook", cookId: it.id })} onEat={() => s.act("eat", { pot: it.id })} />}</For>
+      <section class="pn-sec fr-list"><For each={pots()}>{(it) => <div ref={newPot}><PotRow it={it} menu={() => potMenu(it)} onOpen={() => open({ name: "eatCook", cookId: it.id })} onEat={() => s.act("eat", { pot: it.id })} /></div>}</For>
         <AddRow onClick={() => open({ name: "cook" })}>Cook something</AddRow></section></Show>
     {/* Finished today or last night: gone from the count, but there to put something back into. */}
     <Show when={s.data.finished.length}><section class="pn-sec fr-over"><span class="lbl">Finished</span><For each={s.data.finished}>{(it) => <PotRow it={it} ended={dateKey(it.at) === today() ? "Finished today" : "Finished yesterday"} onOpen={() => open({ name: "eatCook", cookId: it.id })} />}</For></section></Show>

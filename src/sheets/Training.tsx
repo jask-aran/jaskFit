@@ -1,3 +1,4 @@
+import { unfold } from "../ui/arrive";
 import * as core from "../core/training";
 import { screen } from "../ui/screen";
 import { haptic } from "../port";
@@ -44,7 +45,7 @@ export default function Training() {
     <section class="pn-sec"><span class="lbl">Workouts</span>
       <For each={d().week}>{(w) => <><button class="pn-row" aria-expanded={openW() === w.name} onClick={() => setOpenW(openW() === w.name ? undefined : w.name)}>
         <span class="pn-two"><b>{w.name}</b><span class="mono">{w.days.map(k => DAY[k].slice(0, 3)).join(", ")} · {w.exercises.map(x => x.move).join(", ")}</span></span><span class="mono pn-meta">{w.sets} sets</span>{openW() === w.name ? <ChevronUp /> : <ChevronDown />}</button>
-        <Show when={openW() === w.name}><div class="tp-lifts"><For each={w.exercises}>{(x) => <div><span class="pn-one"><b>{x.move}</b> <span>· {x.variant}</span></span>
+        <Show when={openW() === w.name}><div class="tp-lifts" ref={unfold}><For each={w.exercises}>{(x) => <div><span class="pn-one"><b>{x.move}</b> <span>· {x.variant}</span></span>
             <button class="pn-ib" data-small aria-label={`Fewer sets of ${x.exercise}`} disabled={x.sets <= 1} onClick={() => { haptic("select"); s.act("sets", { workout: w.name, exercise: x.exercise, to: x.sets - 1 }); }}><Minus /></button><span class="mono tp-n">{x.sets}</span>
             <button class="pn-ib" data-small aria-label={`More sets of ${x.exercise}`} disabled={x.sets >= d().mostSets} onClick={() => { haptic("select"); s.act("sets", { workout: w.name, exercise: x.exercise, to: x.sets + 1 }); }}><Plus /></button>
             <button class="pn-ib" data-small aria-label={`Remove ${x.exercise} from ${w.name}`} onClick={() => s.act("drop", { workout: w.name, exercise: x.exercise })}><X /></button></div>}</For>

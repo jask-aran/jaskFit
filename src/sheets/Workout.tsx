@@ -4,6 +4,7 @@ import { haptic } from "../port";
 import { numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
 import { Drain } from "../ui/Drain";
+import { MiniPlates } from "../ui/PlateKeys";
 import { createEffect, createMemo, For, Index, Show, createSignal, on, onCleanup } from "solid-js";
 import { duration, easing, reducedMotion } from "@/components/ui/motion";
 import { arrivals, stepped, swell } from "../ui/arrive";
@@ -108,7 +109,7 @@ export default function Workout(p: { workoutId: string }) {
   const lastRest = createMemo<NonNullable<typeof s.data>["rest"]>((was) => resting() ? s.data?.rest ?? was : was, null);
   const lastLeft = createMemo<number>((was) => restLeft() || was, 0);
   // A set or an exercise added slides into its list; a set removed closes up before it goes.
-  const newRow = arrivals(), newBlock = arrivals();
+  const newBlock = arrivals(undefined, true);
   const closeUp = (el: HTMLElement | null, then: () => void) => {
     if (!el || reducedMotion()) return then();
     const go = el.animate([{ height: `${el.offsetHeight}px`, minHeight: 0, opacity: 1 }, { height: 0, minHeight: 0, opacity: 0 }], { duration: duration("--duration-quick"), easing: easing("--ease-leave"), fill: "forwards" });
@@ -222,6 +223,8 @@ export default function Workout(p: { workoutId: string }) {
         <For each={x().blocks}>{(b, index) => {
           const name = b.id, plain = () => b.tracks === "time" || b.tracks === "reps";
           const held = () => lift()?.name === name;
+          // Each card's own, so a new card arrives whole rather than its rows arriving again inside it.
+          const newRow = arrivals();
           // The rest this exercise set off, while it runs.
           const running = () => { const q = x().rest; return restLeft() > 0 && q?.block === name ? q : undefined; };
           const ran = createMemo<ReturnType<typeof running>>((was) => running() ?? was);
@@ -270,7 +273,8 @@ export default function Workout(p: { workoutId: string }) {
                     ...(b.cardio ? [] : [{ label: "Warm-up set", icon: mark("W", "warm"), on: row().warm, run: () => s.act("set", { ...at(), warm: !row().warm, kind: null }) }, { label: "Drop set", ...kind("drop") }, { label: "Failure set", ...kind("failure") }]),
                     { label: "Remove set", danger: true, run: remove },
                   ]; }} trigger={(o) => <button class="wo-n" ref={mark} {...setGrip(name, row().id)} data-type={row().warm ? "warm" : row().kind ?? undefined} aria-label={`Set ${row().label} options`} onClick={o}>{row().kind === "drop" ? "D" : row().kind === "failure" ? "F" : row().label}</button>} />
-                  <span class="wo-prev">{row().before?.reads ?? "—"}</span>
+                  <span class="wo-prev"><span>{row().before?.reads ?? "—"}</span>
+                    <Show when={b.bar != null && (row().kg ?? row().before?.kg)}>{(kg) => <MiniPlates kg={kg()} bar={b.bar!} />}</Show></span>
                   {b.cardio ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
                   {b.cardio ? num("km", "distance in km") : num("reps", b.tracks === "time" ? "seconds" : "reps")}
                   <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} onClick={(e) => { if (!row().done) swell(e.currentTarget, 1.3); s.act("tick", at()); }}><Check stroke-width={2.6} /></button>

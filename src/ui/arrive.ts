@@ -23,8 +23,9 @@ export function rolling<K extends string>(source: () => Record<K, number>, keys:
 }
 
 /** Marks a list's rows, as their ref: one that joins a list already there slides in. of: what the list is of; a change
-    of that (another day) is a new list, not arrivals. */
-export function arrivals(of: () => unknown = () => 0) {
+    of that (another day) is a new list, not arrivals. card: something tall with text in it, which slides without scaling: scaled text
+    is redrawn sharp as it stops, which reads as a late twitch. */
+export function arrivals(of: () => unknown = () => 0, card = false) {
   const on = seen(); let settled = false, t: ReturnType<typeof setTimeout> | undefined;
   const settle = () => { settled = false; clearTimeout(t); t = setTimeout(() => { settled = true; }, duration("--duration-gentle") * 2); };
   createMemo(() => { of(); settle(); });
@@ -33,7 +34,7 @@ export function arrivals(of: () => unknown = () => 0) {
     if (!settled || reducedMotion()) return;
     let done = false; if (!on()) el.style.opacity = "0";
     createEffect(() => { if (done || !on()) return; done = true; el.style.opacity = "";
-      el.animate([{ opacity: 0, transform: "translateY(calc(-1 * var(--space-xl))) scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: duration("--duration-gentle") * 1.4, easing: easing("--ease-arrive") }); });
+      el.animate([{ opacity: 0, transform: `translateY(calc(-1 * var(--space-xl)))${card ? "" : " scale(0.96)"}` }, { opacity: 1, transform: "none" }], { duration: duration("--duration-gentle") * (card ? 1 : 1.4), easing: easing("--ease-arrive") }); });
   };
 }
 
@@ -46,4 +47,11 @@ export function stepped(el: Element | undefined, dir: 1 | -1) {
 export function swell(el: Element | undefined, by = 1.25) {
   if (!el || reducedMotion()) return;
   el.animate([{ transform: `scale(${by})` }, { transform: "none" }], { duration: duration("--duration-gentle"), easing: easing("--ease-arrive") });
+}
+
+/** What a row opens to, as its ref: it grows out from under the row. */
+export function unfold(el: HTMLElement) {
+  if (reducedMotion()) return;
+  queueMicrotask(() => { const h = el.offsetHeight; if (!h) return;
+    el.animate([{ height: "0px", opacity: 0, overflow: "hidden" }, { height: `${h}px`, opacity: 1, overflow: "hidden" }], { duration: duration("--duration-gentle"), easing: easing("--ease-arrive") }); });
 }

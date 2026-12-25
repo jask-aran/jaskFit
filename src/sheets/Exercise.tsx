@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronUp, Plus, Search, X } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { back } from "../app/nav";
 import { Full } from "../ui/kit";
+import { unfold } from "../ui/arrive";
 import "../workout/workout.css";
 
 // Add exercise: search and an equipment filter, what you've done lately, then every movement by body part, opening to
@@ -24,7 +25,7 @@ export default function Exercise(p: { workoutId?: string; planned?: string }) {
   const movementRow = (m: Move) => <Show when={!m.only} fallback={single(m.only!)}>
       <button class="pn-row" aria-expanded={!!m.variants} onClick={() => s.act("openMovement", { id: m.variants ? undefined : m.id })}>
         <span class="fig-row"><Thumb figure={m.figure} /><span class="pn-two"><b>{m.name}</b><span class="mono">{m.count} variants{m.pattern ? ` · ${m.pattern}` : ""}</span></span></span>{m.variants ? <ChevronUp /> : <ChevronDown />}</button>
-      <Show when={m.variants}>{(vs) => <div class="wo-variants"><For each={vs()}>{(v) => <button aria-label={name(v)} aria-pressed={pressed(v)} onClick={() => pick(v)}>
+      <Show when={m.variants}>{(vs) => <div class="wo-variants" ref={unfold}><For each={vs()}>{(v) => <button aria-label={name(v)} aria-pressed={pressed(v)} onClick={() => pick(v)}>
           <Show when={!browse()}><i class="wo-box" data-on={v.picked ? "" : undefined} /></Show>
           <span class="pn-two"><span>{v.variant}</span><span class="mono">{[v.gear, v.grip].filter(Boolean).join(" · ")}</span></span><span class="mono pn-meta">{v.last}</span></button>}</For>
         <button class="mono wo-more" onClick={() => make(m.name)}>+ New variant</button></div>}</Show>

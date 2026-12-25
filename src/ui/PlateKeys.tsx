@@ -1,6 +1,7 @@
-import { For, Show, createEffect, on } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { duration, easing, reducedMotion } from "@/components/ui/motion";
-import { stepped } from "./arrive";
+import { platesFor } from "../domain/plates";
+import { tween } from "./tween";
 import { BARS, PLATES } from "../domain/plates";
 import { haptic } from "../port";
 
@@ -9,12 +10,19 @@ const BAR_NAMES: Record<number, string> = { 20: "Olympic bar", 15: "Short bar", 
 const SIZE: Record<number, [number, number]> = { 25: [1, 1], 20: [1, .92], 15: [.87, .84], 10: [.73, .8], 5: [.6, .72], 2.5: [.5, .64], 1.25: [.42, .58] };
 const colour = (kg: number) => ({ "--plate": `var(--plate-${String(kg).replace(".", "-")})`, "--ink": kg === 5 || kg === 15 ? "var(--plate-ink-dark)" : "var(--plate-ink)" });
 
+/** A set's weight as the plates on one end of its bar, small enough for a row. */
+export function MiniPlates(p: { kg: number; bar: number }) {
+  const side = createMemo(() => platesFor(p.kg, p.bar).side);
+  return <Show when={side().length}><span class="pm" role="img" aria-label={`Each side: ${side().join(", ")} kg`}>
+    <i class="pm-bar" /><For each={side()}>{(x) => <i class="pm-on" style={{ ...colour(x), "--tall": SIZE[x]![0] }} />}</For></span></Show>;
+}
+
 /** The weight being loaded, and how much of it no plates make up. */
 export function PlateTotal(p: { total: number; bar: number; side: number[] }) {
   const short = () => Math.round((p.total - p.bar - 2 * p.side.reduce((a, x) => a + x, 0)) * 100) / 100;
-  let el: HTMLElement | undefined, was = p.total;
-  createEffect(on(() => p.total, (t) => { stepped(el, t > was ? 1 : -1); was = t; }, { defer: true }));
-  return <div class="pk-total"><b ref={el}>{p.total} kg</b><Show when={short()}><small>{short() > 0 ? `${short()} kg short` : `${-short()} kg under the bar`}</small></Show></div>;
+  // Counts to the new weight as the day's energy does.
+  const gliding = tween(() => p.total), shown = () => gliding() === p.total ? p.total : Math.round(gliding());
+  return <div class="pk-total"><b>{shown()} kg</b><Show when={short()}><small>{short() > 0 ? `${short()} kg short` : `${-short()} kg under the bar`}</small></Show></div>;
 }
 
 /** In the keys' place: one end of the bar as it'd be loaded. A plate below goes on, a plate on the bar comes off, and the

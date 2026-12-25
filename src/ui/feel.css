@@ -36,3 +36,8 @@
 :where(button, [role=button], [role=tab], [role=radio], [role=menuitem], [role=option], [role=switch], a[href], label, summary)[data-pressed] {
   opacity: var(--opacity-rest); transition-duration: 0s;
 }
+/* Charts draw themselves from the left, and the week's done days fill. */
+.wo-trace, .wo-spark, .xp-chart :is(.s-line, .s-band) { animation: chart-draw calc(var(--duration-gentle) * 2) var(--ease-arrive) both; }
+@keyframes chart-draw { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -10% -10% 0); } }
+.wo-week i[data-on] { transform-origin: left; animation: week-fill var(--duration-gentle) var(--ease-arrive) both; } @keyframes week-fill { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .wo-trace, .wo-spark, .xp-chart :is(.s-line, .s-band), .wo-week i[data-on] { animation: none; } }
