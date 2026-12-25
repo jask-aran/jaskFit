@@ -173,3 +173,7 @@
 .wo-plates { display: grid; place-items: center; width: 100%; height: var(--size-touch); border-radius: var(--radius-field); overflow: hidden; } .wo-plates[data-pressed] { background: var(--fill); opacity: 1; }
 /* A little more between the set's number and what follows, in the rows and in the card's head alike. */
 .wo-prev, .wo-hd > span:nth-child(2) { padding-inline-start: var(--space-xs); } .wo-exh > .wo-grip + .wo-name { margin-inline-start: var(--space-xs); }
+/* The drawing belongs to the weight: the figure sits to the right of its box and the plates start where it ends. */
+.wo-sets[data-bar] .wo-in:has(+ .wo-plates) { text-align: right; padding-inline-end: var(--space-xs); }
+.wo-sets[data-bar] .wo-hd > span:nth-child(3) { text-align: right; padding-inline-end: var(--space-xs); }
+.wo-sets .wo-plates { justify-items: start; margin-inline-start: calc(-1 * var(--space-sm)); padding-inline-start: var(--space-2xs); }
