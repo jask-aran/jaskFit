@@ -13,8 +13,8 @@ const colour = (kg: number) => ({ "--plate": `var(--plate-${String(kg).replace("
 /** A set's weight as the plates on one end of its bar, small enough for a row. */
 export function MiniPlates(p: { kg: number; bar: number }) {
   const side = createMemo(() => platesFor(p.kg, p.bar).side);
-  return <Show when={side().length}><span class="pm" role="img" aria-label={`Each side: ${side().join(", ")} kg`}>
-    <i class="pm-bar" /><For each={side()}>{(x) => <i class="pm-on" style={{ ...colour(x), "--tall": SIZE[x]![0] }} />}</For></span></Show>;
+  return <span class="pm" role="img" aria-label={side().length ? `Each side: ${side().join(", ")} kg` : "Empty bar"}>
+    <i class="pm-bar" /><For each={side()}>{(x) => <i class="pm-on" style={{ ...colour(x), "--tall": SIZE[x]![0] }} />}</For></span>;
 }
 
 /** The weight being loaded, and how much of it no plates make up. */

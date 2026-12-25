@@ -54,8 +54,9 @@ export function NumberKeys() {
     const guard = (e: InputEvent) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !el.matches(FIELD)) return;
       const text = e.data ?? e.dataTransfer?.getData("text") ?? "", kind = el.dataset.keys;
       if (text && !(kind === "digits" ? /^\d+$/ : kind === "signed" ? /^-?\d*\.?\d*$/ : /^\d*\.?\d*$/).test(text) || text.includes(".") && el.value.includes(".") && el.selectionStart === el.selectionEnd) e.preventDefault(); else settled(el); };
-    document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
-    onCleanup(() => { document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
+    const counting = () => setPlates(true);
+    document.addEventListener("plates", counting); document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
+    onCleanup(() => { document.removeEventListener("plates", counting); document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
   });
   // Made again only when plates become possible or are switched to, not at every change of bar, so the view stays put.
   const loads = createMemo(() => bar() !== undefined);

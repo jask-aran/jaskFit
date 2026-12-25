@@ -36,7 +36,7 @@
 .wo-progress b { display: block; height: 100%; border-radius: var(--radius-track); background: var(--c-good); transform-origin: left; transition: transform var(--duration-gentle) linear; }
 .wo-ex { margin-inline: calc(-1 * var(--gutter)); padding: var(--space-lg) var(--gutter) var(--space-md); border-bottom: var(--hairline) solid var(--line); }
 .wo-exh { display: flex; align-items: center; gap: var(--space-sm); }
-.wo-grip { display: inline-grid; place-items: center; width: var(--icon-lg); height: var(--control-lg); margin-inline-start: calc(-1 * var(--space-xs)); flex: none; color: var(--fg-faint); touch-action: none; cursor: grab; } .wo-grip svg { width: var(--icon-xs); height: var(--icon-xs); }
+.wo-grip { display: inline-grid; place-items: center; width: var(--icon-lg); height: var(--control-lg); flex: none; color: var(--fg-faint); touch-action: none; cursor: grab; } .wo-grip svg { width: var(--icon-xs); height: var(--icon-xs); }
 /* The dots carry no wash, so their mark, not their box, lines up with the edge. */
 .wo-exh .pn-ib { background: none; margin-inline-end: calc(-1 * var(--space-sm)); }
 .wo-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); text-align: left; color: var(--fg); }
@@ -50,9 +50,10 @@
 @keyframes wo-fade { from { opacity: 0; } }
 .wo-restchip svg { width: var(--icon-xs); height: var(--icon-xs); } .wo-restchip[data-on] { color: var(--c-rest); }
 
-.wo-sets { display: grid; grid-template-columns: var(--control-sm) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--control-lg); column-gap: var(--space-md); align-items: center; margin-top: var(--space-md); }
+.wo-sets[data-bar] { grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-3xl) var(--size-touch) var(--size-3xl) var(--control-lg); column-gap: var(--space-sm); }
+.wo-sets { display: grid; grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--control-lg); column-gap: var(--space-sm); align-items: center; margin-top: var(--space-md); }
 .wo-hd { display: contents; }
-.wo-hd > span { font-size: var(--text-caption); color: var(--muted); padding-bottom: var(--space-xs); } .wo-hd > span:nth-child(3), .wo-hd > span:nth-child(4) { text-align: right; white-space: nowrap; }
+.wo-hd > span { font-size: var(--text-caption); color: var(--muted); padding-bottom: var(--space-xs); } .wo-hd > span:nth-child(n+3) { text-align: center; white-space: nowrap; }
 /* A row spans the table on the table's own columns, so it can slide as one when swiped away. */
 .wo-row { --dx: 0px; position: relative; isolation: isolate; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-height: var(--size-touch); touch-action: pan-y; }
 /* The row is one solid strip edge to edge (::before, the card's colour) that slides as a piece; a done set tints it. */
@@ -77,7 +78,6 @@
 .wo-in::placeholder { color: var(--fg-faint); }
 .wo-in:focus { color: var(--fg); background: var(--fill-strong); } .wo-row[data-done] .wo-in { color: var(--fg); background: none; }
 .wo-row[data-done] .wo-in:focus { background: var(--fill-strong); }
-.wo-hd > span:nth-child(3), .wo-hd > span:nth-child(4) { text-align: center; }
 .wo-tick { justify-self: end; width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-field); background: var(--fill-faint); color: var(--muted); display: grid; place-items: center; transition: background-color var(--duration-follow), color var(--duration-follow); } .wo-tick svg { width: var(--icon-sm); height: var(--icon-sm); }
 .wo-row[data-done] .wo-tick { background: var(--c-good); color: var(--on-fg); }
 .wo-tick[data-pressed], .wo-n[data-pressed] { transform: scale(var(--press)); opacity: 1; }
@@ -170,4 +170,6 @@
 .wo-lift { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--size-5xl); gap: var(--space-lg); } .pn-row > svg.wo-trace { width: calc(var(--size-5xl) * 1.1); height: auto; } .wo-trace path { fill: none; stroke: var(--c-train); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .wo-trace circle { fill: var(--c-train); }
 .wo-now { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); white-space: nowrap; } .wo-now b { font-size: var(--text-title); font-weight: var(--weight-strong); line-height: 1.1; font-variant-numeric: tabular-nums; } .wo-now small { font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .wo-now .mono[data-up] { color: var(--c-good); } .wo-now .mono[data-down] { color: var(--c-warn); }
 @media (prefers-reduced-motion: reduce) { .wo-restbox, .wo-restchip, .wo-restchip > .drain { transition: none; animation: none; } }
-.wo-prev { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); } .wo-prev > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wo-plates { display: grid; place-items: center; width: 100%; height: var(--size-touch); border-radius: var(--radius-field); overflow: hidden; } .wo-plates[data-pressed] { background: var(--fill); opacity: 1; }
+/* A little more between the set's number and what follows, in the rows and in the card's head alike. */
+.wo-prev, .wo-hd > span:nth-child(2) { padding-inline-start: var(--space-xs); } .wo-exh > .wo-grip + .wo-name { margin-inline-start: var(--space-xs); }

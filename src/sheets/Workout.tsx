@@ -248,8 +248,8 @@ export default function Workout(p: { workoutId: string }) {
                   <Timer />Rest {running() ? fmtClock(restLeft()) : b.restSecs ? restLabel(b.restSecs) : "off"}</button>} />
               <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} />
             </div>
-            <div class="wo-sets" role="table" aria-label={`${name} sets`}>
-              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>
+            <div class="wo-sets" data-bar={b.bar != null ? "" : undefined} role="table" aria-label={`${name} sets`}>
+              <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><Show when={b.bar != null}><span /></Show><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>
               <Index each={b.sets}>{(row, i) => {
                 let line: HTMLDivElement | undefined, mark: HTMLButtonElement | undefined;
                 const at = () => ({ block: name, set: row().id }), remove = () => closeUp(line ?? null, () => s.act("removeSet", at()));
@@ -273,9 +273,12 @@ export default function Workout(p: { workoutId: string }) {
                     ...(b.cardio ? [] : [{ label: "Warm-up set", icon: mark("W", "warm"), on: row().warm, run: () => s.act("set", { ...at(), warm: !row().warm, kind: null }) }, { label: "Drop set", ...kind("drop") }, { label: "Failure set", ...kind("failure") }]),
                     { label: "Remove set", danger: true, run: remove },
                   ]; }} trigger={(o) => <button class="wo-n" ref={mark} {...setGrip(name, row().id)} data-type={row().warm ? "warm" : row().kind ?? undefined} aria-label={`Set ${row().label} options`} onClick={o}>{row().kind === "drop" ? "D" : row().kind === "failure" ? "F" : row().label}</button>} />
-                  <span class="wo-prev"><span>{row().before?.reads ?? "—"}</span>
-                    <Show when={b.bar != null && (row().kg ?? row().before?.kg)}>{(kg) => <MiniPlates kg={kg()} bar={b.bar!} />}</Show></span>
+                  <span class="wo-prev">{row().before?.reads ?? "—"}</span>
                   {b.cardio ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
+                  {/* The weight as plates, between it and the reps: a tap goes straight to counting them. */}
+                  <Show when={b.bar != null}><button class="wo-plates" data-keys-stay aria-label={`Set ${row().label} plates`}
+                    onClick={() => { const kg = line?.querySelector("input"); kg?.focus({ preventScroll: true }); kg?.dispatchEvent(new CustomEvent("plates", { bubbles: true })); }}>
+                    <MiniPlates kg={row().kg ?? row().before?.kg ?? 0} bar={b.bar!} /></button></Show>
                   {b.cardio ? num("km", "distance in km") : num("reps", b.tracks === "time" ? "seconds" : "reps")}
                   <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} onClick={(e) => { if (!row().done) swell(e.currentTarget, 1.3); s.act("tick", at()); }}><Check stroke-width={2.6} /></button>
                 </div>;
