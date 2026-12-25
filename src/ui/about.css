@@ -7,3 +7,9 @@
 .ab-c .input-unit > span { right: 0; width: 3ch; text-align: right; }
 .ab-value { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm); color: var(--fg-rest); white-space: nowrap; } .ab-value svg { width: var(--icon-sm); height: var(--icon-sm); color: var(--muted); }
 .pn-sec > .lbl + div > .goal-fig { display: inline-block; margin-top: var(--space-xs); }
+.bf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-xs); padding-block: var(--space-md); }
+.bf button { display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-sm) 0; border: var(--hairline) solid transparent; border-radius: var(--radius-field); background: none; color: var(--muted); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.bf button[aria-checked="true"] { border-color: var(--line); background: var(--fill-faint); color: var(--fg); }
+.bf-svg { width: 100%; height: auto; fill: currentColor; } .bf-svg circle, .bf-svg path { opacity: 0.75; } .bf-svg .bf-arm { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; opacity: 0.5; } .bf-svg .bf-line { fill: none; stroke: var(--card); stroke-width: 1.2; stroke-linecap: round; }
+.bf > p { grid-column: 1 / -1; margin: 0; text-align: center; color: var(--fg-rest); font-size: var(--text-caption); }
+.ab-value svg { transition: rotate var(--duration-quick) var(--ease-arrive); } .ab-line[aria-expanded="true"] .ab-value svg { rotate: 180deg; }

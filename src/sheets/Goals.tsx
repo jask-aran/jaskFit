@@ -3,16 +3,16 @@ import { screen } from "../ui/screen";
 import { Paced } from "../ui/Paced";
 import { numberField } from "../ui/NumberKeys";
 import { Button } from "@/components/ui/controls";
-import { ChevronRight, Minus, Plus } from "lucide-solid";
+import { ChevronDown, ChevronRight, Minus, Plus } from "lucide-solid";
 import { For, Show, createSignal } from "solid-js";
 import { parseKey, dateKey } from "../domain/calc";
 import { SplitBar } from "../ui/SplitBar";
 import { back, open, E, unit, toU, fromU } from "../app/nav";
-import { Full, Seg } from "../ui/kit";
+import { Full, NumInput, Seg } from "../ui/kit";
 import { Ruler } from "../ui/Ruler";
 import { alongBar } from "../ui/charts";
 import GoalChart from "../ui/GoalChart";
-import { ACT, Pick, activityOptions, fatOptions } from "../ui/about";
+import { ACT, BodyShapes, Pick, activityOptions } from "../ui/about";
 import "../ui/trends.css";
 import "../ui/goal.css";
 const short = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", ...(k.slice(0, 4) !== dateKey(Date.now()).slice(0, 4) ? { year: "2-digit" } : {}) });
@@ -39,6 +39,7 @@ export default function Goals() {
   const [paceUnit, setPaceUnit] = createSignal<"pct" | "kcal">("pct"), kcalPer = (way: number) => way < 0 ? d().kcalPerPct.losing : d().kcalPerPct.gaining;
   const inEnergy = (pct: number) => { const kcal = Math.round(pct * kcalPer(pct) / 25) * 25; return kcal / kcalPer(kcal); };
   const typed = (e: { currentTarget: HTMLInputElement }) => { const v = e.currentTarget.value === "" ? NaN : +e.currentTarget.value; return Number.isFinite(v) ? v : null; };
+  const [shapes, setShapes] = createSignal(false);
   return <Full title="New goal" onBack={back} pane
     action={<button class="mono gl2-unit" onClick={() => s.act("unit", { is: unit() === "kJ" ? "kcal" : "kJ" })}>{unit()} ⇄</button>}
     foot={<Button variant="primary" size="lg" class="block" disabled={d().busy || !d().valid} onClick={() => s.act("start")}>{d().needsWeight ? "Enter your weight now" : "Start this goal"}</Button>}>
@@ -51,7 +52,13 @@ export default function Goals() {
       </div>
       <div>
         <Pick label="Activity" value={ACT.find(a => a.v === d().activity)?.t ?? "—"} options={activityOptions(d().activity, (is) => s.act("activity", { is }))} />
-        <Pick label="Body fat" value={`About ${d().bodyFat.about.toFixed(0)}%`} options={fatOptions(d().bodyFat.pct, (pct) => s.act("bodyFat", { pct }))} />
+        <Show when={!d().bodyFat.measured} fallback={<button class="ab-line" aria-label="Body fat" onClick={() => open({ name: "settingsPart", part: "body" })}><span>Body fat</span><span class="ab-value">About {d().bodyFat.about.toFixed(0)}% from your reading<ChevronRight size={16} /></span></button>}>
+          <button class="ab-line" aria-label="Body fat" aria-expanded={shapes()} onClick={() => setShapes(!shapes())}><span>Body fat</span><span class="ab-value">About {d().bodyFat.about.toFixed(0)}%<ChevronDown size={16} /></span></button>
+          <Show when={shapes()}>
+            <BodyShapes sex={d().sex} on={d().bodyFat.pct} pick={(pct) => s.act("bodyFat", { pct })} />
+            <div class="ab-line"><span>Or your waist</span><span class="ab-c"><NumInput label="Waist" value={d().bodyFat.waistCm ?? undefined} unit="cm" placeholder="Add" onInput={(v) => s.act("waist", { cm: v ?? null })} /></span></div>
+          </Show>
+        </Show>
       </div>
       <Show when={d().ready}>
 

@@ -900,6 +900,53 @@
           ],
           "additionalProperties": false
          },
+         "started": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "kg": {
+              "type": "number"
+             },
+             "activity": {
+              "anyOf": [
+               {
+                "enum": [
+                 1.2,
+                 1.375,
+                 1.55,
+                 1.725,
+                 1.9
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "bodyFat": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "number"
+               }
+              ]
+             }
+            },
+            "required": [
+             "kg",
+             "activity",
+             "bodyFat"
+            ],
+            "additionalProperties": false
+           }
+          ]
+         },
          "id": {
           "type": "string"
          },
@@ -974,6 +1021,7 @@
          "budgetMoves",
          "sessions",
          "strength",
+         "started",
          "id",
          "name",
          "phase",
@@ -10156,6 +10204,12 @@
        1.9
       ]
      },
+     "sex": {
+      "enum": [
+       "m",
+       "f"
+      ]
+     },
      "bodyFat": {
       "type": "object",
       "properties": {
@@ -10171,11 +10225,26 @@
           "type": "number"
          }
         ]
+       },
+       "waistCm": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "measured": {
+        "type": "boolean"
        }
       },
       "required": [
        "about",
-       "pct"
+       "pct",
+       "waistCm",
+       "measured"
       ],
       "additionalProperties": false
      },
@@ -10788,6 +10857,7 @@
      "burnGive",
      "burnFrom",
      "activity",
+     "sex",
      "bodyFat",
      "weightKg",
      "weightFrom",
@@ -11073,6 +11143,25 @@
       ]
      }
     },
+    "waist": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "cm": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": []
+     }
+    },
     "queue": {
      "takes": {
       "type": "object",
@@ -11263,6 +11352,53 @@
          ],
          "additionalProperties": false
         },
+        "started": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "kg": {
+             "type": "number"
+            },
+            "activity": {
+             "anyOf": [
+              {
+               "enum": [
+                1.2,
+                1.375,
+                1.55,
+                1.725,
+                1.9
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "bodyFat": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "number"
+              }
+             ]
+            }
+           },
+           "required": [
+            "kg",
+            "activity",
+            "bodyFat"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        },
         "id": {
          "type": "string"
         },
@@ -11332,6 +11468,7 @@
         "budgetMoves",
         "sessions",
         "strength",
+        "started",
         "id",
         "name",
         "phase",
@@ -11377,6 +11514,53 @@
             ],
             "additionalProperties": false
            }
+          },
+          "started": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "object",
+             "properties": {
+              "kg": {
+               "type": "number"
+              },
+              "activity": {
+               "anyOf": [
+                {
+                 "enum": [
+                  1.2,
+                  1.375,
+                  1.55,
+                  1.725,
+                  1.9
+                 ]
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "bodyFat": {
+               "anyOf": [
+                {
+                 "type": "null"
+                },
+                {
+                 "type": "number"
+                }
+               ]
+              }
+             },
+             "required": [
+              "kg",
+              "activity",
+              "bodyFat"
+             ],
+             "additionalProperties": false
+            }
+           ]
           },
           "id": {
            "type": "string"
@@ -11439,6 +11623,7 @@
          },
          "required": [
           "plan",
+          "started",
           "id",
           "name",
           "phase",
@@ -11669,6 +11854,53 @@
               "additionalProperties": false
              }
             },
+            "started": {
+             "anyOf": [
+              {
+               "type": "null"
+              },
+              {
+               "type": "object",
+               "properties": {
+                "kg": {
+                 "type": "number"
+                },
+                "activity": {
+                 "anyOf": [
+                  {
+                   "enum": [
+                    1.2,
+                    1.375,
+                    1.55,
+                    1.725,
+                    1.9
+                   ]
+                  },
+                  {
+                   "type": "null"
+                  }
+                 ]
+                },
+                "bodyFat": {
+                 "anyOf": [
+                  {
+                   "type": "null"
+                  },
+                  {
+                   "type": "number"
+                  }
+                 ]
+                }
+               },
+               "required": [
+                "kg",
+                "activity",
+                "bodyFat"
+               ],
+               "additionalProperties": false
+              }
+             ]
+            },
             "id": {
              "type": "string"
             },
@@ -11730,6 +11962,7 @@
            },
            "required": [
             "plan",
+            "started",
             "id",
             "name",
             "phase",
@@ -11991,6 +12224,53 @@
         ],
         "additionalProperties": false
        },
+       "started": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "kg": {
+            "type": "number"
+           },
+           "activity": {
+            "anyOf": [
+             {
+              "enum": [
+               1.2,
+               1.375,
+               1.55,
+               1.725,
+               1.9
+              ]
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "bodyFat": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           }
+          },
+          "required": [
+           "kg",
+           "activity",
+           "bodyFat"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
        "id": {
         "type": "string"
        },
@@ -12064,6 +12344,7 @@
        "budgetMoves",
        "sessions",
        "strength",
+       "started",
        "id",
        "name",
        "phase",
@@ -12258,6 +12539,53 @@
         ],
         "additionalProperties": false
        },
+       "started": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "kg": {
+            "type": "number"
+           },
+           "activity": {
+            "anyOf": [
+             {
+              "enum": [
+               1.2,
+               1.375,
+               1.55,
+               1.725,
+               1.9
+              ]
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "bodyFat": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           }
+          },
+          "required": [
+           "kg",
+           "activity",
+           "bodyFat"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
        "id": {
         "type": "string"
        },
@@ -12329,6 +12657,7 @@
        "budgetMoves",
        "sessions",
        "strength",
+       "started",
        "id",
        "name",
        "phase",

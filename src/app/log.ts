@@ -47,3 +47,4 @@ export const activeGoal = (day?: string) => asOf(() => d.activeGoal(day));
 export const goalEnd = (g: GoalPeriod) => asOf(() => d.goalEnd(g));
 export { storeStatus } from "../store/session";
 export type { ExpenditureDay } from "../store/derived";
+export { estimateWith } from "../store/derived";

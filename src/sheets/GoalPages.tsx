@@ -11,6 +11,7 @@ import { E, back, open, toU, unit } from "../app/nav";
 import { Full } from "../ui/kit";
 import GoalTimeline, { kgChange } from "../ui/GoalTimeline";
 import { signed } from "../ui/charts";
+import { ACT } from "../ui/about";
 import "../ui/trends.css";
 import "../ui/goal.css";
 import "../workout/workout.css";
@@ -52,6 +53,11 @@ export function GoalReviewPage(p: { goalId: string }) {
     return <Full title={r().name} sub={`${PHASE[r().phase]} · ${dates(r())}`} onBack={back} pane class="wo"
       action={<><Show when={r().at > 0}><button class="pn-ib" aria-label="Earlier goal" onClick={() => step(-1)}><ChevronLeft /></button></Show><Show when={r().at < r().of - 1}><button class="pn-ib" aria-label="Later goal" onClick={() => step(1)}><ChevronRight /></button></Show></>}>
       <Show when={days() > 6}><section class="pn-sec"><GoalTimeline over={s.line("overTime")} /></section></Show>
+      <Show when={r().started}>{(b) => <section class="pn-sec"><span class="lbl">At the start</span>
+        <div class="ab-line"><span>Weight</span><span class="ab-value">{b().kg.toFixed(1)} kg</span></div>
+        <Show when={b().activity}><div class="ab-line"><span>Activity</span><span class="ab-value">{ACT.find(a => a.v === b().activity)?.t}</span></div></Show>
+        <Show when={b().bodyFat}><div class="ab-line"><span>Body fat</span><span class="ab-value">About {b().bodyFat!.toFixed(0)}%</span></div></Show>
+      </section>}</Show>
       <section class="pn-sec"><div class="pn-tiles">
         <Tile l="Weight" v={kgChange(r())} s={perWeek(r()) !== undefined ? `${signed(perWeek(r())!, 2)} kg/wk` : undefined} />
         <Show when={planWeek(r()) !== undefined} fallback={<Tile l="Lasted" v={weeksIn(r())} />}><Tile l="Plan" v={`${signed(planWeek(r())!, 2)} kg/wk`} s={ahead() === undefined ? undefined : Math.abs(ahead()!) < 0.15 ? "on plan" : `${Math.abs(ahead()!).toFixed(1)} kg ${ahead()! > 0 ? "ahead" : "behind"}`} /></Show>

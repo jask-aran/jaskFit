@@ -7,7 +7,7 @@ import { withExtras } from "../domain/catalog";
 import { published } from "./published";
 import { dailyBudgets, easeToBurn, endOf, isOver } from "../domain/periods";
 import { budgetFor } from "../domain/goals";
-import type { GoalPeriod } from "../domain/types";
+import type { GoalPeriod, Settings } from "../domain/types";
 import { state } from "./session";
 
 // Unit and onboarding changes don't affect the model. Share one pass over
@@ -55,6 +55,13 @@ export const expenditure = createMemo(() => {
   return { live, smooth, liveOn: (d: string) => dayOf(live, d), on: (d: string) => dayOf(smooth, d) };
 });
 export type { ExpenditureDay };
+
+// The estimate as it would read under other settings, for trying one before it's saved.
+export const estimateWith = (settings: Settings) => {
+  const energy = createEnergyEstimator()(state.events, settings, weightTrend()), k = leanShare();
+  const days = expenditureModel(dailyInputs(state.events, now(), energy.intake, settings.wakeTime), settings, { k: (d: string) => k(d) });
+  return { energyOn: energy, on: (d: string) => dayOf(days, d) };
+};
 
 // When a goal ends, and the goal in force today: none once it's over, until the next one starts.
 export const goalEnd = (g: GoalPeriod) => endOf(g, weightTrend(), g.baseline?.kg ?? trendOn()(g.from));

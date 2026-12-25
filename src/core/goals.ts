@@ -2,7 +2,7 @@ import { createMemo } from "solid-js";
 import { AIMS, strengthLine, type Span } from "../domain/periods";
 import { PRESETS, addDays, daysBetween } from "../domain/calc";
 import type { Sheet } from "../machines/app";
-import { state, strength, weightTrend } from "../app/log";
+import { strength, weightTrend } from "../app/log";
 import { today } from "../app/nav";
 import { saveSettings } from "../app/settings";
 import { LIFT, goalName, goalSeries, goalSpans, liftChanges, phase, planLine, reviewOf } from "../app/goals";
@@ -20,7 +20,7 @@ export const goals = () => {
   const before = createMemo(() => { const to = m.startsOn(), from = addDays(to, -Math.round(Math.max(7, m.points().at(-1)!.day) * 0.25)), since = <T extends { date: string }>(l: T[]) => l.filter(q => q.date >= from && q.date <= to);
     return { weight: since(weightTrend()).map(w => ({ date: w.date, v: w.trend })), eaten: since(m.ate()), strength: since(strength().map(w => ({ date: w.week, v: w.index }))) }; });
   return {
-    show: () => { const p = m.preview(), e = m.est(), b = m.burnFrom(), w = m.weightFrom(), next = m.currentEnd(); return { busy: m.busy(), ready: m.started(), valid: p.valid, burn: m.burn(), burnGive: e ? e.hi - e.kcal : null, burnFrom: { says: b.t, old: !!b.warn, profile: !!b.part }, activity: state.settings.activity, bodyFat: { about: m.fat.est().pct, pct: state.settings.bodyFatSource === "guide" ? state.settings.bodyFat ?? null : null }, weightKg: m.form.currentKg ?? null, weightFrom: { says: w.t, old: !!w.warn }, needsWeight: m.noWeight(),
+    show: () => { const p = m.preview(), e = m.est(), b = m.burnFrom(), w = m.weightFrom(), next = m.currentEnd(); return { busy: m.busy(), ready: m.started(), valid: p.valid, burn: m.burn(), burnGive: e ? e.hi - e.kcal : null, burnFrom: { says: b.t, old: !!b.warn, profile: !!b.part }, activity: m.settings().activity, sex: m.settings().sex, bodyFat: { about: m.fatNow().pct, pct: m.settings().bodyFatSource === "guide" ? m.settings().bodyFat ?? null : null, waistCm: m.settings().waistCm ?? null, measured: !!m.settings().bodyFatReadings?.length }, weightKg: m.form.currentKg ?? null, weightFrom: { says: w.t, old: !!w.warn }, needsWeight: m.noWeight(),
       nowKg: p.kg, targetKg: m.form.targetKg ?? null, targetRange: m.kgRange, byDate: p.byDate, endsOn: shown(m.end()), soonest: shown(addDays(m.from, 7)), startsOn: m.startsOn(), holding: m.hold(),
       pacePct: m.pace(), kgPerWeek: m.kgWeek(), kcalPerPct: { losing: m.kcalPerPct(-1), gaining: m.kcalPerPct(1) }, zone: m.zone().name, way: m.zone().way, zones: ZONES.map(z => ({ name: z.name, way: z.way, to: Number.isFinite(z.to) ? z.to : null, usual: !!z.usual })), aim: m.aimOn(), aims: aims.map(a => ({ aim: a, name: AIMS[a].label })),
       budget: m.budget(), gap: m.gap(), tooLow: m.low(), leastKcal: m.minKcal(), split: { ...m.form.split }, splitName: m.presetName(), splits: Object.entries(PRESETS).map(([name, split]) => ({ name, split })), grams: m.g(),
@@ -31,12 +31,14 @@ export const goals = () => {
       // Along the bar, many times a second. until: the date the whole drag keeps; without it, it keeps the target.
       slide: act({ pct: num, until: maybe(str) }, ({ pct, until }) => m.slide(held(pct), until ? meant(until) : undefined)),
       aim: act({ is: one(...aims) }, ({ is }) => m.pickAim(is)), split: act({ to: obj({ p: num, c: num, f: num }) }, ({ to }) => m.setForm("split", to)), macro: act({ macro: one("p", "c", "f"), by: num }, ({ macro, by }) => m.bump(macro, by)), strength: act({ rate: maybe(num) }, ({ rate }) => m.setLift(rate == null ? undefined : Math.max(LIFT.min, Math.min(LIFT.max, rate)))),
-      activity: act({ is: ACTIVITY }, ({ is }) => saveSettings({ activity: is })), bodyFat: act({ pct: num }, ({ pct }) => saveSettings({ bodyFat: pct, bodyFatSource: "guide" })),
+      // Held on the screen, and saved only with the goal. A waist stands in for a description, and the other way round.
+      activity: act({ is: ACTIVITY }, ({ is }) => m.setYou({ activity: is })), bodyFat: act({ pct: num }, ({ pct }) => m.setYou({ bodyFat: pct, bodyFatSource: "guide" })),
+      waist: act({ cm: maybe(num) }, ({ cm }) => m.setYou(cm ? { waistCm: cm, bodyFat: undefined, bodyFatSource: undefined } : { waistCm: undefined })),
       queue: act({ on: bool }, ({ on }) => m.setQueued(on)), unit: act({ is: one("kcal", "kJ") }, ({ is }) => saveSettings({ unit: is })), start: act(() => m.start()) },
   };
 };
 
-const spanOf = ({ g, to, status }: Span) => ({ id: g.id, name: goalName(g), phase: phase(g), from: g.from, to, status, targetKg: g.targetKg ?? null, targetDate: g.targetDate ?? null, until: g.until ?? null });
+const spanOf = ({ g, to, status }: Span) => ({ started: g.baseline ? { kg: g.baseline.kg, activity: g.baseline.activity ?? null, bodyFat: g.baseline.bodyFat ?? null } : null, id: g.id, name: goalName(g), phase: phase(g), from: g.from, to, status, targetKg: g.targetKg ?? null, targetDate: g.targetDate ?? null, until: g.until ?? null });
 /** A goal and how it went. */
 export const goalReviewed = (s: Span) => { const r = reviewOf(s); return { ...spanOf(s), weeks: r.weeks, startKg: r.startKg ?? null, endKg: r.outcome.endKg ?? null, planKg: r.planKg ?? null, eating: r.eating, budgets: r.budgets, budgetMoves: r.moves, sessions: { perWeek: r.training.perWeek, target: r.training.target ?? null }, strength: { index: r.index ?? null, target: r.line ?? null } }; };
 /** Once a goal is over, until you've said what's next: how it went, and the choice. It's on the day, which is always free. */

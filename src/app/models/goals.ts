@@ -1,6 +1,6 @@
 import { createSheetSubmission } from "../submit";
 import { PRESETS, addDays, dateKey, daysBetween, goalHistory, gramsFromSplit, minimumBudget, parseKey } from "../../domain/calc";
-import { activeGoal, diary, energyOn, expenditure, state, strength, weightTrend } from "../log";
+import { activeGoal, diary, energyOn, estimateWith, expenditure, state, strength, weightTrend } from "../log";
 import { HOLD_PCT, STALE_DAYS, adjustMacro, asWeightGoal, endOn, goalSource, openGoal, projectGoal, signedPace, withPace } from "../../machines/goal";
 import { profileOn } from "../../domain/profile";
 import { createStore } from "solid-js/store";
@@ -10,7 +10,7 @@ import { KCAL_PER_KG } from "../../domain/energy";
 import { AIMS, expectedStrength, phaseOf, plannedPath, queueGoal } from "../../domain/periods";
 import { workouts } from "../../domain/workout";
 import { LIFT, growBy, mainLifts, strengthPrior } from "../goals";
-import { type StrengthTarget } from "../../domain/types";
+import { type Settings, type StrengthTarget } from "../../domain/types";
 import { type PlanPoint } from "../goals";
 import { rolling } from "../../domain/trends";
 import { saveGoal } from "../../store/store";
@@ -18,7 +18,8 @@ import { uid } from "../../domain/id";
 import { close, replace } from "../nav";
 import { toast } from "../../port";
 import { saveSettings } from "../settings";
-import { bodyFatModel } from "./settings";
+import { reviseProfile } from "../../domain/profile";
+import { startingBodyFat } from "../../domain/expenditure";
 
 export const fmtD = (k: string) => parseKey(k).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 // The pace bar's stretches, in % of body weight a week. The usual ranges are the ones worth aiming for.
@@ -33,12 +34,19 @@ export const zoneOf = (pct: number) => { const p = Math.round(pct * 100) / 100; 
 export function goalsModel() {
   const { busy, submit } = createSheetSubmission();
   const at = Date.now(), from = dateKey(at);
+  // What you've said of yourself here but not saved: it's tried on the figures, and kept only when the goal starts.
+  const [you, setYouRaw] = createSignal<Partial<Settings>>();
+  const setYou = (patch: Partial<Settings>) => setYouRaw({ ...you(), ...patch });
+  const settings = () => you() ? reviseProfile(state.settings, { ...state.settings, ...you() }, from, state.events.some(e => dateKey(e.at) < from)) : state.settings;
+  const tried = createMemo(() => you() ? estimateWith(settings()) : undefined);
+  const energy = () => tried()?.energyOn ?? energyOn();
+  const fatNow = () => startingBodyFat(settings(), weightTrend().at(-1)?.trend ?? 75);
   // One burn figure for the whole screen: the expenditure model's, or the profile formula before there's a weigh-in.
-  const est = () => expenditure().on(from);
-  const now = () => { const b = energyOn()(from), e = est(); return e ? { ...b, kcal: e.kcal, confidence: Math.max(b.confidence, 0.01) } : b; };
+  const est = () => tried() ? tried()!.on(from) : expenditure().on(from);
+  const now = () => { const b = energy()(from), e = est(); return e ? { ...b, kcal: e.kcal, confidence: Math.max(b.confidence, 0.01) } : b; };
   const base = now();
   const editor = openGoal(state.events, at, base);
-  const profile = () => profileOn(state.settings, from);
+  const profile = () => profileOn(settings(), from);
   const [form, setForm] = createStore(asWeightGoal(editor.initial, projectGoal(editor.initial, from, base, profile()), from, activeGoal(from)?.until));
   const preview = createMemo(() => projectGoal(form, from, now(), profile()));
   const pace = () => signedPace(form, preview()), kgWeek = () => pace() / 100 * preview().kg;
@@ -104,16 +112,16 @@ export function goalsModel() {
   // Your main lifts now and where that strength target puts them by the end, as estimated one-rep maxes.
   const growth = () => growBy(liftRate(), days());
   const lifts = createMemo(() => mainLifts(from));
-  const fat = bodyFatModel({ get s() { return state.settings; }, change: saveSettings });
   const start = () => {
     if (!preview().valid) return;
     const next = editor.build(form, now(), profile()), s0 = strength().at(-1)?.index;
     const goal = { ...next.goal, phase: phaseOf(pace()), strength: target(), ...(current()?.sessionsPerWeek ? { sessionsPerWeek: current()!.sessionsPerWeek } : {}),
       ...(preview().byDate ? { pacePct: Math.round(pace() * 1000) / 1000, path: "percent" as const, kcal: Math.round(budget()) } : { until: end() }),
       // What you said of yourself as it started, kept with it: both change over time.
-      ...(next.goal.baseline ? { baseline: { ...next.goal.baseline, ...(s0 ? { strength: s0 } : {}), activity: profile().activity, bodyFat: Math.round(fat.est().pct * 10) / 10 } } : {}) } as typeof next.goal;
+      ...(next.goal.baseline ? { baseline: { ...next.goal.baseline, ...(s0 ? { strength: s0 } : {}), activity: profile().activity, bodyFat: Math.round(fatNow().pct * 10) / 10 } } : {}) } as typeof next.goal;
     const q = queued() && currentEnd() ? startsOn() : undefined;
-    return submit(() => saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }),
+    const mine = you();
+    return submit(async () => { if (mine) await saveSettings(mine); return saveGoal(q ? { goal: queueGoal(goal, q, current()!.id, state.events.find(e => e.kind === "goal" && e.from === q)?.id ?? uid()), original: goalSource(state.events, q) } : { ...next, goal }); },
       () => { if (q) close(); else replace({ name: "training" }); toast(q ? `Next goal starts ${fmtD(q)}` : "New goal started"); });
   };
   const history = createMemo(() => goalHistory(state.events, energyOn(), weightTrend().filter(w => w.date <= from)));
@@ -124,10 +132,10 @@ export function goalsModel() {
   const ago = (n: number) => n === 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? `${n} days ago` : `${Math.round(n / 7)} weeks ago`;
   const weightFrom = () => noWeight() ? lastAge === undefined ? { t: "Weigh in", warn: true } : { t: `Weigh in again · ${lastW!.kg.toFixed(1)} ${ago(lastAge)}`, warn: true }
     : form.currentKg !== lastW?.kg || lastAge! > STALE_DAYS ? { t: "Saves as today's" } : { t: `Weighed ${ago(lastAge!)}` };
-  const burnFrom = () => { const b = energyOn()(from);
+  const burnFrom = () => { const b = energy()(from);
     if (b.evidenceAge === undefined || b.matchedDays < 7 || b.confidence < 0.2) return { t: "From your profile", part: "you" as const };
     return b.evidenceAge > STALE_DAYS ? { t: `From your log, ${ago(b.evidenceAge)}`, warn: true } : { t: "From your log" }; };
   // With no weight at all there is nothing to work out yet.
   const started = () => !noWeight() || !!lastW;
-  return { busy, fat, from, est, form, setForm, preview, pace, kgWeek, end, zone, hold, holdOn, setPace, slide, kcalPerPct, pctFor, minKcal, g, presetName, bump, pickAim, aimOn, current, currentEnd, queued, setQueued, startsOn, later, likely, lift, setLift, liftRate, liftWord, liftWarning, budget, burn, gap, points, ate, low, growth, lifts, start, history, kgRange, noWeight, weightFrom, burnFrom, started };
+  return { busy, settings, setYou, fatNow, from, est, form, setForm, preview, pace, kgWeek, end, zone, hold, holdOn, setPace, slide, kcalPerPct, pctFor, minKcal, g, presetName, bump, pickAim, aimOn, current, currentEnd, queued, setQueued, startsOn, later, likely, lift, setLift, liftRate, liftWord, liftWarning, budget, burn, gap, points, ate, low, growth, lifts, start, history, kgRange, noWeight, weightFrom, burnFrom, started };
 }

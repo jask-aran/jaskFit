@@ -1,7 +1,7 @@
 import { checkBarcodes, checkEventBatch } from "./identity";
 import { isDateKey } from "./calendar";
 import { identifier, keepUnknown, list, numberIn, positive, record, text, timestamp, uniqueIds } from "./parse";
-import { DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
+import { type Activity, DEFAULT_SETTINGS, type Base, type Entry, type Event, type Food, type GoalPeriod,
   type BodyFatMethod, type CustomExercise, type Macros, type Preset, type PresetSet, type Recipe, type Settings, type Source, type Unit } from "./types";
 import { readProfile, readProfileHistory } from "./profile";
 import { readWorkout } from "./workout";
@@ -83,7 +83,9 @@ export function readGoal(value: unknown): GoalPeriod {
   const goal: GoalPeriod = {
     id: identifier(v.id), kind: "goal", at: timestamp(v.at), from: v.from, kcal: positive(v.kcal, "goal budget"), split,
     baseline: baseline && { kg: positive(baseline.kg, "starting weight"), maintenance: positive(baseline.maintenance, "starting maintenance"),
-      ...(baseline.strength === undefined ? {} : { strength: positive(baseline.strength, "starting strength") }) },
+      ...(baseline.strength === undefined ? {} : { strength: positive(baseline.strength, "starting strength") }),
+      ...(baseline.activity === undefined ? {} : { activity: positive(baseline.activity, "starting activity") as Activity }),
+      ...(baseline.bodyFat === undefined ? {} : { bodyFat: positive(baseline.bodyFat, "starting body fat") }) },
     ...readPeriod(v),
   };
   if (v.targetKg === undefined && v.targetDate === undefined) return goal;

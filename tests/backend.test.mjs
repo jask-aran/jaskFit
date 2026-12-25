@@ -331,3 +331,8 @@ test("a pot and a portion in a moved meal share the existing host document and r
   await assert.rejects(saveCook(plan(draft, undefined, target)), /cook has changed/);
   assert.deepEqual(written, [key]);
 });
+
+test("a goal keeps what you said of yourself when it started", () => {
+  const goal = { id: "g", kind: "goal", at: 1, from: "2026-12-01", kcal: 2000, split: { p: 30, c: 40, f: 30 }, baseline: { kg: 80, maintenance: 2400, activity: 1.55, bodyFat: 20 } };
+  assert.deepEqual(readEvent(goal).baseline, goal.baseline);
+});

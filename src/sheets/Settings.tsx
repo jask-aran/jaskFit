@@ -3,7 +3,7 @@ import { screen } from "../ui/screen";
 import { messageOf, toast } from "../port";
 import { back, backFromSettings, open, E, unit } from "../app/nav";
 import { Note } from "@/components/ui/state";
-import { Check, ChevronRight } from "lucide-solid";
+import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
 import { For, Show, createSignal, onCleanup } from "solid-js";
@@ -17,7 +17,7 @@ import { Subscribe } from "./Subscribe";
 import { Full, NumInput, Seg, Switch, Page } from "../ui/kit";
 import type { Activity, Settings } from "../domain/types";
 import "../ui/goal.css";
-import { ACT, GUIDE, activityOptions } from "../ui/about";
+import { ACT, BodyShapes } from "../ui/about";
 
 const parts = core.settingsParts;
 const day = (at: number) => new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
@@ -45,9 +45,6 @@ const Cell = (p: { label: string; children: any }) => <div><div class="lbl" styl
 const Line = (p: { label: string; children: any }) => <div class="ab-line"><span>{p.label}</span><span class="ab-c">{p.children}</span></div>;
 // Set when a goal is started, so here it only says what it is; a tap goes there.
 const Set = (p: { label: string; value: string }) => <button class="ab-line" aria-label={p.label} onClick={() => open({ name: "goals" })}><span>{p.label}</span><span class="ab-value">{p.value}<ChevronRight /></span></button>;
-// One of a few, each with what it means under it; the one that's on is ticked.
-const Choice = (p: { label: string; detail?: string; on: boolean; pick: () => void }) => <button class="pn-row" aria-pressed={p.on} onClick={p.pick}>
-  <span class="pn-two"><b>{p.label}</b><Show when={p.detail}><span class="ab-detail">{p.detail}</span></Show></span><Show when={p.on}><Check class="ab-on" /></Show></button>;
 const Head = (p: { children: any; first?: boolean }) => <div class="lbl" style={{ "margin-top": p.first ? "var(--space-md)" : "var(--space-2xl)" }}>{p.children}</div>;
 
 // Typed numbers save when you leave the field, leave the page or put the app away.
@@ -84,12 +81,12 @@ function AboutYou() {
 // Body fat: a rough start is fine. Pick the closest description, enter your waist for a formula, or add a DEXA or
 // smart-scale reading; the expenditure model holds it as a range and tracks it from there (Expenditure model board).
 type Reading = { pct: number; method: "dexa" | "scale" | "tape" };
-function BodyFat(p: { of: Fat; onGuide: (pct: number) => void; onWaist: (cm: number | null) => void; onReading?: (r: Reading) => void }) {
+function BodyFat(p: { sex: "m" | "f"; of: Fat; onGuide: (pct: number) => void; onWaist: (cm: number | null) => void; onReading?: (r: Reading) => void }) {
   const [adding, setAdding] = createSignal<Partial<Reading> & { method: Reading["method"] }>();
   const save = () => { const a = adding(); if (!a?.pct) return; setAdding(undefined); p.onReading!({ pct: a.pct, method: a.method }); };
   return <>
-    <Head first>Closest description · now about {p.of.about.toFixed(0)}% ± {p.of.give}</Head>
-    <For each={GUIDE}>{([pct, label]) => <Choice label={label} detail={`About ${pct}%`} on={p.of.from === "guide" && p.of.pct === pct} pick={() => p.onGuide(pct)} />}</For>
+    <Head first>Closest shape · now about {p.of.about.toFixed(0)}% ± {p.of.give}</Head>
+    <BodyShapes sex={p.sex} on={p.of.from === "guide" ? p.of.pct : null} pick={p.onGuide} />
     <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
       <Cell label="Waist · optional"><NumInput label="Waist" value={p.of.waistCm ?? undefined} unit="cm" onInput={(v) => p.onWaist(v ?? null)} /></Cell>
       <Show when={p.onReading}><Cell label="Measured"><Button variant="secondary" onClick={() => setAdding({ method: "dexa" })}>Add a reading</Button></Cell></Show>
@@ -105,8 +102,8 @@ function BodyFat(p: { of: Fat; onGuide: (pct: number) => void; onWaist: (cm: num
   </>;
 }
 function BodyFatPart() {
-  const s = screen(parts.body());
-  return <BodyFat of={s.data} onGuide={(pct) => s.act("bodyFat", { pct })} onWaist={(cm) => s.act("waist", { cm })} onReading={(r) => s.act("reading", r)} />;
+  const s = screen(parts.body()), you = screen(parts.you());
+  return <BodyFat sex={you.data.sex} of={s.data} onGuide={(pct) => s.act("bodyFat", { pct })} onWaist={(cm) => s.act("waist", { cm })} onReading={(r) => s.act("reading", r)} />;
 }
 
 // Weigh-ins: your usual wake time tells morning readings from later ones.
@@ -215,6 +212,7 @@ const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () =>
 export function SettingsPartPage(p: { part: SettingsPart }) {
   if (p.part === "foods") return <Ingredients />;
   if (p.part === "you") return <Full title={PARTS[p.part].title} onBack={back} pane><AboutYou /></Full>;
+  if (p.part === "body") return <Full title={PARTS[p.part].title} onBack={back} pane><section class="pn-sec"><BodyFatPart /></section></Full>;
   return <Full title={PARTS[p.part].title} onBack={back}><div class="set-part">{PARTS[p.part].body()}</div></Full>;
 }
 
