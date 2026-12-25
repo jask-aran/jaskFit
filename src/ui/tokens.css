@@ -95,6 +95,8 @@
   --radius-field: calc(0.75 * var(--u-space));
   --radius-card: var(--u-space);
   --radius-sheet: calc(1.75 * var(--u-space));
+  /* The page's pane sits a hair inside the glass, so its corners follow a phone's rounded ones. */
+  --radius-pane: calc(2.25 * var(--u-space));
 
   /* Clearance under content for the floating dock */
   --dock-clear: calc(var(--size-button) + var(--space-4xl) + var(--space-2xl) + var(--safe-b));

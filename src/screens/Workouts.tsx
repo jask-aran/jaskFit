@@ -34,7 +34,7 @@ export default function Workouts() {
           <For each={d().templates} fallback={<div class="pn-row pn-quiet">No templates yet</div>}>{(p) => { const start = () => s.act("start", { template: p.id });
             return <DropMenu label={`${p.name} actions`} align="right" block items={() => [{ label: "Start", run: start }, { label: "Delete", danger: true, run: () => s.act("deleteTemplate", { template: p.id }) }]}
             trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={p.name} {...holdable(menu, menu)}>
-              <span class="wo-did"><span><b>{p.name}</b><span class="mono">{p.when || (p.lastAt ? day(p.lastAt) : "")}</span></span><span>{p.exercises}</span></span><Start name={p.name} go={start} /></div>} />; }}</For></>}>
+              <span class="wo-did"><span><b>{p.name}</b><span class="mono">{p.when || (p.lastAt ? day(p.lastAt) : "")}</span></span><Moves of={p.exercises} /></span><Start name={p.name} go={start} /></div>} />; }}</For></>}>
           {(w) => <div class="wo-lead"><span class="lbl">In progress</span><h2>{w().name}</h2></div>}</Show>
         <div class="wo-foot wo-empty"><Btn onClick={() => s.act("start", {})}>{d().running ? "Continue" : <><Play size={16} fill="currentColor" stroke-width={0} />Start empty</>}</Btn></div></section>
       <section class="pn-sec"><div class="pn-h"><span class="lbl">This week</span><button class="wo-plan" onClick={() => open({ name: "training" })}>{d().hasPlan ? "Training plan" : "Plan your training"}<ChevronRight /></button></div>
@@ -51,10 +51,16 @@ export default function Workouts() {
           return <DropMenu label={`${w.name} actions`} align="right" block
           items={() => [{ label: w.template ? "Update template" : "Save as template", run: () => s.act("saveAsTemplate", { workout: w.id }) }, { label: "Do again", run: again }]}
           trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={`${w.name}, ${day(w.at)}`} {...holdable(menu, () => open({ name: "workout", workoutId: w.id }))}>
-            <span class="wo-did"><span><b>{w.name}</b><span class="mono">{day(w.at)}</span></span><span>{w.did}</span>
-              <span class="mono">{count(w.sets, "set")} · {fmtDur(w.activeMs)}<Show when={w.records}><span class="wo-pr"> · {count(w.records, "PR")}</span></Show></span></span><Start name={`${w.name} again`} go={again} /></div>} />; }}</For></section>
+            <span class="wo-did"><span><b>{w.name}</b><span class="mono">{day(w.at)}</span></span><Moves of={w.did} />
+              <span class="mono">{count(w.sets, "set")} · {fmtDur(w.activeMs)}</span></span>
+            <span class="wo-side"><Show when={w.records}><span class="wo-pr">{count(w.records, "PR")}</span></Show><Start name={`${w.name} again`} go={again} /></span></div>} />; }}</For></section>
     </div>
   </Page>;
+}
+
+// What a workout holds, a line for each movement.
+function Moves(p: { of: { move: string; sets: number }[] }) {
+  return <span class="wo-moves"><For each={p.of}>{(x) => <span><span>{x.sets}×</span>{x.move}</span>}</For></span>;
 }
 
 // An exercise's best over the last three months, by date, ending on where it is now.

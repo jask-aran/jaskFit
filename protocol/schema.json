@@ -5860,7 +5860,23 @@
          ]
         },
         "exercises": {
-         "type": "string"
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "move": {
+            "type": "string"
+           },
+           "sets": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "move",
+           "sets"
+          ],
+          "additionalProperties": false
+         }
         }
        },
        "required": [
@@ -6031,7 +6047,23 @@
          "type": "number"
         },
         "did": {
-         "type": "string"
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "move": {
+            "type": "string"
+           },
+           "sets": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "move",
+           "sets"
+          ],
+          "additionalProperties": false
+         }
         }
        },
        "required": [

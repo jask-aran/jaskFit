@@ -625,7 +625,7 @@ async function workoutTab() {
   await home();
   assert(await until(() => fixture.shown(`[aria-label="${w().name}, Today"]`), "the workout in History"), "Finished workout missing from History");
   // Its row starts it again, with the same exercises and numbers, without opening the old one.
-  assert(/\d × Bench press/.test(fixture.shown(`[aria-label="${w().name}, Today"]`).innerText), "History doesn't say what was done");
+  assert(/\d×\s*Bench press/.test(fixture.shown(`[aria-label="${w().name}, Today"]`).innerText), "History doesn't say what was done");
   click(byLabel(`Start ${w().name} again`));
   const copy = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from History");
   await until(() => top() !== document && byLabel("Set 1 weight in kg"), "the copied sets");
