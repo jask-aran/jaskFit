@@ -81,6 +81,8 @@ export function Stack<S, D = undefined>(p: {
   const screenOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > :not(.stack-scrim)");
   const scrimOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > .stack-scrim");
   const under = () => Number(getComputedStyle(document.documentElement).getPropertyValue("--stack-under")) || 0;
+  // The tab page stands still under a screen that folds into something on it.
+  const beneathFirst = (first: Shown<S, D> | undefined) => first && screenOf(first)?.dataset.folds ? 0 : under();
   const timing = (leaving: boolean) => ({ ms: reducedMotion() ? 0 : duration("--duration-gentle"), ease: easing(leaving ? "--ease-leave" : "--ease-arrive") });
 
   function sync() {
@@ -88,7 +90,7 @@ export function Stack<S, D = undefined>(p: {
     const drop = (x: Shown<S, D>) => () => setShown((l) => l.filter((y) => y !== x));
     // Only the last screen off the tab page can fold into something on it.
     const folded = new Set(on.length ? [] : shown().filter((x) => x.leaving() && x.host && screenOf(x) && fold(screenOf(x)!, p.base(), false, go, drop(x))));
-    run([{ el: p.base(), x: on.length ? u : 0, how: on.length ? come : go },
+    run([{ el: p.base(), x: on.length ? beneathFirst(on[0]) * W : 0, how: on.length ? come : go },
       ...on.flatMap((x, i): Move[] => [{ el: screenOf(x), x: i === on.length - 1 ? 0 : u, how: come }, { el: scrimOf(x), x: 0, opacity: 1, how: come }]),
       ...shown().filter((y) => y.leaving() && y.host).flatMap((x): Move[] => [{ el: scrimOf(x), x: 0, opacity: 0, how: go },
         ...(folded.has(x) ? [] : [{ el: screenOf(x), x: W, how: go, done: drop(x) }])])]);
@@ -124,12 +126,13 @@ export function Stack<S, D = undefined>(p: {
 
   // Swipe back: on the top screen, sideways from anywhere it can't scroll or type.
   onMount(() => {
-    let swipe: EdgeSwipe | null = null, top: Shown<S, D> | undefined, beneath: HTMLElement | null | undefined, dragging = false, id = -1;
+    let swipe: EdgeSwipe | null = null, top: Shown<S, D> | undefined, beneath: HTMLElement | null | undefined, rest = 0, dragging = false, id = -1;
     const W = () => document.documentElement.clientWidth;
     const down = (e: PointerEvent) => {
       const on = live(); top = on.at(-1);
       if (!top?.host || !e.isPrimary || e.button > 0 || !top.host.contains(e.target as Node) || swipeBlocked(e.target)) return;
       beneath = on.length > 1 ? screenOf(on[on.length - 2]) : p.base();
+      rest = on.length > 1 ? under() : beneathFirst(top);
       swipe = beginEdgeSwipe({ x: e.clientX, y: e.clientY, t: e.timeStamp, width: W(), sidebarOpen: false, workspaceOpen: false, from: 0, travel: W() });
       dragging = false; id = e.pointerId;
     };
@@ -140,7 +143,7 @@ export function Stack<S, D = undefined>(p: {
       if (state !== "swiping") return;
       dragging = true;
       const b = swipe.progress(pt);
-      place(screenOf(top), b * W()); place(scrimOf(top), 0, 1 - b); place(beneath, under() * W() * (1 - b));
+      place(screenOf(top), b * W()); place(scrimOf(top), 0, 1 - b); place(beneath, rest * W() * (1 - b));
     };
     const up = (e: PointerEvent) => {
       if (!swipe || e.pointerId !== id || !top) return;

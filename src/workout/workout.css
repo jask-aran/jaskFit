@@ -17,8 +17,6 @@
 .wo-finish { height: var(--pill-size); padding-inline: var(--space-xl); border-radius: var(--radius-round); background: var(--c-good); color: var(--on-fg); font-size: var(--text-row); font-weight: var(--weight-strong); }
 /* The live workout's controls float over the card, where a thumb is; they go while a number is being typed. */
 .wo-live > .foot { position: absolute; inset-inline: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: var(--space-md); padding: 0 var(--space-lg) calc(var(--space-lg) + var(--safe-b)) !important; pointer-events: none; }
-/* The list fades out under them. */
-.wo-live > .foot::before { content: ""; position: absolute; z-index: -1; inset: auto var(--space-xs) var(--space-xs); height: calc(var(--size-5xl) + var(--size-3xl) + var(--safe-b)); border-radius: 0 0 var(--radius-card) var(--radius-card); background: linear-gradient(transparent, var(--card) 60%); }
 .wo-live > .foot > * { pointer-events: auto; }
 .wo-live > .full-pane:has(> .wo-list) { padding-bottom: calc(var(--size-5xl) + var(--size-5xl) + var(--safe-b)) !important; }
 .wo-act { display: flex; align-items: center; gap: var(--space-sm); }
@@ -89,7 +87,8 @@
 /* A rest: a slim line under the foot, its time beside it and less, more and skip as words. */
 .wo-restbox { display: grid; grid-template-rows: 0fr; margin-bottom: calc(-1 * var(--space-xs)); opacity: 0; transition: grid-template-rows var(--duration-gentle) var(--ease-leave), opacity var(--duration-gentle) var(--ease-leave); }
 .wo-restbox[data-open] { grid-template-rows: 1fr; opacity: 1; transition-timing-function: var(--ease-arrive); } .wo-restbox > div { min-height: 0; overflow: hidden; }
-.wo-rest { display: flex; align-items: center; gap: var(--space-xs); }
+/* On the card's own colour, so it reads when the list is under it and shows as nothing when it isn't. */
+.wo-rest { display: flex; align-items: center; gap: var(--space-xs); border-radius: var(--radius-round); background: var(--card); }
 .wo-rest button { flex: none; min-width: var(--size-touch); height: var(--size-touch); color: var(--fg-rest); font-size: var(--text-caption); font-weight: var(--weight-lift); } .wo-rest button[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 .wo-rest > b { flex: none; min-width: 4ch; text-align: right; color: var(--c-rest); font-size: var(--text-caption); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .wo-restline { position: relative; flex: 1; min-width: 0; height: var(--space-xs); border-radius: var(--radius-track); background: var(--fill-strong); overflow: hidden; }
