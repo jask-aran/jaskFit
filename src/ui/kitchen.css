@@ -148,3 +148,7 @@ input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill);
 .from-pot { display: inline-flex; align-items: center; gap: var(--space-xs); } .from-pot svg { width: var(--icon-xs); height: var(--icon-xs); }
 .fr-pot[data-ended] { opacity: 0.6; } .fr-pot[data-ended] .fr-left { margin-inline-end: 0; } .fr-over .fr-pot:last-child { border-bottom: 0; }
 .pt-gone > .pn-two { text-align: start; min-height: var(--size-touch); justify-content: center; }
+/* Plates fade in over the keys' place. */
+.pk, .pk-total { animation: pk-in var(--duration-quick) var(--ease-arrive); } @keyframes pk-in { from { opacity: 0; } }
+.keys-body > .keypad { transition: opacity var(--duration-quick) var(--ease-arrive); } .keys-body[data-tool] > .keypad { opacity: 0; transition: none; }
+@media (prefers-reduced-motion: reduce) { .pk, .pk-total { animation: none; } .keys-body > .keypad { transition: none; } }

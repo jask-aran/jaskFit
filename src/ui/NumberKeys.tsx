@@ -1,5 +1,5 @@
 import { haptic } from "../port";
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Dumbbell } from "lucide-solid";
 import { typeKey } from "../domain/amount";
 import { loaded, platesFor } from "../domain/plates";
@@ -57,7 +57,9 @@ export function NumberKeys() {
     document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
     onCleanup(() => { document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
   });
-  const tool = () => bar() === undefined ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Dumbbell />, on: plates(), toggle: () => setPlates(!plates()),
-    head: <PlateTotal total={total()} bar={bar()!} side={side()} />, panel: <PlateKeys bar={bar()!} side={side()} onSide={onSide} onBar={onBar} /> };
+  // Made again only when plates become possible or are switched to, not at every change of bar, so the view stays put.
+  const loads = createMemo(() => bar() !== undefined);
+  const tool = createMemo(() => !loads() ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Dumbbell />, on: plates(), toggle: () => setPlates(!plates()),
+    head: <PlateTotal total={total()} bar={bar()!} side={side()} />, panel: <PlateKeys bar={bar()!} side={side()} onSide={onSide} onBar={onBar} /> });
   return <KeySheet tool={tool()} open={!!on()} at={on()} lit={on} keep={FIELD} signed={on()?.dataset.keys === "signed"} label="Number keys" onKey={key} onClose={() => on()?.blur()} onNext={next} nextLabel={after() ? "Next" : "Done"} />;
 }

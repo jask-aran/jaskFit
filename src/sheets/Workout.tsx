@@ -1,11 +1,12 @@
-import { swell } from "../ui/arrive";
 import * as training from "../core/training";
 import { screen } from "../ui/screen";
 import { haptic } from "../port";
 import { numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
 import { Drain } from "../ui/Drain";
-import { createMemo, For, Index, Show, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, For, Index, Show, createSignal, on, onCleanup } from "solid-js";
+import { duration, easing, reducedMotion } from "@/components/ui/motion";
+import { arrivals, stepped, swell } from "../ui/arrive";
 import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "lucide-solid";
 import { REST_CHOICES, fmtClock, fmtDur, fmtNum } from "../domain/training";
 import { close, open } from "../app/nav";
@@ -106,6 +107,15 @@ export default function Workout(p: { workoutId: string }) {
   // The rest that's running, or the last one, which stays on screen while it closes; and its time when it last ran.
   const lastRest = createMemo<NonNullable<typeof s.data>["rest"]>((was) => resting() ? s.data?.rest ?? was : was, null);
   const lastLeft = createMemo<number>((was) => restLeft() || was, 0);
+  // A set or an exercise added slides into its list; a set removed closes up before it goes.
+  const newRow = arrivals(), newBlock = arrivals();
+  const closeUp = (el: HTMLElement | null, then: () => void) => {
+    if (!el || reducedMotion()) return then();
+    const go = el.animate([{ height: `${el.offsetHeight}px`, minHeight: 0, opacity: 1 }, { height: 0, minHeight: 0, opacity: 0 }], { duration: duration("--duration-quick"), easing: easing("--ease-leave"), fill: "forwards" });
+    void go.finished.then(() => { then(); go.cancel(); });
+  };
+  let counted: HTMLElement | undefined;
+  createEffect(on(() => s.data?.sets.done, (n, was) => { if (n !== undefined && was !== undefined && n !== was) stepped(counted, n > was ? 1 : -1); }, { defer: true }));
   // Hold an exercise's grip to lift it: every exercise folds to one line and the held one follows the finger.
   const [lift, setLift] = createSignal<{ name: string; from: number; slot: number; dy: number } | undefined>();
   let listEl: HTMLDivElement | undefined;
@@ -189,7 +199,7 @@ export default function Workout(p: { workoutId: string }) {
   return <Show when={s.data} fallback={<Full title="Workout" onBack={close} close pane><span class="lbl">This workout isn't in your log any more</span></Full>}>{(x) =>
     <Full folds={live() ? ".wo-bar" : undefined} title={live() && !x().saved ? fmtClock(ran()) : x().name} label={x().name} sub={sub()} onBack={close} down={live()} close={!live()} pane class={`wo ${live() ? "wo-live" : ""}`}
       action={live() ? undefined : <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}
-      aside={<Show when={live() && x().sets.all}><div class="wo-progress" role="img" aria-label={`${x().sets.done} of ${x().sets.all} sets`}><i><b style={{ transform: `scaleX(${x().sets.done / x().sets.all})` }} /></i><span class="mono">{x().sets.done}/{x().sets.all}</span></div></Show>}
+      aside={<Show when={live() && x().sets.all}><div class="wo-progress" role="img" aria-label={`${x().sets.done} of ${x().sets.all} sets`}><i><b style={{ transform: `scaleX(${x().sets.done / x().sets.all})` }} /></i><span class="mono" ref={counted}>{x().sets.done}/{x().sets.all}</span></div></Show>}
       foot={live() ? <>
         <div class="wo-act">
           <PillButton label={x().status === "running" ? "Pause" : "Resume"} icon={x().status === "running" ? <Pause fill="currentColor" stroke-width={0} /> : <Play fill="currentColor" stroke-width={0} />} button={{ onClick: () => s.act("pause") }} />
@@ -223,7 +233,7 @@ export default function Workout(p: { workoutId: string }) {
             ...(index() < blocks().length - 1 ? [{ label: "Move down", run: () => s.act("moveExercise", { block: name, to: index() + 1 }) }] : []),
             { label: "Remove exercise", danger: true, run: () => s.act("removeExercise", { block: name }) },
           ];
-          return <div class="wo-ex" data-held={held() ? "" : undefined} data-shift={shift() || undefined}
+          return <div class="wo-ex" ref={newBlock} data-held={held() ? "" : undefined} data-shift={shift() || undefined}
             style={held() ? { transform: `translateY(${lift()!.dy}px)` } : undefined}>
             <div class="wo-exh">
               <span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span>
@@ -238,7 +248,9 @@ export default function Workout(p: { workoutId: string }) {
             <div class="wo-sets" role="table" aria-label={`${name} sets`}>
               <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>
               <Index each={b.sets}>{(row, i) => {
-                const at = () => ({ block: name, set: row().id }), remove = () => s.act("removeSet", at());
+                let line: HTMLDivElement | undefined, mark: HTMLButtonElement | undefined;
+                const at = () => ({ block: name, set: row().id }), remove = () => closeUp(line ?? null, () => s.act("removeSet", at()));
+                createEffect(on(() => [row().id, row().warm, row().kind] as const, ([id, warm, kind], was) => { if (was && was[0] === id && (was[1] !== warm || was[2] !== kind)) swell(mark, 1.5); }, { defer: true }));
                 const num = (field: "kg" | "reps" | "min" | "km", aria: string) => {
                   const put = (v: string) => { const n = Number(v); s.act("set", { ...at(), [field]: v === "" || !Number.isFinite(n) ? null : n }); };
                   // A ticked set is in the log: it changes when you leave the field, not with every digit, and goes back if it isn't valid.
@@ -250,14 +262,14 @@ export default function Workout(p: { workoutId: string }) {
                     onBlur={(e) => { if (!typed) return; typed = false; put(e.currentTarget.value); e.currentTarget.value = String(row()[field] ?? ""); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />; };
                 const held = () => setDrag()?.id === row().id;
                 const shiftSet = () => { const l = setDrag(); if (!l || l.name !== name || held()) return 0; return l.from < i && l.slot >= i ? -1 : l.from > i && l.slot <= i ? 1 : 0; };
-                return <div class="wo-row" role="row" data-done={row().done ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
+                return <div class="wo-row" role="row" ref={(el) => { line = el; newRow(el); }} data-done={row().done ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
                   style={held() ? { transform: `translateY(${setDrag()!.dy}px)` } : undefined} {...swipeRow(remove)}>
                   <button class="wo-del" data-bleed tabIndex={-1} aria-label={`Delete set ${row().label}`} onClick={() => { haptic("dismiss"); closeOpenRow = undefined; remove(); }}>Delete</button><span class="wo-band" data-bleed aria-hidden="true" />
                   <DropMenu label={`Set ${row().label}`} align="left" items={() => { const mark = (letter: string, type: string) => <b class="wo-mark" data-type={type}>{letter}</b>;
                     const kind = (k: "drop" | "failure") => ({ icon: mark(k === "drop" ? "D" : "F", k), on: row().kind === k, run: () => s.act("set", { ...at(), kind: row().kind === k ? null : k, warm: null }) }); return [
                     ...(b.cardio ? [] : [{ label: "Warm-up set", icon: mark("W", "warm"), on: row().warm, run: () => s.act("set", { ...at(), warm: !row().warm, kind: null }) }, { label: "Drop set", ...kind("drop") }, { label: "Failure set", ...kind("failure") }]),
                     { label: "Remove set", danger: true, run: remove },
-                  ]; }} trigger={(o) => <button class="wo-n" {...setGrip(name, row().id)} data-type={row().warm ? "warm" : row().kind ?? undefined} aria-label={`Set ${row().label} options`} onClick={o}>{row().kind === "drop" ? "D" : row().kind === "failure" ? "F" : row().label}</button>} />
+                  ]; }} trigger={(o) => <button class="wo-n" ref={mark} {...setGrip(name, row().id)} data-type={row().warm ? "warm" : row().kind ?? undefined} aria-label={`Set ${row().label} options`} onClick={o}>{row().kind === "drop" ? "D" : row().kind === "failure" ? "F" : row().label}</button>} />
                   <span class="wo-prev">{row().before?.reads ?? "—"}</span>
                   {b.cardio ? num("min", "minutes") : plain() ? <span /> : num("kg", "weight in kg")}
                   {b.cardio ? num("km", "distance in km") : num("reps", b.tracks === "time" ? "seconds" : "reps")}
