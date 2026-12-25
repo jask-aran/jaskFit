@@ -127,7 +127,10 @@
 .wo-chips button[aria-pressed="true"] { background: color-mix(in oklch, var(--c-train), transparent 84%); border-color: var(--c-train); color: var(--fg); }
 .wo-field { width: 100%; height: var(--size-touch); margin-top: var(--space-md); padding-inline: var(--space-lg); border: 0; outline: 0; border-radius: var(--radius-field); background: var(--fill-faint); color: var(--fg); font: inherit; font-size: var(--text-row); }
 .wo-field:focus { box-shadow: inset 0 0 0 var(--hairline) var(--line-strong); }
-.xp-hero { display: flex; flex-direction: column; gap: var(--space-lg); } .xp-hero > div:nth-child(2) { display: flex; flex-direction: column; gap: var(--space-xs); }
+.xp-hero { display: flex; flex-direction: column; gap: var(--space-lg); } .xp-now { display: flex; flex-direction: column; gap: var(--space-xs); } .xp-now .pn-meta { min-height: 1lh; } .pn-meta.xp-pr { color: var(--c-good); }
+.xp-chart { touch-action: pan-y; cursor: crosshair; }
+.xp-recs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; margin: var(--space-sm) 0 0; font-size: var(--text-row); font-variant-numeric: tabular-nums; } .xp-recs > * { margin: 0; padding-block: var(--space-md); border-bottom: var(--hairline) solid var(--line); } .xp-recs > :nth-last-child(-n + 3) { border-bottom: 0; } .xp-recs dd { text-align: end; padding-inline-start: var(--space-xl); } .xp-recs dd:nth-of-type(odd) { color: var(--muted); } .xp-recs dd:nth-of-type(even) { color: var(--fg-strong); font-weight: var(--weight-lift); }
+.xp-row { font-variant-numeric: tabular-nums; } .xp-row .xp-sets { color: var(--muted); font-size: var(--text-caption); white-space: pre-wrap; } .xp-val { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); white-space: nowrap; } .xp-val > span { color: var(--muted); font-size: var(--text-caption); } .xp-val > span[data-up] { color: var(--c-good); }
 .tr-svg .s-dot { fill: var(--c-train); }
 
 /* A day you plan to train, before you have. */
