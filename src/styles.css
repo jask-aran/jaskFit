@@ -318,7 +318,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-big[data-over] { color: var(--warn); }
 /* Page (ui/kit.tsx): the one tab header. Title left, the page's controls right. */
 /* Every tab shares a single title row, vertically centred within the same touch-height header. */
-.pg-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding-top: calc(var(--space-xl) + var(--safe-t)); }
+/* Clear of the status bar and no further: the bar's own height is room enough above a title. */
+.pg-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding-top: max(var(--space-xl), var(--safe-t)); }
 .pg-t { display: flex; align-items: baseline; gap: var(--space-md); min-width: 0; }
 .pg-t b { font-size: var(--text-heading); font-weight: var(--weight-strong); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-t .lbl { flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
