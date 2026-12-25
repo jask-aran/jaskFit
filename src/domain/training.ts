@@ -53,7 +53,10 @@ export const rowFromSet = (s: WorkoutSet): PlanRow => s.kind === "cardio"
 const planned = (plan: Plan, key: string) => Object.entries(plan.rows).find(([k]) => sameBlock(k, key))?.[1] ?? [];
 // A block's rows, then (in the exercise's first block) any saved set no block holds (another device, cleared storage).
 export function rowsFor(w: Workout, plan: Plan, key: string): PlanRow[] {
-  const rows = planned(plan, key), name = blockName(key);
+  // A finished workout's plan holds each logged set's id and nothing else, so the saved set supplies the figures. What
+  // the plan does say comes first: it's what's being typed.
+  const logged = new Map(w.sets.map(s => [s.id, s])), name = blockName(key);
+  const rows = planned(plan, key).map(r => { const s = logged.get(r.id); return s ? { ...rowFromSet(s), ...r } : r; });
   const first = exerciseOrder(w, plan).find(k => sameName(blockName(k), name));
   if (!first || !sameBlock(first, key)) return rows;
   const held = new Set(Object.entries(plan.rows).filter(([k]) => sameName(blockName(k), name)).flatMap(([, r]) => r.map(x => x.id)));

@@ -147,3 +147,12 @@ test("exercise history groups by day: two workouts and two blocks on one day are
   assert.deepEqual(d.map(x => x.sets.map(s => s.id)), [["1", "2", "3"], ["4"]]);
   assert.equal(d[0].heaviest, 70);
 });
+
+test("a finished workout's plan keeps only ids, and its rows still read the saved figures", async () => {
+  const { rowsFor } = await import("../src/domain/training.ts");
+  const w = { id: "w", kind: "workout", name: "Evening", at: 1, status: "completed", activeMs: 0, sets: [{ id: "a", exercise: "Squat", kind: "strength", loadKg: 100, reps: 5 }] };
+  const [row] = rowsFor(w, { ex: ["Squat"], rows: { Squat: [{ id: "a" }] }, rest: {} }, "Squat");
+  assert.deepEqual([row.kg, row.reps], [100, 5]);
+  // Something being typed over a logged set is still what shows.
+  assert.equal(rowsFor(w, { ex: ["Squat"], rows: { Squat: [{ id: "a", kg: 102 }] }, rest: {} }, "Squat")[0].kg, 102);
+});

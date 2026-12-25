@@ -17,7 +17,10 @@ export function Thumb(p: { figure: string | null }) {
   return <span class="fig-thumb" aria-hidden="true"><Show when={p.figure}>{(x) => <img src={still(x())} alt="" loading="lazy" />}</Show></span>;
 }
 export function Figure(p: { name: string; figure: string | null }) {
-  const [on, setOn] = createSignal(false);
-  return <Show when={p.figure} keyed>{(s) => { setOn(false); return <div class="fig" role="img" aria-label={`How to do ${p.name}`}>
-    <img src={still(s)} alt="" data-off={on() ? "" : undefined} /><Show when={!calm()}><img src={moving(s)} alt="" data-off={on() ? undefined : ""} onLoad={() => setOn(true)} /></Show></div>; }}</Show>;
+  const [on, setOn] = createSignal(false), [failed, setFailed] = createSignal(false);
+  // The still is a pose from the middle of the lift, so it isn't shown ahead of a loop that starts at the beginning:
+  // only where nothing moves, or the loop can't be had.
+  const stood = () => calm() || failed();
+  return <Show when={p.figure} keyed>{(s) => { setOn(false); setFailed(false); return <div class="fig" role="img" aria-label={`How to do ${p.name}`}>
+    <img src={still(s)} alt="" data-off={stood() ? undefined : ""} /><Show when={!calm()}><img src={moving(s)} alt="" data-off={on() ? undefined : ""} onLoad={() => setOn(true)} onError={() => setFailed(true)} /></Show></div>; }}</Show>;
 }
