@@ -13,7 +13,7 @@ export const closeKeys = () => { const close = up; close?.(); return !!close; };
     next one keeps it in sight. lit: the figure itself, or else whatever's marked data-lit. A tap on anything marked
     data-keys-stay (the figure's unit), or matching keep, leaves the keys up. */
 export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey: (k: string) => void; onClose: () => void; onNext?: () => void; nextLabel?: string; lit?: () => HTMLElement | undefined; keep?: string; signed?: boolean;
-  tool?: { label: string; icon: JSX.Element; on: boolean; toggle: () => void; panel: JSX.Element } }) {
+  tool?: { label: string; icon: JSX.Element; on: boolean; toggle: () => void; head: JSX.Element; panel: JSX.Element } }) {
   let el!: HTMLDivElement, from: number | undefined, frame = 0, settle = 0;
   const close = () => p.onClose();
   // Only a figure the keys would cover makes the page scroll, and it scrolls back after.
@@ -54,8 +54,9 @@ export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey:
     onCleanup(() => { document.removeEventListener("click", away, true); document.removeEventListener("keydown", esc, true); cancelAnimationFrame(frame); clearTimeout(settle); if (up === close) up = undefined; });
   });
   return <div class="keys" ref={el} data-open={p.open ? "" : undefined} inert={!p.open} aria-hidden={!p.open} onMouseDown={(e) => e.preventDefault()}>
-    <div class="keys-top"><Show when={p.tool}>{(t) => <button class="keys-tool" aria-label={t().label} aria-pressed={t().on} onClick={() => { haptic("select"); t().toggle(); }}>{t().icon}</button>}</Show>
-      <button class="keys-away" aria-label="Hide keys" onClick={() => { haptic("select"); close(); }}><ChevronDown /></button></div>
+    <div class="keys-top"><Show when={p.tool?.on}>{p.tool!.head}</Show>
+      <button class="keys-away" aria-label="Hide keys" onClick={() => { haptic("select"); close(); }}><ChevronDown /></button>
+      <Show when={p.tool}>{(t) => <button class="keys-tool" aria-label={t().label} aria-pressed={t().on} onClick={() => { haptic("select"); t().toggle(); }}>{t().icon}</button>}</Show></div>
     <div class="keys-body" data-tool={p.tool?.on ? "" : undefined}>
       <Keypad signed={p.signed} label={p.label} onKey={p.onKey} onNext={p.onNext ?? close} nextLabel={p.nextLabel ?? (p.onNext ? "Next" : "Done")} />
       <Show when={p.tool?.on}>{p.tool!.panel}</Show></div></div>;

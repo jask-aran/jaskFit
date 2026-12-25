@@ -605,8 +605,7 @@ async function workoutTab() {
   assert(!byLabel("Rest"), "A rest started without one being set");
   click(byLabel("Start a rest"));
   click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Rest 1:00"), "Rest 1:00"));
-  click(await until(() => byLabel("Rest"), "the rest at the foot"));
-  click(await until(() => byLabel("Skip rest"), "its controls"));
+    click(await until(() => byLabel("Skip rest"), "its controls"));
   click(button("Add exercise"));
   await until(() => byLabel("Search exercises"), "Add exercise again");
   type("Search exercises", "bench barbell");
@@ -620,7 +619,7 @@ async function workoutTab() {
   await until(() => top().querySelector(".xp-recs") || top().textContent.includes("No sessions yet"), "the exercise page's records, or that there are none");
   window.__app.send({ type: "BACK" }); window.__app.send({ type: "BACK" });
   await until(() => button("Finish"), "back on the workout");
-  click(button("Finish"));
+  click(button("Finish")); click(await until(() => button("Finish and save"), "save or discard"));
   await until(() => w().status === "completed", "the workout finished");
   await home();
   assert(await until(() => fixture.shown(`[aria-label="${w().name}, Today"]`), "the workout in History"), "Finished workout missing from History");
@@ -634,7 +633,7 @@ async function workoutTab() {
   const copy = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from History");
   await until(() => top() !== document && byLabel("Set 1 weight in kg"), "the copied sets");
   assert(copy !== id && [byLabel("Set 1 weight in kg").value, byLabel("Set 1 weight in kg").placeholder].includes("60"), "History's numbers didn't come along");
-  click(byLabel("More")); click(await until(() => button("Discard workout"), "Discard workout")); await fixture.yes("Discard"); await until(() => !events("workout").some(x => x.id === copy), "the copy discarded"); await home();
+  assert(!top().querySelector('[aria-label="More"]'), "A live workout has no menu"); click(button("Finish")); await fixture.yes("Discard"); await until(() => !events("workout").some(x => x.id === copy), "the copy discarded"); await home();
   // Long-press the History card: save it as a workout (the untouched second block is left out), then start it.
   fixture.shown(`[aria-label="${w().name}, Today"]`).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   click(await until(() => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent.trim() === "Save as template"), "Save as workout in the held card's menu"));
@@ -643,7 +642,7 @@ async function workoutTab() {
   const again = await until(() => events("workout").find(x => x.status !== "completed")?.id, "a workout started from the saved one");
   await until(() => top() !== document && [...top().querySelectorAll(".wo-name")].filter(n => n.textContent.startsWith("Bench pressBarbell")).length === 1, "the bench block from the saved workout");
   assert(byLabel("Set 1 weight in kg")?.value === "60" || byLabel("Set 1 weight in kg")?.placeholder === "60", "The saved numbers should fill the first set");
-  click(button("Discard")); await fixture.yes("Discard");
+  click(button("Finish")); await fixture.yes("Discard");
   await until(() => !events("workout").some(x => x.id === again), "the started workout discarded");
   await home();
   click(await until(() => byLabel("Exercises"), "the Exercises button"));

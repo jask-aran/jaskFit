@@ -45,6 +45,24 @@ function place(el: HTMLElement | null | undefined, x: number, opacity?: number) 
   if (opacity !== undefined) el.style.opacity = String(opacity);
 }
 
+/* A screen that names something on the tab page (data-folds) goes down into it and comes back out of it, instead of
+   sliding: the live workout and its pill. The page keeps its size; a window the pill's shape closes on it as its head
+   travels down to the pill, and it fades as it lands. */
+function fold(screen: HTMLElement, base: HTMLElement | undefined, opening: boolean, how: Move["how"], done?: () => void) {
+  const to = screen.dataset.folds && base?.querySelector<HTMLElement>(screen.dataset.folds);
+  if (!to || !to.offsetWidth || how.ms <= 0 || xOf(screen)) return false;
+  // The tab page stands a little to the side under a screen; the pill is where it'll be once that's back.
+  const r = to.getBoundingClientRect(), f = screen.getBoundingClientRect(), left = r.left - xOf(base!) - f.left, top = r.top - f.top;
+  const round = getComputedStyle(to).borderTopLeftRadius;
+  const frames: Keyframe[] = [{ transform: "translateY(0)", clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }, { opacity: 1, offset: .6 },
+    { transform: `translateY(${top}px)`, clipPath: `inset(0px ${f.width - left - r.width}px ${f.height - r.height}px ${left}px round ${round})`, opacity: 0 }];
+  if (opening) frames.splice(0, 3, frames[2]!, { opacity: 1, offset: .4 }, frames[0]!);
+  screen.getAnimations().forEach((a) => a.cancel());
+  const go = screen.animate(frames, { duration: how.ms, easing: how.ease, fill: opening ? "none" : "forwards" }).finished;
+  void go.catch(() => {}).then(() => done?.());
+  return true;
+}
+
 export function Stack<S, D = undefined>(p: {
   items: () => S[];
   /** The layer under the first screen: the tab page and dock. */
@@ -67,10 +85,13 @@ export function Stack<S, D = undefined>(p: {
 
   function sync() {
     const W = document.documentElement.clientWidth, u = under() * W, on = live(), come = timing(false), go = timing(true);
+    const drop = (x: Shown<S, D>) => () => setShown((l) => l.filter((y) => y !== x));
+    // Only the last screen off the tab page can fold into something on it.
+    const folded = new Set(on.length ? [] : shown().filter((x) => x.leaving() && x.host && screenOf(x) && fold(screenOf(x)!, p.base(), false, go, drop(x))));
     run([{ el: p.base(), x: on.length ? u : 0, how: on.length ? come : go },
       ...on.flatMap((x, i): Move[] => [{ el: screenOf(x), x: i === on.length - 1 ? 0 : u, how: come }, { el: scrimOf(x), x: 0, opacity: 1, how: come }]),
       ...shown().filter((y) => y.leaving() && y.host).flatMap((x): Move[] => [{ el: scrimOf(x), x: 0, opacity: 0, how: go },
-        { el: screenOf(x), x: W, how: go, done: () => setShown((l) => l.filter((y) => y !== x)) }])]);
+        ...(folded.has(x) ? [] : [{ el: screenOf(x), x: W, how: go, done: drop(x) }])])]);
   }
 
   createEffect(() => {
@@ -87,7 +108,18 @@ export function Stack<S, D = undefined>(p: {
   // A new screen starts off to the right with its scrim clear, then sync() brings it in.
   const mounted = (x: Shown<S, D>, host: HTMLElement) => {
     x.host = host;
-    queueMicrotask(() => { place(screenOf(x), document.documentElement.clientWidth); place(scrimOf(x), 0, 0); requestAnimationFrame(sync); });
+    queueMicrotask(() => {
+      place(screenOf(x), document.documentElement.clientWidth); place(scrimOf(x), 0, 0);
+      requestAnimationFrame(() => {
+        // Out of the pill it folds into, where there is one.
+        const el = screenOf(x);
+        const out = el && live().length === 1 && el.dataset.folds && p.base()?.querySelector<HTMLElement>(el.dataset.folds)?.offsetWidth && !reducedMotion();
+        if (out) place(el, 0);
+        // After sync(), which stops whatever is moving a layer it places.
+        sync();
+        if (out) fold(el, p.base(), true, timing(false));
+      });
+    });
   };
 
   // Swipe back: on the top screen, sideways from anywhere it can't scroll or type.

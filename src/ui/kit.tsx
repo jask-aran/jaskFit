@@ -30,14 +30,14 @@ export function SheetHeader(p: { onBack: () => void; close?: boolean; down?: boo
 }
 export type TitleName = { label: string; value: string; icon: JSX.Element; onInput: (v: string) => void };
 // Full-screen pushed sheet: navigation and a heading above its content.
-export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean; pane?: boolean; sub?: string; down?: boolean; under?: JSX.Element; keys?: JSX.Element; label?: string; class?: string; name?: TitleName }) {
+export function Full(p: { title: string; onBack: () => void; action?: JSX.Element; children: JSX.Element; foot?: JSX.Element; close?: boolean; untitled?: boolean; pane?: boolean; sub?: string; down?: boolean; under?: JSX.Element; aside?: JSX.Element; folds?: string; keys?: JSX.Element; label?: string; class?: string; name?: TitleName }) {
   // name: the title is the thing's own name, typed where it stands, with an icon for what kind of thing it is.
   // keys: the number keyboard, over the foot.
   // pane: the tabs' look, with the title in the header and the content on an inset card.
-  if (p.pane) return <div class={`full ${p.class ?? ""}`} role="dialog" aria-label={p.label ?? p.title}>
+  if (p.pane) return <div class={`full ${p.class ?? ""}`} role="dialog" aria-label={p.label ?? p.title} data-folds={p.folds}>
     <header class="pg-head">
       <div class="pg-date"><Button variant="ghost" size="icon" class="pg-chev jf-touch-start" aria-label={p.close || p.down ? "Close" : "Back"} onClick={p.onBack}>{p.down ? <ChevronDown /> : p.close ? <X /> : <ChevronLeft />}</Button><div class="pg-t" data-stack={p.sub ? "" : undefined}><Show when={p.name} fallback={<b>{p.title}</b>}>{(n) => <label class="pg-name">{n().icon}<textarea rows={1} aria-label={n().label} placeholder={p.title} value={n().value} enterkeyhint="done" onInput={(e) => n().onInput(e.currentTarget.value.replace(/\n/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} /></label>}</Show><Show when={p.sub}><span class="lbl">{p.sub}</span></Show></div></div>
-      <div class="pg-r">{p.action}</div>
+      {p.aside}<div class="pg-r">{p.action}</div>
     </header>
     {p.under}
     <div class="body full-pane"><Paced>{p.children}</Paced></div>

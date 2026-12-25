@@ -1,9 +1,9 @@
 import { haptic } from "../port";
 import { createSignal, onCleanup, onMount } from "solid-js";
-import { Disc3 } from "lucide-solid";
+import { Dumbbell } from "lucide-solid";
 import { typeKey } from "../domain/amount";
 import { loaded, platesFor } from "../domain/plates";
-import { PlateKeys } from "./PlateKeys";
+import { PlateKeys, PlateTotal } from "./PlateKeys";
 import { KeySheet } from "./KeySheet";
 
 /** Spread on an input that only takes a number: the app's own keys come up for it in place of the phone's keyboard.
@@ -56,7 +56,7 @@ export function NumberKeys() {
     document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
     onCleanup(() => { document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
   });
-  const tool = () => bar() === undefined ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Disc3 />, on: plates(), toggle: () => setPlates(!plates()),
-    panel: <PlateKeys total={total()} bar={bar()!} side={side()} onSide={onSide} onBar={onBar} onNext={next} nextLabel={after() ? "Next" : "Done"} /> };
+  const tool = () => bar() === undefined ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Dumbbell />, on: plates(), toggle: () => setPlates(!plates()),
+    head: <PlateTotal total={total()} bar={bar()!} side={side()} />, panel: <PlateKeys bar={bar()!} side={side()} onSide={onSide} onBar={onBar} /> };
   return <KeySheet tool={tool()} open={!!on()} at={on()} lit={on} keep={FIELD} signed={on()?.dataset.keys === "signed"} label="Number keys" onKey={key} onClose={() => on()?.blur()} onNext={next} nextLabel={after() ? "Next" : "Done"} />;
 }

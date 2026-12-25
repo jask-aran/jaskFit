@@ -47,6 +47,10 @@
   --c: var(--conduit-categories-jade);
   --f: var(--conduit-categories-amber);
 
+  /* Weight plates in competition colours, and the steel they go on. */
+  --plate-25: #db3236; --plate-20: #2f6fd6; --plate-15: #e8b62a; --plate-10: #2f9e57; --plate-5: #f2f3f5; --plate-2-5: #9c3540; --plate-1-25: #69727b;
+  --plate-ink: #fff; --plate-ink-dark: #15181b; --steel: #53606c;
+
   /* What a chart line means, the same on every screen: blue weight, pink energy, gold training. */
   --c-weight: #4aa3d2;
   --c-energy: #d65c88;
