@@ -4,7 +4,7 @@ import { For, Show, createMemo } from "solid-js";
 import { fmtNum } from "../domain/training";
 import { type PRKind } from "../domain/progress";
 import { back, open } from "../app/nav";
-import { Figure } from "../ui/Figure";
+import { Figure, Muscles } from "../ui/Figure";
 import { Full, Seg } from "../ui/kit";
 import { line, linear, type Pt } from "../ui/charts";
 import "../ui/trends.css";
@@ -22,7 +22,7 @@ export default function ExercisePage(p: { exercise: string }) {
   const s = screen(core.exercisePage({ name: "exercisePage", ...p }), "points", "history"), d = () => s.data, points = () => s.line("points"), days = () => s.line("history"), change = () => d().change, top = () => d().best;
   const show = (n: number) => fmtNum(+n.toFixed(d().places));
   return <Full title={d().move} sub={d().variant} label={p.exercise} onBack={back} pane class="wo">
-    <Show when={d().figure || d().muscles.length}><section class="pn-sec"><Figure name={p.exercise} figure={d().figure} /><Show when={d().muscles.length}><div class="wo-tags"><For each={d().muscles}>{(x, i) => <span data-main={i() ? undefined : ""}>{x}</span>}</For></div></Show></section></Show>
+    <Show when={d().figure || d().muscles.length}><section class="pn-sec"><Figure name={p.exercise} figure={d().figure} /><Muscles muscles={d().muscles} /></section></Show>
     <Show when={days().length} fallback={<section class="pn-sec"><span class="lbl">No sessions yet</span></section>}>
       <section class="pn-sec xp-hero">
         <Show when={d().measures.length > 1} fallback={<span class="lbl">{d().label}</span>}><Seg class="jf-fill" label="Measure" value={d().measure} onChange={(is) => s.act("measure", { is })} options={d().measures.map(m => ({ v: m.measure, label: m.name }))} /></Show>

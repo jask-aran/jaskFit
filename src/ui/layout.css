@@ -1,3 +1,5 @@
+/* A segmented control asked to fill its row: equal segments across the whole width. */
+.jf-fill > * { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
 /* jaskFit layout contract: the part of the component library that decides where things sit on a screen. The rules
    are !important inside a cascade layer (jf-layout). An important declaration in a layer beats every unlayered rule,
    important or not, at any specificity, so component CSS styles what a thing looks like and can't move it off the grid.

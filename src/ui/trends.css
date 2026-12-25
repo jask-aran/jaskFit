@@ -76,7 +76,6 @@ button.tr-mac { width: 100%; color: var(--fg); text-align: left; } .tr-mac small
 
 /* Trends' cards sit as close to the screen's edges as every other tab's card, and what's on them lines up with it. */
 .tr { margin-inline: var(--space-xs); gap: var(--space-sm); } .tr > :not(.tr-card, .tr-strip, .tr-grid) { margin-inline: calc(var(--gutter) - var(--space-xs)); } .tr > .tr-top { margin-top: var(--space-md); } .tr > .tr-top, .tr > .jf-fill { margin-bottom: var(--space-md); }
-.tr-card .jf-fill > *, .tr > .jf-fill > * { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
 button.tr-pill { min-height: var(--control-sm); color: var(--fg); background: var(--fill-faint); border-color: var(--line-strong); } .tr-pill:not([data-tone], button) { color: var(--fg-rest); } button.tr-big { color: var(--c-weight); text-align: left; }
 .tr-div.tr-mono, .tr-div.tr-mono .tr-row > span { font-size: var(--text-label); }
 /* Before there's enough for the chart: how far along each line is. */

@@ -4,7 +4,7 @@ import { For, Show } from "solid-js";
 import { fmtNum } from "../domain/training";
 import { back, open } from "../app/nav";
 import { Full } from "../ui/kit";
-import { Figure, Thumb } from "../ui/Figure";
+import { Figure, Muscles, Thumb } from "../ui/Figure";
 import { Spark } from "../ui/Spark";
 import "../workout/workout.css";
 
@@ -12,7 +12,7 @@ import "../workout/workout.css";
 export default function MovementPage(p: { exercise: string }) {
   const s = screen(core.movement({ name: "movement", ...p })), d = () => s.data;
   return <Full title={d().name} sub={[d().part, d().pattern, `${d().sessions} ${d().sessions === 1 ? "session" : "sessions"}`].filter(Boolean).join(" · ")} onBack={back} pane class="wo">
-    <Show when={d().figure || d().muscles.length}><section class="pn-sec"><Figure name={d().name} figure={d().figure} /><div class="wo-tags"><For each={d().muscles}>{(x, i) => <span data-main={i() ? undefined : ""}>{x}</span>}</For></div></section></Show>
+    <Show when={d().figure || d().muscles.length}><section class="pn-sec"><Figure name={d().name} figure={d().figure} /><Muscles muscles={d().muscles} /></section></Show>
     <section class="pn-sec"><div class="pn-h"><span class="lbl">Variants</span><span class="lbl">Last · best est. 1RM</span></div>
       <For each={d().variants}>{(r) => <button class="pn-row wo-mv" data-fig aria-label={r.exercise} onClick={() => open({ name: "exercisePage", exercise: r.exercise })}>
         <Thumb figure={r.figure} /><span class="pn-two"><b>{r.variant}</b><span class="mono">{[r.gear, r.grip].filter(Boolean).join(" · ")}</span></span>
