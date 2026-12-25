@@ -40,13 +40,33 @@ def quiet():
         os.close(keep)
 
 
+def gpu():
+    """Turn on a graphics card if Cycles can use one. FIGURES_DEVICE=CPU draws without it."""
+    if os.environ.get("FIGURES_DEVICE") == "CPU":
+        return False
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.refresh_devices()
+        cards = [d for d in prefs.devices if d.type == kind]
+        if cards:
+            for d in prefs.devices:
+                d.use = d.type == kind
+            return True
+    return False
+
+
 class Stage:
     def __init__(self, samples=16, scale=1.0, threads=0):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         addon_utils.enable("cycles")
         sc = self.scene = bpy.context.scene
         sc.render.engine = "CYCLES"
-        sc.cycles.device = "CPU"
+        sc.cycles.device = "GPU" if gpu() else "CPU"
+        sc.cycles.denoising_use_gpu = sc.cycles.device == "GPU"
         sc.cycles.samples = samples
         sc.cycles.use_adaptive_sampling = False
         sc.cycles.use_denoising = True
