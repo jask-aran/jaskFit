@@ -2,9 +2,9 @@ import { Show, createSignal } from "solid-js";
 import { UPDATE_URL } from "../machines/update";
 
 // How an exercise is done: a looping figure with the muscles it works lit up, drawn for each built-in exercise by
-// scripts/figures (from Open Exercise Figures, CC0). The stills ship with the app; an animation is fetched the first
+// scripts/figures. The stills ship with the app; an animation is fetched the first
 // time it's shown and kept. An exercise of your own has none.
-const still = (s: string) => `${import.meta.env.BASE_URL}figures/${s}.webp`, moving = (s: string) => `${UPDATE_URL}/figures/v2/${s}.webp`;
+const still = (s: string) => `${import.meta.env.BASE_URL}figures/${s}.webp`, moving = (s: string) => `${UPDATE_URL}/figures/v3/${s}.webp`;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The small still in a list. A row without one keeps the space, so names line up. */
