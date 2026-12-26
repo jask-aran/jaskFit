@@ -206,11 +206,13 @@ export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<
           <Show when={p.edits}><span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span></Show>
           <button class="wo-name" onClick={() => open({ name: "movement", exercise: b.exercise })}><b>{b.move}</b><span>{b.variant}<For each={b.records}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
           <span class="wo-count mono">{b.sets.filter(r => r.done).length} / {b.sets.length}</span>
-          <Show when={p.edits}><DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
+          {/* Done, its rest gives way to its split: how long it took, over the clock when it ended. */}
+          <Show when={b.split}>{(t) => <span class="wo-split mono" role="img" aria-label={`${b.exercise} took ${fmtClock(t().ms)}, done at ${fmtClock(t().at)}`}><b>{fmtClock(t().ms)}</b><span>at {fmtClock(t().at)}</span></span>}</Show>
+          <Show when={p.edits && !b.split}><DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
             trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={b.restSecs || running() ? "" : undefined} data-running={running() ? "" : undefined} aria-label={`Rest for ${b.exercise}: ${restLabel(b.restSecs)}`} aria-expanded={isOpen} onClick={o}>
               <Show when={ran()}>{(q) => <Drain until={q().until} total={q().total} />}</Show>
-              <Timer />Rest {running() ? fmtClock((p.restLeft ?? 0)) : b.restSecs ? restLabel(b.restSecs) : "off"}</button>} />
-          <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} /></Show>
+              <Timer />Rest {running() ? fmtClock((p.restLeft ?? 0)) : b.restSecs ? restLabel(b.restSecs) : "off"}</button>} /></Show>
+          <Show when={p.edits}><DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} /></Show>
         </div>
         <div class="wo-sets" inert={!p.edits} data-bar={b.bar != null ? "" : undefined} role="table" aria-label={`${name} sets`}>
           <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><Show when={b.bar != null}><span /></Show><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>

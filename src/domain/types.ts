@@ -69,11 +69,12 @@ export type GoalPeriod = {
 // An explicit day-level decision takes precedence over the inference made
 // from meals. With no event the estimator infers coverage from the log.
 export type IntakeStatus = { id: string; kind: "intakeStatus"; at: number; status: "complete" | "partial" };
-export type ExerciseSet = { exercise: string } & (
+// doneAt: when it was ticked. doneMs: what the workout's clock said then, which leaves out pauses.
+export type ExerciseSet = { exercise: string; doneAt?: number; doneMs?: number } & (
   | { kind: "strength"; reps: number; loadKg: number; warmup?: boolean; rir?: number;
       // Optional details, all readable by older apps (they drop them): a drop or failure set, the side of a one-sided
-      // lift, the assistance on an assisted lift, your trend weight for bodyweight lifts, and when it was ticked.
-      type?: "drop" | "failure"; side?: "left" | "right"; assistKg?: number; bodyKg?: number; doneAt?: number }
+      // lift, the assistance on an assisted lift, your trend weight for bodyweight lifts.
+      type?: "drop" | "failure"; side?: "left" | "right"; assistKg?: number; bodyKg?: number }
   | { kind: "cardio"; durationSec: number; distanceM?: number }
 );
 export type WorkoutSet = ExerciseSet & { id: string };

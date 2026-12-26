@@ -7,10 +7,11 @@ export const readBlocks = (value: unknown): WorkoutBlock[] => list(value, "worko
 const bad = (field: string): never => { throw new Error("Invalid " + field); };
 export function readSet(value: unknown): WorkoutSet {
   const v = record(value, "exercise set");
-  return keepUnknown(knownSet(v), v, "id exercise kind durationSec distanceM reps loadKg warmup rir type side assistKg bodyKg doneAt");
+  return keepUnknown(knownSet(v), v, "id exercise kind durationSec distanceM reps loadKg warmup rir type side assistKg bodyKg doneAt doneMs");
 }
 function knownSet(v: Record<string, unknown>): WorkoutSet {
-  const base = { id: identifier(v.id), exercise: text(v.exercise, "exercise") };
+  const base = { id: identifier(v.id), exercise: text(v.exercise, "exercise"),
+    ...(v.doneAt === undefined ? {} : { doneAt: timestamp(v.doneAt) }), ...(v.doneMs === undefined ? {} : { doneMs: numberIn(v.doneMs, "time into the workout") }) };
   if (v.kind === "cardio") return {
     ...base, kind: "cardio", durationSec: positive(v.durationSec, "duration"),
     ...(v.distanceM === undefined ? {} : { distanceM: positive(v.distanceM, "distance") }),
@@ -27,7 +28,6 @@ function knownSet(v: Record<string, unknown>): WorkoutSet {
     ...(v.side === undefined ? {} : { side: v.side === "left" || v.side === "right" ? v.side : bad("side") }),
     ...(v.assistKg === undefined ? {} : { assistKg: numberIn(v.assistKg, "assistance", 0, 500) }),
     ...(v.bodyKg === undefined ? {} : { bodyKg: positive(v.bodyKg, "body weight") }),
-    ...(v.doneAt === undefined ? {} : { doneAt: timestamp(v.doneAt) }),
   };
 }
 
@@ -82,6 +82,22 @@ export function activeWorkout(events: Event[]) {
 }
 export const activeDuration = (w: Workout, now = Date.now()) => w.status === "running"
   ? w.activeMs + Math.max(0, now - w.since) : w.activeMs;
+
+/** The workout's clock as each set was ticked (at), and how long since the tick before it (ms), which is what that set took,
+    its rest before it included. Going by the ticks, exercises done in turns each get their own time, and all of it adds up.
+    Nothing when a set's time isn't known; a set added once the workout was over has none and is left out. */
+export function setTimes(w: Workout): Map<string, { ms: number; at: number }> {
+  const end = w.status === "running" ? w.since : w.status === "paused" ? w.pausedAt : w.endedAt, paused = end - w.at - w.activeMs >= 1000, ticks: { id: string; at: number }[] = [];
+  for (const s of w.sets) {
+    if (s.doneMs !== undefined) ticks.push({ id: s.id, at: s.doneMs });
+    else if (w.status === "completed" && s.doneAt !== undefined && s.doneAt > w.endedAt) continue;
+    // Before the clock was kept with each set: the time of day does, if the workout was never paused.
+    else if (s.doneAt !== undefined && !paused) ticks.push({ id: s.id, at: Math.max(0, s.doneAt - w.at) });
+    else return new Map();
+  }
+  ticks.sort((a, b) => a.at - b.at);
+  return new Map(ticks.map((t, i) => [t.id, { ms: t.at - (ticks[i - 1]?.at ?? 0), at: t.at }]));
+}
 
 export function workoutsBetween(events: Event[], from: string, through: string) {
   if (!isDateKey(from) || !isDateKey(through) || through < from) throw new Error("Invalid workout date range");

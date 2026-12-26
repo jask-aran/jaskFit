@@ -48,11 +48,11 @@ test("a ticked set records drop or failure, when it was ticked, and body weight 
   const s = setFromRow({ id: "a", kg: 20, reps: 8, type: "drop" }, "Bench press, barbell", false);
   assert.equal(s.type, "drop"); assert.equal(rowFromSet(s).type, "drop");
   assert.equal(setFromRow({ id: "a", kg: 20, reps: 8, type: "drop", warm: true }, "Bench press, barbell", false).type, undefined);
-  const bw = stamp(setFromRow({ id: "b", kg: 10, reps: 6 }, "Pull-up, weighted", false), "bodyweight", 5, 80.04);
-  assert.equal(bw.bodyKg, 80); assert.equal(bw.doneAt, 5);
-  const as = stamp(setFromRow({ id: "c", kg: 25, reps: 8 }, "Pull-up, assisted", false), "assisted", 5, 80);
+  const bw = stamp(setFromRow({ id: "b", kg: 10, reps: 6 }, "Pull-up, weighted", false), "bodyweight", { doneAt: 5, doneMs: 3 }, 80.04);
+  assert.equal(bw.bodyKg, 80); assert.equal(bw.doneAt, 5); assert.equal(bw.doneMs, 3);
+  const as = stamp(setFromRow({ id: "c", kg: 25, reps: 8 }, "Pull-up, assisted", false), "assisted", { doneAt: 5 }, 80);
   assert.equal(as.assistKg, 25);
-  assert.equal(stamp(setFromRow({ id: "d", kg: 60, reps: 5 }, "Bench press, barbell", false), "load", 5, 80).bodyKg, undefined);
+  assert.equal(stamp(setFromRow({ id: "d", kg: 60, reps: 5 }, "Bench press, barbell", false), "load", { doneAt: 5 }, 80).bodyKg, undefined);
 });
 
 import { layoutOf, withLayout, emptyPlan as ep } from "../src/domain/training.ts";

@@ -40,6 +40,7 @@
 .wo-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); text-align: left; color: var(--fg); }
 .wo-name b { font-size: var(--text-row); font-weight: var(--weight-strong); } .wo-name > span { font-size: var(--text-caption); color: var(--c-train); } .wo-name em { font-style: normal; color: var(--c-good); }
 .wo-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wo-split { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); white-space: nowrap; animation: wo-fade var(--duration-gentle) var(--ease-arrive); } .wo-split b { font-size: var(--text-row); font-weight: var(--weight-strong); } .wo-split span { font-size: var(--text-caption); color: var(--muted); }
 .wo-count { display: none; font-size: var(--text-caption); color: var(--muted); }
 .wo-restchip { display: inline-flex; align-items: center; gap: var(--space-xs); height: var(--control-xs); padding-inline: var(--space-md); border-radius: var(--radius-round); background: var(--fill-faint); color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
 .wo-restchip { position: relative; isolation: isolate; overflow: hidden; } .wo-restchip[data-running] { color: var(--fg); }
@@ -95,7 +96,7 @@
 .drain { position: absolute; inset: 0; background: var(--c-rest); transform-origin: left; }
 
 /* Hold the grip to lift an exercise: each folds to one card while you drag. */
-.wo-list[data-lifting] { padding-top: var(--space-lg); } .wo-list[data-lifting] :is(.wo-sets, .wo-addset, .wo-restchip, .pn-ib, .pn-row) { display: none; } .wo-list[data-lifting] .wo-count { display: block; }
+.wo-list[data-lifting] { padding-top: var(--space-lg); } .wo-list[data-lifting] :is(.wo-sets, .wo-addset, .wo-restchip, .wo-split, .pn-ib, .pn-row) { display: none; } .wo-list[data-lifting] .wo-count { display: block; }
 .wo-list[data-lifting] .wo-ex { --slot: calc(100% + var(--space-md)); margin: 0 calc(-1 * var(--space-lg)) var(--space-md); padding: var(--space-md) var(--space-lg); border: var(--hairline) solid transparent; border-radius: var(--radius-card); background: var(--fill-faint); transition: transform var(--duration-quick) var(--ease-arrive); }
 .wo-list .wo-ex[data-held] { position: relative; z-index: 2; transition: none; background: var(--raise-strong); border-color: var(--c-good); box-shadow: 0 var(--space-md) var(--space-3xl) var(--bg); }
 .wo-ex[data-shift="-1"] { transform: translateY(calc(-1 * var(--slot))); } .wo-ex[data-shift="1"] { transform: translateY(var(--slot)); }
@@ -168,7 +169,7 @@
 .pn-sec > :has(+ .wo-empty), .pn-sec > :has(+ .wo-empty) .pn-row { border-bottom: 0; } .wo-empty { margin-top: var(--space-lg); } .pn-sec > .wo-lead { padding-block: 0; }
 .wo-lift { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--size-5xl); gap: var(--space-lg); } .pn-row > svg.wo-trace { width: calc(var(--size-5xl) * 1.1); height: auto; } .wo-trace path { fill: none; stroke: var(--c-train); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .wo-trace circle { fill: var(--c-train); }
 .wo-now { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2xs); white-space: nowrap; } .wo-now b { font-size: var(--text-title); font-weight: var(--weight-strong); line-height: 1.1; font-variant-numeric: tabular-nums; } .wo-now small { font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .wo-now .mono[data-up] { color: var(--c-good); } .wo-now .mono[data-down] { color: var(--c-warn); }
-@media (prefers-reduced-motion: reduce) { .wo-restbox, .wo-restchip, .wo-restchip > .drain { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wo-restbox, .wo-restchip, .wo-restchip > .drain, .wo-split { transition: none; animation: none; } }
 .wo-plates { display: grid; place-items: center; width: 100%; height: var(--size-touch); border-radius: var(--radius-field); overflow: hidden; } .wo-plates[data-pressed] { background: var(--fill); opacity: 1; }
 /* A little more between the set's number and what follows, in the rows and in the card's head alike. */
 .wo-prev, .wo-hd > span:nth-child(2) { padding-inline-start: var(--space-xs); } .wo-exh > .wo-grip + .wo-name { margin-inline-start: var(--space-xs); }

@@ -19,6 +19,7 @@ const rows = new WeakMap<HTMLInputElement, Row>();
 
 /** What a field's "counted" event says: the plates on one end, and whether that's how they were left. */
 export type Counted = { kg: number; plates: number[]; kept: boolean };
+const byTouch = () => matchMedia("(pointer: coarse)").matches;
 const FIELD = "input[data-keys]", DIGITS = 14;
 const typedInto = (kind: string, was: string, k: string) => {
   if (kind === "digits") return k === "⌫" ? was.slice(0, -1) : /^\d$/.test(k) && was.length < DIGITS ? was + k : was;
@@ -56,8 +57,11 @@ export function NumberKeys() {
   const next = () => { haptic("select"); const n = after(); if (n) n.focus({ preventScroll: true }); else on()?.blur(); };
   onMount(() => {
     const into = (e: FocusEvent) => { const el = e.target; if (el instanceof HTMLInputElement && el.matches(FIELD)) { dirty = counted = false; pick(el); setOn(el); load(el); } };
+    // Left for another app with a field still in focus, Android brings its own keyboard up on the way back. So it's let go of first.
+    const leaving = () => { const el = document.activeElement; if (el instanceof HTMLInputElement && el.matches(FIELD) && byTouch()) el.blur(); };
+    const hidden = () => { if (document.hidden) leaving(); };
     // A finger picks the whole figure, again if it's already in the field: no caret or handle, as the keys only type at the end.
-    const press = (e: MouseEvent) => { const el = e.target; if (el instanceof HTMLInputElement && el.matches(FIELD) && !el.disabled && matchMedia("(pointer: coarse)").matches) { e.preventDefault(); el.focus({ preventScroll: true }); } };
+    const press = (e: MouseEvent) => { const el = e.target; if (el instanceof HTMLInputElement && el.matches(FIELD) && !el.disabled && byTouch()) { e.preventDefault(); el.focus({ preventScroll: true }); } };
     const tapped = (e: MouseEvent) => { const el = on(); if (el && e.target === el) pick(el); };
     const out = (e: FocusEvent) => {
       const el = on(); if (!el || e.target !== el) return; settled(el);
@@ -73,9 +77,9 @@ export function NumberKeys() {
     // Typed or pasted by a real keyboard: the plates are counted again. Our own keys have done it already.
     const typed = (e: Event) => { const el = on(); if (el && e.target === el && el.dataset.load !== undefined && e.isTrusted) { counted = false; load(el); } };
     const counting = () => setPlates(true);
-    document.addEventListener("input", typed); document.addEventListener("mousedown", press); document.addEventListener("click", tapped);
+    document.addEventListener("input", typed); document.addEventListener("mousedown", press); document.addEventListener("click", tapped); document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", leaving);
     document.addEventListener("plates", counting); document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
-    onCleanup(() => { document.removeEventListener("input", typed); document.removeEventListener("mousedown", press); document.removeEventListener("click", tapped); document.removeEventListener("plates", counting); document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
+    onCleanup(() => { document.removeEventListener("input", typed); document.removeEventListener("mousedown", press); document.removeEventListener("click", tapped); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", leaving); document.removeEventListener("plates", counting); document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
   });
   // Made again only when plates become possible or are switched to, not at every change of bar, so the view stays put.
   const loads = createMemo(() => bar() !== undefined);

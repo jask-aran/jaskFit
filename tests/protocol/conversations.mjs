@@ -73,6 +73,17 @@ export const CONVERSATIONS = {
     await a.act("workout", "nudgeRest", { secs: 15 }); await a.act("workout", "skipRest"); await a.act("workout", "addExercises", { names: ["Pull-up"] }); await a.act("workout", "moveExercise", { block: "Pull-up", to: 0 }); await a.act("workout", "removeExercise", { block: "Pull-up" });
     await a.act("workout", "removeSet", { block: b().id, set: b().sets[1].id }); await a.undo(); assert.equal(b().sets.length, 2); await a.clock(NOW + 25 * 6e4); await a.act("workout", "finish"); assert.match(a.last("say").text, /Push saved/); assert.equal(a.data("workouts").history.length, 7);
   },
+  async "splits"(a) {
+    // Two exercises in turns, with a pause: each split is that exercise's own time, and the clock leaves the pause out.
+    await start(a); await a.view("workouts"); await a.act("workouts", "start", { template: "push" }); await a.act("workout", "addExercises", { names: ["Pull-up"] });
+    const b = i => a.data("workout").blocks[i], at = m => a.clock(NOW + m * 6e4), tick = async (i, n) => { await a.act("workout", "set", { block: b(i).id, set: b(i).sets[n].id, reps: 5 }); await a.act("workout", "tick", { block: b(i).id, set: b(i).sets[n].id }); };
+    while (b(1).sets.length > 2) await a.act("workout", "removeSet", { block: b(1).id, set: b(1).sets.at(-1).id }); assert.equal(b(0).sets.length, 2); assert.equal(b(0).split, null);
+    await at(2); await tick(0, 0); await at(5); await tick(1, 0); await at(6); await a.act("workout", "pause"); await at(16); await a.act("workout", "pause"); await at(18); await tick(0, 1);
+    assert.deepEqual(b(0).split, { ms: 5 * 6e4, at: 8 * 6e4 }); assert.equal(b(1).split, null); await at(21); await tick(1, 1); assert.deepEqual(b(1).split, { ms: 6 * 6e4, at: 11 * 6e4 });
+    // A figure put right keeps its time; another set to do means it isn't done yet.
+    await a.act("workout", "set", { block: b(0).id, set: b(0).sets[1].id, reps: 6 }); assert.equal(b(0).split.at, 8 * 6e4); await a.act("workout", "addSet", { block: b(0).id }); assert.equal(b(0).split, null);
+    const id = a.data("workout").id; await a.act("workout", "finish"); await a.open({ name: "workout", workoutId: id }); assert.deepEqual([b(0).split.ms, b(1).split.ms], [5 * 6e4, 6 * 6e4]);
+  },
   async "goals"(a) {
     await start(a); await a.open({ name: "goals" }); await a.act("goals", "target", { kg: 76 }); await a.act("goals", "pace", { pct: -0.6 }); await a.act("goals", "aim", { is: "lean" }); await a.act("goals", "macro", { macro: "p", by: 5 }); await a.act("goals", "strength", { rate: 1.5 }); await a.act("goals", "start"); assert.ok(a.data("training").goal);
     await a.act("training", "day", { day: 5 }); await a.act("training", "focus", { group: "Back" }); await a.act("training", "save"); await a.open({ name: "endGoal" }); await a.act("endGoal", "end"); await a.view("settings"); await a.view("trends");

@@ -17048,6 +17048,29 @@
             "additionalProperties": false
            }
           },
+          "split": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "object",
+             "properties": {
+              "ms": {
+               "type": "number"
+              },
+              "at": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "ms",
+              "at"
+             ],
+             "additionalProperties": false
+            }
+           ]
+          },
           "sets": {
            "type": "array",
            "items": {
@@ -17231,6 +17254,7 @@
           "records",
           "bar",
           "loads",
+          "split",
           "sets",
           "figure",
           "move",
@@ -17460,6 +17484,29 @@
             "additionalProperties": false
            }
           },
+          "split": {
+           "anyOf": [
+            {
+             "type": "null"
+            },
+            {
+             "type": "object",
+             "properties": {
+              "ms": {
+               "type": "number"
+              },
+              "at": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "ms",
+              "at"
+             ],
+             "additionalProperties": false
+            }
+           ]
+          },
           "sets": {
            "type": "array",
            "items": {
@@ -17643,6 +17690,7 @@
           "records",
           "bar",
           "loads",
+          "split",
           "sets",
           "figure",
           "move",
@@ -18134,6 +18182,29 @@
           "additionalProperties": false
          }
         },
+        "split": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "ms": {
+             "type": "number"
+            },
+            "at": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "ms",
+            "at"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        },
         "sets": {
          "type": "array",
          "items": {
@@ -18317,6 +18388,7 @@
         "records",
         "bar",
         "loads",
+        "split",
         "sets",
         "figure",
         "move",

@@ -100,11 +100,11 @@ export function setFromRow(row: PlanRow, exercise: string, cardio: boolean, trac
   if (row.kg !== undefined && !(row.kg >= 0)) return "Weight can't be negative";
   return { id: row.id, exercise, kind: "strength", reps: row.reps!, loadKg: row.kg ?? 0, ...(row.warm ? { warmup: true } : {}), ...(row.type && !row.warm ? { type: row.type } : {}) };
 }
-// What a ticked set records beyond the row: when it was ticked, and for bodyweight or assisted lifts your trend weight
+// What a ticked set records beyond the row: when it was ticked, by the time of day and the workout's clock, and for bodyweight or assisted lifts your trend weight
 // then (so history doesn't shift when the trend is recalculated) and the assistance.
-export function stamp(set: WorkoutSet, tracks: string, at: number, bodyKg?: number): WorkoutSet {
-  if (set.kind !== "strength") return set;
-  return { ...set, doneAt: at, ...((tracks === "bodyweight" || tracks === "assisted") && bodyKg ? { bodyKg: Math.round(bodyKg * 10) / 10 } : {}),
+export function stamp(set: WorkoutSet, tracks: string, done: { doneAt: number; doneMs?: number }, bodyKg?: number): WorkoutSet {
+  if (set.kind !== "strength") return { ...set, ...done };
+  return { ...set, ...done, ...((tracks === "bodyweight" || tracks === "assisted") && bodyKg ? { bodyKg: Math.round(bodyKg * 10) / 10 } : {}),
     ...(tracks === "assisted" ? { assistKg: set.loadKg } : {}) };
 }
 

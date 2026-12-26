@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readWorkout } from "../src/domain/workout.ts";
+import { readWorkout, setTimes } from "../src/domain/workout.ts";
 import { LIBRARY, findExercise, sameName } from "../src/domain/exercises.ts";
 import {
   bestYet, emptyPlan, exerciseOrder, fill, fmtClock, fmtDur, isCardio, newRows, planFrom, previousFor, rowsFor,
@@ -155,4 +155,18 @@ test("a finished workout's plan keeps only ids, and its rows still read the save
   assert.deepEqual([row.kg, row.reps], [100, 5]);
   // Something being typed over a logged set is still what shows.
   assert.equal(rowsFor(w, { ex: ["Squat"], rows: { Squat: [{ id: "a", kg: 102 }] }, rest: {} }, "Squat")[0].kg, 102);
+});
+
+test("each set takes the time since the tick before it, in whatever order the exercises were done", () => {
+  const min = 60e3, at = (id, exercise, m, how = "doneMs") => ({ ...bench(id, 60, 8), exercise, [how]: how === "doneMs" ? m * min : T + m * min });
+  const took = (sets, extra = {}) => { const t = setTimes({ ...done("w", T, sets), ...extra }); return Object.fromEntries([...t].map(([id, x]) => [id, x.ms / min])); };
+  // Row and bench in turns, listed by exercise.
+  assert.deepEqual(took([at("r1", "Row", 3), at("r2", "Row", 9), at("b1", "Bench", 5), at("b2", "Bench", 12)]), { r1: 3, b1: 2, r2: 4, b2: 3 });
+  // Before the clock was kept, the time of day does, unless there was a pause in it.
+  const old = [at("a", "Row", 3, "doneAt"), at("b", "Row", 7, "doneAt")];
+  assert.deepEqual(took(old), { a: 3, b: 4 }); assert.deepEqual(took(old, { activeMs: 50 * min }), {});
+  // Added after the workout was over: left out. Never timed: nothing to go by.
+  assert.deepEqual(took([at("a", "Row", 3), at("late", "Row", 90, "doneAt")]), { a: 3 }); assert.deepEqual(took([at("a", "Row", 3), bench("x", 60, 8)]), {});
+  // Both times survive the log, for cardio too.
+  const run = { id: "c", exercise: "Treadmill", kind: "cardio", durationSec: 600, doneAt: T + min, doneMs: min }; assert.deepEqual(done("w", T, [run]).sets[0], run);
 });

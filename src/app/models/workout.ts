@@ -1,5 +1,5 @@
 import { createMemo } from "solid-js";
-import { workouts } from "../../domain/workout";
+import { activeDuration, setTimes, workouts } from "../../domain/workout";
 import { catalog, state, trendOn } from "../log";
 import { changePlan, keepLayout, nudgeRest, planOf, prunePlans, rest, restDefaults, seedPlan, setBarDefault, setRest, setRestDefault } from "../plan";
 import { blockName, exerciseOrder, fill, fmtDur, insertAt, isCardio, layoutOf, loggedIds, moveTo, previousFor, restFor, rowFromSet, rowsFor, sameBlock, setFromRow, stamp, type PlanRow, withLayout } from "../../domain/training";
@@ -43,6 +43,12 @@ export function workoutModel(p: { workoutId: string }) {
   const setOf = (name: string, row: PlanRow) => setFromRow(row, blockName(name), isCardio(blockName(name), w()?.sets ?? []) || tracksOn(name) === "distance", tracksOn(name));
   /** Whether it can be ticked as it stands, with last time's figures where there are none yet. */
   const ready = (name: string, row: PlanRow, prev?: WorkoutSet) => typeof setOf(name, fill(row, prev)) !== "string";
+  // One added to a finished workout has no place on its clock.
+  const ticked = (x: WorkoutT) => { const doneAt = Date.now(); return { doneAt, ...(x.status === "completed" ? {} : { doneMs: Math.round(activeDuration(x, doneAt)) }) }; };
+  const times = createMemo(() => { const x = w(); return x ? setTimes(x) : new Map<string, never>(); });
+  /** An exercise's split once every set of it is ticked: how long it took, and the workout's clock at its last one. */
+  const split = (name: string) => { const rows = rowsOf(name), mine = rows.flatMap(r => times().get(r.id) ?? []);
+    return mine.length && rows.every(r => logged().has(r.id)) ? { ms: mine.reduce((a, t) => a + t.ms, 0), at: Math.max(...mine.map(t => t.at)) } : null; };
   const toggle = (name: string, row: PlanRow, i: number) => {
     const x = w(); if (!x) return;
     if (logged().has(row.id)) { haptic("dismiss"); return save(x, { type: "removeSet", id: row.id }); }
@@ -51,7 +57,7 @@ export function workoutModel(p: { workoutId: string }) {
     if (typeof set === "string") { haptic("destructive"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
-    save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, Date.now(), trendOn()(dateKey(x.at))) });
+    save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, ticked(x), trendOn()(dateKey(x.at))) });
     const secs = restFor(plan(), name, restDefaults());
     if (x.status === "running" && secs) setRest({ workoutId: x.id, exercise: name, until: Date.now() + secs * 1000, total: secs });
   };
@@ -63,8 +69,8 @@ export function workoutModel(p: { workoutId: string }) {
     const set = setOf(name, row);
     if (typeof set !== "string") {
       // An edit keeps when the set was ticked and the body weight it was ticked at.
-      const was = x.sets.find(s => s.id === id), at = was?.kind === "strength" ? was.doneAt : undefined, body = was?.kind === "strength" ? was.bodyKg : undefined;
-      return save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, at ?? Date.now(), body ?? trendOn()(dateKey(x.at))) });
+      const was = x.sets.find(s => s.id === id), body = was?.kind === "strength" ? was.bodyKg : undefined;
+      return save(x, { type: "putSet", set: stamp(set, catalog().variant(blockName(name)).variant.tracks, was?.doneAt !== undefined ? { doneAt: was.doneAt, ...(was.doneMs === undefined ? {} : { doneMs: was.doneMs }) } : ticked(x), body ?? trendOn()(dateKey(x.at))) });
     }
     toast(set);
     const saved = x.sets.find(s => s.id === id);
@@ -137,5 +143,5 @@ export function workoutModel(p: { workoutId: string }) {
   // For an empty workout: what you've done lately, one tap each.
   const recent = createMemo(() => live() && !order().length ? doneExercises(state.events).slice(0, 6) : []);
   const nudge = (s: number) => { haptic("select"); nudgeRest(s); }, skipRest = () => { haptic("dismiss"); setRest(undefined); };
-  return { w, plan, order, prs, logged, live, rowsOf, ready, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setBar, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
+  return { w, plan, order, prs, logged, live, rowsOf, ready, split, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setBar, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
 }
