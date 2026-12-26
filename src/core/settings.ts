@@ -8,7 +8,7 @@ import type { Activity, BodyFatMethod, Settings } from "../domain/types";
 import type { Sheet, SettingsPart } from "../machines/app";
 import { appUpdateRowModel, backUp, restoreFile, bodyFatModel, dataModel, exercisesModel, importData, notificationsModel, restore, save, settingsModel, settingsPageModel } from "../app/models/settings";
 import { ingredients } from "./food";
-import { subscription } from "./subscription";
+import { pro } from "./trends";
 import { access } from "../app/subscription";
 import { account } from "./account";
 import { accountState } from "../app/account";
@@ -43,7 +43,7 @@ export const settingsParts = {
   display: () => ({ show: () => ({ energy: state.settings.unit, font: font(), fonts: FONTS.map(f => ({ ...f })) }), acts: { unit: act({ is: one("kcal", "kJ") }, ({ is }) => save({ unit: is })), font: act({ is: one<Font>(...FONTS.map(f => f.v)) }, ({ is }) => setFont(is)) } }),
   exercises: () => { const m = exercisesModel(); return { show: () => ({ exercises: m.list().map(e => ({ name: e.name, part: partLabel(e.part), gear: e.gear ?? equipLabel(e.equip), sent: !!e.submittedAt })) }), acts: {} }; },
   foods: ingredients,
-  subscription: () => subscription(true),
+  subscription: pro,
   account,
   /** Only in the development copy: puts the pretend subscription where you want it. */
   testing: () => ({ show: () => { const s = devShopIs(); return { on: isDev(), plan: s.plan, payment: s.payment, waiting: s.pending }; }, acts: { plan: act({ is: one<DevPlan>("first", "last", "ended", "pro") }, ({ is }) => isDev() && setDevShop({ plan: is, pending: false })), payment: act({ is: one<DevPayment>("works", "fails", "waits") }, ({ is }) => isDev() && setDevShop({ payment: is })) } }),

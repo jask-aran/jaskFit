@@ -43,12 +43,14 @@ export const TRENDS = {
       acts: { begin: act({ what: one("weight", "food", "training") }, ({ what }) => start.start(what)) } }; },
   habits: () => { const m = habitsViewModel(); return { show: () => ({ of: m.h(), days: habits(), facts: m.facts().map(([what, is]) => ({ what, is })), byWeekday: m.byDay() }), acts: { habit: act({ of: HABIT }, ({ of }) => m.setH(of)) } }; },
 } satisfies Record<View, () => Contract>;
+/** The page that sells Pro: the offer, and Trends' home on your own log to show what's in it, whether or not it's open to you. */
+export const pro = () => { const offer = subscription(), inside = home(); return { show: () => ({ ...offer.show(), preview: inside.show() }), acts: offer.acts }; };
 export const TREND_PARTS = Object.keys(TRENDS) as View[];
 /** Which part of Trends is showing, over which days. */
 export const trendsAt = () => { const [at, go] = createSignal<View>("home");
   return { show: () => ({ part: at(), range: range(), from: from(), locked: locked(), badge: badge() }), acts: { go: act({ to: one<View>(...TREND_PARTS) }, ({ to }) => go(to)), range: act({ to: one<Range>("1M", "3M", "6M", "1Y") }, ({ to }) => setRange(to)) } }; };
 export const trends = () => {
-  const frame = trendsAt(), at = createMemo(() => frame.show().part), part = createMemo(() => TRENDS[at()]()), offer = subscription(true);
+  const frame = trendsAt(), at = createMemo(() => frame.show().part), part = createMemo(() => TRENDS[at()]()), offer = pro();
   // Every part's acts are named here, so the schema has them; one that isn't part of what's showing does nothing.
   const pass = (name: string, a: Act) => ({ ...a, run: (args: never) => locked() ? undefined : (part().acts as Contract["acts"])[name]?.run(args) });
   return { show: () => ({ ...frame.show(), ...(locked() ? { subscription: offer.show() } : part().show()) }),

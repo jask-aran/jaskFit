@@ -206,8 +206,8 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 /* Two columns run down the page: scanning over the calories, adding over the ring. */
 .dl { --dl-col: var(--control-sm); }
 .dl-acts { flex: none; display: flex; border-radius: var(--radius-round); } 
-/* The meal it's time for: its whole row washed, past the text on both sides so nothing inside it moves. */
-.dl-head[data-now] { position: relative; isolation: isolate; } .dl-head[data-now]::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--space-md)); z-index: -1; border-radius: var(--radius-round); background: var(--fill-faint); }
+/* The meal it's time for: its whole row washed, from one edge of the pane to the other, as a ticked set's is. */
+.dl-head[data-now] { position: relative; isolation: isolate; } .dl-head[data-now]::before { content: ""; position: absolute; inset: calc(-1 * var(--space-xs)) calc(-1 * var(--gutter)); z-index: -1; background: var(--fill-faint); }
 .dl-acts button { position: relative; display: grid; place-items: center; width: var(--dl-col); height: var(--control-sm); border-radius: var(--radius-round); color: var(--faint); } .dl-head[data-now] .dl-acts button { color: var(--fg-strong); } .dl-head[data-now] .dl-band { color: var(--fg-strong); } .dl-acts button[data-pressed] { background: var(--fill); opacity: 1; } .dl-acts svg { width: var(--icon-sm); height: var(--icon-sm); }
 .dl-acts button::after { content: ""; position: absolute; inset: calc((var(--control-sm) - var(--size-touch)) / 2) 0; }
 .bd .dl-row { --macro-ring: var(--icon-lg); } .bd .dl-row > .mring { margin-inline: calc((var(--dl-col) - var(--macro-ring)) / 2); }
@@ -503,6 +503,6 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .wo-bar:not([data-rest]) .wo-bar-ring circle[data-part] { transition: stroke-dashoffset var(--duration-gentle) var(--ease-arrive); }
 
 /* Room either side of the day for a row's wash: the list reaches out and pads back, so its text stays where it was. */
-.dayscroll { margin-inline: calc(-1 * var(--space-md)); } .dayscroll > * { margin-inline: var(--space-md); }
+.dayscroll { margin-inline: calc(-1 * var(--gutter)); } .dayscroll > * { margin-inline: var(--gutter); }
 /* The Food log's Today sits at the end of its date's line, and takes no line of its own. */
 .analysis-period { position: relative; } .analysis-period > .pg-today { position: absolute; right: 0; top: 50%; translate: 0 -50%; margin: 0; }

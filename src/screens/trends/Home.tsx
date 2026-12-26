@@ -20,30 +20,36 @@ const TONE = { weight: "var(--c-weight)", food: "var(--c-energy)", training: "va
 /** A year of days sits in the grid from its own weekday. */
 export const fromMonday = <T extends { date: string }>(d: T[]): (T | undefined)[] => [...Array((parseKey(d[0].date).getDay() + 6) % 7).fill(undefined), ...d];
 
-const openHome = () => screen(TRENDS.home(), "days", "eatenAverage", "strength", "strengthPlan", "path", "projection", "week", "balance", "habitDays");
+export const openHome = () => screen(TRENDS.home(), "days", "eatenAverage", "strength", "strengthPlan", "path", "projection", "week", "balance", "habitDays");
 type S = { s: ReturnType<typeof openHome>; go: (v: View) => void };
+
+/** Weight, eating and strength as lanes of one timeline: as they stand, or as they were on a day. */
+export function heroLanes(s: ReturnType<typeof openHome>, day?: string): Lane[] {
+  const d = () => s.data, r = () => s.line("days"), avg7 = () => s.line("eatenAverage"), weeks = () => s.line("strength"), lift = () => s.line("strengthPlan"), projection = () => s.line("projection"), end = () => projection()?.end;
+  const from = () => d().since, ahead = () => d().until ?? undefined, arrives = () => d().arrives, week = (w: string) => w < from() ? from() : w;
+  const i = day ? r().findIndex(q => q.date === day) : -1, on = i >= 0, at = on ? r()[i] : r().at(-1), avg = avg7()[on ? i : r().length - 1], q = d().standing, o = end(), g = s.line("path"), stage = d().stage, aims = d().aims;
+  const idx = weeks().filter(w => !at || w.week <= at.date).at(-1)?.index, eaten = on ? at?.eaten ?? undefined : avg ?? undefined, gap = eaten !== undefined && at?.budget ? eaten - at.budget : undefined, budget = r().at(-1)?.budget, to = ahead();
+  return [
+    { name: "Weight", tone: "var(--c-weight)", h: 144, step: 0.5, span: 2, fmt: kgMark, value: at && at.trend !== null ? at.trend.toFixed(1) : "—", unit: "kg", aim: on ? "" : aims.weight,
+      note: on ? at && at.kg !== null ? `weighed ${at.kg.toFixed(1)}` : "" : q ? q.state === "on" ? "on plan" : `${q.gap.toFixed(1)} ${q.state === "ahead" ? "ahead of" : "behind"} plan` : stage.weighIns < 7 ? `${stage.weighIns} of 7 weigh-ins` : "", warn: !on && q?.state === "behind",
+      you: r().map(x => x.trend === null ? undefined : { date: x.date, v: x.trend }), dots: r().flatMap(x => x.kg === null ? [] : [{ date: x.date, v: x.kg }]),
+      starts: weightStarts(r(), from(), d().plan), plan: g?.pts.map(x => ({ date: x.date, v: x.kg })), ahead: o && projection()!.pts.map((x, k) => ({ date: k ? x.date : today(), v: x.kg })),
+      range: o && [{ date: today(), lo: projection()!.pts[0].kg, hi: projection()!.pts[0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && arrives() ? { date: arrives()!, v: g.target, label: String(g.target) } : undefined },
+    { name: "Eaten", tone: "var(--c-energy)", h: 84, step: 250, span: 1200, fmt: v => fmtK2(toU(v)), value: eaten !== undefined ? E(eaten) : on ? "—" : E(d().eatenToday), unit: unit(), aim: at?.budget ? `Budget ${E(at.budget)}` : "", note: `${on ? "" : avg == null ? "today()" : "7-day avg"}${gap !== undefined ? ` ${signed(toU(gap), 0)}` : ""}`.trim(),
+      you: r().map((x, k) => { const v = avg7()[k]; return v == null ? undefined : { date: x.date, v }; }), dots: r().flatMap(x => x.logged && x.eaten !== null ? [{ date: x.date, v: x.eaten }] : []),
+      plan: [...r().flatMap(x => x.budget === null ? [] : [{ date: x.date, v: x.budget }]), ...(budget && to ? [{ date: to, v: budget }] : [])], goal: budget && arrives() ? { date: arrives()!, v: budget, label: fmtK2(toU(budget)) } : undefined },
+    { name: "Strength", tone: "var(--c-train)", h: 84, step: 2, span: 8, fmt: String, value: idx !== undefined && stage.strength ? idx.toFixed(1) : "—", aim: on ? "" : aims.strength, note: on ? at?.trained ? "trained" : "" : stage.strength ? stage.trained ? aims.strengthIs : "paused" : `week ${Math.min(1, stage.trainedWeeks)} of 2`,
+      you: stage.strength ? weeks().map(w => ({ date: week(w.week), v: w.index })) : [], plan: lift().map(x => ({ date: x.date, v: x.mid })), range: lift(), goal: lift().length && arrives() ? { date: arrives()!, v: lift().at(-1)!.mid, label: lift().at(-1)!.mid.toFixed(0) } : undefined },
+  ];
+}
 
 // The timeline: weight, what you eat and strength, each under its own figures, on one run of days that carries on to the
 // goal. The same chart plans a goal. Drag to read a day.
 function Hero(p: S & { range: () => JSX.Element }) {
-  const W = 340, P = 30, H = 298, TOP = 16, FOOT = 280, d = () => p.s.data, r = () => p.s.line("days"), avg7 = () => p.s.line("eatenAverage"), weeks = () => p.s.line("strength"), lift = () => p.s.line("strengthPlan");
-  const from = () => d().since, ahead = () => d().until ?? undefined, projection = () => p.s.line("projection"), end = () => projection()?.end, arrives = () => d().arrives, week = (w: string) => w < from() ? from() : w;
+  const W = 340, P = 30, H = 298, TOP = 16, FOOT = 280, d = () => p.s.data, r = () => p.s.line("days"), avg7 = () => p.s.line("eatenAverage"), weeks = () => p.s.line("strength");
+  const from = () => d().since, ahead = () => d().until ?? undefined, projection = () => p.s.line("projection"), end = () => projection()?.end, week = (w: string) => w < from() ? from() : w;
   const [day, setDay] = createSignal<string>(), [mode, setMode] = createSignal<"lanes" | "scale">("lanes");
-  const lanes = createMemo((): Lane[] => {
-    const i = day() ? r().findIndex(q => q.date === day()) : -1, on = i >= 0, at = on ? r()[i] : r().at(-1), avg = avg7()[on ? i : r().length - 1], q = d().standing, o = end(), g = p.s.line("path"), stage = d().stage, aims = d().aims;
-    const idx = weeks().filter(w => !at || w.week <= at.date).at(-1)?.index, eaten = on ? at?.eaten ?? undefined : avg ?? undefined, gap = eaten !== undefined && at?.budget ? eaten - at.budget : undefined, budget = r().at(-1)?.budget, to = ahead();
-    return [
-      { name: "Weight", tone: "var(--c-weight)", h: 144, step: 0.5, span: 2, fmt: kgMark, value: at && at.trend !== null ? at.trend.toFixed(1) : "—", unit: "kg", aim: on ? "" : aims.weight,
-        note: on ? at && at.kg !== null ? `weighed ${at.kg.toFixed(1)}` : "" : q ? q.state === "on" ? "on plan" : `${q.gap.toFixed(1)} ${q.state === "ahead" ? "ahead of" : "behind"} plan` : stage.weighIns < 7 ? `${stage.weighIns} of 7 weigh-ins` : "", warn: !on && q?.state === "behind",
-        you: r().map(x => x.trend === null ? undefined : { date: x.date, v: x.trend }), dots: r().flatMap(x => x.kg === null ? [] : [{ date: x.date, v: x.kg }]),
-        starts: weightStarts(r(), from(), d().plan), plan: g?.pts.map(x => ({ date: x.date, v: x.kg })), ahead: o && projection()!.pts.map((x, k) => ({ date: k ? x.date : today(), v: x.kg })),
-        range: o && [{ date: today(), lo: projection()!.pts[0].kg, hi: projection()!.pts[0].kg }, { date: o.date, lo: o.lo, hi: o.hi }], goal: g && arrives() ? { date: arrives()!, v: g.target, label: String(g.target) } : undefined },
-      { name: "Eaten", tone: "var(--c-energy)", h: 84, step: 250, span: 1200, fmt: v => fmtK2(toU(v)), value: eaten !== undefined ? E(eaten) : on ? "—" : E(d().eatenToday), unit: unit(), aim: at?.budget ? `Budget ${E(at.budget)}` : "", note: `${on ? "" : avg == null ? "today" : "7-day avg"}${gap !== undefined ? ` ${signed(toU(gap), 0)}` : ""}`.trim(),
-        you: r().map((x, k) => { const v = avg7()[k]; return v == null ? undefined : { date: x.date, v }; }), dots: r().flatMap(x => x.logged && x.eaten !== null ? [{ date: x.date, v: x.eaten }] : []),
-        plan: [...r().flatMap(x => x.budget === null ? [] : [{ date: x.date, v: x.budget }]), ...(budget && to ? [{ date: to, v: budget }] : [])], goal: budget && arrives() ? { date: arrives()!, v: budget, label: fmtK2(toU(budget)) } : undefined },
-      { name: "Strength", tone: "var(--c-train)", h: 84, step: 2, span: 8, fmt: String, value: idx !== undefined && stage.strength ? idx.toFixed(1) : "—", aim: on ? "" : aims.strength, note: on ? at?.trained ? "trained" : "" : stage.strength ? stage.trained ? aims.strengthIs : "paused" : `week ${Math.min(1, stage.trainedWeeks)} of 2`,
-        you: stage.strength ? weeks().map(w => ({ date: week(w.week), v: w.index })) : [], plan: lift().map(x => ({ date: x.date, v: x.mid })), range: lift(), goal: lift().length && arrives() ? { date: arrives()!, v: lift().at(-1)!.mid, label: lift().at(-1)!.mid.toFixed(0) } : undefined },
-    ]; });
+  const lanes = createMemo(() => heroLanes(p.s, day()));
   // One scale: each line as its % change since the start of the range.
   const scale = createMemo(() => dateScale(from(), today(), 0, W - P));
   const share = createMemo(() => {

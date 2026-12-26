@@ -15,7 +15,7 @@ export type Lane = {
   /** Where it arrives, when the chart reaches that far. */
   goal?: At & { label: string };
   /** span: the least the scale covers, so a small wobble looks small. */
-  h: number; step: number; span?: number; fmt: (v: number, step: number) => string;
+  h: number; step: number; span?: number; /** Made up, to show what the lane is for. */ sample?: boolean; fmt: (v: number, step: number) => string;
 };
 /** Weight, eating and strength stacked on one run of days, past and ahead, for Trends and for planning a goal. */
 export function PlanChart(p: { from: string; today: string; to?: string; lanes: Lane[]; label: string; cursor?: string; onPick?: (date: string | undefined) => void }) {
@@ -69,4 +69,16 @@ export function PlanChart(p: { from: string; today: string; to?: string; lanes: 
           <Show when={p.cursor}><line class="cursor" x1={x()(p.cursor!)} x2={x()(p.cursor!)} y1={0} y2={l.h} /></Show>
         </svg><Dates /></Show></div>; }}</For>
   </div>;
+}
+
+/** One lane as a small plot by itself: the same lines, dots, plan and range, with no figures and no scale. */
+export function LanePlot(p: { of: Lane; from: string; today: string; to?: string }) {
+  const W = 190, H = 56, E = 5, end = () => p.to && p.to > p.today ? p.to : p.today, x = createMemo(() => dateScale(p.from, end(), E, W - E)), cut = <T extends { date: string }>(q?: readonly T[]) => within(q ?? [], p.from, end());
+  const you = () => p.of.you.filter(q => !q || q.date >= p.from), dots = () => (p.of.dots ?? []).filter(q => q.date >= p.from), plan = () => cut(p.of.plan), ahead = () => cut(p.of.ahead), range = () => cut(p.of.range);
+  const y = createMemo(() => { const v = [...you(), ...dots(), ...plan(), ...ahead()].filter((q): q is At => !!q).map(q => q.v).concat(range().flatMap(q => [q.lo, q.hi])), lo = Math.min(...v), hi = Math.max(...v), more = Math.max(0, (p.of.span ?? 0) - (hi - lo)) / 2; return linear(lo - more, hi + more, H - E, E); });
+  const pts = (q: (At | undefined)[]) => q.map(d => d && [x()(d.date), y()(d.v)] as Pt), last = () => you().filter((q): q is At => !!q).at(-1);
+  return <svg class="tr-svg pc" viewBox={`0 0 ${W} ${H}`} style={{ "--tone": p.of.tone }} aria-hidden="true"><Show when={end() > p.today}><line class="today" x1={x()(p.today)} x2={x()(p.today)} y1={0} y2={H} /></Show>
+    <Show when={range().length}><path class="pc-range" d={area(range().map(q => [x()(q.date), y()(q.hi)] as Pt), range().map(q => [x()(q.date), y()(q.lo)] as Pt))} /></Show>
+    <path class="plan" d={line(pts(plan()))} /><For each={dots()}>{(d) => <circle class="pc-dot" cx={x()(d.date)} cy={y()(d.v)} r={1.4} />}</For><path class="pc-ahead" d={line(pts(ahead()))} /><path class="pc-you" d={line(pts(you()))} />
+    <Show when={last()}>{(q) => <circle class="pc-now" cx={x()(q().date)} cy={y()(q().v)} r={3.5} />}</Show></svg>;
 }
