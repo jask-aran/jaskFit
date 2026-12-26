@@ -1,6 +1,6 @@
 import { catalog } from "../store/derived";
 import { state } from "../store/store";
-import { workouts } from "../domain/workout";
+import { workoutOf } from "./draftWorkout";
 import { figureSlug, findExercise } from "../domain/exercises";
 import { exerciseOrder, newRows, nextBlock, previousFor } from "../domain/training";
 import { changePlan } from "./plan";
@@ -24,7 +24,7 @@ let planned: ((workout: string, names: readonly string[]) => void) | undefined;
 export const takePlanned = (f?: typeof planned) => { planned = f; };
 export const addToPlan = (workout: string, names: readonly string[]) => planned?.(workout, names);
 export function addExercises(workoutId: string, names: readonly string[]) {
-  const w = workouts(state.events).find(x => x.id === workoutId); if (!w) return;
+  const w = workoutOf(workoutId); if (!w) return;
   changePlan(w.id, plan => {
     for (const name of names) {
       const ex = exerciseOrder(w, plan), key = nextBlock(ex, name);

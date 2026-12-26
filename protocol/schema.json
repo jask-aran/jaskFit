@@ -17930,6 +17930,569 @@
     }
    }
   },
+  "template": {
+   "shows": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "draft": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "changed": {
+      "type": "boolean"
+     },
+     "canSave": {
+      "type": "boolean"
+     },
+     "canStart": {
+      "type": "boolean"
+     },
+     "recent": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "figure": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "move": {
+         "type": "string"
+        },
+        "variant": {
+         "type": "string"
+        },
+        "exercise": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "figure",
+        "move",
+        "variant",
+        "exercise"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tracks": {
+         "enum": [
+          "load",
+          "bodyweight",
+          "assisted",
+          "reps",
+          "time",
+          "distance"
+         ]
+        },
+        "cardio": {
+         "type": "boolean"
+        },
+        "restSecs": {
+         "type": "number"
+        },
+        "records": {
+         "type": "array",
+         "items": {
+          "enum": [
+           "reps",
+           "e1rm",
+           "heaviest",
+           "volume",
+           "km",
+           "min"
+          ]
+         }
+        },
+        "bar": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "number"
+          }
+         ]
+        },
+        "sets": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "before": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "object",
+              "properties": {
+               "reads": {
+                "type": "string"
+               },
+               "kg": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "number"
+                 }
+                ]
+               },
+               "reps": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "number"
+                 }
+                ]
+               },
+               "min": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "number"
+                 }
+                ]
+               },
+               "km": {
+                "anyOf": [
+                 {
+                  "type": "null"
+                 },
+                 {
+                  "type": "number"
+                 }
+                ]
+               }
+              },
+              "required": [
+               "reads",
+               "kg",
+               "reps",
+               "min",
+               "km"
+              ],
+              "additionalProperties": false
+             }
+            ]
+           },
+           "kg": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "reps": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "min": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "km": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "id": {
+            "type": "string"
+           },
+           "label": {
+            "type": "string"
+           },
+           "warm": {
+            "type": "boolean"
+           },
+           "kind": {
+            "anyOf": [
+             {
+              "enum": [
+               "drop",
+               "failure"
+              ]
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "done": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "before",
+           "kg",
+           "reps",
+           "min",
+           "km",
+           "id",
+           "label",
+           "warm",
+           "kind",
+           "done"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "figure": {
+         "anyOf": [
+          {
+           "type": "null"
+          },
+          {
+           "type": "string"
+          }
+         ]
+        },
+        "move": {
+         "type": "string"
+        },
+        "variant": {
+         "type": "string"
+        },
+        "exercise": {
+         "type": "string"
+        },
+        "id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "tracks",
+        "cardio",
+        "restSecs",
+        "records",
+        "bar",
+        "sets",
+        "figure",
+        "move",
+        "variant",
+        "exercise",
+        "id"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "id",
+     "draft",
+     "name",
+     "changed",
+     "canSave",
+     "canStart",
+     "recent",
+     "blocks"
+    ],
+    "additionalProperties": false
+   },
+   "acts": {
+    "set": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "set": {
+        "type": "string"
+       },
+       "kg": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "reps": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "min": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "km": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "warm": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "kind": {
+        "anyOf": [
+         {
+          "enum": [
+           "drop",
+           "failure"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "block",
+       "set"
+      ]
+     }
+    },
+    "addSet": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "block"
+      ]
+     }
+    },
+    "removeSet": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "set": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "block",
+       "set"
+      ]
+     }
+    },
+    "moveSet": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "from": {
+        "type": "integer"
+       },
+       "to": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "block",
+       "from",
+       "to"
+      ]
+     }
+    },
+    "addExercises": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "names": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "names"
+      ]
+     }
+    },
+    "removeExercise": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "block"
+      ]
+     }
+    },
+    "moveExercise": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "to": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "block",
+       "to"
+      ]
+     }
+    },
+    "bar": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "kg": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "block",
+       "kg"
+      ]
+     }
+    },
+    "restAfter": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "secs": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "block",
+       "secs"
+      ]
+     }
+    },
+    "name": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "text": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "text"
+      ]
+     }
+    },
+    "add": {
+     "takes": null
+    },
+    "save": {
+     "takes": null
+    },
+    "start": {
+     "takes": null
+    },
+    "duplicate": {
+     "takes": null
+    },
+    "delete": {
+     "takes": null
+    },
+    "leave": {
+     "takes": null
+    }
+   }
+  },
   "exercise": {
    "shows": {
     "type": "object",

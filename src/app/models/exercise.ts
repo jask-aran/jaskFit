@@ -6,13 +6,14 @@ import { type Variant } from "../../domain/catalog";
 import { byDay, records, sessions } from "../../domain/progress";
 import { best, fmtNum, fmtPair, previousFor } from "../../domain/training";
 import { back, open } from "../nav";
+import { draftOf } from "../draftWorkout";
 import { haptic } from "../../port";
 import { addExercises, addToPlan } from "../names";
 
 export function exerciseModel(p: { workoutId?: string; planned?: string }) {
-  const browse = () => !p.workoutId && !p.planned, to = () => p.planned ?? w()?.name ?? "workout";
+  const browse = () => !p.workoutId && !p.planned, to = () => p.planned ?? (w()?.name || (draftOf(p.workoutId) ? "template" : "workout"));
   const [q, setQ] = createSignal(""), [equip, setEquip] = createSignal<Equip | "all">("all");
-  const w = () => workouts(state.events).find(x => x.id === p.workoutId);
+  const w = () => workouts(state.events).find(x => x.id === p.workoutId) ?? draftOf(p.workoutId);
   const has = (n: string) => q().trim().split(/\s+/).every(t => n.toLowerCase().includes(t.toLowerCase()));
   const fits = (v: Variant) => has(v.name) && (equip() === "all" || v.equipment === equip());
   const recent = createMemo(() => {

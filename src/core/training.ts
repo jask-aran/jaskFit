@@ -20,6 +20,7 @@ import { MEASURE, RANGES, exercisePageModel, type Measure } from "../app/models/
 import { movementPageModel } from "../app/models/movement";
 import { GEAR, GRIPS, TRACKS, newExerciseModel, type Tracks } from "../app/models/newExercise";
 import { trainingModel } from "../app/models/training";
+import { templateModel } from "../app/models/template";
 import { workoutModel } from "../app/models/workout";
 import { save as saveTemplate, workoutsModel } from "../app/models/workouts";
 import { act, bool, int, list, maybe, named, num, one, orUndefined, str, type Contract } from "./contract";
@@ -41,28 +42,45 @@ export const workouts = () => {
   };
 };
 const row = ({ id, ...r }: PlanRow) => ({ kg: r.kg ?? null, reps: r.reps ?? null, min: r.min ?? null, km: r.km ?? null });
-export const workout = (s: Of<"workout">) => {
-  const m = workoutModel(s), rowIn = (block: string, set: string) => { const all = m.rowsOf(block), i = all.findIndex(r => r.id === set); return i < 0 ? undefined : { i, r: all[i] }; }, M = maybe(num);
+/** The exercises of a workout or a template with their sets, and everything that changes them. */
+const laidOut = (m: ReturnType<typeof workoutModel>, id: string) => {
+  const rowIn = (block: string, set: string) => { const all = m.rowsOf(block), i = all.findIndex(r => r.id === set); return i < 0 ? undefined : { i, r: all[i] }; }, M = maybe(num);
   // Last time's sets, which typing into this one never changes.
   const before = createMemo(() => { const x = m.w(); return new Map(x ? m.order().map(key => [key, previousFor(state.events, blockName(key), x.at)]) : []); });
+  return {
+    rowIn,
+    blocks: (x: Workout) => m.order().map(key => { const name = blockName(key), prev = before().get(key), tracks = catalog().variant(name).variant.tracks; let work = 0;
+      return { id: key, ...named(name), tracks, cardio: isCardio(name, x.sets) || tracks === "distance", restSecs: restFor(m.plan(), key, restDefaults()), records: m.prs().find(p => sameName(p.exercise, name))?.kinds ?? [], bar: tracks === "load" ? state.settings.bar?.[blockName(name).trim().toLowerCase()] ?? barFor(blockName(name), catalog().variant(name).variant.equipment) : null,
+        sets: m.rowsOf(key).map((r, i) => ({ id: r.id, label: r.warm ? "W" : String(++work), warm: !!r.warm, kind: r.type ?? null, done: m.logged().has(r.id), ...row(r), before: prev?.[i] ? { ...row(rowFromSet(prev[i])), reads: fmtPair(prev[i], tracks) } : null })) }; }),
+    acts: {
+      set: act({ block: str, set: str, kg: M, reps: M, min: M, km: M, warm: maybe(bool), kind: maybe(one("drop", "failure")) }, ({ block, set, kind, ...v }) => { const f = rowIn(block, set); if (!f) return;
+        m.change(block, f.r, { ...Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, x ?? undefined])), ...(kind === undefined ? {} : { type: kind ?? undefined }) }); return m.commit(block, set); }),
+      addSet: act({ block: str }, ({ block }) => m.addSet(block)), removeSet: act({ block: str, set: str }, ({ block, set }) => { const f = rowIn(block, set); return f && m.removeRow(block, f.r); }), moveSet: act({ block: str, from: int, to: int }, ({ block, from, to }) => m.moveSet(block, from, to)),
+      addExercises: act({ names: list(str) }, ({ names }) => addExercises(id, names)), removeExercise: act({ block: str }, ({ block }) => m.removeExercise(block)), moveExercise: act({ block: str, to: int }, ({ block, to }) => { if (m.order().some(n => sameBlock(n, block))) m.moveExercise(block, to); }),
+      bar: act({ block: str, kg: num }, ({ block, kg }) => m.setBar(block, Math.min(100, Math.max(0, kg)))),
+      restAfter: act({ block: str, secs: int }, ({ block, secs }) => m.setRestFor(block, Math.max(0, secs))),
+    },
+  };
+};
+export const workout = (s: Of<"workout">) => {
+  const m = workoutModel(s), at = laidOut(m, s.workoutId);
   return {
     show: () => { const x = m.w(); if (!x) return null; const r = rest();
       return { id: x.id, name: x.name, at: x.at, status: x.status, ...clock(x), sets: m.counts(), saved: m.saved(), next: (n => n ? { block: n.exercise, move: n.move, set: n.set, of: n.of } : null)(m.next()),
         rest: m.live() && r?.workoutId === x.id ? { until: r.until, total: r.total, block: r.exercise } : null, recent: m.recent().map(e => named(e.name)),
-        blocks: m.order().map(key => { const name = blockName(key), prev = before().get(key), tracks = catalog().variant(name).variant.tracks; let work = 0;
-          return { id: key, ...named(name), tracks, cardio: isCardio(name, x.sets) || tracks === "distance", restSecs: restFor(m.plan(), key, restDefaults()), records: m.prs().find(p => sameName(p.exercise, name))?.kinds ?? [], bar: tracks === "load" ? state.settings.bar?.[blockName(name).trim().toLowerCase()] ?? barFor(blockName(name), catalog().variant(name).variant.equipment) : null,
-            sets: m.rowsOf(key).map((r, i) => ({ id: r.id, label: r.warm ? "W" : String(++work), warm: !!r.warm, kind: r.type ?? null, done: m.logged().has(r.id), ...row(r), before: prev?.[i] ? { ...row(rowFromSet(prev[i])), reads: fmtPair(prev[i], tracks) } : null })) }; }) }; },
+        blocks: at.blocks(x) }; },
     acts: {
-      tick: act({ block: str, set: str }, ({ block, set }) => { const f = rowIn(block, set); return f && m.toggle(block, f.r, f.i); }),
-      set: act({ block: str, set: str, kg: M, reps: M, min: M, km: M, warm: maybe(bool), kind: maybe(one("drop", "failure")) }, ({ block, set, kind, ...v }) => { const f = rowIn(block, set); if (!f) return;
-        m.change(block, f.r, { ...Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, x ?? undefined])), ...(kind === undefined ? {} : { type: kind ?? undefined }) }); return m.commit(block, set); }),
-      addSet: act({ block: str }, ({ block }) => m.addSet(block)), removeSet: act({ block: str, set: str }, ({ block, set }) => { const f = rowIn(block, set); return f && m.removeRow(block, f.r); }), moveSet: act({ block: str, from: int, to: int }, ({ block, from, to }) => m.moveSet(block, from, to)),
-      addExercises: act({ names: list(str) }, ({ names }) => addExercises(s.workoutId, names)), removeExercise: act({ block: str }, ({ block }) => m.removeExercise(block)), moveExercise: act({ block: str, to: int }, ({ block, to }) => { if (m.order().some(n => sameBlock(n, block))) m.moveExercise(block, to); }),
-      bar: act({ block: str, kg: num }, ({ block, kg }) => m.setBar(block, Math.min(100, Math.max(0, kg)))),
-      restAfter: act({ block: str, secs: int }, ({ block, secs }) => m.setRestFor(block, Math.max(0, secs))), rest: act({ secs: int }, ({ secs }) => m.restNow(secs)), nudgeRest: act({ secs: int }, ({ secs }) => m.nudge(secs)), skipRest: act(() => m.skipRest()),
+      tick: act({ block: str, set: str }, ({ block, set }) => { const f = at.rowIn(block, set); return f && m.toggle(block, f.r, f.i); }),
+      ...at.acts, rest: act({ secs: int }, ({ secs }) => m.restNow(secs)), nudgeRest: act({ secs: int }, ({ secs }) => m.nudge(secs)), skipRest: act(() => m.skipRest()),
       pause: act(() => m.pauseResume()), finish: act(() => m.finish()), discard: act(() => m.discard()), saveAsTemplate: act(() => { const x = m.w(); if (x) saveTemplate(x); }), again: act(() => m.doAgain()), delete: act(() => m.remove()),
     },
   };
+};
+/** A template being made or changed: a workout's exercises and sets, with nothing to tick. id: null until it's saved. */
+export const template = (s: Of<"template">) => {
+  const m = templateModel(s), at = laidOut(m.edit, m.key);
+  return { show: () => { const x = m.edit.w(); return { id: m.existing()?.id ?? null, draft: m.key, name: m.name(), changed: m.changed(), canSave: m.ok(), canStart: !current(), recent: m.edit.recent().map(e => named(e.name)), blocks: x ? at.blocks(x) : [] }; },
+    acts: { ...at.acts, name: act({ text: str }, ({ text }) => m.rename(text)), add: act(() => open({ name: "exercise", workoutId: m.key })), save: act(() => m.save()), start: act(() => m.start()), duplicate: act(() => m.duplicate()), delete: act(() => m.drop()), leave: act(() => m.leave()) } };
 };
 export const exercise = (s: Of<"exercise">) => {
   const m = exerciseModel(s), [opened, setOpened] = createSignal<string>();

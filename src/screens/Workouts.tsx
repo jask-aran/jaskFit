@@ -1,3 +1,4 @@
+import { AddRow } from "../ui/kitchen";
 import * as training from "../core/training";
 import { screen } from "../ui/screen";
 import { Button } from "@/components/ui/controls";
@@ -20,7 +21,7 @@ const day = (at: number) => {
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 // Workouts tab: an empty start, your templates, this week, how each lift is going, then every past workout, any of which
-// starts again from its row. Hold a template or a past workout for its menu.
+// starts again from its row. A template opens to be changed, like a recipe. Hold one, or a past workout, for its menu.
 export default function Workouts() {
   const s = screen(training.workouts()), d = () => s.data;
   const num = (v: number, unit: string) => fmtNum(unit === "km" ? Math.round(v * 10) / 10 : Math.round(v)), over = (days: number) => days < 14 ? `${days} days` : `${Math.round(days / 7)} wk`;
@@ -33,10 +34,11 @@ export default function Workouts() {
         <Show when={d().running}>{(w) => <div class="wo-lead"><span class="lbl">In progress</span><h2>{w().name}</h2></div>}</Show>
         <div class="wo-foot" classList={{ "wo-empty": !!d().running }}><Btn small onClick={() => s.act("start", {})}>{d().running ? "Continue" : <><Play size={16} fill="currentColor" stroke-width={0} />Start empty</>}</Btn></div></section>
       <Show when={!d().running}><section class="pn-sec"><span class="lbl">Templates</span>
-          <For each={d().templates} fallback={<div class="pn-row pn-quiet">No templates yet</div>}>{(p) => { const start = () => s.act("start", { template: p.id });
-            return <DropMenu label={`${p.name} actions`} align="right" block items={() => [{ label: "Start", run: start }, { label: "Delete", danger: true, run: () => s.act("deleteTemplate", { template: p.id }) }]}
-            trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={p.name} {...holdable(menu, menu)}>
-              <span class="wo-did"><span><b>{p.name}</b><span class="mono">{p.when || (p.lastAt ? day(p.lastAt) : "")}</span></span><Moves of={p.exercises} /></span><Start name={p.name} go={start} /></div>} />; }}</For></section></Show>
+          <For each={d().templates} >{(p) => { const start = () => s.act("start", { template: p.id }), edit = () => open({ name: "template", templateId: p.id });
+            return <DropMenu label={`${p.name} actions`} align="right" block items={() => [{ label: "Start", run: start }, { label: "Edit", run: edit }, { label: "Delete", danger: true, run: () => s.act("deleteTemplate", { template: p.id }) }]}
+            trigger={(menu) => <div class="pn-row wo-past" role="button" tabindex="0" aria-label={p.name} {...holdable(menu, edit)}>
+              <span class="wo-did"><span><b>{p.name}</b><span class="mono">{p.when || (p.lastAt ? day(p.lastAt) : "")}</span></span><Moves of={p.exercises} /></span><Start name={p.name} go={start} /></div>} />; }}</For>
+          <AddRow onClick={() => open({ name: "template" })}>New template</AddRow></section></Show>
       <section class="pn-sec"><div class="pn-h"><span class="lbl">This week</span><button class="wo-plan" onClick={() => open({ name: "training" })}>{d().hasPlan ? "Training plan" : "Plan your training"}<ChevronRight /></button></div>
         <div class="wo-week"><For each={d().week}>{(x) => <span><i data-on={x.done ? "" : undefined} data-plan={x.planned ? "" : undefined} /><span class="mono">{x.day}</span></span>}</For></div></section>
       <Show when={d().strength.length}><section class="pn-sec"><div class="pn-h"><span class="lbl">Strength</span><span class="lbl">Est. 1RM</span></div>

@@ -12,10 +12,11 @@ import { uid } from "../../domain/id";
 import { close } from "../nav";
 import { begin } from "../start";
 import { nextSet } from "../nextSet";
+import { draftOf } from "../draftWorkout";
 import { sameName } from "../../domain/exercises";
 
 export function workoutModel(p: { workoutId: string }) {
-  const w = createMemo(() => workouts(state.events).find(x => x.id === p.workoutId));
+  const w = createMemo(() => workouts(state.events).find(x => x.id === p.workoutId) ?? draftOf(p.workoutId));
   const plan = () => planOf(p.workoutId);
   // Opened where its plan isn't (another device, cleared storage): start from the layout saved in the log.
   { const x0 = w(), pl = planOf(p.workoutId); if (x0 && !pl.ex.length && x0.blocks?.length) seedPlan(x0.id, withLayout(x0, pl)); }
@@ -95,11 +96,11 @@ export function workoutModel(p: { workoutId: string }) {
   };
   const moveSet = (name: string, from: number, to: number) => { edit(name, rows => moveTo(rows, from, to)); saveLayout(); };
   // Rest set on an exercise sticks to this workout (and so to a template saved from it) and becomes your default
-  // for that exercise next time.
+  // for that exercise next time. A template's is only its own.
   const setRestFor = (name: string, secs: number) => {
     const x = w(); if (!x) return;
     changePlan(x.id, pl => { const key = Object.keys(pl.rest).find(k => sameBlock(k, name)) ?? name; pl.rest[key] = secs; return pl; });
-    setRestDefault(blockName(name), secs);
+    if (!draftOf(x.id)) setRestDefault(blockName(name), secs);
     if (!secs && rest()?.workoutId === x.id && sameBlock(rest()!.exercise, name)) setRest(undefined);
   };
   const setBar = (name: string, kg: number) => setBarDefault(blockName(name), kg);

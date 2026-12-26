@@ -178,3 +178,5 @@
 .wo-sets .wo-plates { justify-items: start; margin-inline-start: calc(-1 * var(--space-sm)); padding-inline-start: var(--space-2xs); }
 /* A finished workout: what was lifted, with nothing to press until it's being edited. */
 .wo-results .wo-sets { --tick: 0px; } .wo-results :is(.wo-tick, .wo-band) { display: none; } .wo-results .wo-in { background: none; }
+/* A template has nothing to tick, so its rows have no column for it. */
+.wo-template .wo-sets { --tick: 0px; } .wo-template .wo-tick { display: none; }

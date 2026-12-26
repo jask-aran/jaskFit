@@ -12,6 +12,7 @@ import { Week, Month } from "./screens/Calendar";
 import Trends from "./screens/Trends";
 import Workouts from "./screens/Workouts";
 import Workout from "./sheets/Workout";
+import Template from "./sheets/Template";
 import Exercise from "./sheets/Exercise";
 import ExercisePage from "./sheets/ExercisePage";
 import { EndGoal, GoalReviewPage, PastGoals } from "./sheets/GoalPages";
@@ -73,6 +74,7 @@ function renderSheet(s: Sheet) {
     case "add": return <AddFood {...s} />;
     case "amount": return <Amount {...s} />;
     case "workout": return <Workout {...s} />;
+    case "template": return <Template {...s} />;
     case "exercise": return <Exercise {...s} />;
     case "exercisePage": return <ExercisePage {...s} />;
     case "training": return <TrainingPage />;

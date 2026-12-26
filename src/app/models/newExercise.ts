@@ -1,3 +1,4 @@
+import { draftOf } from "../draftWorkout";
 import { createSignal } from "solid-js";
 import { catalog, state } from "../log";
 import { equipLabel, sameName, type Equip, type Part } from "../../domain/exercises";
@@ -38,7 +39,7 @@ export function newExerciseModel(p: { workoutId?: string; exercise?: string; of?
   const listed = () => MUSCLES[part()] ?? [];
   const taken = () => [...catalog().movements.flatMap(m => m.variants.map(v => v.name))].some(n => sameName(n, full()));
   const [busy, setBusy] = createSignal(false);
-  const w = () => workouts(state.events).find(x => x.id === p.workoutId);
+  const w = () => workouts(state.events).find(x => x.id === p.workoutId) ?? draftOf(p.workoutId);
   const save = async () => {
     if (!clean() || taken() || busy()) return;
     setBusy(true);

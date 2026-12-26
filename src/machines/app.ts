@@ -1,6 +1,6 @@
 import { setup, assign } from "xstate";
 import { addDays, dateKey, isDateKey } from "../domain/calendar";
-import type { Entry, Food } from "../domain/types";
+import type { Entry, Food, Preset } from "../domain/types";
 import type { CookDraft } from "./cook";
 import type { Starter } from "../domain/starters";
 import type { Label } from "../domain/label";
@@ -25,7 +25,7 @@ export type Sheet =
   | { name: "food"; foodId?: string; found?: Food; barcode?: string; then?: Target; name0?: string; read?: { label: Label; sure: boolean; photo?: Blob; pack?: { amt: number; unit: "g" | "ml" } }; scan?: string }
   | { name: "workout"; workoutId: string } | { name: "exercise"; workoutId?: string; planned?: string } | { name: "training" } | { name: "exercisePage"; exercise: string }
   | { name: "pastGoals" } | { name: "goalReview"; goalId: string } | { name: "endGoal" }
-  | { name: "movement"; exercise: string } | { name: "newExercise"; workoutId?: string; exercise?: string; of?: string };
+  | { name: "movement"; exercise: string } | { name: "template"; templateId?: string; start?: Pick<Preset, "name" | "exercises"> } | { name: "newExercise"; workoutId?: string; exercise?: string; of?: string };
 
 type Context = { today: string; date: string; sheets: Sheet[] };
 export type AppEvent =

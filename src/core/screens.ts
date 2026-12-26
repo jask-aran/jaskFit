@@ -12,5 +12,5 @@ export const TABS = { day: food.day, week: food.week, month: food.month, fridge:
 export const PUSHED = {
   scan: food.scan, add: food.add, amount: food.amount, meal: food.meal, estimate: food.estimate, cook: food.cook, eatCook: kitchen.eatCook, reconcile: kitchen.reconcile, recipe: food.recipe, weigh: food.weigh, food: food.food,
   goals: goals.goals, pastGoals: goals.pastGoals, goalReview: goals.goalReview, endGoal: goals.endGoal, settings, settingsPart,
-  workout: training.workout, exercise: training.exercise, training: training.training, exercisePage: training.exercisePage, movement: training.movement, newExercise: training.newExercise,
+  workout: training.workout, template: training.template, exercise: training.exercise, training: training.training, exercisePage: training.exercisePage, movement: training.movement, newExercise: training.newExercise,
 } satisfies { [N in Sheet["name"]]: (s: Extract<Sheet, { name: N }>) => Contract };

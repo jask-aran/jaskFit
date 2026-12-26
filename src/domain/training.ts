@@ -133,6 +133,11 @@ export function presetFrom(w: Workout, plan: Plan, id: string, name = w.name): P
   }).filter(e => e.sets.length);
   return { id, name, exercises };
 }
+// A template as it's laid out: every block with its rows, whatever's been filled in of them. An exercise with no sets isn't in it.
+export const presetOfPlan = (w: Workout, plan: Plan): PresetExercise[] => exerciseOrder(w, plan).map((key): PresetExercise => {
+  const rest = Object.entries(plan.rest).find(([k]) => sameBlock(k, key))?.[1];
+  return { name: blockName(key), sets: rowsFor(w, plan, key).map(({ id: _, type: __, ...v }) => Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined && x !== false))), ...(rest !== undefined ? { rest } : {}) };
+}).filter(e => e.sets.length);
 // Start from a preset: a fresh plan with its blocks, rows filled from it, nothing ticked.
 export function planFromPreset(p: Preset): Plan {
   const plan = emptyPlan();

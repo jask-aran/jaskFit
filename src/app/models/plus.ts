@@ -47,7 +47,7 @@ export function plusActions(): PlusAction[] {
   switch (v) {
     case "workouts": { const w = current();
       return w ? [row("Add exercise", "add", () => open({ name: "exercise", workoutId: w.id }), w.name), food(), scan()]
-        : [...(state.presets.length ? next().slice(0, 3).map(start) : repeats()), row("Empty workout", "add", () => begin()), row("New exercise", "workout", () => open({ name: "newExercise" })), food(), scan()]; }
+        : [...(state.presets.length ? next().slice(0, 3).map(start) : repeats()), row("Empty workout", "add", () => begin()), row("New template", "add", () => open({ name: "template" })), row("New exercise", "workout", () => open({ name: "newExercise" })), food(), scan()]; }
     case "trends": return [weigh(), ...(activeGoal(today()) ? [] : [row("Set a goal", "goal", () => open({ name: "goals" }))]), ...dueToday(), food(), scan()];
     case "fridge": return [cook(), ...cookAgain(), food(), scan()];
     case "recipes": return [row("New recipe", "recipe", () => open({ name: "recipe" })), ...cookAgain(), cook(), food(), scan()];
