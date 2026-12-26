@@ -44,6 +44,11 @@ export function Account() {
           <Button variant="ghost" onClick={() => s.act("otherEmail")}>Use another email</Button>
         </Show>
       </Match>
+      <Match when={d().confirming}>
+        <p>We sent a code to {d().email}.</p>
+        <Ask label="Code" button={d().confirming === "data" ? "Start again" : "Delete account"} mode="numeric" auto="one-time-code" max={7} busy={d().busy} send={(is) => s.act("confirm", { is })} />
+        <Button variant="ghost" disabled={d().busy} onClick={() => s.act("cancelConfirm")}>Cancel</Button>
+      </Match>
       <Match when={d().is === "new"}>
         <h2>Checking your account</h2>
         <Button variant="primary" size="lg" class="block" disabled={d().busy} onClick={() => s.act("sync")}>Retry</Button><Button variant="ghost" onClick={() => s.act("signOut")}>Sign out</Button>

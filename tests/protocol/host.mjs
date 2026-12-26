@@ -26,6 +26,8 @@ const account = async (method, path, body) => {
   if (at === "GET /v1/keys/requests") return { requests: other === true ? [{ deviceId: "phone-2", name: "Tablet", pub: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEB9WBSKhMR+w4EVnuhQ3Z6KIfUYGq0Sl/ArbmHvKZ7eGw3ZwNLqgMKb2jgM8Y2q1n1cVbA7Tn4a9Jb8JpX0h2Fg==" }] : [] };
   if (at === "GET /v1/keys/mine") return { sealed }; if (at === "POST /v1/keys/request") { asked = body.pub; return { ok: true }; }
   if (at === "GET /v2/records") return { seq, records: [], more: false, now }; if (at === "POST /v2/records") { seq += body.records.length; return { seq, accepted: body.records.map(r => ({ id: r.id })), stale: [], rejected: [], now }; }
+  if (at === "POST /v1/auth/confirm-request") { codes.what = body.what; return { ok: true }; }
+  if (at === "DELETE /v1/data" || at === "DELETE /v1/account") { if (body?.code !== "654321" || codes.what !== path.slice(4)) return { status: 400, data: { error: "wrong_code", message: "That isn't the code" } }; codes.what = null; }
   if (at === "DELETE /v1/devices/phone-2") other = false; if (at === "DELETE /v1/data") vault = null; if (at === "POST /v1/auth/signout" || at === "DELETE /v1/account") codes.in = false; if (at === "DELETE /v1/account") vault = null;
   return { ok: true, pro: null };
 };

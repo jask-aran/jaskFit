@@ -225,7 +225,7 @@
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"settingsPart","part":"account"}}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"},{"id":44,"name":"settingsPart"}]}}
-{"out":{"type":"screen","id":44,"data":{"part":"account","is":"out","email":null,"busy":false,"wrong":null,"sentTo":null,"google":false,"recoveryCode":null,"othersLog":null,"digits":null,"sync":{"at":null,"changes":0,"photos":0,"stuck":null},"devices":[],"waiting":[]}}}
+{"out":{"type":"screen","id":44,"data":{"part":"account","is":"out","email":null,"busy":false,"wrong":null,"sentTo":null,"google":false,"recoveryCode":null,"othersLog":null,"confirming":null,"digits":null,"sync":{"at":null,"changes":0,"photos":0,"stuck":null},"devices":[],"waiting":[]}}}
 {"in":{"type":"go","event":{"type":"CLOSE"}}}
 {"out":{"type":"at","view":"trends","date":"2026-12-23","today":"2026-12-23","unit":"kcal","screens":[{"id":10,"name":"trends"}]}}
 {"in":{"type":"go","event":{"type":"OPEN","sheet":{"name":"settingsPart","part":"testing"}}}}

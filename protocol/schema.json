@@ -176,9 +176,9 @@
        "open",
        "finish",
        "saved",
+       "confirm",
        "press",
        "select",
-       "confirm",
        "destructive",
        "dismiss"
       ]
@@ -16558,6 +16558,19 @@
          }
         ]
        },
+       "confirming": {
+        "anyOf": [
+         {
+          "enum": [
+           "data",
+           "account"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
        "digits": {
         "anyOf": [
          {
@@ -16681,6 +16694,7 @@
        "google",
        "recoveryCode",
        "othersLog",
+       "confirming",
        "digits",
        "sync",
        "devices",

@@ -123,7 +123,9 @@ export const savedCode = () => { const m = me(); if (m) keep({ ...m, code: null 
 export async function newCode() {
   const m = me(); if (!m?.key) return;
   const { signal } = session, c = crypt.newRecoveryCode(), vault = await vaultOf(unb64(m.key), c);
-  await requests(m.token, signal)("PUT", "/v1/vault", { wrapped: vault, replace: true });
+  const r = await requests(m.token, signal)<{ stored: boolean }>("PUT", "/v1/vault", { wrapped: vault, replace: true });
+  // The data was started again on another phone in the meantime: this key opens nothing there now.
+  if (!r.stored) { await refresh(); throw new Error("Couldn't make a new code. Try again."); }
   keep({ ...m, vault, code: c });
 }
 export async function openWithCode(typed: string) {
@@ -150,12 +152,16 @@ export async function letIn(id: string) {
 }
 /** Not known, or not wanted: it's signed out as well as refused. */
 export async function turnAway(id: string) { await ask("DELETE", "/v1/devices/" + id); await refresh(); }
+/** Emails a code that does one thing: "data" starts the account's data again, "account" deletes it. Being signed in isn't
+    enough for either, since a lost phone is signed in too. */
+export type Confirms = "data" | "account";
+export const askConfirm = (what: Confirms) => ask("POST", "/v1/auth/confirm-request", { what });
 /** Without the code or another phone nobody can open what's there. It's emptied, and this phone's log starts it again. */
-export async function startAgain() {
+export async function startAgain(confirm: string) {
   const m = me(); if (!m) return;
   starting = true;
   try {
-    await requests(m.token, session.signal)("DELETE", "/v1/data");
+    await requests(m.token, session.signal)("DELETE", "/v1/data", { code: confirm });
     keep({ ...m, vault: null, key: null, asking: null, code: null }); setDigits(null);
     await dropMeta();
     if (me()?.token === m.token) await makeKey();
@@ -231,7 +237,7 @@ function connect() {
 
 export const signOut = async () => { await ask("POST", "/v1/auth/signout", {}).catch(() => {}); await forget(); };
 export const removeDevice = async (id: string) => { await ask("DELETE", "/v1/devices/" + id); await refresh(); };
-export const deleteAccount = async () => { await ask("DELETE", "/v1/account"); await forget(); };
+export const deleteAccount = async (confirm: string) => { await ask("DELETE", "/v1/account", { code: confirm }); await forget(); };
 export const findMethods = async () => { setGoogle((await ask<{ google: string | null }>("GET", "/v1/auth/methods")).google); };
 
 /** Call once the log has loaded. */

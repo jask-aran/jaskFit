@@ -19,16 +19,27 @@ const once = async (run: () => Promise<unknown>) => { if (busy()) return; setBus
 export const look = () => { if (accountIs() === "out") void service.findMethods().catch(() => { /* asked again with the code */ }); else if (accountIs() !== "none") void service.refresh().catch(() => {}); };
 export const sendCode = (to: string) => once(async () => { const at = to.trim().toLowerCase(); await service.askCode(at); setSentTo(at); });
 export const backToEmail = () => { setSentTo(null); setWrong(null); };
-export const enterCode = (six: string) => once(async () => { await service.useCode(sentTo()!, six.replace(/\D/g, "")); setSentTo(null); haptic("confirm"); });
-export const google = () => once(async () => { if (await service.useGoogle()) haptic("confirm"); });
+export const enterCode = (six: string) => once(async () => { await service.useCode(sentTo()!, six.replace(/\D/g, "")); setSentTo(null); setToConfirm(null); haptic("confirm"); });
+export const google = () => once(async () => { if (await service.useGoogle()) { setToConfirm(null); haptic("confirm"); } });
 export const openWithCode = (typed: string) => once(async () => { if (!await service.openWithCode(typed)) throw new Error("That code doesn't open this account"); haptic("confirm"); });
 export const askToBeLetIn = () => once(service.askToBeLetIn), letIn = (id: string) => once(async () => { await service.letIn(id); haptic("confirm"); }), turnAway = (id: string) => once(() => service.turnAway(id));
 export const savedCode = service.savedCode, takeLog = () => once(async () => { await service.takeLog(); haptic("confirm"); });
 export const newCode = () => once(async () => { if (await sure("Make a new recovery code? The old one stops working.", "New code")) await service.newCode(); });
-export const startAgain = () => once(async () => { if (await sure("Start the account's data again? What's synced is deleted for good. This phone's log is kept, and goes up in its place.", "Start again")) await service.startAgain(); });
+// Both of these can't be undone, so each is asked about, then takes a code from the account's own email.
+const [toConfirm, setToConfirm] = createSignal<service.Confirms | null>(null);
+/** What the emailed code will do, while it's waited for: only where it can still be done. */
+export const confirming = () => { const what = toConfirm(), is = accountIs(); return what === "data" && is === "locked" || what === "account" && is === "in" ? what : null; };
+const askConfirm = (what: service.Confirms, question: string, yes: string) => once(async () => { if (!await sure(question, yes)) return; await service.askConfirm(what); setToConfirm(what); });
+export const cancelConfirm = () => { setToConfirm(null); setWrong(null); };
+export const confirm = (typed: string) => once(async () => {
+  const what = confirming(), six = typed.replace(/\D/g, ""); if (!what) return;
+  if (what === "data") await service.startAgain(six); else { await service.deleteAccount(six); toast("Account deleted"); }
+  setToConfirm(null);
+});
+export const startAgain = () => askConfirm("data", "Start the account's data again? What's synced is deleted for good. This phone's log is kept, and goes up in its place.", "Start again");
 export const signOut = () => once(async () => { if (await sure("Sign out? Your log stays on this phone and stops syncing.", "Sign out")) await service.signOut(); });
 export const removeDevice = (id: string) => once(() => service.removeDevice(id));
-export const deleteAccount = () => once(async () => { if (!await sure(`Delete your account and everything synced to it? Your log stays on this phone.${kept().owned ? " This doesn't cancel your subscription: do that in Google Play." : ""}`, "Delete account")) return; await service.deleteAccount(); toast("Account deleted"); });
+export const deleteAccount = () => askConfirm("account", `Delete your account and everything synced to it? Your log stays on this phone.${kept().owned ? " This doesn't cancel your subscription: do that in Google Play." : ""}`, "Delete account");
 export const syncNow = () => once(async () => { await service.refresh(); await service.sync(); });
 
 export function startAccounts() {
