@@ -20,6 +20,7 @@
 .wo-live > .foot > * { pointer-events: auto; }
 .wo-live > .full-pane:has(> .wo-list) { padding-bottom: calc(var(--size-5xl) + var(--size-5xl) + var(--safe-b)) !important; }
 .wo-act { display: flex; align-items: center; gap: var(--space-sm); }
+.wo-act-set { display: inline-flex; } .wo-act-set[data-ready] svg { color: var(--c-good); } .wo-act:has(.wo-act-set) .wo-act-add-word { display: none; } .wo-act:has(.wo-act-set) .wo-act-add span::first-letter { text-transform: uppercase; }
 .wo-act-add { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-sm); height: var(--pill-size); border-radius: var(--radius-round); font-size: var(--text-row); font-weight: var(--weight-lift); white-space: nowrap; } .wo-act-add svg { width: var(--icon-sm); height: var(--icon-sm); } .wo-act-add[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 /* What to do next leads the tab: the one large thing on it. */
 .wo-lead { padding-block: var(--space-2xl); } .wo-lead h2 { margin: var(--space-sm) 0 0; font-size: var(--text-title); font-weight: var(--weight-strong); line-height: 1.15; }
@@ -60,6 +61,8 @@
 .wo-row::before { z-index: -1; background: var(--card); }
 .wo-band { z-index: -1; background: color-mix(in oklch, var(--c-good), transparent 86%); opacity: 0; transition: opacity var(--duration-follow); }
 .wo-row[data-done] .wo-band { opacity: 1; }
+/* The set to do next: a lighter strip with an edge. */
+.wo-row[data-next] .wo-band { opacity: 1; background: var(--fill-faint); box-shadow: inset var(--space-2xs) 0 var(--c-good); }
 .wo-row > :not(.wo-del, .wo-band) { transform: translateX(var(--dx)); }
 .wo-row[data-settling]::before, .wo-row[data-settling] > :not(.wo-del) { transition: transform var(--duration-quick) var(--ease-arrive), opacity var(--duration-follow); }
 /* Behind the strip, revealed as it slides; the button is the red band itself. */

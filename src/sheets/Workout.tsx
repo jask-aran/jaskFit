@@ -9,7 +9,7 @@ import type { Load } from "../domain/plates";
 import { createEffect, createMemo, For, Index, Show, createSignal, on, onCleanup, type JSX } from "solid-js";
 import { duration, easing, reducedMotion } from "@/components/ui/motion";
 import { arrivals, stepped, swell } from "../ui/arrive";
-import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "lucide-solid";
+import { LocateFixed, Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "lucide-solid";
 import { REST_CHOICES, fmtClock, fmtDur, fmtNum } from "../domain/training";
 import { close, open } from "../app/nav";
 import { Full } from "../ui/kit";
@@ -94,7 +94,15 @@ type Laid = ReturnType<ReturnType<typeof training.template>["show"]>;
 type Resting = NonNullable<ReturnType<ReturnType<typeof training.workout>["show"]>>["rest"];
 // The exercises of a workout, or of a template, as cards: each with its sets as rows. onTick: with nothing to tick there
 // are no ticks. edits: whether anything can be changed. recent: what to offer while there's nothing in it.
-export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<typeof training.template>["acts"]>>["act"] }; of: Laid["blocks"]; recent: Laid["recent"]; edits: boolean; onTick?: (at: { block: string; set: string }) => void; rest?: Resting; restLeft?: number; children?: JSX.Element }) {
+/** Puts the keys up for a set: at its first empty figure, or its reps when the rest is filled in. */
+export function typeSet(id: string) {
+  const all = [...document.querySelectorAll<HTMLInputElement>(`.wo-row[data-set="${CSS.escape(id)}"] input`)], to = all.find(x => !x.value && !x.placeholder && x.dataset.optional === undefined) ?? all.at(-1);
+  const row = to?.closest(".wo-row"), pane = to?.closest(".full-pane"); if (!to || !row || !pane) return;
+  const at = row.getBoundingClientRect(), seen = pane.getBoundingClientRect(); if (at.top < seen.top || at.bottom > seen.bottom) row.scrollIntoView({ block: "center" });
+  to.focus({ preventScroll: true });
+}
+
+export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<typeof training.template>["acts"]>>["act"] }; of: Laid["blocks"]; recent: Laid["recent"]; edits: boolean; onTick?: (at: { block: string; set: string }) => void; next?: { block: string; id: string } | null; rest?: Resting; restLeft?: number; children?: JSX.Element }) {
   const s = p.s, blocks = () => p.of;
   // A set or an exercise added slides into its list; a set removed closes up before it goes.
   const newBlock = arrivals(undefined, true);
@@ -103,6 +111,10 @@ export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<
     const go = el.animate([{ height: `${el.offsetHeight}px`, minHeight: 0, opacity: 1 }, { height: 0, minHeight: 0, opacity: 0 }], { duration: duration("--duration-quick"), easing: easing("--ease-leave"), fill: "forwards" });
     void go.finished.then(() => { then(); go.cancel(); });
   };
+  // Ticked from the keys, a set hands them to the next one of its exercise. With the exercise done they go, and its split shows.
+  const [handing, setHanding] = createSignal<{ block: string; set: string }>();
+  createEffect(() => { const h = handing(), b = h && blocks().find(x => x.id === h.block); if (!h || !b?.sets.find(x => x.id === h.set)?.done) return;
+    setHanding(undefined); const to = p.next; queueMicrotask(() => { if (to?.block === h.block) typeSet(to.id); else (document.activeElement as HTMLElement | null)?.blur(); }); });
   // Hold an exercise's grip to lift it: every exercise folds to one line and the held one follows the finger.
   const [lift, setLift] = createSignal<{ name: string; from: number; slot: number; dy: number } | undefined>();
   let listEl: HTMLDivElement | undefined;
@@ -227,15 +239,15 @@ export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<
               const put = (v: string) => { const n = Number(v); s.act("set", { ...at(), [field]: v === "" || !Number.isFinite(n) ? null : n }); };
               // A ticked set is in the log: it changes when you leave the field, not with every digit, and goes back if it isn't valid.
               let typed = false;
-              return <input class="wo-in mono" {...numberField()} data-load={field === "kg" ? b.bar ?? undefined : undefined}
-                ref={(el) => { keysFor(el, { yours: () => b.loads, finish: () => !p.onTick || row().done ? undefined : { label: `Complete set ${row().label}`, can: row().ready, run: tick } });
+              return <input class="wo-in mono" {...numberField()} data-optional={field === "km" || field === "kg" && b.tracks === "bodyweight" ? "" : undefined} data-load={field === "kg" ? b.bar ?? undefined : undefined}
+                ref={(el) => { keysFor(el, { yours: () => b.loads, finish: () => !p.onTick || row().done ? undefined : { label: `Complete set ${row().label}`, can: row().ready, run: () => { setHanding(at()); tick(); } } });
                   el.addEventListener("counted", (e) => { const { kg, plates, kept } = (e as CustomEvent<Counted>).detail; setOn({ kg, plates }); if (kept) s.act("load", { block: name, plates }); }); el.addEventListener("barchange", (e) => s.act("bar", { block: name, kg: (e as CustomEvent<number>).detail })); }} aria-label={`Set ${row().label} ${aria}`}
                 placeholder={row().before?.[field] != null ? fmtNum(row().before![field]!) : ""} value={row()[field] ?? ""}
                 onInput={(e) => { if (row().done) typed = true; else put(e.currentTarget.value); }}
                 onBlur={(e) => { if (!typed) return; typed = false; put(e.currentTarget.value); e.currentTarget.value = String(row()[field] ?? ""); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />; };
             const held = () => setDrag()?.id === row().id;
             const shiftSet = () => { const l = setDrag(); if (!l || l.name !== name || held()) return 0; return l.from < i && l.slot >= i ? -1 : l.from > i && l.slot <= i ? 1 : 0; };
-            return <div class="wo-row" role="row" ref={(el) => { line = el; newRow(el); }} data-done={row().done ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
+            return <div class="wo-row" role="row" ref={(el) => { line = el; newRow(el); }} data-set={row().id} data-next={p.next?.id === row().id ? "" : undefined} data-done={row().done ? "" : undefined} data-held={held() ? "" : undefined} data-shift={shiftSet() || undefined}
               style={held() ? { transform: `translateY(${setDrag()!.dy}px)` } : undefined} {...swipeRow(remove)}>
               <button class="wo-del" data-bleed tabIndex={-1} aria-label={`Delete set ${row().label}`} onClick={() => { haptic("dismiss"); closeOpenRow = undefined; remove(); }}>Delete</button><span class="wo-band" data-bleed aria-hidden="true" />
               <DropMenu label={`Set ${row().label}`} align="left" items={() => { const mark = (letter: string, type: string) => <b class="wo-mark" data-type={type}>{letter}</b>;
@@ -295,7 +307,10 @@ export default function Workout(p: { workoutId: string }) {
           <PillButton label={x().status === "running" ? "Pause" : "Resume"} icon={x().status === "running" ? <Pause fill="currentColor" stroke-width={0} /> : <Play fill="currentColor" stroke-width={0} />} button={{ onClick: () => s.act("pause") }} />
           <Show when={!resting()}><Show when={x().status === "running"}><DropMenu label="Start a rest" up align="left" items={() => ON_DEMAND.map(secs => ({ label: `Rest ${restLabel(secs)}`, run: () => s.act("rest", { secs }) }))}
             trigger={(o, isOpen) => <PillButton label="Start a rest" icon={<Timer />} open={isOpen} button={{ "aria-expanded": isOpen, onClick: o }} />} /></Show></Show>
-          <button class="wo-act-add ui-frost" aria-label="Add exercise" onClick={() => open({ name: "exercise", workoutId: x().id })}><Plus />Add exercise</button>
+          <button class="wo-act-add ui-frost" aria-label="Add exercise" onClick={() => open({ name: "exercise", workoutId: x().id })}><Plus /><span><span class="wo-act-add-word">Add </span>exercise</span></button>
+          {/* The marked set, from wherever the page is scrolled to: ticked if it's filled in, or else gone to. */}
+          <Show when={x().next}>{(n) => <span class="wo-act-set" data-ready={n().ready ? "" : undefined}><PillButton label={`${n().ready ? "Complete" : "Go to"} ${n().move}, set ${n().set}`} icon={n().ready ? <Check stroke-width={2.6} /> : <LocateFixed />}
+            button={{ onClick: () => { if (n().ready) return s.act("tick", { block: n().block, set: n().id }); haptic("select"); typeSet(n().id); } }} /></span>}</Show>
           {/* One way out either way: with sets ticked it asks save or discard, with none there's only discarding. */}
           <Show when={x().sets.done} fallback={<button class="wo-finish" onClick={() => s.act("discard")}>Finish</button>}>
             <DropMenu label="Finish workout" up align="right" items={() => [{ label: "Finish and save", run: () => s.act("finish") }, { label: "Discard workout", danger: true, run: () => s.act("discard") }]}
@@ -308,7 +323,7 @@ export default function Workout(p: { workoutId: string }) {
           <b class="mono" role="timer" aria-label="Rest left">{fmtClock(lastLeft())}</b>
           <button class="mono" onClick={() => s.act("nudgeRest", { secs: 15 })} aria-label="15 seconds more">+15</button>
           <button onClick={() => s.act("skipRest")} aria-label="Skip rest">Skip</button></div>}</Show></div></div></> : undefined}>
-      <Blocks s={s} of={x().blocks} recent={x().recent} edits={edits()} onTick={(at) => s.act("tick", at)} rest={x().rest} restLeft={restLeft()}>
+      <Blocks s={s} of={x().blocks} recent={x().recent} edits={edits()} onTick={(at) => s.act("tick", at)} next={x().next} rest={x().rest} restLeft={restLeft()}>
         <Show when={fixing()}><button class="pn-row pn-quiet" onClick={() => open({ name: "exercise", workoutId: x().id })}><span class="pn-lead"><Plus />Add exercise</span></button></Show>
       </Blocks>
     </Full>}

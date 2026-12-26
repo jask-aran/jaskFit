@@ -16901,6 +16901,9 @@
            "block": {
             "type": "string"
            },
+           "id": {
+            "type": "string"
+           },
            "move": {
             "type": "string"
            },
@@ -16909,13 +16912,18 @@
            },
            "of": {
             "type": "number"
+           },
+           "ready": {
+            "type": "boolean"
            }
           },
           "required": [
            "block",
+           "id",
            "move",
            "set",
-           "of"
+           "of",
+           "ready"
           ],
           "additionalProperties": false
          }
@@ -17337,6 +17345,9 @@
            "block": {
             "type": "string"
            },
+           "id": {
+            "type": "string"
+           },
            "move": {
             "type": "string"
            },
@@ -17345,13 +17356,18 @@
            },
            "of": {
             "type": "number"
+           },
+           "ready": {
+            "type": "boolean"
            }
           },
           "required": [
            "block",
+           "id",
            "move",
            "set",
-           "of"
+           "of",
+           "ready"
           ],
           "additionalProperties": false
          }

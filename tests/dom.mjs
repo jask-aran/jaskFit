@@ -597,9 +597,15 @@ async function workoutTab() {
   click(byLabel("Set 3 plates")); await until(() => document.querySelector(".pk"), "the plates again"); add(15); add(10); add(5); assert(byLabel("Set 3 weight in kg").value === "80" && mini(3) === "Each side: 15, 10, 5 kg", "Set 3 shows " + mini(3));
   byLabel("Set 3 weight in kg").blur(); type("Set 2 weight in kg", "80"); await until(() => mini(2) === "Each side: 15, 10, 5 kg", "the same plates for the same weight"); type("Set 2 weight in kg", "70"); await until(() => mini(2) === "Each side: 20, 5 kg", "20s first for a new weight"); type("Set 2 weight in kg", ""); type("Set 3 weight in kg", "");
   byLabel("Set 1 reps").focus(); await until(pad, "the keys for the reps");
-  // The tick on the keys needs reps, ticks the set, and puts the keys away.
+  // The tick on the keys needs reps, ticks the set, and hands the keys to the next set's empty weight, which is marked.
   press("⌫"); await until(() => pad().querySelector('[data-k="finish"]').disabled, "no tick without reps"); press("8"); await until(() => !pad().querySelector('[data-k="finish"]').disabled, "a tick with reps"); press("finish");
-  await until(() => !pad() && byLabel("Untick set 1"), "the set ticked from the keys"); byLabel("Set 1 reps").focus(); await until(pad, "the keys for a ticked set"); assert(!pad().querySelector('[data-k="finish"]'), "A ticked set has nothing to complete"); byLabel("Set 1 reps").blur(); await until(() => !pad(), "the keys away again");
+  await until(() => byLabel("Untick set 1") && document.activeElement === byLabel("Set 2 weight in kg") && pad(), "the set ticked and the keys on set 2");
+  assert(byLabel("Set 2 weight in kg").closest(".wo-row").hasAttribute("data-next") && top().querySelectorAll(".wo-row[data-next]").length === 1, "Set 2 should be the one marked");
+  // Out of the keys, the foot's button goes to a set with nothing in it, at its reps once it has a weight, and ticks it when it has both.
+  press("6"); press("0"); byLabel("Set 2 weight in kg").blur(); await until(() => !pad(), "the keys away"); const go = () => top().querySelector(".wo-act-set button"); assert(/^Go to .*set 2$/.test(go().getAttribute("aria-label")), "The foot says " + go().getAttribute("aria-label"));
+  click(go()); await until(() => document.activeElement === byLabel("Set 2 reps"), "the foot's button at set 2's reps"); press("5"); byLabel("Set 2 reps").blur(); await until(() => /^Complete .*set 2$/.test(go().getAttribute("aria-label")), "the foot's tick"); click(go()); await until(() => byLabel("Untick set 2") && /set 3$/.test(go().getAttribute("aria-label")), "set 2 ticked from the foot");
+  click(byLabel("Untick set 2")); await until(() => byLabel("Tick off set 2"), "set 2 unticked"); type("Set 2 reps", ""); type("Set 2 weight in kg", "");
+  byLabel("Set 1 reps").focus(); await until(pad, "the keys for a ticked set"); assert(!pad().querySelector('[data-k="finish"]'), "A ticked set has nothing to complete"); byLabel("Set 1 reps").blur(); await until(() => !pad(), "the keys away again");
   click(byLabel("Untick set 1")); await until(() => byLabel("Tick off set 1"), "the set unticked again");
   for (let i = 0; i < 14; i++) click(byLabel("Add set"));
   const last = await until(() => byLabel("Set 17 reps"), "seventeen sets"), list = last.closest(".full-pane"); list.scrollTop = 0; last.focus({ preventScroll: true });

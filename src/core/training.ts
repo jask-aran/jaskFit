@@ -69,7 +69,7 @@ export const workout = (s: Of<"workout">) => {
   const m = workoutModel(s), at = laidOut(m, s.workoutId);
   return {
     show: () => { const x = m.w(); if (!x) return null; const r = rest();
-      return { id: x.id, name: x.name, at: x.at, status: x.status, ...clock(x), sets: m.counts(), saved: m.saved(), next: (n => n ? { block: n.exercise, move: n.move, set: n.set, of: n.of } : null)(m.next()),
+      return { id: x.id, name: x.name, at: x.at, status: x.status, ...clock(x), sets: m.counts(), saved: m.saved(), next: (n => n ? { block: n.block, id: n.row.id, move: n.move, set: n.set, of: n.of, ready: !!n.load } : null)(m.live() ? m.next() : undefined),
         rest: m.live() && r?.workoutId === x.id ? { until: r.until, total: r.total, block: r.exercise } : null, recent: m.recent().map(e => named(e.name)),
         blocks: at.blocks(x) }; },
     acts: {

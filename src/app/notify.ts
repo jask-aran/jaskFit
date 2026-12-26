@@ -4,19 +4,11 @@ import { state } from "../store/store";
 import { budgetDays } from "../store/derived";
 import { dateKey } from "../domain/calendar";
 import { budgetNotice, on, plannedNudges, liveCard, workoutCard, WORKOUT_ID } from "../domain/notify";
-import { exerciseOrder, fill, fmtPair, loggedIds, previousFor, rowsFor, setFromRow, withLayout } from "../domain/training";
+import { exerciseOrder, loggedIds, rowsFor, withLayout } from "../domain/training";
 import { clearLive, clearOngoing, hasLive, notifyNow, onLive, onTap, scheduleNudges, showLive, showOngoing } from "../services/notifications";
 import { E, open, sheets, unit } from "./nav";
 import { current } from "./start";
-import { catalog } from "../store/derived";
-import type { Workout } from "../domain/types";
 import { planOf, rest, setRest } from "./plan";
-
-// What to lift next: the row's own numbers, or last time's.
-function loadOf(w: Workout, next: { exercise: string; row: Parameters<typeof fill>[0]; at: number }) {
-  const { tracks } = catalog().variant(next.exercise).variant, set = setFromRow(fill(next.row, previousFor(state.events, next.exercise, w.at)?.[next.at]), next.exercise, tracks === "distance", tracks);
-  return typeof set === "string" ? "" : fmtPair(set, tracks);
-}
 
 // Keeps the phone's notifications in step with the log: re-plans the nudges after a change, posts the budget notice
 // once a day, and keeps the ongoing workout notification current. What to say and when comes from domain/notify.ts.
@@ -44,7 +36,7 @@ export function startNotifications() {
       const plan = withLayout(w, planOf(w.id)), next = nextSet(w, plan), resting = r && r.workoutId === w.id && r.until > Date.now() ? r : undefined;
       const all = exerciseOrder(w, plan).reduce((n, k) => n + rowsFor(w, plan, k).length, 0);
       if (!hasLive()) { const c = workoutCard(w, next && { exercise: next.move, set: Number(next.set) || 1 }, resting?.until, Date.now()); return post(JSON.stringify(c), () => showOngoing(c)); }
-      const card = liveCard(w, next && { ...next, load: loadOf(w, next) }, loggedIds(w).size, all, resting);
+      const card = liveCard(w, next, loggedIds(w).size, all, resting);
       post(JSON.stringify(card), () => showLive(card));
     });
     onLive(did => {

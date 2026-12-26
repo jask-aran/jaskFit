@@ -85,7 +85,7 @@ export function NumberKeys() {
   const loads = createMemo(() => bar() !== undefined);
   const tool = createMemo(() => !loads() ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Dumbbell />, on: plates(), toggle: () => setPlates(!plates()),
     head: <PlateTotal total={total()} bar={bar()!} side={side()} tooMany={tooMany()} />, panel: <PlateKeys bar={bar()!} side={side()} tooMany={tooMany()} onSide={onSide} onBar={onBar} /> });
-  // Finishing puts the keys away: what's next is a rest, not another figure.
-  const finish = createMemo(() => { const el = on(), f = el && rows.get(el)?.finish(); return f ? { ...f, run: () => { el.blur(); f.run(); } } : undefined; });
+  // The row says where the keys go once it's finished: on to another figure, or away.
+  const finish = createMemo(() => { const el = on(), f = el && rows.get(el)?.finish(); return f; });
   return <KeySheet finish={finish()} tool={tool()} open={!!on()} at={on()} lit={on} keep={FIELD} signed={on()?.dataset.keys === "signed"} label="Number keys" onKey={key} onClose={() => on()?.blur()} onNext={next} nextLabel={after() ? "Next" : "Done"} />;
 }
