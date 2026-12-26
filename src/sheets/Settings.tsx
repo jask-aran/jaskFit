@@ -11,7 +11,7 @@ import { createSettingField, type NumericSetting } from "../machines/profile";
 import Ingredients from "./Ingredients";
 import type { Access } from "../domain/access";
 import type { SettingsPart } from "../machines/app";
-import { Account } from "./Account";
+import { Account, syncLine } from "./Account";
 import { Subscribe } from "./Subscribe";
 import { Full, NumInput, Seg, Switch, Page } from "../ui/kit";
 import type { Activity, Settings } from "../domain/types";
@@ -163,7 +163,7 @@ function Data() {
   const copy = async (what: "export" | "exportEarlier", said: string) => { const got = await s.ask(what) as { json: string | null } | undefined; if (!got?.json) return;
     try { await navigator.clipboard.writeText(got.json); toast(said); } catch (error) { toast("Copy failed: " + messageOf(error)); } };
   return <>
-    <section class="pn-sec"><p class="set-note">{d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Back it up now and then, somewhere else.")}</p>
+    <section class="pn-sec"><p class="set-note">{d().account.is === "in" && !d().account.othersLog && d().note === "Saved on this device only" ? syncLine(d().account.sync) : d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Back it up now and then, somewhere else.")}</p>
     <Line label="Send label photos"><Switch label="Send label photos" checked={d().sendsLabels} onChange={(on) => s.act("sendLabels", { on })} /></Line>
     <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
       <Show when={canSaveFiles()} fallback={<Button variant="secondary" onClick={() => copy("export", "Copied all data as JSON")}>Copy all data</Button>}><Button variant="secondary" disabled={busy()} onClick={backUp}>Back up</Button></Show>
@@ -235,8 +235,8 @@ export function SettingsPage() {
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Data</div>
       <div class="rows">
-        <Show when={d().account.is !== "none"}><Row element="button" onClick={go("account")} label="Account" detail={d().account.waiting ? "A phone is asking to be let in" : d().account.email ?? "Not signed in"} end={chev()} /></Show>
-        <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : "On this phone only"} end={chev()} />
+        <Show when={d().account.is !== "none"}><Row element="button" onClick={go("account")} label="Account" detail={d().account.waiting ? "A phone is asking to be let in" : d().account.othersLog ? `This log belongs to ${d().account.othersLog}` : d().account.is === "locked" ? "This phone isn't let in yet" : d().account.email ?? "Not signed in"} end={chev()} /></Show>
+        <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : d().account.is === "in" && !d().account.othersLog ? syncLine(d().account.sync) : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={d().version} />
         <Show when={d().testing}><Row element="button" onClick={go("testing")} label="Testing" end={chev()} /></Show>
         <Row quiet label="Food data: AUSNUT 2023" detail="© Food Standards Australia New Zealand, CC BY" />

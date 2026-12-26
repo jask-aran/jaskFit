@@ -12,7 +12,7 @@ import { blank, readMeta, writeMeta, type SyncMeta } from "./syncStore";
    about sync, and what was logged with no reception goes when there is some. */
 export const crypt = accountCrypto("jaskfit");
 export type Ask = <T>(method: string, path: string, body?: unknown) => Promise<T>;
-export type Files = { put: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<void>; get: (name: string) => Promise<Uint8Array | null> };
+export type Files = { put: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<boolean>; get: (name: string) => Promise<Uint8Array | null> };
 const KINDS = ["foods", "recipes", "presets", "exercises", "events"] as const, SEP = "\u0000";
 const DELETES = { foods: "deleteFoods", recipes: "deleteRecipes", presets: "deletePresets", exercises: "deleteExercises", events: "deleteEvents" } as const;
 
@@ -39,11 +39,12 @@ async function apply(list: Remote[], signal: AbortSignal): Promise<Remote[]> {
   const half = list.length >> 1; return [...await apply(list.slice(0, half), signal), ...await apply(list.slice(half), signal)];
 }
 
-/** One round: what's new there comes here, then what's new here goes there. Says whether anything came. */
-export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: AbortSignal): Promise<boolean> {
+/** One round: what's new there comes here, then what's new here goes there. Says what it couldn't settle: changes that didn't go or
+    couldn't be taken in, and photos that are neither here nor there. */
+export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: AbortSignal): Promise<{ changes: number; photos: number }> {
   signal.throwIfAborted();
   if (storeStatus().access !== "writable") throw new Error("The log isn't ready");
-  let m = await readMeta(), came = false; const clock = crypt.stampClock(m.tag);
+  let m = await readMeta(); const clock = crypt.stampClock(m.tag);
   // ---- There to here
   const news = new Map<string, Remote>();
   const take = async (w: WireRecord) => { const r = await crypt.openRecord(key, w); if (!r || !(r.coll === "settings" || (KINDS as readonly string[]).includes(r.coll))) return; const k = r.coll + SEP + r.key, had = news.get(k)?.stamp ?? ""; if (r.stamp > had) news.set(k, { k, stamp: r.stamp, value: r.value }); };
@@ -64,7 +65,7 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: 
   }
   // Foods before the recipes that use them, and what's made before what's taken from it.
   const order = (r: Remote) => (r.value === null ? 10 : 0) + ["settings", ...KINDS].indexOf(r.k.split(SEP)[0]); take2.sort((a, b) => order(a) - order(b));
-  const held = await apply(take2, signal), stuck = new Set(held.map(r => r.k)); m.held = [...stuck]; came = take2.length > held.length;
+  const held = await apply(take2, signal), stuck = new Set(held.map(r => r.k)); m.held = [...stuck];
   // As it reads once it's saved here, so what came isn't taken for a change and sent straight back.
   let now = flat(savedLog()); for (const r of take2) if (!stuck.has(r.k)) m.records[r.k] = { s: r.stamp, h: now.has(r.k) ? hashOf(now.get(r.k)) : null };
   await writeMeta(m, signal);
@@ -75,10 +76,13 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: 
   // Most of a log vanishing at once is a fault here, not someone deleting it all: it's read back instead of deleted everywhere.
   if (gone.length > 20 && gone.length > kept / 2) { await writeMeta({ ...blank(), photos: m.photos }, signal); throw new Error("Most of the log was missing here, so it's being read back"); }
   for (const k of gone) out.push({ k, value: null, h: null });
+  let changes = stuck.size, photos = 0;
   for (let i = 0; i < out.length; i += 200) {
     const some = out.slice(i, i + 200), sent = await Promise.all(some.map(async o => { const [kind, id] = o.k.split(SEP); return crypt.sealRecord(key, kind, id, clock.next(m.records[o.k]?.s), o.value); }));
     const by = new Map(sent.map((w, j) => [w.id, { ...some[j], s: w.stamp }])), r = await ask<{ accepted: { id: string }[]; rejected: { id: string; reason: string }[]; now: number }>("POST", "/v2/records", { records: sent }); clock.observe(r.now);
     for (const { id } of r.accepted) { const o = by.get(id)!; m.records[o.k] = { s: o.s, h: o.h }; }
+    // Refused, or written by another phone in the meantime: neither has gone.
+    changes += some.length - r.accepted.length;
     if (r.rejected.length) console.warn("Not taken by the server:", r.rejected.map(x => x.reason));
     await writeMeta(m, signal);
   }
@@ -86,12 +90,12 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: 
   for (const e of savedLog().events) if (e.kind === "weigh") for (const id of e.photos) {
     if (m.photos[id]) continue;
     const here = await resolvePhoto(id).catch(() => undefined), name = await crypt.fileName(key, id);
-    if (here instanceof Blob) await files.put(name, await crypt.sealFile(key, id, await jpegOf(here)));
+    if (here instanceof Blob) { if (!await files.put(name, await crypt.sealFile(key, id, await jpegOf(here)))) { changes++; continue; } }
     else if (typeof here === "string") continue;
-    else { const got = await files.get(name), open = got && await crypt.openFile(key, id, got); if (!open) continue; signal.throwIfAborted(); await keepPhoto(id, new Blob([open], { type: typeOf(open) })); came = true; }
+    else { const got = await files.get(name), open = got && await crypt.openFile(key, id, got); if (!open) { photos++; continue; } signal.throwIfAborted(); await keepPhoto(id, new Blob([open], { type: typeOf(open) })); }
     m.photos[id] = 1; await writeMeta(m, signal);
   }
-  return came;
+  return { changes, photos };
 }
 const jpegOf = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 const typeOf = (b: Uint8Array) => b[0] === 0x89 ? "image/png" : b[8] === 0x57 && b[9] === 0x45 ? "image/webp" : b[4] === 0x66 && b[5] === 0x74 ? "image/heic" : "image/jpeg";

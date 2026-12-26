@@ -47,7 +47,7 @@ export const settingsParts = {
   account,
   /** Only in the development copy: puts the pretend subscription where you want it. */
   testing: () => ({ show: () => { const s = devShopIs(); return { on: isDev(), plan: s.plan, payment: s.payment, waiting: s.pending }; }, acts: { plan: act({ is: one<DevPlan>("first", "last", "ended", "pro") }, ({ is }) => isDev() && setDevShop({ plan: is, pending: false })), payment: act({ is: one<DevPayment>("works", "fails", "waits") }, ({ is }) => isDev() && setDevShop({ payment: is })) } }),
-  data: () => { const m = dataModel(); return { show: () => ({ kept: storeStatus().backend, note: storeStatus().note ?? null, sendsLabels: m.send(), earlier: m.backups()[0] ? { at: m.backups()[0].at } : null }),
+  data: () => { const m = dataModel(); return { show: () => ({ kept: storeStatus().backend, note: storeStatus().note ?? null, account: accountState(), sendsLabels: m.send(), earlier: m.backups()[0] ? { at: m.backups()[0].at } : null }),
     acts: { sendLabels: act({ on: bool }, v => { setLabelsOn(v.on); m.setSend(v.on); }), export: gives(act(() => ({ json: exportData() }))), import: act({ json: str }, ({ json }) => importData({ text: async () => json })),
       backup: gives(act(async () => { const { name, file: made, photos, missing } = await backUp(); return { name, photos, missing, file: made }; })), restoreFile: act({ file }, async ({ file: f }) => restoreFile(blobOf(f))), exportEarlier: gives(act(() => ({ json: m.backups()[0]?.raw ?? null }))), restoreEarlier: act(() => m.backups()[0] && restore(m.backups()[0])) } }; },
 } satisfies Record<SettingsPart, () => Contract>;

@@ -7,6 +7,13 @@ import { screen } from "../ui/screen";
 import "../ui/subscribe.css";
 
 const ago = (at: number) => { const m = Math.round((Date.now() - at) / 6e4); return m < 2 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short" }); };
+/** How sync is going, in a line: what's wrong with it before when it last worked. */
+export const syncLine = (s: { at: number | null; changes: number; photos: number; stuck: string | null }) => {
+  const when = s.at ? `synced ${ago(s.at)}` : "";
+  if (s.stuck) return s.stuck + (when && ` · ${when}`);
+  if (s.changes) return `${s.changes} ${s.changes === 1 ? "change hasn't" : "changes haven't"} synced`;
+  return when ? `S${when.slice(1)}${s.photos ? ` · ${s.photos} ${s.photos === 1 ? "photo" : "photos"} missing` : ""}` : "Syncing";
+};
 /** One field and its button, sent with the keyboard's own key too. */
 function Ask(p: { label: string; button: string; busy: boolean; type?: string; mode?: "numeric" | "email" | "text"; auto?: string; max?: number; send: (v: string) => void; children?: JSX.Element }) {
   const [v, setV] = createSignal("");
@@ -33,11 +40,19 @@ export function Account() {
           <Show when={d().google}><Button variant="secondary" size="lg" class="block" disabled={d().busy} onClick={() => s.act("google")}>Continue with Google</Button></Show>
           <Ask label="Email" button="Email me a code" type="email" mode="email" auto="email" busy={d().busy} send={(to) => s.act("email", { to })} /></>}>
           <p>We sent a code to {d().sentTo}.</p>
-          <Ask label="Code" button="Sign in" mode="numeric" auto="one-time-code" max={6} busy={d().busy} send={(is) => s.act("code", { is })} />
+          <Ask label="Code" button="Sign in" mode="numeric" auto="one-time-code" max={7} busy={d().busy} send={(is) => s.act("code", { is })} />
           <Button variant="ghost" onClick={() => s.act("otherEmail")}>Use another email</Button>
         </Show>
       </Match>
-      <Match when={d().is === "locked" || d().is === "new"}>
+      <Match when={d().is === "new"}>
+        <h2>Checking your account</h2>
+        <Button variant="primary" size="lg" class="block" disabled={d().busy} onClick={() => s.act("sync")}>Retry</Button><Button variant="ghost" onClick={() => s.act("signOut")}>Sign out</Button>
+      </Match>
+      <Match when={d().othersLog}>
+        <h2>This phone's log belongs to {d().othersLog}</h2>
+        <Button variant="secondary" disabled={d().busy} onClick={() => s.act("takeLog")}>Add it to {d().email}</Button><Button variant="secondary" disabled={d().busy} onClick={() => s.act("signOut")}>Sign out</Button>
+      </Match>
+      <Match when={d().is === "locked"}>
         <h2>Let this phone in</h2>
         <Show when={d().digits} fallback={<><p>Your log is locked. Another phone you're signed in on can open it here.</p><Button variant="primary" size="lg" class="block" disabled={d().busy} onClick={() => s.act("askToBeLetIn")}>Use my other phone</Button></>}>
           <p>On your other phone, open Settings, Account. Check it shows these numbers, then tap Let in.</p><div class="acct-code mono">{d().digits}</div></Show>
@@ -47,7 +62,7 @@ export function Account() {
       <Match when={d().is === "in"}>
         <For each={d().waiting}>{(w) => <section class="acct-wait"><h2>Let in {w.name}?</h2><p>Only if it shows these numbers.</p><div class="acct-code mono">{w.digits}</div>
           <div class="row-btns"><Button variant="secondary" disabled={d().busy} onClick={() => s.act("turnAway", { device: w.id })}>Not mine</Button><Button variant="primary" disabled={d().busy} onClick={() => s.act("letIn", { device: w.id })}>Let in</Button></div></section>}</For>
-        <div class="rows"><Row element="button" disabled={d().busy} onClick={() => s.act("sync")} label={d().email!} detail={d().synced ? `Synced ${ago(d().synced!)}` : "Syncing"} /></div>
+        <div class="rows"><Row element="button" disabled={d().busy} onClick={() => s.act("sync")} label={d().email!} detail={syncLine(d().sync)} /></div>
         <div class="lbl">Signed in on</div>
         <div class="rows"><For each={d().devices}>{(x) => <Row label={x.name} detail={x.here ? "This phone" : `Last used ${ago(x.lastSeen)}`} end={x.here ? undefined : <Button variant="ghost" disabled={d().busy} onClick={() => s.act("removeDevice", { device: x.id })}>Remove</Button>} />}</For></div>
         <Button variant="secondary" disabled={d().busy} onClick={() => s.act("newCode")}>New recovery code</Button>

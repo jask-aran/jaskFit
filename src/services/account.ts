@@ -5,6 +5,7 @@ import { isDev } from "./build";
 import { crypt, syncOnce, type Ask, type Files } from "./sync";
 import { dropMeta } from "./syncStore";
 import { retrying } from "./catalog";
+import { messageOf } from "./host";
 
 /* The jaskFit account (~/jask-accounts), which nobody has to have. It keeps the log on every phone someone signs in on,
    and carries jaskFit Pro with it. Signing in is Google or a code by email. The key that opens the data is made on the first
@@ -14,16 +15,34 @@ const LIVE = "https://jaskfit-account.jask-aran.com", TEST = "https://jaskfit-ac
 declare global { var jfAccount: string | undefined }
 export const server = () => globalThis.jfAccount ?? (isDev() ? TEST : LIVE);
 
-type Kept = { email: string; token: string; deviceId: string; vault: string | null; key: string | null; asking: Asking | null };
+type Kept = { email: string; token: string; deviceId: string; vault: string | null; key: string | null; asking: Asking | null; code?: string | null };
 export type Device = { id: string; name: string; lastSeen: number };
 export type Waiting = { deviceId: string; name: string; pub: string; digits: string };
 const KEY = "jf.account";
 const read = (): Kept | null => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return v && typeof v.token === "string" ? v : null; } catch { return null; } };
 const [me, setMe] = createSignal<Kept | null>(null), [devices, setDevices] = createSignal<Device[]>([]), [waiting, setWaiting] = createSignal<Waiting[]>([]);
-const [pro, setPro] = createSignal<{ until: number } | null>(null), [digits, setDigits] = createSignal<string | null>(null), [code, setCode] = createSignal<string | null>(null), [synced, setSynced] = createSignal<number | null>(null), [google, setGoogle] = createSignal<string | null>(null);
-export { devices, digits, google, pro, synced, waiting };
-/** A new recovery code, until it's been saved. */
-export { code as recoveryCode };
+const [pro, setPro] = createSignal<{ until: number } | null>(null), [digits, setDigits] = createSignal<string | null>(null), [google, setGoogle] = createSignal<string | null>(null);
+export { devices, digits, google, pro, waiting };
+/** A new recovery code, until it's been saved: it's kept, so closing the app doesn't lose the only sight of it. */
+export const recoveryCode = () => me()?.code ?? null;
+
+// ---- How sync is going
+const SYNCED = "jf.account.synced", text = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* it lasts as long as the app is open */ } };
+const [synced, showSynced] = createSignal<number | null>(null), [unsynced, setUnsynced] = createSignal(0), [photosMissing, setPhotosMissing] = createSignal(0), [stuck, setStuck] = createSignal<string | null>(null);
+/** synced: when everything last went. unsynced: how many changes the last round couldn't settle. photosMissing: photos neither this phone nor
+    the account has. stuck: why the last round didn't finish. */
+export { photosMissing, stuck, synced, unsynced };
+const setSynced = (at: number | null) => { showSynced(at); write(SYNCED, at === null ? null : String(at)); };
+
+// ---- Whose log this is
+/* The account this phone's log belongs to, by its email, which the server never changes. It outlasts signing out, so the
+   next person to sign in here isn't sent the last one's log. A log no account has had yet goes to the first that syncs it. */
+const OWNER = "jf.log.owner", [owner, showOwner] = createSignal<string | null>(null);
+const own = (to: string) => { if (owner() !== to) { showOwner(to); write(OWNER, to); } };
+/** Whose log is on this phone, when it isn't this account's. Nothing is synced until takeLog. */
+export const othersLog = () => { const m = me(), whose = owner(); return m && whose && whose !== m.email ? whose : null; };
+/** This phone's log is this account's from now on. */
+export const takeLog = () => { const m = me(); if (m) own(m.email); return sync(); };
 export const email = () => me()?.email ?? null, deviceId = () => me()?.deviceId ?? null;
 /** out; new: signed in and the first here, so the key is about to be made; locked: signed in, without the key; in. */
 export const accountIs = (): "out" | "new" | "locked" | "in" => { const m = me(); return !m ? "out" : m.key ? "in" : m.vault ? "locked" : "new"; };
@@ -61,14 +80,18 @@ function requests(token?: string, signal?: AbortSignal): Ask {
 const ask = requests();
 function files(token: string, signal: AbortSignal): Files {
   return {
-    put: async (name, bytes) => { await http("PUT", "/v1/blobs/" + name, new Blob([bytes]), undefined, token, signal); },
+    put: async (name, bytes) => {
+      try { await http("PUT", "/v1/blobs/" + name, new Blob([bytes]), undefined, token, signal); return true; }
+      // Too big, or no room for more: the other photos still go.
+      catch (e) { if (e instanceof Refused && (e.status === 400 || e.status === 413)) return false; throw e; }
+    },
     get: async name => {
       try { return new Uint8Array(await (await http("GET", "/v1/blobs/" + name, undefined, undefined, token, signal)).arrayBuffer()); }
       catch (e) { if (e instanceof Refused && e.status === 404) return null; throw e; }
     },
   };
 }
-async function forget() { live?.close(); live = undefined; keep(null); setDevices([]); setWaiting([]); setPro(null); setCode(null); setDigits(null); setSynced(null); await dropMeta(); }
+async function forget() { live?.close(); live = undefined; keep(null); setDevices([]); setWaiting([]); setPro(null); setDigits(null); setSynced(null); setUnsynced(0); setPhotosMissing(0); setStuck(null); await dropMeta(); }
 
 // ---- Signing in
 const device = () => ({ name: phoneName(), kind: Capacitor.isNativePlatform() ? "phone" : "web" });
@@ -93,15 +116,15 @@ async function makeKey() {
   const r = await requests(m.token, signal)<{ stored: boolean; vault: string }>("PUT", "/v1/vault", { wrapped: vault });
   // Another phone got there first: it has the key.
   if (!r.stored) return keep({ ...me()!, vault: r.vault, key: null });
-  keep({ ...me()!, vault, key: b64(key) }); setCode(c);
+  keep({ ...me()!, vault, key: b64(key), code: c });
 }
-export const savedCode = () => { setCode(null); void sync(); };
+export const savedCode = () => { const m = me(); if (m) keep({ ...m, code: null }); void sync(); };
 /** A new recovery code in place of the old one, which stops working. */
 export async function newCode() {
   const m = me(); if (!m?.key) return;
   const { signal } = session, c = crypt.newRecoveryCode(), vault = await vaultOf(unb64(m.key), c);
   await requests(m.token, signal)("PUT", "/v1/vault", { wrapped: vault, replace: true });
-  keep({ ...m, vault }); setCode(c);
+  keep({ ...m, vault, code: c });
 }
 export async function openWithCode(typed: string) {
   const m = me(); if (!m?.vault) return false;
@@ -133,7 +156,7 @@ export async function startAgain() {
   starting = true;
   try {
     await requests(m.token, session.signal)("DELETE", "/v1/data");
-    keep({ ...m, vault: null, key: null, asking: null }); setDigits(null);
+    keep({ ...m, vault: null, key: null, asking: null, code: null }); setDigits(null);
     await dropMeta();
     if (me()?.token === m.token) await makeKey();
   } finally { setTimeout(() => { starting = false; }, 3000); }
@@ -150,7 +173,7 @@ export async function refresh() {
   if (got.vault !== m.vault) {
     const same = !!m.key && !!got.vault && got.vault.split("|")[2] === await markOf(unb64(m.key));
     signal.throwIfAborted();
-    keep({ ...m, vault: got.vault, key: same ? m.key : null });
+    keep({ ...m, vault: got.vault, key: same ? m.key : null, code: same ? m.code : null });
     if (m.key && !same) await dropMeta();
   }
   if (me()?.token !== m.token) return;
@@ -170,14 +193,15 @@ export async function refresh() {
   }
 }
 const round = retrying(async () => {
-  const m = me(); if (!m?.key || code()) return;
-  const { signal } = session;
+  const m = me(); if (!m?.key || m.code || othersLog()) return;
+  const { signal } = session; own(m.email);
   try {
-    await syncOnce(unb64(m.key), requests(m.token, signal), files(m.token, signal), signal);
-    if (!signal.aborted) setSynced(Date.now());
+    const left = await syncOnce(unb64(m.key), requests(m.token, signal), files(m.token, signal), signal);
+    if (signal.aborted) return;
+    setStuck(null); setUnsynced(left.changes); setPhotosMissing(left.photos); if (!left.changes) setSynced(Date.now());
   } catch (e) {
     if (signal.aborted || e instanceof Refused && e.status === 401) return;
-    throw e;
+    setStuck(messageOf(e)); throw e;
   }
 }, () => !!me()?.key);
 export const sync = () => server() ? round() : Promise.resolve();
@@ -185,7 +209,7 @@ export const sync = () => server() ? round() : Promise.resolve();
 let starting = false;
 async function cleared() {
   const m = me(); if (!m || starting) return;
-  keep({ ...m, vault: null, key: null, asking: null });
+  keep({ ...m, vault: null, key: null, asking: null, code: null });
   await dropMeta();
   await new Promise(r => setTimeout(r, 1500));
   if (me()?.token === m.token) await refresh();
@@ -213,7 +237,10 @@ export const findMethods = async () => { setGoogle((await ask<{ google: string |
 /** Call once the log has loaded. */
 export function startAccount() {
   if (!server()) return;
-  keep(read()); const again = () => { if (me() && !globalThis.document?.hidden) { void refresh().then(() => sync()).catch(() => { /* offline: what's kept stands */ }); connect(); } };
+  keep(read()); showOwner(text(OWNER)); showSynced(Number(text(SYNCED)) || null);
+  // Signed in with the key since before logs had an owner: it's this account's that's been syncing.
+  const m = me(); if (m?.key && !owner()) own(m.email);
+  const again = () => { if (me() && !globalThis.document?.hidden) { void refresh().then(() => sync()).catch(() => { /* offline: what's kept stands */ }); connect(); } };
   again(); globalThis.document?.addEventListener("visibilitychange", () => { if (document.hidden) live?.close(); else again(); });
   // Reception is back. The old connection may not know yet that it's dead.
   globalThis.window?.addEventListener?.("online", () => { const old = live; live = undefined; old?.close(); again(); });

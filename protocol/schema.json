@@ -7700,12 +7700,62 @@
        },
        "waiting": {
         "type": "number"
+       },
+       "othersLog": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
+       "sync": {
+        "type": "object",
+        "properties": {
+         "at": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
+         },
+         "changes": {
+          "type": "number"
+         },
+         "photos": {
+          "type": "number"
+         },
+         "stuck": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "string"
+           }
+          ]
+         }
+        },
+        "required": [
+         "at",
+         "changes",
+         "photos",
+         "stuck"
+        ],
+        "additionalProperties": false
        }
       },
       "required": [
        "is",
        "email",
-       "waiting"
+       "waiting",
+       "othersLog",
+       "sync"
       ],
       "additionalProperties": false
      },
@@ -16155,6 +16205,89 @@
          }
         ]
        },
+       "account": {
+        "type": "object",
+        "properties": {
+         "is": {
+          "enum": [
+           "new",
+           "none",
+           "out",
+           "locked",
+           "in"
+          ]
+         },
+         "email": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "string"
+           }
+          ]
+         },
+         "waiting": {
+          "type": "number"
+         },
+         "othersLog": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "string"
+           }
+          ]
+         },
+         "sync": {
+          "type": "object",
+          "properties": {
+           "at": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "number"
+             }
+            ]
+           },
+           "changes": {
+            "type": "number"
+           },
+           "photos": {
+            "type": "number"
+           },
+           "stuck": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "string"
+             }
+            ]
+           }
+          },
+          "required": [
+           "at",
+           "changes",
+           "photos",
+           "stuck"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "is",
+         "email",
+         "waiting",
+         "othersLog",
+         "sync"
+        ],
+        "additionalProperties": false
+       },
        "sendsLabels": {
         "type": "boolean"
        },
@@ -16196,6 +16329,7 @@
       "required": [
        "kept",
        "note",
+       "account",
        "sendsLabels",
        "earlier",
        "part"
@@ -16414,6 +16548,16 @@
          }
         ]
        },
+       "othersLog": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "string"
+         }
+        ]
+       },
        "digits": {
         "anyOf": [
          {
@@ -16424,15 +16568,43 @@
          }
         ]
        },
-       "synced": {
-        "anyOf": [
-         {
-          "type": "null"
+       "sync": {
+        "type": "object",
+        "properties": {
+         "at": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "number"
+           }
+          ]
          },
-         {
+         "changes": {
           "type": "number"
+         },
+         "photos": {
+          "type": "number"
+         },
+         "stuck": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "string"
+           }
+          ]
          }
-        ]
+        },
+        "required": [
+         "at",
+         "changes",
+         "photos",
+         "stuck"
+        ],
+        "additionalProperties": false
        },
        "devices": {
         "type": "array",
@@ -16508,8 +16680,9 @@
        "sentTo",
        "google",
        "recoveryCode",
+       "othersLog",
        "digits",
-       "synced",
+       "sync",
        "devices",
        "waiting",
        "part"
