@@ -1,6 +1,7 @@
 import { haptic, reportSaveError, toast } from "../port";
 import { createMemo, createSignal } from "solid-js";
 import { emptyPlan, type Plan } from "../domain/training";
+import { MAX_PLATES, PLATES, loaded, platesFor, type Load } from "../domain/plates";
 import { saveSettings, state } from "../store/store";
 
 // The unticked rows of each workout, and the rest timer, live on this device beside the log (domain/training.ts says
@@ -44,6 +45,19 @@ export function setRestDefault(exercise: string, secs: number) {
 
 export function setBarDefault(exercise: string, kg: number) {
   saveSettings({ bar: { ...state.settings.bar, [exercise.trim().toLowerCase()]: kg } }).catch(reportSaveError);
+}
+
+// Which plates you made a weight with, by bar, so it's drawn as you loaded it. It only changes the picture, so it stays on this phone.
+const LOADS = "jf.loads.v1", MOST = 300;
+const [loads, setLoads] = createSignal<Record<string, number[]>>(read(LOADS, {}));
+const isLoad = (v: unknown): v is number[] => Array.isArray(v) && v.length <= MAX_PLATES && v.every(p => (PLATES as readonly unknown[]).includes(p));
+export const loadsOn = (bar: number): Load[] => Object.entries(loads()).flatMap(([k, plates]) => { const [b, kg] = k.split(":").map(Number); return b === bar && isLoad(plates) && loaded(plates, bar) === kg ? [{ kg, plates }] : []; });
+export function keepLoad(bar: number, plates: number[]) {
+  if (!isLoad(plates)) return;
+  const side = [...plates].sort((a, b) => b - a), kg = loaded(side, bar), key = `${bar}:${kg}`, { [key]: _, ...rest } = loads(), usual = platesFor(kg, bar).side;
+  // The usual plates need no remembering; the longest unused make way.
+  const next = usual.join() === side.join() ? rest : Object.fromEntries([...Object.entries(rest), [key, side] as const].slice(-MOST));
+  setLoads(next); write(LOADS, next);
 }
 
 export type Rest = { workoutId: string; exercise: string; until: number; total: number };

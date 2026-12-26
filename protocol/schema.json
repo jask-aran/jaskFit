@@ -17026,6 +17026,28 @@
             }
            ]
           },
+          "loads": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "kg": {
+              "type": "number"
+             },
+             "plates": {
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
+             }
+            },
+            "required": [
+             "kg",
+             "plates"
+            ],
+            "additionalProperties": false
+           }
+          },
           "sets": {
            "type": "array",
            "items": {
@@ -17208,6 +17230,7 @@
           "restSecs",
           "records",
           "bar",
+          "loads",
           "sets",
           "figure",
           "move",
@@ -17415,6 +17438,28 @@
             }
            ]
           },
+          "loads": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "kg": {
+              "type": "number"
+             },
+             "plates": {
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
+             }
+            },
+            "required": [
+             "kg",
+             "plates"
+            ],
+            "additionalProperties": false
+           }
+          },
           "sets": {
            "type": "array",
            "items": {
@@ -17597,6 +17642,7 @@
           "restSecs",
           "records",
           "bar",
+          "loads",
           "sets",
           "figure",
           "move",
@@ -17869,6 +17915,27 @@
       ]
      }
     },
+    "load": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "plates": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       }
+      },
+      "required": [
+       "block",
+       "plates"
+      ]
+     }
+    },
     "restAfter": {
      "takes": {
       "type": "object",
@@ -18044,6 +18111,28 @@
            "type": "number"
           }
          ]
+        },
+        "loads": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "kg": {
+            "type": "number"
+           },
+           "plates": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           }
+          },
+          "required": [
+           "kg",
+           "plates"
+          ],
+          "additionalProperties": false
+         }
         },
         "sets": {
          "type": "array",
@@ -18227,6 +18316,7 @@
         "restSecs",
         "records",
         "bar",
+        "loads",
         "sets",
         "figure",
         "move",
@@ -18450,6 +18540,27 @@
       "required": [
        "block",
        "kg"
+      ]
+     }
+    },
+    "load": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "block": {
+        "type": "string"
+       },
+       "plates": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       }
+      },
+      "required": [
+       "block",
+       "plates"
       ]
      }
     },

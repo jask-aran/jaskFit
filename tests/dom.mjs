@@ -592,6 +592,11 @@ async function workoutTab() {
   // Counting plates, Next still goes on to the reps, which are typed.
   click(byLabel("Set 1 plates")); await until(() => document.querySelector(".keys-body[data-tool]"), "the plates"); const seen = k => getComputedStyle(pad().querySelector('[data-k="' + k + '"]')).visibility === "visible";
   assert(seen("next") && seen("finish") && !seen("1"), "The plates should have Next and the tick, and no digits"); press("next"); await until(() => document.activeElement === byLabel("Set 1 reps") && !document.querySelector(".keys-body[data-tool]"), "Next from the plates to the reps");
+  // The little plates are the ones put on, there and then and for the same weight after.
+  const mini = n => top().querySelector('[aria-label="Set ' + n + ' plates"] .pm').getAttribute("aria-label"), add = n => click(document.querySelector('.pk [aria-label="Add ' + n + ' kg"]'));
+  click(byLabel("Set 3 plates")); await until(() => document.querySelector(".pk"), "the plates again"); add(15); add(10); add(5); assert(byLabel("Set 3 weight in kg").value === "80" && mini(3) === "Each side: 15, 10, 5 kg", "Set 3 shows " + mini(3));
+  byLabel("Set 3 weight in kg").blur(); type("Set 2 weight in kg", "80"); await until(() => mini(2) === "Each side: 15, 10, 5 kg", "the same plates for the same weight"); type("Set 2 weight in kg", "70"); await until(() => mini(2) === "Each side: 20, 5 kg", "20s first for a new weight"); type("Set 2 weight in kg", ""); type("Set 3 weight in kg", "");
+  byLabel("Set 1 reps").focus(); await until(pad, "the keys for the reps");
   // The tick on the keys needs reps, ticks the set, and puts the keys away.
   press("⌫"); await until(() => pad().querySelector('[data-k="finish"]').disabled, "no tick without reps"); press("8"); await until(() => !pad().querySelector('[data-k="finish"]').disabled, "a tick with reps"); press("finish");
   await until(() => !pad() && byLabel("Untick set 1"), "the set ticked from the keys"); byLabel("Set 1 reps").focus(); await until(pad, "the keys for a ticked set"); assert(!pad().querySelector('[data-k="finish"]'), "A ticked set has nothing to complete"); byLabel("Set 1 reps").blur(); await until(() => !pad(), "the keys away again");

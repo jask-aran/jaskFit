@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { duration, easing, reducedMotion } from "@/components/ui/motion";
-import { BARS, MAX_PLATES, PLATES, loaded, platesFor } from "../domain/plates";
+import { BARS, MAX_PLATES, PLATES, loaded, platesFor, type Load } from "../domain/plates";
 import { tween } from "./tween";
 import { haptic } from "../port";
 
@@ -10,8 +10,8 @@ const SIZE: Record<number, [number, number]> = { 25: [1, 1], 20: [1, .92], 15: [
 const colour = (kg: number) => ({ "--plate": `var(--plate-${String(kg).replace(".", "-")})`, "--ink": kg === 5 || kg === 15 ? "var(--plate-ink-dark)" : "var(--plate-ink)" });
 
 /** A set's weight as the plates on one end of its bar, small enough for a row. */
-export function MiniPlates(p: { kg: number; bar: number }) {
-  const count = createMemo(() => platesFor(p.kg, p.bar)), side = () => count().side;
+export function MiniPlates(p: { kg: number; bar: number; yours: readonly Load[] }) {
+  const count = createMemo(() => platesFor(p.kg, p.bar, p.yours)), side = () => count().side;
   return <span class="pm" role="img" aria-label={count().tooMany ? "Too many plates to show" : side().length ? `Each side: ${side().join(", ")} kg` : "Empty bar"}>
     <Show when={count().tooMany} fallback={<><i class="pm-bar" /><For each={side()}>{(x) => <i class="pm-on" style={{ ...colour(x), "--tall": SIZE[x]![0] }} />}</For></>}>…</Show></span>;
 }

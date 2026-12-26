@@ -14,7 +14,7 @@ import { open } from "../app/nav";
 import { addExercises, figureOf } from "../app/names";
 import { nextSet } from "../app/nextSet";
 import { current } from "../app/start";
-import { planOf, rest, restDefaults, setRest } from "../app/plan";
+import { keepLoad, loadsOn, planOf, rest, restDefaults, setRest } from "../app/plan";
 import { exerciseModel } from "../app/models/exercise";
 import { MEASURE, RANGES, exercisePageModel, type Measure } from "../app/models/exercisePage";
 import { movementPageModel } from "../app/models/movement";
@@ -47,10 +47,12 @@ const laidOut = (m: ReturnType<typeof workoutModel>, id: string) => {
   const rowIn = (block: string, set: string) => { const all = m.rowsOf(block), i = all.findIndex(r => r.id === set); return i < 0 ? undefined : { i, r: all[i] }; }, M = maybe(num);
   // Last time's sets, which typing into this one never changes.
   const before = createMemo(() => { const x = m.w(); return new Map(x ? m.order().map(key => [key, previousFor(state.events, blockName(key), x.at)]) : []); });
+  // The bar it's loaded on, or null where there are no plates.
+  const barOf = (name: string) => { const { tracks, equipment } = catalog().variant(name).variant; return tracks === "load" ? state.settings.bar?.[name.trim().toLowerCase()] ?? barFor(name, equipment) : null; };
   return {
     rowIn,
     blocks: (x: Workout) => m.order().map(key => { const name = blockName(key), prev = before().get(key), tracks = catalog().variant(name).variant.tracks; let work = 0;
-      return { id: key, ...named(name), tracks, cardio: isCardio(name, x.sets) || tracks === "distance", restSecs: restFor(m.plan(), key, restDefaults()), records: m.prs().find(p => sameName(p.exercise, name))?.kinds ?? [], bar: tracks === "load" ? state.settings.bar?.[blockName(name).trim().toLowerCase()] ?? barFor(blockName(name), catalog().variant(name).variant.equipment) : null,
+      return { id: key, ...named(name), tracks, cardio: isCardio(name, x.sets) || tracks === "distance", restSecs: restFor(m.plan(), key, restDefaults()), records: m.prs().find(p => sameName(p.exercise, name))?.kinds ?? [], bar: barOf(name), loads: loadsOn(barOf(name) ?? -1),
         sets: m.rowsOf(key).map((r, i) => ({ id: r.id, label: r.warm ? "W" : String(++work), warm: !!r.warm, kind: r.type ?? null, done: m.logged().has(r.id), ready: m.ready(key, r, prev?.[i]), ...row(r), before: prev?.[i] ? { ...row(rowFromSet(prev[i])), reads: fmtPair(prev[i], tracks) } : null })) }; }),
     acts: {
       set: act({ block: str, set: str, kg: M, reps: M, min: M, km: M, warm: maybe(bool), kind: maybe(one("drop", "failure")) }, ({ block, set, kind, ...v }) => { const f = rowIn(block, set); if (!f) return;
@@ -58,6 +60,7 @@ const laidOut = (m: ReturnType<typeof workoutModel>, id: string) => {
       addSet: act({ block: str }, ({ block }) => m.addSet(block)), removeSet: act({ block: str, set: str }, ({ block, set }) => { const f = rowIn(block, set); return f && m.removeRow(block, f.r); }), moveSet: act({ block: str, from: int, to: int }, ({ block, from, to }) => m.moveSet(block, from, to)),
       addExercises: act({ names: list(str) }, ({ names }) => addExercises(id, names)), removeExercise: act({ block: str }, ({ block }) => m.removeExercise(block)), moveExercise: act({ block: str, to: int }, ({ block, to }) => { if (m.order().some(n => sameBlock(n, block))) m.moveExercise(block, to); }),
       bar: act({ block: str, kg: num }, ({ block, kg }) => m.setBar(block, Math.min(100, Math.max(0, kg)))),
+      load: act({ block: str, plates: list(num) }, ({ block, plates }) => { const bar = barOf(blockName(block)); if (bar !== null) keepLoad(bar, plates); }),
       restAfter: act({ block: str, secs: int }, ({ block, secs }) => m.setRestFor(block, Math.max(0, secs))),
     },
   };
