@@ -16,11 +16,11 @@ export const front = shell("jaskFit", `<h1>Food, weight and training in one log.
 <p>Free. Trends, which charts it all over time, is $2 a month after a free first week.</p><p>Your log stays on your phone unless you sign in to keep it on more than one. No ads.</p>
 <p>jaskFit isn't a medical device and doesn't give medical advice. Talk to a doctor before changing how you eat or train for a health reason.</p>`);
 
-export const privacy = shell("Privacy · jaskFit", `<div class="policy"><h1>Privacy</h1><p>24 December 2026</p>
+export const privacy = shell("Privacy · jaskFit", `<div class="policy"><h1>Privacy</h1><p>26 December 2026</p>
 <p>What you log in jaskFit stays on your phone. An account is optional. There's no advertising and no tracking, and nothing is sold.</p>
 <h2>Kept on your phone</h2><p>Meals, recipes, weigh-ins, body details, progress photos, workouts, goals and settings. If Android's own backup is on, Google may keep a copy in your Google account, under Google's terms. A backup file you make goes only where you save it.</p>
 <h2>If you sign in</h2><ul>
-<li><b>Your log and progress photos</b> are copied to jaskFit so your other phones can have them. They're locked on your phone first, with a key jaskFit doesn't have, so we can't read them. If you lose every signed-in phone and your recovery code, they can't be recovered.</li>
+<li><b>Your log</b> is copied to jaskFit so your other phones can have it. It's locked on your phone first, with a key jaskFit doesn't have, so we can't read it. If you lose every signed-in phone and your recovery code, it can't be recovered. Progress photos aren't copied: they stay on the phone you took them on.</li>
 <li><b>Your email address</b>, from you or from Google sign-in, is kept to sign you in. Sign-in codes are emailed through Nightmail, our email provider.</li>
 <li><b>Each signed-in phone's model name</b> and when it was last used, so you can see and remove them.</li></ul>
 <h2>What leaves your phone</h2><ul>

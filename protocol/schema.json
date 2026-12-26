@@ -7727,9 +7727,6 @@
          "changes": {
           "type": "number"
          },
-         "photos": {
-          "type": "number"
-         },
          "stuck": {
           "anyOf": [
            {
@@ -7744,7 +7741,6 @@
         "required": [
          "at",
          "changes",
-         "photos",
          "stuck"
         ],
         "additionalProperties": false
@@ -16256,9 +16252,6 @@
            "changes": {
             "type": "number"
            },
-           "photos": {
-            "type": "number"
-           },
            "stuck": {
             "anyOf": [
              {
@@ -16273,7 +16266,6 @@
           "required": [
            "at",
            "changes",
-           "photos",
            "stuck"
           ],
           "additionalProperties": false
@@ -16623,9 +16615,6 @@
          "changes": {
           "type": "number"
          },
-         "photos": {
-          "type": "number"
-         },
          "stuck": {
           "anyOf": [
            {
@@ -16640,7 +16629,6 @@
         "required": [
          "at",
          "changes",
-         "photos",
          "stuck"
         ],
         "additionalProperties": false

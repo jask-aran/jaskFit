@@ -64,8 +64,9 @@ export async function resolvePhoto(photo: Photo): Promise<Photo | undefined> {
 
 // Create and revoke only URLs we own. If a lookup finishes after navigation
 // its bytes must never replace the new day's photo.
+/** undefined while it's looked for; null when it isn't on this phone, since photos aren't synced. */
 export function createPhotoUrl(source: () => Photo | undefined) {
-  const [url, setUrl] = createSignal<string>();
+  const [url, setUrl] = createSignal<string | null>();
   const current = createMemo(source);
   createEffect(() => {
     const photo = current();
@@ -78,13 +79,14 @@ export function createPhotoUrl(source: () => Photo | undefined) {
       if (owned) URL.revokeObjectURL(owned);
     });
     void resolvePhoto(photo).then(value => {
-      if (disposed || !value) return;
-      if (typeof value === "string") setUrl(value);
+      if (disposed) return;
+      if (!value) setUrl(null);
+      else if (typeof value === "string") setUrl(value);
       else {
         owned = URL.createObjectURL(value);
         setUrl(owned);
       }
-    }).catch(() => { /* A photo can be absent after importing on another device. */ });
+    }).catch(() => { if (!disposed) setUrl(null); });
   });
   return url;
 }

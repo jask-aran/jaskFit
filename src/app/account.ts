@@ -8,8 +8,8 @@ export { canGoogle, devices, deviceId, digits, email, links, othersLog, recovery
 export type AccountIs = "none" | ReturnType<typeof service.accountIs>;
 /** none: this copy has no account server, so says nothing about accounts. */
 export const accountIs = (): AccountIs => service.server() ? service.accountIs() : "none";
-/** at: when everything last went; changes: how many haven't; photos: how many are missing everywhere; stuck: why the last try didn't finish. */
-export const syncIs = () => ({ at: service.synced(), changes: service.unsynced(), photos: service.photosMissing(), stuck: service.stuck() });
+/** at: when everything last went; changes: how many haven't; stuck: why the last try didn't finish. */
+export const syncIs = () => ({ at: service.synced(), changes: service.unsynced(), stuck: service.stuck() });
 export const accountState = () => ({ is: accountIs(), email: service.email(), waiting: service.waiting().length, othersLog: service.othersLog(), sync: syncIs() });
 
 const [busy, setBusy] = createSignal(false), [sentTo, setSentTo] = createSignal<string | null>(null), [wrong, setWrong] = createSignal<string | null>(null);

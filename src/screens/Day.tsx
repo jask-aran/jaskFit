@@ -36,7 +36,7 @@ export default function Day() {
       <button class="bd-w" aria-label="Weight" data-due={d().isToday && d().weighedKg === null ? "" : undefined} data-done={d().weighedKg !== null ? "" : undefined} onClick={() => open({ name: "weigh" })}>
         {/* The picture's place is kept from the start: the photo loads a moment later, and the pill mustn't change size then. */}
         {/* One round slot in every state: scales until you've weighed, then a tick, or the photo you took with a tick on it. */}
-        <span class="bd-pic"><Show when={d().photo} fallback={<Show when={d().weighedKg !== null} fallback={<Scale />}><Check /></Show>}><Show when={photoUrl()}><img alt="" src={photoUrl()} /></Show></Show></span>
+        <span class="bd-pic"><Show when={d().photo && photoUrl() !== null} fallback={<Show when={d().weighedKg !== null} fallback={<Scale />}><Check /></Show>}><Show when={photoUrl()}><img alt="" src={photoUrl()!} /></Show></Show></span>
         <span><span class="mono bd-kg">{d().weighedKg !== null ? `${d().weighedKg!.toFixed(1)} kg` : "Weigh in"}</span><Show when={d().trendKg}><span class="bd-tr">trend {d().trendKg!.toFixed(1)}{Math.abs(d().trendWeekKg) < 0.05 ? "" : d().trendWeekKg < 0 ? " ↓" : " ↑"}</span></Show></span>
       </button>
     </div>

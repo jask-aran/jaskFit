@@ -3,16 +3,16 @@ import { readBackup } from "../domain/codec";
 import type { Changes } from "../store/documents";
 import { savedLog, storeStatus, transact } from "../store/session";
 import { accountCrypto, type WireRecord } from "./accountCrypto.js";
-import { keepPhoto, resolvePhoto } from "./photos";
 import { blank, readMeta, writeMeta, type SyncMeta } from "./syncStore";
 
 /* Your log on every phone you're signed in on. Each food, meal, weigh-in, recipe and so on is one record, sealed here with
    the account key: the server keeps and orders them and can't read one. The newest writing of a record wins.
    What's changed here is found by comparing the log with what was last sent, so nothing that writes to the log has to know
-   about sync, and what was logged with no reception goes when there is some. */
+   about sync, and what was logged with no reception goes when there is some.
+   Progress photos stay on the phone they were taken on: a weigh-in says it has one, and only that phone can show it. A backup
+   file takes them along (fullBackup.ts). */
 export const crypt = accountCrypto("jaskfit");
 export type Ask = <T>(method: string, path: string, body?: unknown) => Promise<T>;
-export type Files = { put: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<boolean>; get: (name: string) => Promise<Uint8Array | null> };
 const KINDS = ["foods", "recipes", "presets", "exercises", "events"] as const, SEP = "\u0000";
 const DELETES = { foods: "deleteFoods", recipes: "deleteRecipes", presets: "deletePresets", exercises: "deleteExercises", events: "deleteEvents" } as const;
 
@@ -39,9 +39,9 @@ async function apply(list: Remote[], signal: AbortSignal): Promise<Remote[]> {
   const half = list.length >> 1; return [...await apply(list.slice(0, half), signal), ...await apply(list.slice(half), signal)];
 }
 
-/** One round: what's new there comes here, then what's new here goes there. Says what it couldn't settle: changes that didn't go or
-    couldn't be taken in, and photos that are neither here nor there. */
-export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: AbortSignal): Promise<{ changes: number; photos: number }> {
+/** One round: what's new there comes here, then what's new here goes there. Says how many changes
+    didn't go or couldn't be taken in. */
+export async function syncOnce(key: Uint8Array, ask: Ask, signal: AbortSignal): Promise<number> {
   signal.throwIfAborted();
   if (storeStatus().access !== "writable") throw new Error("The log isn't ready");
   let m = await readMeta(); const clock = crypt.stampClock(m.tag);
@@ -74,9 +74,9 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: 
   for (const [k, value] of now) { const h = hashOf(value); if (m.records[k]?.h !== h && !stuck.has(k)) out.push({ k, value, h }); }
   const gone = Object.entries(m.records).filter(([k, r]) => r.h !== null && !now.has(k)).map(([k]) => k), kept = Object.values(m.records).filter(r => r.h !== null).length;
   // Most of a log vanishing at once is a fault here, not someone deleting it all: it's read back instead of deleted everywhere.
-  if (gone.length > 20 && gone.length > kept / 2) { await writeMeta({ ...blank(), photos: m.photos }, signal); throw new Error("Most of the log was missing here, so it's being read back"); }
+  if (gone.length > 20 && gone.length > kept / 2) { await writeMeta(blank(), signal); throw new Error("Most of the log was missing here, so it's being read back"); }
   for (const k of gone) out.push({ k, value: null, h: null });
-  let changes = stuck.size, photos = 0;
+  let changes = stuck.size;
   for (let i = 0; i < out.length; i += 200) {
     const some = out.slice(i, i + 200), sent = await Promise.all(some.map(async o => { const [kind, id] = o.k.split(SEP); return crypt.sealRecord(key, kind, id, clock.next(m.records[o.k]?.s), o.value); }));
     const by = new Map(sent.map((w, j) => [w.id, { ...some[j], s: w.stamp }])), r = await ask<{ accepted: { id: string }[]; rejected: { id: string; reason: string }[]; now: number }>("POST", "/v2/records", { records: sent }); clock.observe(r.now);
@@ -86,16 +86,5 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: 
     if (r.rejected.length) console.warn("Not taken by the server:", r.rejected.map(x => x.reason));
     await writeMeta(m, signal);
   }
-  // ---- Photos: here's go up, and any this phone hasn't got come down.
-  for (const e of savedLog().events) if (e.kind === "weigh") for (const id of e.photos) {
-    if (m.photos[id]) continue;
-    const here = await resolvePhoto(id).catch(() => undefined), name = await crypt.fileName(key, id);
-    if (here instanceof Blob) { if (!await files.put(name, await crypt.sealFile(key, id, await jpegOf(here)))) { changes++; continue; } }
-    else if (typeof here === "string") continue;
-    else { const got = await files.get(name), open = got && await crypt.openFile(key, id, got); if (!open) { photos++; continue; } signal.throwIfAborted(); await keepPhoto(id, new Blob([open], { type: typeOf(open) })); }
-    m.photos[id] = 1; await writeMeta(m, signal);
-  }
-  return { changes, photos };
+  return changes;
 }
-const jpegOf = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
-const typeOf = (b: Uint8Array) => b[0] === 0x89 ? "image/png" : b[8] === 0x57 && b[9] === 0x45 ? "image/webp" : b[4] === 0x66 && b[5] === 0x74 ? "image/heic" : "image/jpeg";

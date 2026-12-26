@@ -66,8 +66,8 @@ export function Weigh() {
     <Show when={d().goal?.kg != null && d().goal}>{(g) => <section class="pn-sec"><button class="pn-row" onClick={() => open({ name: "goals" })}><span>Goal</span><span class="pn-lead">{g().kg} kg{g().date ? ` by ${shortDay(g().date!)}` : ""}<ChevronRight /></span></button></section>}</Show>
     <section class="pn-sec"><span class="lbl">Progress photo</span>
       <div class="wg-photos">
-        <For each={d().photos}>{(p) => { const url = createPhotoUrl(() => p.id ?? taken()[fresh(p.i)]); return <div class="wg-photo"><img src={url()} alt="Progress photo" />
-          <Button variant="secondary" size="icon-xs" aria-label="Remove photo" onClick={() => remove(p.i, p.id)}><X /></Button></div>; }}</For>
+        <For each={d().photos}>{(p) => { const url = createPhotoUrl(() => p.id ?? taken()[fresh(p.i)]); return <Show when={url() !== null}><div class="wg-photo"><img src={url() ?? undefined} alt="Progress photo" />
+          <Button variant="secondary" size="icon-xs" aria-label="Remove photo" onClick={() => remove(p.i, p.id)}><X /></Button></div></Show>; }}</For>
         <Show when={!d().saving} fallback={<div class="wg-add"><Spinner /></div>}>
           <PhotoTile label="Take photo" camera onPhoto={add}><Camera size={22} /></PhotoTile>
           <PhotoTile label="Choose from gallery" onPhoto={add}><ImagePlus size={22} /></PhotoTile>

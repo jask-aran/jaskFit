@@ -9,11 +9,11 @@ import "../ui/subscribe.css";
 
 const ago = (at: number) => { const m = Math.round((Date.now() - at) / 6e4); return m < 2 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(at).toLocaleDateString("en-AU", { day: "numeric", month: "short" }); };
 /** How sync is going, in a line: what's wrong with it before when it last worked. */
-export const syncLine = (s: { at: number | null; changes: number; photos: number; stuck: string | null }) => {
+export const syncLine = (s: { at: number | null; changes: number; stuck: string | null }) => {
   const when = s.at ? `synced ${ago(s.at)}` : "";
   if (s.stuck) return s.stuck + (when && ` · ${when}`);
   if (s.changes) return `${s.changes} ${s.changes === 1 ? "change hasn't" : "changes haven't"} synced`;
-  return when ? `S${when.slice(1)}${s.photos ? ` · ${s.photos} ${s.photos === 1 ? "photo" : "photos"} missing` : ""}` : "Syncing";
+  return when ? `S${when.slice(1)}` : "Syncing";
 };
 /** One field and its button, sent with the keyboard's own key too. */
 function Ask(p: { label: string; button: string; busy: boolean; type?: string; mode?: "numeric" | "email" | "text"; auto?: string; max?: number; start?: string; focus?: boolean; send: (v: string) => void; children?: JSX.Element }) {
@@ -46,7 +46,7 @@ export function Account() {
       <Match when={d().is === "out"}>
         <Show when={d().sentTo} fallback={<>
           <h2>Sign in or create an account</h2>
-          <p>Keeps your log on every phone you sign in on.</p>
+          <p>Keeps your log on every phone you sign in on. Progress photos stay on this one.</p>
           <Show when={d().google}><Button variant="secondary" size="lg" class="block" disabled={d().busy} onClick={() => s.act("google")}>Continue with Google</Button></Show>
           <Ask label="Email" button="Email me a code" type="email" mode="email" auto="email" busy={d().busy} start={typed} send={(to) => { typed = to; s.act("email", { to }); }} />
           <div class="rows"><Out href={d().links.privacy} label="Privacy" /></div></>}>

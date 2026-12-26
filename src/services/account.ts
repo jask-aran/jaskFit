@@ -2,7 +2,7 @@ import { createSignal } from "solid-js";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { b64, unb64, type Asking } from "./accountCrypto.js";
 import { isDev } from "./build";
-import { crypt, syncOnce, type Ask, type Files } from "./sync";
+import { crypt, syncOnce, type Ask } from "./sync";
 import { dropMeta } from "./syncStore";
 import { retrying } from "./catalog";
 import { messageOf } from "./host";
@@ -39,10 +39,9 @@ export const recoveryCode = () => me()?.code ?? null;
 
 // ---- How sync is going
 const SYNCED = "jf.account.synced";
-const [synced, showSynced] = createSignal<number | null>(null), [unsynced, setUnsynced] = createSignal(0), [photosMissing, setPhotosMissing] = createSignal(0), [stuck, setStuck] = createSignal<string | null>(null);
-/** synced: when everything last went. unsynced: how many changes the last round couldn't settle. photosMissing: photos neither this phone nor
-    the account has. stuck: why the last round didn't finish. */
-export { photosMissing, stuck, synced, unsynced };
+const [synced, showSynced] = createSignal<number | null>(null), [unsynced, setUnsynced] = createSignal(0), [stuck, setStuck] = createSignal<string | null>(null);
+/** synced: when everything last went. unsynced: how many changes the last round couldn't settle. stuck: why the last round didn't finish. */
+export { stuck, synced, unsynced };
 const setSynced = (at: number | null) => { showSynced(at); write(SYNCED, at === null ? null : String(at)); };
 
 // ---- Whose log this is
@@ -72,7 +71,7 @@ export class Refused extends Error { readonly status: number; constructor(status
 async function http(method: string, path: string, body?: BodyInit, type?: string, token = me()?.token, signal?: AbortSignal) {
   signal?.throwIfAborted();
   // An older phone can't join the two signals. It waits for the answer, and requests() drops it.
-  const timeout = AbortSignal.timeout(path.startsWith("/v1/blobs") ? 120000 : 20000);
+  const timeout = AbortSignal.timeout(20000);
   const r = await fetch(server() + path, { method, body, headers: { ...(type ? { "content-type": type } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: signal ? AbortSignal.any?.([signal, timeout]) ?? timeout : timeout }).catch(() => { throw new Error("The account server can't be reached"); });
   if (r.ok) return r;
   const said = await r.json().catch(() => ({})) as { error?: string; message?: string };
@@ -89,20 +88,7 @@ function requests(token?: string, signal?: AbortSignal): Ask {
   };
 }
 const ask = requests();
-function files(token: string, signal: AbortSignal): Files {
-  return {
-    put: async (name, bytes) => {
-      try { await http("PUT", "/v1/blobs/" + name, new Blob([bytes]), undefined, token, signal); return true; }
-      // Too big, or no room for more: the other photos still go.
-      catch (e) { if (e instanceof Refused && (e.status === 400 || e.status === 413)) return false; throw e; }
-    },
-    get: async name => {
-      try { return new Uint8Array(await (await http("GET", "/v1/blobs/" + name, undefined, undefined, token, signal)).arrayBuffer()); }
-      catch (e) { if (e instanceof Refused && e.status === 404) return null; throw e; }
-    },
-  };
-}
-async function forget() { live?.close(); live = undefined; keep(null); setDevices([]); setWaiting([]); setPro(null); setDigits(null); setSynced(null); setUnsynced(0); setPhotosMissing(0); setStuck(null); await dropMeta(); }
+async function forget() { live?.close(); live = undefined; keep(null); setDevices([]); setWaiting([]); setPro(null); setDigits(null); setSynced(null); setUnsynced(0); setStuck(null); await dropMeta(); }
 
 // ---- Signing in
 const device = () => ({ name: phoneName(), kind: Capacitor.isNativePlatform() ? "phone" : "web" });
@@ -216,9 +202,9 @@ const round = retrying(async () => {
   const m = me(); if (!m?.key || m.code || othersLog()) return;
   const { signal } = session; own(m.email);
   try {
-    const left = await syncOnce(unb64(m.key), requests(m.token, signal), files(m.token, signal), signal);
+    const left = await syncOnce(unb64(m.key), requests(m.token, signal), signal);
     if (signal.aborted) return;
-    setStuck(null); setUnsynced(left.changes); setPhotosMissing(left.photos); if (!left.changes) setSynced(Date.now());
+    setStuck(null); setUnsynced(left); if (!left) setSynced(Date.now());
   } catch (e) {
     if (signal.aborted || e instanceof Refused && e.status === 401) return;
     setStuck(messageOf(e)); throw e;

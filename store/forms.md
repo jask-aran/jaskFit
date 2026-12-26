@@ -40,7 +40,7 @@ https://jaskfit-account.jask-aran.com/delete-account
 | Device or other IDs | Yes | Required | App functionality, Fraud prevention | The random install id; phone model when signed in; ML Kit's installation id |
 | App info and performance: Diagnostics | Yes | Required | Analytics | Google ML Kit's own performance data |
 
-**Not declared:** meals, weight, workouts and progress photos. Synced copies are end-to-end encrypted, which Google says
+**Not declared:** meals, weight, workouts and progress photos. Photos never leave the phone. Synced copies of the rest are end-to-end encrypted, which Google says
 need not be declared, and unsynced ones never leave the phone.
 
 ## Foreground service (`specialUse`)

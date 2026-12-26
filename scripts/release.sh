@@ -3,7 +3,7 @@
 # jaskfit/version.json at it. The app checks on launch and on resume and offers a restart into the new bundle.
 # Usage: scripts/release.sh [--apk] "what changed"   (notes optional; shown in the app's "Update ready" toast)
 # --apk also builds the APK from this same bundle (needed when native code, plugins or permissions change), publishes it
-# as apks/<version>.apk with jaskfit/apk.json, and installs it over adb if the phone is connected. Installed apps with
+# as apks/<version>.apk with jaskfit/apk.json. Installed apps with
 # the updater plugin download it on Wi-Fi and offer Install. The APK carries the same bundle, so the two never disagree.
 # Uses the logged-in wrangler. The bucket's root version.json belongs to the old Calorie tracker app: never write it.
 set -euo pipefail
@@ -32,7 +32,4 @@ if [ -n "$APK" ]; then
   # As with the bundle, the manifest goes after the file it names.
   wrangler r2 object put "$B/apk.json" --file "$T/apk.json" --content-type application/json --cache-control no-store --remote >/dev/null
   echo "Released app $V (code $CODE)"
-  ADB=/mnt/c/Users/jaska/AppData/Local/Android/Sdk/platform-tools/adb.exe
-  DEV="$($ADB devices | awk '/R5CY13T1GKJ/{print $1; exit}')"
-  [ -n "$DEV" ] && $ADB -s "$DEV" install -r "$(wslpath -w android/app/build/outputs/apk/debug/app-debug.apk)" || echo "Phone not connected: APK at android/app/build/outputs/apk/debug/app-debug.apk"
 fi
