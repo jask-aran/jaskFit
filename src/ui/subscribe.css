@@ -16,7 +16,11 @@
 .sub .rows .btn, .sub .rows [data-end] button { width: auto; }
 .acct-wrong { color: var(--c-warn) !important; }
 .sub .acct-del { color: var(--c-warn); }
-.pro-mark { display: block; flex: none; width: var(--icon); height: var(--icon); }
+.pro-mark { position: relative; display: block; flex: none; width: var(--icon); height: var(--icon); } .pro-mark > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Each still fades in over the last and goes once it's covered; the last one fades back to the first. */
+.pro-mark svg + svg { opacity: 0; animation: var(--duration-flow) linear 3; } .pro-mark[data-always] svg + svg { animation-iteration-count: infinite; }
+.pro-mark svg:nth-child(2) { animation-name: pro-2; } .pro-mark svg:nth-child(3) { animation-name: pro-3; } .pro-mark svg:nth-child(4) { animation-name: pro-4; }
+@keyframes pro-2 { 25%, 50% { opacity: 1; } 51%, to { opacity: 0; } } @keyframes pro-3 { 25% { opacity: 0; } 50%, 75% { opacity: 1; } 76%, to { opacity: 0; } } @keyframes pro-4 { 50% { opacity: 0; } 75% { opacity: 1; } to { opacity: 0; } }
 @keyframes pro-flow { to { transform: translateX(-50%); } }
 .pro-mini { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-xs); min-height: var(--size-touch); padding-inline: calc((var(--control) - var(--icon)) / 2); margin-inline: calc(-1 * var(--space-xs)) 0; border: 0; background: none; color: var(--fg-rest); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 .pro-mini[data-soon] { color: var(--c-warn); }

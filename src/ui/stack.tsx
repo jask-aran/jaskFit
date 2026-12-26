@@ -46,20 +46,27 @@ function place(el: HTMLElement | null | undefined, x: number, opacity?: number) 
 }
 
 /* A screen that names something on the tab page (data-folds) goes down into it and comes back out of it, instead of
-   sliding: the live workout and its pill. The page keeps its size; a window the pill's shape closes on it as its head
-   travels down to the pill, and it fades as it lands. */
-function fold(screen: HTMLElement, base: HTMLElement | undefined, opening: boolean, how: Move["how"], done?: () => void) {
+   sliding: the live workout and its pill. The page travels whole, narrowing to the pill's width as its head reaches the
+   pill's place; what's on it goes first, then the page itself, leaving the pill. Moved, scaled and faded only, which the
+   compositor does alone, however busy the page is. Landing softly either way, and from wherever it is if it's turned back. */
+const FOLD = () => ({ duration: duration("--duration-travel"), easing: easing("--ease-fold") });
+const parts = (screen: HTMLElement) => screen.querySelectorAll<HTMLElement>(":scope > .pg-head, :scope > .body, :scope > .foot");
+function fold(screen: HTMLElement, base: HTMLElement | undefined, opening: boolean, done?: () => void) {
   const to = screen.dataset.folds && base?.querySelector<HTMLElement>(screen.dataset.folds);
-  if (!to || !to.offsetWidth || how.ms <= 0 || xOf(screen)) return false;
-  // The tab page stands a little to the side under a screen; the pill is where it'll be once that's back.
-  const r = to.getBoundingClientRect(), f = screen.getBoundingClientRect(), left = r.left - xOf(base!) - f.left, top = r.top - f.top;
-  const round = getComputedStyle(to).borderTopLeftRadius;
-  const frames: Keyframe[] = [{ transform: "translateY(0)", clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }, { opacity: 1, offset: .6 },
-    { transform: `translateY(${top}px)`, clipPath: `inset(0px ${f.width - left - r.width}px ${f.height - r.height}px ${left}px round ${round})`, opacity: 0 }];
-  if (opening) frames.splice(0, 3, frames[2]!, { opacity: 1, offset: .4 }, frames[0]!);
-  screen.getAnimations().forEach((a) => a.cancel());
-  const go = screen.animate(frames, { duration: how.ms, easing: how.ease, fill: opening ? "none" : "forwards" }).finished;
-  void go.catch(() => {}).then(() => done?.());
+  if (!to || !to.offsetWidth || reducedMotion() || xOf(screen)) return false;
+  const how = FOLD(), now = getComputedStyle(screen), was = { transform: now.transform === "none" ? "translateY(0) scale(1)" : now.transform, opacity: now.opacity }, rest = [...parts(screen)].map((el) => getComputedStyle(el).opacity);
+  screen.getAnimations().forEach((a) => a.cancel()); parts(screen).forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+  // The pill is where it'll be once the tab page is back in place.
+  const r = to.getBoundingClientRect(), f = screen.getBoundingClientRect();
+  screen.style.transformOrigin = `${r.left - xOf(base!) - f.left + r.width / 2}px 0`; screen.dataset.folding = "";
+  const small = `translateY(${r.top - f.top}px) scale(${r.width / f.width})`, full = "translateY(0) scale(1)", fill = opening ? "none" as const : "forwards" as const;
+  const move = screen.animate([{ transform: opening ? small : was.transform }, { transform: opening ? full : small }], { ...how, fill });
+  // Faded by the clock, not the curve: the move is mostly over by halfway.
+  const fade = (el: HTMLElement, frames: Keyframe[]) => el.animate(frames, { duration: how.duration, easing: "linear", fill });
+  fade(screen, opening ? [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1 }] : [{ opacity: was.opacity }, { opacity: was.opacity, offset: .4 }, { opacity: 0, offset: .7 }, { opacity: 0 }]);
+  // Its head is last to go and first to come, so there's something to follow, and is never read over the pill.
+  parts(screen).forEach((el, i) => fade(el, opening ? [{ opacity: 0 }, { opacity: 0, offset: .1 }, { opacity: 1, offset: i ? .5 : .35 }, { opacity: 1 }] : [{ opacity: rest[i] }, { opacity: 0, offset: i ? .3 : .42 }, { opacity: 0 }]));
+  void move.finished.then(() => { delete screen.dataset.folding; done?.(); }, () => {});
   return true;
 }
 
@@ -89,7 +96,7 @@ export function Stack<S, D = undefined>(p: {
     const W = document.documentElement.clientWidth, u = under() * W, on = live(), come = timing(false), go = timing(true);
     const drop = (x: Shown<S, D>) => () => setShown((l) => l.filter((y) => y !== x));
     // Only the last screen off the tab page can fold into something on it.
-    const folded = new Set(on.length ? [] : shown().filter((x) => x.leaving() && x.host && screenOf(x) && fold(screenOf(x)!, p.base(), false, go, drop(x))));
+    const folded = new Set(on.length ? [] : shown().filter((x) => x.leaving() && x.host && screenOf(x) && fold(screenOf(x)!, p.base(), false, drop(x))));
     run([{ el: p.base(), x: on.length ? beneathFirst(on[0]) * W : 0, how: on.length ? come : go },
       ...on.flatMap((x, i): Move[] => [{ el: screenOf(x), x: i === on.length - 1 ? 0 : u, how: come }, { el: scrimOf(x), x: 0, opacity: 1, how: come }]),
       ...shown().filter((y) => y.leaving() && y.host).flatMap((x): Move[] => [{ el: scrimOf(x), x: 0, opacity: 0, how: go },
@@ -119,7 +126,7 @@ export function Stack<S, D = undefined>(p: {
         if (out) place(el, 0);
         // After sync(), which stops whatever is moving a layer it places.
         sync();
-        if (out) fold(el, p.base(), true, timing(false));
+        if (out) fold(el, p.base(), true);
       });
     });
   };
