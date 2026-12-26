@@ -1,7 +1,7 @@
 import * as training from "../core/training";
 import { screen } from "../ui/screen";
 import { haptic } from "../port";
-import { numberField } from "../ui/NumberKeys";
+import { finishes, numberField } from "../ui/NumberKeys";
 import { Thumb } from "../ui/Figure";
 import { Drain } from "../ui/Drain";
 import { MiniPlates } from "../ui/PlateKeys";
@@ -215,6 +215,7 @@ export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<
           <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><Show when={b.bar != null}><span /></Show><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>
           <Index each={b.sets}>{(row, i) => {
             let line: HTMLDivElement | undefined, mark: HTMLButtonElement | undefined;
+            let box: HTMLButtonElement | undefined; const tick = () => { if (!row().done) swell(box, 1.3); p.onTick?.(at()); };
             const at = () => ({ block: name, set: row().id }), remove = () => closeUp(line ?? null, () => s.act("removeSet", at()));
             createEffect(on(() => [row().id, row().warm, row().kind] as const, ([id, warm, kind], was) => { if (was && was[0] === id && (was[1] !== warm || was[2] !== kind)) swell(mark, 1.5); }, { defer: true }));
             const num = (field: "kg" | "reps" | "min" | "km", aria: string) => {
@@ -222,7 +223,7 @@ export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<
               // A ticked set is in the log: it changes when you leave the field, not with every digit, and goes back if it isn't valid.
               let typed = false;
               return <input class="wo-in mono" {...numberField()} data-load={field === "kg" ? b.bar ?? undefined : undefined}
-                ref={(el) => el.addEventListener("barchange", (e) => s.act("bar", { block: name, kg: (e as CustomEvent<number>).detail }))} aria-label={`Set ${row().label} ${aria}`}
+                ref={(el) => { if (p.onTick) finishes(el, () => row().done ? undefined : { label: `Complete set ${row().label}`, can: row().ready, run: tick }); el.addEventListener("barchange", (e) => s.act("bar", { block: name, kg: (e as CustomEvent<number>).detail })); }} aria-label={`Set ${row().label} ${aria}`}
                 placeholder={row().before?.[field] != null ? fmtNum(row().before![field]!) : ""} value={row()[field] ?? ""}
                 onInput={(e) => { if (row().done) typed = true; else put(e.currentTarget.value); }}
                 onBlur={(e) => { if (!typed) return; typed = false; put(e.currentTarget.value); e.currentTarget.value = String(row()[field] ?? ""); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />; };
@@ -243,7 +244,7 @@ export function Blocks(p: { s: { act: ReturnType<typeof screen<Laid, ReturnType<
                 onClick={() => { const kg = line?.querySelector("input"); kg?.focus({ preventScroll: true }); kg?.dispatchEvent(new CustomEvent("plates", { bubbles: true })); }}>
                 <MiniPlates kg={row().kg ?? row().before?.kg ?? 0} bar={b.bar!} /></button></Show>
               {b.cardio ? num("km", "distance in km") : num("reps", b.tracks === "time" ? "seconds" : "reps")}
-              <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} onClick={(e) => { if (!row().done) swell(e.currentTarget, 1.3); p.onTick?.(at()); }}><Check stroke-width={2.6} /></button>
+              <button class="wo-tick" aria-label={row().done ? `Untick set ${row().label}` : `Tick off set ${row().label}`} aria-pressed={row().done} ref={box} onClick={tick}><Check stroke-width={2.6} /></button>
             </div>;
           }}</Index>
         </div>

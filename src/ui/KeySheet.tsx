@@ -2,7 +2,7 @@ import { haptic } from "../port";
 import { createEffect, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { ChevronDown } from "lucide-solid";
 import { duration, reducedMotion } from "@/components/ui/motion";
-import { Keypad } from "./kitchen";
+import { Keypad, type Finish } from "./kitchen";
 
 // The one that's up, so Android Back can put it away before it leaves the page.
 let up: (() => void) | undefined;
@@ -12,7 +12,7 @@ export const closeKeys = () => { const close = up; close?.(); return !!close; };
     the arrow on top, a tap anywhere else, its last key, Escape or Back puts it away. at: the figure being typed, so that moving on to the
     next one keeps it in sight. lit: the figure itself, or else whatever's marked data-lit. A tap on anything marked
     data-keys-stay (the figure's unit), or matching keep, leaves the keys up. */
-export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey: (k: string) => void; onClose: () => void; onNext?: () => void; nextLabel?: string; lit?: () => HTMLElement | undefined; keep?: string; signed?: boolean;
+export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey: (k: string) => void; onClose: () => void; onNext?: () => void; nextLabel?: string; finish?: Finish; lit?: () => HTMLElement | undefined; keep?: string; signed?: boolean;
   tool?: { label: string; icon: JSX.Element; on: boolean; toggle: () => void; head: JSX.Element; panel: JSX.Element } }) {
   let el!: HTMLDivElement, from: number | undefined, frame = 0, settle = 0;
   const close = () => p.onClose();
@@ -58,6 +58,6 @@ export function KeySheet(p: { open: boolean; at?: unknown; label: string; onKey:
       <button class="keys-away" aria-label="Hide keys" onClick={() => { haptic("select"); close(); }}><ChevronDown /></button>
       <Show when={p.tool}>{(t) => <button class="keys-tool" aria-label={t().label} aria-pressed={t().on} onClick={() => { haptic("select"); t().toggle(); }}>{t().icon}</button>}</Show></div>
     <div class="keys-body" data-tool={p.tool?.on ? "" : undefined}>
-      <Keypad signed={p.signed} label={p.label} onKey={p.onKey} onNext={p.onNext ?? close} nextLabel={p.nextLabel ?? (p.onNext ? "Next" : "Done")} />
+      <Keypad signed={p.signed} label={p.label} onKey={p.onKey} onNext={p.onNext ?? close} nextLabel={p.nextLabel ?? (p.onNext ? "Next" : "Done")} finish={p.finish} />
       <Show when={p.tool?.on}>{p.tool!.panel}</Show></div></div>;
 }

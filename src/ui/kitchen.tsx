@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from "solid-js";
-import { Plus, Search, X, Delete } from "lucide-solid";
+import { Check, Plus, Search, X, Delete } from "lucide-solid";
 import { E, unit } from "../app/nav";
 import { DropMenu, Ring, holdable, type MenuItem } from "./food";
 import { rolling } from "./arrive";
@@ -40,11 +40,14 @@ export const Makeup = (p: { kcal: number; m: PCF; children?: JSX.Element }) => {
   <div class="mk-ring"><Ring m={{ p: v.p(), c: v.c(), f: v.f() }} fill={v.on()} plus /><span><b>{E(v.kcal())}</b><small class="mono">{unit()}</small></span></div>
   <div class="mk-of"><For each={MACROS}>{([name, k]) => <div><span style={{ color: `var(--${k})` }}>{name}</span><b>{grams(v[k]())}<small class="mono">g</small></b></div>}</For></div>
   <Show when={p.children}><div class="mk-end">{p.children}</div></Show></div>; };
-/** The number pad, at the thumb. onNext adds a tall key that moves on to the next figure. */
-export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void; nextLabel?: string; signed?: boolean }) => <div class="keypad" data-signed={p.signed ? "" : undefined} role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
+/** What a figure's row can be finished with: a set ticked off. can: whether there's enough in it yet. */
+export type Finish = { label: string; can: boolean; run: () => void };
+/** The number pad, at the thumb. onNext adds a tall key that moves on to the next figure; finish shares its place with a tick. */
+export const Keypad = (p: { label: string; onKey: (k: string) => void; onNext?: () => void; nextLabel?: string; finish?: Finish; signed?: boolean }) => <div class="keypad" data-finish={p.finish ? "" : undefined} data-signed={p.signed ? "" : undefined} role="group" aria-label={p.label} data-next={p.onNext ? "" : undefined} onMouseDown={(e) => e.preventDefault()}>
   <For each={["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]}>{(k) => <button data-k={k} aria-label={k === "⌫" ? "Delete digit" : k === "." ? "Point" : k} onClick={() => p.onKey(k)}>{k === "." ? "·" : k === "⌫" ? <Delete /> : k}</button>}</For>
   <Show when={p.signed}><button data-k="±" aria-label="Plus or minus" onClick={() => p.onKey("±")}>±</button></Show>
-  <Show when={p.onNext}><button data-k="next" onClick={() => p.onNext!()}>{p.nextLabel ?? "Next"}</button></Show></div>;
+  <Show when={p.onNext}><button data-k="next" onClick={() => p.onNext!()}>{p.nextLabel ?? "Next"}</button></Show>
+  <Show when={p.finish}>{(f) => <button data-k="finish" aria-label={f().label} disabled={!f().can} onClick={() => f().run()}><Check stroke-width={2.6} /></button>}</Show></div>;
 /** What's left of a pot, a segment to a portion and part of one where it was part eaten. take: how much of it is about to
     go, coloured at the end that empties. onTake: drag or tap to choose that, in portions. */
 export function HitBar(p: { n: number; left: number; take?: number; onTake?: (portions: number) => void }) {

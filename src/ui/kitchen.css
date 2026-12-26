@@ -119,20 +119,23 @@
 .keys { position: absolute; inset: auto 0 0; z-index: 3; padding: 0 var(--space-lg) calc(var(--space-lg) + var(--safe-b)); border-radius: var(--radius-card) var(--radius-card) 0 0; border-top: var(--hairline) solid var(--line); background: var(--bg); touch-action: manipulation; transform: translateY(100%); visibility: hidden; will-change: transform; transition: transform var(--duration-gentle) var(--ease-leave), visibility 0s var(--duration-gentle); }
 .keys[data-open] { transform: none; visibility: visible; transition: transform var(--duration-gentle) var(--ease-arrive), visibility 0s; }
 .app > .keys { z-index: var(--layer-drop); }
-/* What a first key will replace. */
-input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill); }
+/* What a first key will replace, picked out as selected text is. */
+input[data-keys][data-fresh]:focus { background: var(--picked); color: var(--fg); } @media (pointer: coarse) { input[data-keys][data-fresh] { caret-color: transparent; } }
 .keypad [data-k="⌫"] { display: grid; place-items: center; } .keypad [data-k="⌫"] svg { width: var(--space-2xl); height: var(--space-2xl); stroke-width: 1.75; }
 .keypad[data-signed] > [data-k="0"] { grid-column: 2; } .keypad[data-signed] > [data-k="±"] { grid-area: 4 / 3; }
 .keys-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: var(--size-field); } .keys-tool { grid-area: 1 / 3; justify-self: end; display: grid; place-items: center; width: var(--size-field); height: var(--control-lg); border-radius: var(--radius-field); color: var(--muted); } .keys-tool[aria-pressed="true"] { background: var(--fill-strong); color: var(--fg); } .keys-tool svg { width: var(--icon); height: var(--icon); }
 /* Plates stand where the keys were, at their height: the keys stay laid out underneath to give it. */
-.keys-body { position: relative; } .keys-body[data-tool] > .keypad { visibility: hidden; }
+.keys-body { position: relative; --key-w: calc((100% - 3 * var(--space-sm)) / 4); }
+/* In the plates' view the digits go, and Next and the tick stay where they are beside the bar, above the row of plates. */
+.keys-body[data-tool] > .keypad { visibility: hidden; } .keys-body[data-tool] > .keypad > :is([data-k="next"], [data-k="finish"]) { visibility: visible; z-index: 1; }
+.keys-body[data-tool] > .keypad[data-next] > [data-k="next"] { grid-row: 2 / 4; } .keys-body[data-tool] > .keypad[data-finish] > [data-k="next"] { grid-row: 2 / 3; } .keys-body[data-tool] > .keypad > [data-k="finish"] { grid-row: 3 / 4; }
 .pk { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-md); }
 .pk-total { grid-area: 1 / 1; display: flex; flex-direction: column; } .pk-total b { font-size: var(--text-title); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; } .pk-total small { color: var(--muted); font-size: var(--text-caption); }
 /* One end of the bar: the shaft with its own weight written on it, the collar, then the plates against it. */
 .pk [hidden] { display: none; }
-.pk-end { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; margin-inline: calc(-1 * var(--space-lg)); padding-inline-start: var(--space-lg); --bar-h: var(--space-2xl); }
-.pk-shaft { position: absolute; inset-inline: 0 30%; top: calc(50% - var(--bar-h) / 2); height: var(--bar-h); background: var(--steel); }
-.pk-bar { position: relative; align-self: stretch; width: 24%; min-width: 0; color: var(--fg); font-size: var(--text-caption); }
+.pk-end { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; margin-inline: calc(-1 * var(--space-lg)) calc(var(--key-w) + var(--space-md)); padding-inline-start: var(--space-lg); --bar-h: var(--space-2xl); }
+.pk-shaft { position: absolute; inset-inline: 0 5%; top: calc(50% - var(--bar-h) / 2); height: var(--bar-h); background: var(--steel); }
+.pk-bar { position: relative; align-self: stretch; width: 32%; min-width: 0; color: var(--fg); font-size: var(--text-caption); }
 .pk-bar b { position: absolute; inset-inline: 0; top: 50%; transform: translateY(-50%); color: var(--plate-ink); font-weight: var(--weight-strong); } .pk-bar span { position: absolute; inset-inline: 0; top: calc(50% + var(--bar-h) / 2 + var(--space-xs)); }
 .pk-collar { position: relative; flex: none; width: var(--space-md); height: calc(var(--bar-h) * 1.5); background: var(--steel); }
 .pk-load { position: relative; flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: var(--space-2xs); overflow-x: auto; scrollbar-width: none; }
@@ -144,6 +147,9 @@ input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill);
 .full-pane::after, [data-keys-room]::after { content: ""; display: block; height: var(--keys-room, 0); }
 @media (prefers-reduced-motion: reduce) { .keys, .keys[data-open] { transition: none; } }
 .keypad[data-next] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .keypad[data-next] > [data-k="⌫"] { grid-area: 1 / 4; } .keypad[data-next] > [data-k="next"] { grid-area: 2 / 4 / 5 / 5; height: auto; font-size: var(--text-row); font-weight: var(--weight-lift); } .keypad[data-next]:not([data-signed]) > [data-k="0"] { grid-column: span 2; }
+/* A set can be ticked from its keys: Next keeps its place at the top and the tick has the rest. */
+.keypad[data-next][data-finish] > [data-k="next"] { grid-row: 2 / 3; height: var(--size-field); } .keypad > [data-k="finish"] { grid-area: 3 / 4 / 5 / 5; display: grid; place-items: center; background: var(--c-good); color: var(--on-fg); transition: background-color var(--duration-follow), color var(--duration-follow); } .keys .keypad > [data-k="finish"] { height: auto; }
+.keypad > [data-k="finish"]:disabled { background: var(--fill-faint); color: var(--faint); opacity: 1; } .keypad > [data-k="finish"] svg { width: var(--space-2xl); height: var(--space-2xl); }
 
 /* A food that came out of a pot says so, and a pot that's finished steps back. */
 .from-pot { display: inline-flex; align-items: center; gap: var(--space-xs); } .from-pot svg { width: var(--icon-xs); height: var(--icon-xs); }
@@ -151,8 +157,8 @@ input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill);
 .pt-gone > .pn-two { text-align: start; min-height: var(--size-touch); justify-content: center; }
 /* Plates fade in over the keys' place. */
 .pk, .pk-total { animation: pk-in var(--duration-quick) var(--ease-arrive); } @keyframes pk-in { from { opacity: 0; } }
-.keys-body > .keypad { transition: opacity var(--duration-quick) var(--ease-arrive); } .keys-body[data-tool] > .keypad { opacity: 0; transition: none; }
-@media (prefers-reduced-motion: reduce) { .pk, .pk-total { animation: none; } .keys-body > .keypad { transition: none; } }
+.keys-body > .keypad > button { transition: opacity var(--duration-quick) var(--ease-arrive), background-color var(--duration-follow); } .keys-body[data-tool] > .keypad > button:not([data-k="next"], [data-k="finish"]) { opacity: 0; transition: none; }
+@media (prefers-reduced-motion: reduce) { .pk, .pk-total { animation: none; } .keys-body > .keypad > button { transition: none; } }
 /* A set's plates at a glance. */
 .pm { display: inline-flex; align-items: center; gap: var(--hairline); height: var(--icon-lg); flex: none; }
 .pm-bar { width: var(--space-sm); height: var(--space-2xs); background: var(--steel); }

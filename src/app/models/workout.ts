@@ -6,7 +6,7 @@ import { blockName, exerciseOrder, fill, fmtDur, insertAt, isCardio, layoutOf, l
 import { cancelWorkout, deleteEvent, putEvent, updateWorkout } from "../../store/store";
 import { haptic, reportSaveError, sure, toast } from "../../port";
 import { doneExercises, prCount, prsIn } from "../../domain/progress";
-import { type Workout as WorkoutT } from "../../domain/types";
+import { type Workout as WorkoutT, type WorkoutSet } from "../../domain/types";
 import { dateKey } from "../../domain/calendar";
 import { uid } from "../../domain/id";
 import { close } from "../nav";
@@ -39,11 +39,15 @@ export function workoutModel(p: { workoutId: string }) {
   };
   const rowsOf = (name: string) => { const x = w(); return x ? rowsFor(x, plan(), name) : []; };
   const tracksOn = (name: string) => catalog().variant(blockName(name)).variant.tracks;
+  // A row as the set it'd be logged as, or what it still needs.
+  const setOf = (name: string, row: PlanRow) => setFromRow(row, blockName(name), isCardio(blockName(name), w()?.sets ?? []) || tracksOn(name) === "distance", tracksOn(name));
+  /** Whether it can be ticked as it stands, with last time's figures where there are none yet. */
+  const ready = (name: string, row: PlanRow, prev?: WorkoutSet) => typeof setOf(name, fill(row, prev)) !== "string";
   const toggle = (name: string, row: PlanRow, i: number) => {
     const x = w(); if (!x) return;
     if (logged().has(row.id)) { haptic("dismiss"); return save(x, { type: "removeSet", id: row.id }); }
     const prev = previousFor(state.events, blockName(name), x.at)?.[i];
-    const full = fill(row, prev), set = setFromRow(full, blockName(name), isCardio(blockName(name), x.sets) || tracksOn(name) === "distance", tracksOn(name));
+    const full = fill(row, prev), set = setOf(name, full);
     if (typeof set === "string") { haptic("destructive"); return toast(set); }
     haptic("confirm");
     edit(name, rows => rows.map(r => r.id === row.id ? full : r));
@@ -56,7 +60,7 @@ export function workoutModel(p: { workoutId: string }) {
   const commit = (name: string, id: string) => {
     const x = w(), row = rowsOf(name).find(r => r.id === id);
     if (!x || !row || !logged().has(id)) return;
-    const set = setFromRow(row, blockName(name), isCardio(blockName(name), x.sets) || tracksOn(name) === "distance", tracksOn(name));
+    const set = setOf(name, row);
     if (typeof set !== "string") {
       // An edit keeps when the set was ticked and the body weight it was ticked at.
       const was = x.sets.find(s => s.id === id), at = was?.kind === "strength" ? was.doneAt : undefined, body = was?.kind === "strength" ? was.bodyKg : undefined;
@@ -133,5 +137,5 @@ export function workoutModel(p: { workoutId: string }) {
   // For an empty workout: what you've done lately, one tap each.
   const recent = createMemo(() => live() && !order().length ? doneExercises(state.events).slice(0, 6) : []);
   const nudge = (s: number) => { haptic("select"); nudgeRest(s); }, skipRest = () => { haptic("dismiss"); setRest(undefined); };
-  return { w, plan, order, prs, logged, live, rowsOf, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setBar, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
+  return { w, plan, order, prs, logged, live, rowsOf, ready, toggle, change, commit, addSet, removeRow, removeExercise, moveExercise, moveSet, setBar, setRestFor, restNow, finish, discard, pauseResume, counts, next, saved, recent, nudge, skipRest, remove, doAgain };
 }

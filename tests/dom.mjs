@@ -587,6 +587,15 @@ async function workoutTab() {
   kg.focus(); await until(pad, "number keys for a set"); for (const k of ["9", "2", ".", "5"]) press(k);
   assert(kg.value === "92.5", "The keys typed " + kg.value); press("next");
   assert(document.activeElement === byLabel("Set 1 reps"), "Next went to " + document.activeElement.getAttribute("aria-label")); press("7"); assert(byLabel("Set 1 reps").value === "7", "Reps are " + byLabel("Set 1 reps").value);
+  // Tapping the field you're in picks it again, so a key replaces what's there and doesn't add to it.
+  press("5"); assert(byLabel("Set 1 reps").value === "75", "A second digit should go on"); click(byLabel("Set 1 reps")); assert(byLabel("Set 1 reps").hasAttribute("data-fresh"), "Tapped again it should be picked"); press("8"); assert(byLabel("Set 1 reps").value === "8", "Tapped again it became " + byLabel("Set 1 reps").value);
+  // Counting plates, Next still goes on to the reps, which are typed.
+  click(byLabel("Set 1 plates")); await until(() => document.querySelector(".keys-body[data-tool]"), "the plates"); const seen = k => getComputedStyle(pad().querySelector('[data-k="' + k + '"]')).visibility === "visible";
+  assert(seen("next") && seen("finish") && !seen("1"), "The plates should have Next and the tick, and no digits"); press("next"); await until(() => document.activeElement === byLabel("Set 1 reps") && !document.querySelector(".keys-body[data-tool]"), "Next from the plates to the reps");
+  // The tick on the keys needs reps, ticks the set, and puts the keys away.
+  press("⌫"); await until(() => pad().querySelector('[data-k="finish"]').disabled, "no tick without reps"); press("8"); await until(() => !pad().querySelector('[data-k="finish"]').disabled, "a tick with reps"); press("finish");
+  await until(() => !pad() && byLabel("Untick set 1"), "the set ticked from the keys"); byLabel("Set 1 reps").focus(); await until(pad, "the keys for a ticked set"); assert(!pad().querySelector('[data-k="finish"]'), "A ticked set has nothing to complete"); byLabel("Set 1 reps").blur(); await until(() => !pad(), "the keys away again");
+  click(byLabel("Untick set 1")); await until(() => byLabel("Tick off set 1"), "the set unticked again");
   for (let i = 0; i < 14; i++) click(byLabel("Add set"));
   const last = await until(() => byLabel("Set 17 reps"), "seventeen sets"), list = last.closest(".full-pane"); list.scrollTop = 0; last.focus({ preventScroll: true });
   await until(() => last.getBoundingClientRect().bottom <= pad().getBoundingClientRect().top && !pad().getAnimations().length, "the last set scrolled clear of the keys");

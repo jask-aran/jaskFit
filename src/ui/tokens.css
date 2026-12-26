@@ -41,6 +41,8 @@
   /* States */
   --warn: var(--status-warn);
   --live-wash: color-mix(in oklch, var(--live), transparent var(--tone-quiet));
+  /* A figure the next key replaces. */
+  --picked: color-mix(in oklch, var(--c-weight), transparent var(--tone-quiet));
 
   /* Macros: Conduit's category colours */
   --p: var(--conduit-categories-violet);

@@ -17158,6 +17158,9 @@
              },
              "done": {
               "type": "boolean"
+             },
+             "ready": {
+              "type": "boolean"
              }
             },
             "required": [
@@ -17170,7 +17173,8 @@
              "label",
              "warm",
              "kind",
-             "done"
+             "done",
+             "ready"
             ],
             "additionalProperties": false
            }
@@ -17543,6 +17547,9 @@
              },
              "done": {
               "type": "boolean"
+             },
+             "ready": {
+              "type": "boolean"
              }
             },
             "required": [
@@ -17555,7 +17562,8 @@
              "label",
              "warm",
              "kind",
-             "done"
+             "done",
+             "ready"
             ],
             "additionalProperties": false
            }
@@ -18169,6 +18177,9 @@
            },
            "done": {
             "type": "boolean"
+           },
+           "ready": {
+            "type": "boolean"
            }
           },
           "required": [
@@ -18181,7 +18192,8 @@
            "label",
            "warm",
            "kind",
-           "done"
+           "done",
+           "ready"
           ],
           "additionalProperties": false
          }
