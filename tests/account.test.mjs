@@ -124,3 +124,18 @@ test("a recovery code nobody has saved yet is still there after a restart", asyn
   server(t); const p = await phone(t); await p.account.useCode("a@example.com", "123456"); const code = p.account.recoveryCode(); assert.ok(code);
   p.account.startAccount(); assert.equal(p.account.recoveryCode(), code); p.account.savedCode(); p.account.startAccount(); assert.equal(p.account.recoveryCode(), null); await p.settle();
 });
+
+test("signing out with no reception is told to the server when there is some", async t => {
+  const tokens = []; let down = false;
+  server(t, { "POST /v1/auth/signout": (_, who) => { if (down) throw new TypeError("Failed to fetch"); tokens.push(who); return Response.json({ ok: true }); } });
+  const p = await phone(t); await join(p, "a@example.com"); down = true; await p.account.signOut(); assert.equal(p.account.accountIs(), "out"); assert.deepEqual(tokens, []);
+  down = false; p.account.startAccount(); await p.settle(); assert.deepEqual(tokens, ["A"]); p.account.startAccount(); await p.settle(); assert.deepEqual(tokens, ["A"], "once");
+});
+
+test("a phone whose digits nobody can see any more can ask again", async t => {
+  let asking = true, posted = 0; const vault = "|x|other";
+  server(t, { "GET /v1/me": () => Response.json({ devices: [], vault }), "GET /v1/keys/mine": () => Response.json({ sealed: null, asking }), "POST /v1/keys/request": () => { posted++; return Response.json({ ok: true }); } });
+  const p = await phone(t); await p.account.useCode("a@example.com", "123456"); assert.equal(p.account.accountIs(), "locked");
+  await p.account.askToBeLetIn(); await p.account.refresh(); assert.match(p.account.digits(), /^\d{4} \d{4} \d{4}$/);
+  asking = false; await p.account.refresh(); assert.equal(p.account.digits(), null); asking = true; await p.account.askToBeLetIn(); assert.ok(p.account.digits()); assert.equal(posted, 2);
+});

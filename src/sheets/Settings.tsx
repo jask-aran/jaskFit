@@ -203,15 +203,24 @@ export function SettingsPartPage(p: { part: SettingsPart }) {
   return <Full title={PARTS[p.part].title} onBack={back} pane class="set-part">{PARTS[p.part].body()}</Full>;
 }
 
-// The Settings tab: your goal, then a short list of sections, each line saying how it's set now.
+// The Settings tab: your account and goal, then a short list of sections, each line saying how it's set now.
 // The app itself (APK): check, download and install in place. Android's own installer asks before it replaces the app.
 // One row for both kinds of update: a new app to install, or a new interface to restart into. A new app comes first.
 const trendsLine = (a: Access) => a.is === "subscribed" ? "Subscribed" : "until" in a ? a.is === "trial" ? `Trends is free until ${day(a.until)}` : `Trends was free until ${day(a.until)}` : "";
+type AccountIs = { is: string; waiting: number; othersLog: string | null; sync: Parameters<typeof syncLine>[0] };
+const accountLine = (a: AccountIs) => a.is === "out" ? undefined : a.waiting ? "A phone is asking to be let in" : a.othersLog ? `This log belongs to ${a.othersLog}` : a.is === "in" ? syncLine(a.sync) : a.is === "locked" ? "This phone isn't let in yet" : "Checking";
 export function SettingsPage() {
   const s = screen(core.settingsTab()), d = () => s.data, you = () => d().you, go = (part: SettingsPart) => () => open({ name: "settingsPart", part });
   const chev = () => <ChevronRight size={16} class="faint" />;
   return <Page title="Settings" onBack={backFromSettings}>
     <div class="set-body">
+      <Show when={d().account.is !== "none" || d().trends.is !== "free"}>
+        <div class="lbl">Account</div>
+        <div class="rows" style={{ "margin-bottom": "var(--space-2xl)" }}>
+          <Show when={d().account.is !== "none"}><Row element="button" onClick={go("account")} label={d().account.email ?? "Sign in or create an account"} detail={accountLine(d().account)} end={chev()} /></Show>
+          <Show when={d().trends.is !== "free"}><Row element="button" onClick={go("subscription")} label="jaskFit Pro" detail={trendsLine(d().trends)} end={chev()} /></Show>
+        </div>
+      </Show>
       <div class="lbl">Goal</div>
       <div class="rows">
         <Row element="button" onClick={() => open({ name: "goals" })} label={d().goal?.name ?? "Set a goal"} detail={d().goal ? `${E(d().goal!.today)} ${unit()} today · P ${d().goal!.split.p} · C ${d().goal!.split.c} · F ${d().goal!.split.f}` : undefined} end={chev()} />
@@ -229,13 +238,11 @@ export function SettingsPage() {
       <div class="rows">
         <Row element="button" onClick={go("notifications")} label="Notifications" detail={d().notifications} end={chev()} />
         <Row element="button" onClick={go("display")} label="Display" detail={you().unit} end={chev()} />
-        <Show when={d().trends.is !== "free"}><Row element="button" onClick={go("subscription")} label="jaskFit Pro" detail={trendsLine(d().trends)} end={chev()} /></Show>
         <Row element="button" onClick={go("exercises")} label="Your exercises" detail={d().exercises ? `${d().exercises} added` : "None yet"} end={chev()} />
         <Row element="button" onClick={go("foods")} label="Ingredients" detail={d().foods ? `${d().foods} saved` : "None yet"} end={chev()} />
       </div>
       <div class="lbl" style={{ "margin-top": "var(--space-2xl)" }}>Data</div>
       <div class="rows">
-        <Show when={d().account.is !== "none"}><Row element="button" onClick={go("account")} label="Account" detail={d().account.waiting ? "A phone is asking to be let in" : d().account.othersLog ? `This log belongs to ${d().account.othersLog}` : d().account.is === "locked" ? "This phone isn't let in yet" : d().account.email ?? "Not signed in"} end={chev()} /></Show>
         <Row element="button" onClick={go("data")} label="Data and backup" detail={d().kept === "claude-db" ? "Synced to your account" : d().account.is === "in" && !d().account.othersLog ? syncLine(d().account.sync) : "On this phone only"} end={chev()} />
         <Row quiet label="Version" meta={d().version} />
         <Show when={d().testing}><Row element="button" onClick={go("testing")} label="Testing" end={chev()} /></Show>

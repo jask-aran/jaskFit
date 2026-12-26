@@ -19,7 +19,18 @@ type Kept = { email: string; token: string; deviceId: string; vault: string | nu
 export type Device = { id: string; name: string; lastSeen: number };
 export type Waiting = { deviceId: string; name: string; pub: string; digits: string };
 const KEY = "jf.account";
-const read = (): Kept | null => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return v && typeof v.token === "string" ? v : null; } catch { return null; } };
+const parsed = (raw: string | null): Kept | null => { try { const v = JSON.parse(raw ?? "null"); return v && typeof v.token === "string" ? v : null; } catch { return null; } };
+const text = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* it lasts as long as the app is open */ } };
+/* In the app this is sealed by the phone's Keystore (JaskFitSafePlugin), so a backup of the phone doesn't carry the way into
+   the account. localStorage has it in a browser, in an app from before that, and if the Keystore fails. */
+const Safe = { plugin: registerPlugin<{ get(): Promise<{ value: string | null }>; set(o: { value?: string }): Promise<void> }>("JaskFitSafe") };
+const hasSafe = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("JaskFitSafe");
+let storing: Promise<void> = Promise.resolve();
+function store(m: Kept | null) {
+  const v = m && JSON.stringify(m);
+  if (!hasSafe()) return write(KEY, v);
+  storing = storing.then(() => Safe.plugin.set(v ? { value: v } : {})).then(() => write(KEY, null), () => write(KEY, v));
+}
 const [me, setMe] = createSignal<Kept | null>(null), [devices, setDevices] = createSignal<Device[]>([]), [waiting, setWaiting] = createSignal<Waiting[]>([]);
 const [pro, setPro] = createSignal<{ until: number } | null>(null), [digits, setDigits] = createSignal<string | null>(null), [google, setGoogle] = createSignal<string | null>(null);
 export { devices, digits, google, pro, waiting };
@@ -27,7 +38,7 @@ export { devices, digits, google, pro, waiting };
 export const recoveryCode = () => me()?.code ?? null;
 
 // ---- How sync is going
-const SYNCED = "jf.account.synced", text = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* it lasts as long as the app is open */ } };
+const SYNCED = "jf.account.synced";
 const [synced, showSynced] = createSignal<number | null>(null), [unsynced, setUnsynced] = createSignal(0), [photosMissing, setPhotosMissing] = createSignal(0), [stuck, setStuck] = createSignal<string | null>(null);
 /** synced: when everything last went. unsynced: how many changes the last round couldn't settle. photosMissing: photos neither this phone nor
     the account has. stuck: why the last round didn't finish. */
@@ -54,7 +65,7 @@ function keep(m: Kept | null) {
     session = new AbortController();
   }
   setMe(m);
-  try { if (m) localStorage.setItem(KEY, JSON.stringify(m)); else localStorage.removeItem(KEY); } catch { /* it lasts as long as the app is open */ }
+  store(m);
 }
 
 export class Refused extends Error { readonly status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
@@ -143,7 +154,8 @@ export async function askToBeLetIn() {
   keep({ ...m, asking });
   await requests(m.token, signal)("POST", "/v1/keys/request", { pub: asking.pub });
   const value = await crypt.digitsOf(asking.pub);
-  if (!signal.aborted) setDigits(value);
+  // A refresh in the meantime may have found nothing asked yet, and dropped it.
+  if (!signal.aborted) { keep({ ...me()!, asking }); setDigits(value); }
 }
 export async function letIn(id: string) {
   const w = waiting().find(x => x.deviceId === id), m = me(); if (!w || !m?.key) return;
@@ -191,10 +203,12 @@ export async function refresh() {
     const list = await Promise.all(pending.map(async r => ({ deviceId: r.deviceId, name: r.name, pub: r.pub, digits: await crypt.digitsOf(r.pub) })));
     if (!active.aborted) setWaiting(list);
   } else if (current.asking) {
-    const { sealed } = await get<{ sealed: string | null }>("GET", "/v1/keys/mine");
+    const { sealed, asking } = await get<{ sealed: string | null; asking?: boolean }>("GET", "/v1/keys/mine");
     const key = sealed && await crypt.openKeyFrom(sealed, current.asking);
     if (active.aborted) return;
     if (key) await opened(key);
+    // Nobody can see its digits now: a day has gone by, or it was turned away. It can ask again.
+    else if (asking === false) { keep({ ...me()!, asking: null }); setDigits(null); }
     else { const value = await crypt.digitsOf(current.asking.pub); if (!active.aborted) setDigits(value); }
   }
 }
@@ -235,18 +249,35 @@ function connect() {
   ws.onclose = () => { if (live === ws) { live = undefined; setTimeout(connect, 15000); } };
 }
 
-export const signOut = async () => { await ask("POST", "/v1/auth/signout", {}).catch(() => {}); await forget(); };
+/* Signing out with no reception still leaves this phone on the account's list, and signed in as far as the server knows, so
+   it's told later. */
+const LEFT = "jf.account.left", left = (): string[] => { try { const v = JSON.parse(text(LEFT) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+async function tellLeft() {
+  for (const token of left()) {
+    const told = await http("POST", "/v1/auth/signout", "{}", "application/json", token).then(() => true, e => e instanceof Refused && e.status === 401);
+    if (told) { const rest = left().filter(t => t !== token); write(LEFT, rest.length ? JSON.stringify(rest) : null); }
+  }
+}
+export const signOut = async () => { const m = me(); if (m) write(LEFT, JSON.stringify([...left(), m.token])); await forget(); await tellLeft(); };
 export const removeDevice = async (id: string) => { await ask("DELETE", "/v1/devices/" + id); await refresh(); };
 export const deleteAccount = async (confirm: string) => { await ask("DELETE", "/v1/account", { code: confirm }); await forget(); };
 export const findMethods = async () => { setGoogle((await ask<{ google: string | null }>("GET", "/v1/auth/methods")).google); };
 
+/** Where the account is seen to in a browser, and what's kept about anyone who has one. */
+export const links = () => ({ web: server() + "/panel/", privacy: "https://jaskfit.jask-aran.com/privacy" });
+
 /** Call once the log has loaded. */
 export function startAccount() {
   if (!server()) return;
-  keep(read()); showOwner(text(OWNER)); showSynced(Number(text(SYNCED)) || null);
+  // What's in localStorage was put there because the Keystore couldn't take it, or before there was one: it's the newer.
+  const here = parsed(text(KEY));
+  if (here || !hasSafe()) begin(here); else void Safe.plugin.get().then(r => r.value, () => null).then(v => { if (!me()) begin(parsed(v)); });
+}
+function begin(m: Kept | null) {
+  keep(m); showOwner(text(OWNER)); showSynced(Number(text(SYNCED)) || null);
   // Signed in with the key since before logs had an owner: it's this account's that's been syncing.
-  const m = me(); if (m?.key && !owner()) own(m.email);
-  const again = () => { if (me() && !globalThis.document?.hidden) { void refresh().then(() => sync()).catch(() => { /* offline: what's kept stands */ }); connect(); } };
+  if (m?.key && !owner()) own(m.email);
+  const again = () => { void tellLeft(); if (me() && !globalThis.document?.hidden) { void refresh().then(() => sync()).catch(() => { /* offline: what's kept stands */ }); connect(); } };
   again(); globalThis.document?.addEventListener("visibilitychange", () => { if (document.hidden) live?.close(); else again(); });
   // Reception is back. The old connection may not know yet that it's dead.
   globalThis.window?.addEventListener?.("online", () => { const old = live; live = undefined; old?.close(); again(); });

@@ -1,4 +1,5 @@
-import { For, Match, Show, Switch, createSignal, type JSX } from "solid-js";
+import { For, Match, Show, Switch, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { ExternalLink } from "lucide-solid";
 import { Button } from "@/components/ui/controls";
 import { Row } from "@/components/ui/row";
 import { account } from "../core/account";
@@ -15,16 +16,24 @@ export const syncLine = (s: { at: number | null; changes: number; photos: number
   return when ? `S${when.slice(1)}${s.photos ? ` · ${s.photos} ${s.photos === 1 ? "photo" : "photos"} missing` : ""}` : "Syncing";
 };
 /** One field and its button, sent with the keyboard's own key too. */
-function Ask(p: { label: string; button: string; busy: boolean; type?: string; mode?: "numeric" | "email" | "text"; auto?: string; max?: number; send: (v: string) => void; children?: JSX.Element }) {
-  const [v, setV] = createSignal("");
+function Ask(p: { label: string; button: string; busy: boolean; type?: string; mode?: "numeric" | "email" | "text"; auto?: string; max?: number; start?: string; focus?: boolean; send: (v: string) => void; children?: JSX.Element }) {
+  const [v, setV] = createSignal(p.start ?? ""); let field!: HTMLInputElement;
+  onMount(() => { if (p.focus) field.focus({ preventScroll: true }); });
   return <form class="acct-ask" onSubmit={(e) => { e.preventDefault(); if (v().trim()) p.send(v().trim()); }}>
     <label class="lbl" for={"acct-" + p.label}>{p.label}</label>
-    <input id={"acct-" + p.label} class="acct-in" type={p.type ?? "text"} inputmode={p.mode} autocomplete={p.auto} maxlength={p.max} autocapitalize="off" spellcheck={false} value={v()} onInput={(e) => setV(e.currentTarget.value)} />
+    <input ref={field} id={"acct-" + p.label} class="acct-in" type={p.type ?? "text"} inputmode={p.mode} autocomplete={p.auto} maxlength={p.max} autocapitalize="off" spellcheck={false} value={v()} onInput={(e) => setV(e.currentTarget.value)} />
     <Button type="submit" variant="primary" size="lg" class="block" disabled={p.busy || !v().trim()}>{p.button}</Button>{p.children}</form>;
 }
+/** Sends the code again, once the last has had half a minute to arrive. */
+function Again(p: { at: number | null; busy: boolean; send: () => void }) {
+  const [may, setMay] = createSignal(false);
+  createEffect(() => { const left = (p.at ?? 0) + 30000 - Date.now(); setMay(left <= 0); if (left > 0) { const t = setTimeout(() => setMay(true), left); onCleanup(() => clearTimeout(t)); } });
+  return <Button variant="ghost" disabled={p.busy || !may()} onClick={p.send}>Send it again</Button>;
+}
+const Out = (p: { href: string; label: string }) => <Row element="a" href={p.href} target="_blank" rel="noreferrer" label={p.label} end={<ExternalLink size={16} class="faint" />} />;
 /** The jaskFit account: signing in, being let in from another phone, and what's signed in. */
 export function Account() {
-  const s = screen(account()), d = () => s.data;
+  const s = screen(account()), d = () => s.data; let typed = "";
   const copy = async () => { try { await navigator.clipboard.writeText(d().recoveryCode!); toast("Copied"); } catch { toast("Copy failed"); } };
   return <div class="sub">
     <Switch>
@@ -36,17 +45,21 @@ export function Account() {
       </Match>
       <Match when={d().is === "out"}>
         <Show when={d().sentTo} fallback={<>
+          <h2>Sign in or create an account</h2>
           <p>Keeps your log on every phone you sign in on.</p>
           <Show when={d().google}><Button variant="secondary" size="lg" class="block" disabled={d().busy} onClick={() => s.act("google")}>Continue with Google</Button></Show>
-          <Ask label="Email" button="Email me a code" type="email" mode="email" auto="email" busy={d().busy} send={(to) => s.act("email", { to })} /></>}>
+          <Ask label="Email" button="Email me a code" type="email" mode="email" auto="email" busy={d().busy} start={typed} send={(to) => { typed = to; s.act("email", { to }); }} />
+          <div class="rows"><Out href={d().links.privacy} label="Privacy" /></div></>}>
           <p>We sent a code to {d().sentTo}.</p>
-          <Ask label="Code" button="Sign in" mode="numeric" auto="one-time-code" max={7} busy={d().busy} send={(is) => s.act("code", { is })} />
+          <Ask label="Code" button="Sign in" mode="numeric" auto="one-time-code" max={7} focus busy={d().busy} send={(is) => s.act("code", { is })} />
+          <Again at={d().sentAt} busy={d().busy} send={() => s.act("resend")} />
           <Button variant="ghost" onClick={() => s.act("otherEmail")}>Use another email</Button>
         </Show>
       </Match>
       <Match when={d().confirming}>
         <p>We sent a code to {d().email}.</p>
-        <Ask label="Code" button={d().confirming === "data" ? "Start again" : "Delete account"} mode="numeric" auto="one-time-code" max={7} busy={d().busy} send={(is) => s.act("confirm", { is })} />
+        <Ask label="Code" button={d().confirming === "data" ? "Start again" : "Delete account"} mode="numeric" auto="one-time-code" max={7} focus busy={d().busy} send={(is) => s.act("confirm", { is })} />
+        <Again at={d().sentAt} busy={d().busy} send={() => s.act("resend")} />
         <Button variant="ghost" disabled={d().busy} onClick={() => s.act("cancelConfirm")}>Cancel</Button>
       </Match>
       <Match when={d().is === "new"}>
@@ -70,6 +83,7 @@ export function Account() {
         <div class="rows"><Row element="button" disabled={d().busy} onClick={() => s.act("sync")} label={d().email!} detail={syncLine(d().sync)} /></div>
         <div class="lbl">Signed in on</div>
         <div class="rows"><For each={d().devices}>{(x) => <Row label={x.name} detail={x.here ? "This phone" : `Last used ${ago(x.lastSeen)}`} end={x.here ? undefined : <Button variant="ghost" disabled={d().busy} onClick={() => s.act("removeDevice", { device: x.id })}>Remove</Button>} />}</For></div>
+        <div class="rows"><Out href={d().links.web} label="Manage on the web" /><Out href={d().links.privacy} label="Privacy" /></div>
         <Button variant="secondary" disabled={d().busy} onClick={() => s.act("newCode")}>New recovery code</Button>
         <Button variant="secondary" disabled={d().busy} onClick={() => s.act("signOut")}>Sign out</Button>
         <Button variant="ghost" class="acct-del" disabled={d().busy} onClick={() => s.act("deleteAccount")}>Delete account</Button>

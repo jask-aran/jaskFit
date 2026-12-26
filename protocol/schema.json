@@ -16535,6 +16535,32 @@
          }
         ]
        },
+       "sentAt": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       },
+       "links": {
+        "type": "object",
+        "properties": {
+         "web": {
+          "type": "string"
+         },
+         "privacy": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "web",
+         "privacy"
+        ],
+        "additionalProperties": false
+       },
        "google": {
         "type": "boolean"
        },
@@ -16691,6 +16717,8 @@
        "busy",
        "wrong",
        "sentTo",
+       "sentAt",
+       "links",
        "google",
        "recoveryCode",
        "othersLog",

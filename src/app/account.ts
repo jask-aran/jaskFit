@@ -4,7 +4,7 @@ import * as service from "../services/account";
 import { kept, token } from "../services/billing";
 import { state } from "../store/session";
 
-export { canGoogle, devices, deviceId, digits, email, othersLog, recoveryCode, waiting } from "../services/account";
+export { canGoogle, devices, deviceId, digits, email, links, othersLog, recoveryCode, waiting } from "../services/account";
 export type AccountIs = "none" | ReturnType<typeof service.accountIs>;
 /** none: this copy has no account server, so says nothing about accounts. */
 export const accountIs = (): AccountIs => service.server() ? service.accountIs() : "none";
@@ -17,7 +17,11 @@ export { busy, sentTo, wrong };
 /** One thing at a time; what went wrong is said on the page, beside what was typed. */
 const once = async (run: () => Promise<unknown>) => { if (busy()) return; setBusy(true); setWrong(null); try { await run(); } catch (e) { setWrong(messageOf(e)); haptic("destructive"); } finally { setBusy(false); } };
 export const look = () => { if (accountIs() === "out") void service.findMethods().catch(() => { /* asked again with the code */ }); else if (accountIs() !== "none") void service.refresh().catch(() => {}); };
-export const sendCode = (to: string) => once(async () => { const at = to.trim().toLowerCase(); await service.askCode(at); setSentTo(at); });
+const [sentAt, setSentAt] = createSignal(0);
+/** When the last code was sent. Another can go half a minute later. */
+export { sentAt };
+export const sendCode = (to: string) => once(async () => { const at = to.trim().toLowerCase(); await service.askCode(at); setSentTo(at); setSentAt(Date.now()); });
+export const resend = () => { const what = confirming(), to = sentTo(); return what ? once(async () => { await service.askConfirm(what); setSentAt(Date.now()); }) : to ? sendCode(to) : undefined; };
 export const backToEmail = () => { setSentTo(null); setWrong(null); };
 export const enterCode = (six: string) => once(async () => { await service.useCode(sentTo()!, six.replace(/\D/g, "")); setSentTo(null); setToConfirm(null); haptic("confirm"); });
 export const google = () => once(async () => { if (await service.useGoogle()) { setToConfirm(null); haptic("confirm"); } });
@@ -29,7 +33,7 @@ export const newCode = () => once(async () => { if (await sure("Make a new recov
 const [toConfirm, setToConfirm] = createSignal<service.Confirms | null>(null);
 /** What the emailed code will do, while it's waited for: only where it can still be done. */
 export const confirming = () => { const what = toConfirm(), is = accountIs(); return what === "data" && is === "locked" || what === "account" && is === "in" ? what : null; };
-const askConfirm = (what: service.Confirms, question: string, yes: string) => once(async () => { if (!await sure(question, yes)) return; await service.askConfirm(what); setToConfirm(what); });
+const askConfirm = (what: service.Confirms, question: string, yes: string) => once(async () => { if (!await sure(question, yes)) return; await service.askConfirm(what); setToConfirm(what); setSentAt(Date.now()); });
 export const cancelConfirm = () => { setToConfirm(null); setWrong(null); };
 export const confirm = (typed: string) => once(async () => {
   const what = confirming(), six = typed.replace(/\D/g, ""); if (!what) return;
@@ -38,7 +42,7 @@ export const confirm = (typed: string) => once(async () => {
 });
 export const startAgain = () => askConfirm("data", "Start the account's data again? What's synced is deleted for good. This phone's log is kept, and goes up in its place.", "Start again");
 export const signOut = () => once(async () => { if (await sure("Sign out? Your log stays on this phone and stops syncing.", "Sign out")) await service.signOut(); });
-export const removeDevice = (id: string) => once(() => service.removeDevice(id));
+export const removeDevice = (id: string) => once(async () => { if (await sure(`Sign out ${service.devices().find(d => d.id === id)?.name ?? "that phone"}? Getting back in takes another phone or your recovery code.`, "Sign out")) await service.removeDevice(id); });
 export const deleteAccount = () => askConfirm("account", `Delete your account and everything synced to it? Your log stays on this phone.${kept().owned ? " This doesn't cancel your subscription: do that in Google Play." : ""}`, "Delete account");
 export const syncNow = () => once(async () => { await service.refresh(); await service.sync(); });
 
