@@ -15,6 +15,10 @@ import { close, open } from "../app/nav";
 import { Full } from "../ui/kit";
 import { Chip, DropMenu, MoreButton, type MenuItem } from "../ui/food";
 import { PillButton } from "@/components/ui/pill";
+import { Dialog } from "@/components/ui/dialog";
+import { CardForm } from "@/components/ui/card";
+import { Actions } from "@/components/ui/actions";
+import { Button } from "@/components/ui/controls";
 import { HOLD, SWIPE, lockDirection, release, slotFor } from "../ui/gesture";
 import { PR_LABEL } from "./ExercisePage";
 import "../workout/workout.css";
@@ -282,6 +286,9 @@ export default function Workout(p: { workoutId: string }) {
   const s = screen(training.workout({ name: "workout", ...p })), live = () => s.data?.status !== "completed";
   // A finished workout is its results; Edit brings the rest of it back.
   const [fixing, setFixing] = createSignal(false), edits = () => live() || fixing();
+  // The page leaves as it is: what it shows is about to be over.
+  const [ending, setEnding] = createSignal(false); let how: "finish" | "discard" | undefined;
+  const end = () => { const go = how; how = undefined; if (go) { s.hold(); s.act(go); } };
   // The time is the UI's to count: how long it's run, and what's left of a rest.
   const [now, setNow] = createSignal(Date.now()), tick = setInterval(() => setNow(Date.now()), 1000);
   onCleanup(() => clearInterval(tick));
@@ -311,11 +318,14 @@ export default function Workout(p: { workoutId: string }) {
           {/* The marked set, from wherever the page is scrolled to: ticked if it's filled in, or else gone to. */}
           <Show when={x().next}>{(n) => <span class="wo-act-set" data-ready={n().ready ? "" : undefined}><PillButton label={`${n().ready ? "Complete" : "Go to"} ${n().move}, set ${n().set}`} icon={n().ready ? <Check stroke-width={2.6} /> : <LocateFixed />}
             button={{ onClick: () => { if (n().ready) return s.act("tick", { block: n().block, set: n().id }); haptic("select"); typeSet(n().id); } }} /></span>}</Show>
-          {/* One way out either way: with sets ticked it asks save or discard, with none there's only discarding. */}
-          <Show when={x().sets.done} fallback={<button class="wo-finish" onClick={() => s.act("discard")}>Finish</button>}>
-            <DropMenu label="Finish workout" up align="right" items={() => [{ label: "Finish and save", run: () => s.act("finish") }, { label: "Discard workout", danger: true, run: () => s.act("discard") }]}
-              trigger={(o, isOpen) => <button class="wo-finish" aria-expanded={isOpen} onClick={o}>Finish</button>} /></Show>
+          <button class="wo-finish" onClick={() => { haptic("press"); setEnding(true); }}>Finish</button>
         </div>
+        {/* One question either way. With nothing ticked there's nothing to save. */}
+        <Dialog alert open={ending()} onOpenChange={setEnding} onAfterClose={end} title={x().sets.done ? `Finish ${x().name}?` : "Discard this workout?"}><CardForm onSubmit={(e) => e.preventDefault()}>
+          <Show when={x().sets.done}><div class="wo-end mono"><b>{fmtClock(ran())}</b><span>{x().sets.done}/{x().sets.all} sets</span></div></Show>
+          <Actions><Button variant="ghost" outline onClick={() => setEnding(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => { how = "discard"; setEnding(false); }}>Discard</Button>
+            <Show when={x().sets.done}><Button class="wo-yes" onClick={() => { how = "finish"; setEnding(false); }}>Finish</Button></Show></Actions></CardForm></Dialog>
         {/* A rest is a slim line under the foot, with its time and controls in it. It opens and closes under it. */}
         <div class="wo-restbox" data-open={resting() ? "" : undefined} inert={!resting()}><div><Show when={lastRest()}>{(q) => <div class="wo-rest" role="group" aria-label="Rest controls">
           <button class="mono" onClick={() => s.act("nudgeRest", { secs: -15 })} aria-label="15 seconds less">−15</button>

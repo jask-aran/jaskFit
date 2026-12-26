@@ -637,7 +637,7 @@ async function workoutTab() {
   await until(() => top().querySelector(".xp-recs") || top().textContent.includes("No sessions yet"), "the exercise page's records, or that there are none");
   window.__app.send({ type: "BACK" }); window.__app.send({ type: "BACK" });
   await until(() => button("Finish"), "back on the workout");
-  click(button("Finish")); click(await until(() => button("Finish and save"), "save or discard"));
+  click(button("Finish")); await until(() => document.querySelector("[role=alertdialog]")?.textContent.includes("Finish"), "one question for finishing"); assert(["Cancel", "Discard", "Finish"].every(t => [...document.querySelectorAll("[role=alertdialog] button")].some(b => b.textContent === t)), "Finishing should offer Cancel, Discard and Finish"); await fixture.yes("Finish");
   await until(() => w().status === "completed", "the workout finished");
   await home();
   assert(await until(() => fixture.shown(`[aria-label="${w().name}, Today"]`), "the workout in History"), "Finished workout missing from History");

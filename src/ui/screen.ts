@@ -12,7 +12,9 @@ export function screen<D, A extends Record<string, Act>, L extends keyof NonNull
   type Parts = Record<string, unknown>;
   const [now, set] = createStore<{ data: D }>({ data: undefined as D });
   const whole = Object.fromEntries(lines.map(k => { const [value, keep] = createSignal<unknown>(null); return [k, { value, keep, last: "" }]; }));
+  let held = false;
   createComputed(() => {
+    if (held) return;
     const said = contract.show() as Parts | null, rest = said && lines.length ? { ...said } : said;
     if (said) for (const k of lines) { const w = whole[k], json = JSON.stringify(said[k]); delete rest![k]; if (json !== w.last) { w.last = json; w.keep(() => JSON.parse(json)); } }
     set("data", reconcile(JSON.parse(JSON.stringify(rest)) as never));
@@ -24,5 +26,7 @@ export function screen<D, A extends Record<string, Act>, L extends keyof NonNull
     try { return await a.run(args as never); } catch (e) { reportSaveError(e); }
   };
   const act: <N extends keyof A & string>(name: N, ...args: Args<A[N]> extends void ? [] : [args: Args<A[N]>]) => void = (name, ...args) => { void ask(name, ...args); };
-  return { get data() { return now.data as [L] extends [never] ? D : Omit<NonNullable<D>, L> | Extract<D, null>; }, line: <K extends L>(k: K) => whole[k].value() as NonNullable<D>[K], act, ask };
+  return { get data() { return now.data as [L] extends [never] ? D : Omit<NonNullable<D>, L> | Extract<D, null>; }, line: <K extends L>(k: K) => whole[k].value() as NonNullable<D>[K], act, ask,
+    /** Keeps showing what it shows now: for a page on its way out, whose thing is about to change or go. */
+    hold: () => { held = true; } };
 }

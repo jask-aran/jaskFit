@@ -27,6 +27,7 @@
 .wo-lead p { margin: var(--space-sm) 0 0; color: var(--fg-rest); font-size: var(--text-row); line-height: var(--leading-row); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wo-lead .wo-foot { margin-top: var(--space-xl); }
 .pn-h:has(> .wo-plan) { align-items: center; } .wo-plan { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--size-touch); margin-block: calc(-1 * var(--space-lg)); color: var(--fg-rest); font-size: var(--text-caption); } .wo-plan svg { width: var(--icon-xs); height: var(--icon-xs); }
+.wo-end { display: flex; align-items: baseline; gap: var(--space-md); color: var(--fg-rest); } .wo-end b { font-size: var(--text-title); font-weight: var(--weight-strong); color: var(--fg); } .ui-button.wo-yes { background: var(--c-good); color: var(--on-fg); }
 .wo-finish[data-pressed] { transform: scale(var(--press)); opacity: 1; }
 /* Sets done sit beside the clock, in the header's own row. */
 .wo-progress { flex: 1; display: flex; align-items: center; gap: var(--space-sm); margin-inline: var(--space-sm) 0; font-size: var(--text-caption); color: var(--muted); }

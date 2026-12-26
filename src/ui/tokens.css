@@ -68,6 +68,8 @@
   /* Pro: its colours, twice over so a slide of half the strip has no seam, and how long that takes. */
   --pro-flow: linear-gradient(90deg, var(--c-p), var(--c-energy), var(--c-f), var(--c-weight), var(--c-p), var(--c-energy), var(--c-f), var(--c-weight), var(--c-p));
   --duration-flow: 6s;
+  /* A page going down into its pill: slow enough to see it land. */
+  --duration-land: 540ms;
   /* A goal's direction */
   --lose: var(--c-weight);
   --hold: var(--c-good);

@@ -46,27 +46,46 @@ function place(el: HTMLElement | null | undefined, x: number, opacity?: number) 
 }
 
 /* A screen that names something on the tab page (data-folds) goes down into it and comes back out of it, instead of
-   sliding: the live workout and its pill. The page travels whole, narrowing to the pill's width as its head reaches the
-   pill's place; what's on it goes first, then the page itself, leaving the pill. Moved, scaled and faded only, which the
-   compositor does alone, however busy the page is. Landing softly either way, and from wherever it is if it's turned back. */
-const FOLD = () => ({ duration: duration("--duration-travel"), easing: easing("--ease-fold") });
+   sliding: the live workout and its pill. The page's ground is lent to a shell behind it. The two travel together while
+   what's on the page fades, and the shell's foot rises to meet its head, so it lands as the pill: its shape, its size, its
+   colour. Then it fades, and the pill is there. Coming out is the same the other way about. Moved, scaled and faded only,
+   which the compositor does alone, however busy the page is; and turned back, it goes on from where it is. */
 const parts = (screen: HTMLElement) => screen.querySelectorAll<HTMLElement>(":scope > .pg-head, :scope > .body, :scope > .foot");
+const now = (el: HTMLElement) => { const s = getComputedStyle(el); return { transform: s.transform === "none" ? "translateY(0) scale(1)" : s.transform, opacity: s.opacity }; };
+const folding = new WeakMap<HTMLElement, Animation>();
 function fold(screen: HTMLElement, base: HTMLElement | undefined, opening: boolean, done?: () => void) {
   const to = screen.dataset.folds && base?.querySelector<HTMLElement>(screen.dataset.folds);
   if (!to || !to.offsetWidth || reducedMotion() || xOf(screen)) return false;
-  const how = FOLD(), now = getComputedStyle(screen), was = { transform: now.transform === "none" ? "translateY(0) scale(1)" : now.transform, opacity: now.opacity }, rest = [...parts(screen)].map((el) => getComputedStyle(el).opacity);
-  screen.getAnimations().forEach((a) => a.cancel()); parts(screen).forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
-  // The pill is where it'll be once the tab page is back in place.
-  const r = to.getBoundingClientRect(), f = screen.getBoundingClientRect();
-  screen.style.transformOrigin = `${r.left - xOf(base!) - f.left + r.width / 2}px 0`; screen.dataset.folding = "";
-  const small = `translateY(${r.top - f.top}px) scale(${r.width / f.width})`, full = "translateY(0) scale(1)", fill = opening ? "none" as const : "forwards" as const;
-  const move = screen.animate([{ transform: opening ? small : was.transform }, { transform: opening ? full : small }], { ...how, fill });
-  // Faded by the clock, not the curve: the move is mostly over by halfway.
-  const fade = (el: HTMLElement, frames: Keyframe[]) => el.animate(frames, { duration: how.duration, easing: "linear", fill });
-  fade(screen, opening ? [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1 }] : [{ opacity: was.opacity }, { opacity: was.opacity, offset: .4 }, { opacity: 0, offset: .7 }, { opacity: 0 }]);
-  // Its head is last to go and first to come, so there's something to follow, and is never read over the pill.
-  parts(screen).forEach((el, i) => fade(el, opening ? [{ opacity: 0 }, { opacity: 0, offset: .1 }, { opacity: 1, offset: i ? .5 : .35 }, { opacity: 1 }] : [{ opacity: rest[i] }, { opacity: 0, offset: i ? .3 : .42 }, { opacity: 0 }]));
-  void move.finished.then(() => { delete screen.dataset.folding; done?.(); }, () => {});
+  let shell = screen.previousElementSibling as HTMLElement | null; const midway = !!shell?.matches(".stack-shell");
+  if (!midway) { shell = document.createElement("div"); shell.className = "stack-shell"; shell.append(document.createElement("i")); shell.firstElementChild!.append(document.createElement("i")); screen.before(shell); }
+  const ground = shell!.firstElementChild as HTMLElement, tint = ground.firstElementChild as HTMLElement, all = [screen, shell!, ground, tint, ...parts(screen)], was = all.map(now);
+  all.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+  // The pill, from the page's own corner: where it'll be once the tab page is back in place. Measured on screen, so divided
+  // back down where the page is drawn scaled (the preview's phone frame).
+  const on = to.getBoundingClientRect(), f = base!.getBoundingClientRect(), k = f.width / base!.offsetWidth || 1, width = screen.offsetWidth, height = screen.offsetHeight;
+  const r = { left: (on.left - f.left) / k, top: (on.top - f.top) / k, width: on.width / k, height: on.height / k }, by = r.width / width;
+  screen.dataset.folding = "";
+  for (const el of [screen, shell!]) { el.style.transformOrigin = `${r.left + r.width / 2}px 0`; el.style.setProperty("--round", `${r.height / by / 2}px`); }
+  const small = `translateY(${r.top}px) scale(${by})`, full = "translateY(0) scale(1)", ease = easing(opening ? "--ease-fold" : "--ease-room"), whole = duration(opening ? "--duration-travel" : "--duration-land");
+  // Each holds, changes between two moments of the whole, and holds again.
+  const play = (el: HTMLElement, key: "transform" | "opacity", from: string | number, to: string | number, start: number, end: number, curve = "linear") =>
+    el.animate([{ [key]: from }, { [key]: from, offset: start, easing: curve }, { [key]: to, offset: end }, { [key]: to }], { duration: whole, fill: opening ? "none" : "forwards" });
+  // The shell's foot, on screen, only goes from the page's to the pill's while its head comes all the way down: worked out
+  // along the move, as its size is changing too. Out of the pill it's the same steps backwards.
+  const at = new DOMMatrix(opening || was[1].transform.startsWith("t") ? undefined : was[1].transform), foot = Array.from({ length: 21 }, (_, i) => { const p = i / 20, head = at.m42 + (r.top - at.m42) * p, size = at.a + (by - at.a) * p;
+    return { transform: `translateY(${Math.min(0, (height + (r.top + r.height - height) * p - head) / size - height)}px)` }; });
+  const move = opening ? play(screen, "transform", small, full, .1, 1, ease) : play(screen, "transform", was[0].transform, small, 0, .75, ease);
+  if (opening) {
+    play(shell!, "transform", small, full, .1, 1, ease); play(shell!, "opacity", 0, 1, 0, .2); ground.animate(foot.reverse(), { duration: whole * .9, delay: whole * .1, easing: ease, fill: "backwards" }); play(tint, "opacity", 1, 0, .1, .28);
+    parts(screen).forEach((el, i) => play(el, "opacity", 0, 1, i ? .25 : .15, i ? .6 : .4));
+  } else {
+    play(shell!, "transform", was[1].transform, small, 0, .75, ease); play(shell!, "opacity", was[1].opacity, 0, .75, 1); ground.animate(foot, { duration: whole * .75, easing: ease, fill: "forwards" }); play(tint, "opacity", midway ? was[3].opacity : 0, 1, .35, .7);
+    parts(screen).forEach((el, i) => play(el, "opacity", was[4 + i].opacity, 0, i ? .05 : .2, i ? .4 : .55));
+  }
+  folding.set(screen, move);
+  const unshell = () => { shell!.remove(); delete screen.dataset.folding; };
+  // Stopped by a swipe rather than turned back, it's a page like any other again.
+  void move.finished.then(() => { if (opening) unshell(); done?.(); }, () => { if (folding.get(screen) === move) unshell(); });
   return true;
 }
 
@@ -85,7 +104,7 @@ export function Stack<S, D = undefined>(p: {
     return { s, d: p.create ? p.create(s, beneath?.d) : (undefined as D), leaving: l, leave: () => setL(true) };
   };
   const live = () => shown().filter((x) => !x.leaving() && x.host);
-  const screenOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > :not(.stack-scrim)");
+  const screenOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > :not(.stack-scrim, .stack-shell)");
   const scrimOf = (x: Shown<S, D>) => x.host?.querySelector<HTMLElement>(":scope > .stack-scrim");
   const under = () => Number(getComputedStyle(document.documentElement).getPropertyValue("--stack-under")) || 0;
   // The tab page stands still under a screen that folds into something on it.

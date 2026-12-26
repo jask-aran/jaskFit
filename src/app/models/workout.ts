@@ -115,21 +115,25 @@ export function workoutModel(p: { workoutId: string }) {
   };
   const setBar = (name: string, kg: number) => setBarDefault(blockName(name), kg);
   const restNow = (secs: number) => { const x = w(); if (x?.status === "running") { haptic("press"); setRest({ workoutId: x.id, exercise: "", until: Date.now() + secs * 1000, total: secs }); } };
+  // The page goes first, down into the workout's pill, and what's saved follows. If it can't be saved the workout's still going.
   const finish = () => {
     const x = w(); if (!x) return;
     if (!x.sets.length) return toast("Tick off a set first");
     if (rest()?.workoutId === x.id) setRest(undefined);
-    updateWorkout(x.id, { type: "layout", blocks: layoutOf(x, plan()) }).then(() => updateWorkout(x.id, { type: "finish", at: Date.now() })).then(done => {
+    close();
+    return updateWorkout(x.id, { type: "layout", blocks: layoutOf(x, plan()) }).then(() => updateWorkout(x.id, { type: "finish", at: Date.now() })).then(done => {
       keepLayout(x.id, new Set(done.sets.map(s => s.id)));
       prunePlans(id => workouts(state.events).some(o => o.id === id));
       const n = prCount(state.events, done);
-      haptic("finish"); close(); toast(`${done.name} saved · ${fmtDur(done.activeMs)}${n ? ` · ${n} PR${n === 1 ? "" : "s"}` : ""}`);
+      haptic("finish"); toast(`${done.name} saved · ${fmtDur(done.activeMs)}${n ? ` · ${n} PR${n === 1 ? "" : "s"}` : ""}`);
     }).catch(reportSaveError);
   };
-  const discard = async () => {
-    const x = w(); if (!x || !await sure(x.sets.length ? `Discard this workout and its ${x.sets.length} set${x.sets.length === 1 ? "" : "s"}?` : "Discard this workout?", "Discard")) return;
+  // Asked for by name where it's offered, and it comes back with Undo, so it isn't asked again.
+  const discard = () => {
+    const x = w(); if (!x) return;
     if (rest()?.workoutId === x.id) setRest(undefined);
-    cancelWorkout(x.id).then(() => { close(); toast("Workout discarded", () => putEvent(x, "absent")); }).catch(reportSaveError);
+    close();
+    return cancelWorkout(x.id).then(() => { toast("Workout discarded", () => putEvent(x, "absent")); }).catch(reportSaveError);
   };
   const remove = async () => { const x = w(); if (x && await sure(`Delete ${x.name}?`, "Delete")) deleteEvent(x).then(() => { close(); toast(`${x.name} deleted`, () => putEvent(x, "absent")); }).catch(reportSaveError); };
   const pauseResume = () => { const x = w(); if (!x || !live()) return; haptic("press");

@@ -12,8 +12,10 @@
    screen's scrim dims what is beneath it; stack.tsx moves both. */
 .stack-base { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .stack, .sheet-host { display: contents; }
-/* On its way into its pill or out of it, a page is a card. */
-.full[data-folding] { border-radius: var(--radius-pane); overflow: hidden; box-shadow: 0 0 0 var(--hairline) var(--line); }
+/* On its way into its pill or out of it, a page is a card: its ground is the shell's, whose corners are the pill's. */
+.full[data-folding] { border-radius: var(--round); overflow: hidden; background: none; }
+.stack-shell { position: absolute; inset: 0; z-index: var(--layer-drawer); overflow: hidden; border-radius: var(--round); pointer-events: none; }
+.stack-shell i { position: absolute; inset: 0; border-radius: inherit; background: var(--bg); } .stack-shell i i { background: var(--frost-fill); opacity: 0; }
 .stack-scrim { position: absolute; inset: 0; z-index: var(--layer-drawer); background: var(--dim); pointer-events: none; opacity: 0; }
 /* The browser pans a screen up and down only, so a sideways drag reaches the swipe back. A sideways scroller inside
    is its own scroll container and keeps its own panning. */
