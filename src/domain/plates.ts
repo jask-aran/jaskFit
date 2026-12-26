@@ -1,5 +1,7 @@
 // Plate counting: what goes on each end of the bar to make a weight, in kg.
 export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25] as const;
+/** The most plates counted for one end, so a mistyped weight isn't thousands of them to work out and draw. */
+export const MAX_PLATES = 40;
 // The bars to choose between. 0 is no bar: a plate-loaded machine, where only the plates are counted.
 export const BARS = [20, 15, 10, 0] as const;
 
@@ -12,11 +14,16 @@ export function barFor(name: string, equip: string): number | null {
 }
 
 /** The fewest plates for one end, heaviest first. short: kg of the total that no pair of plates makes up, below nought when
-    the bar alone is already heavier. */
-export function platesFor(total: number, bar: number): { side: number[]; short: number } {
+    the bar alone is already heavier. tooMany: it's past MAX_PLATES, so none are given. */
+export function platesFor(total: number, bar: number): { side: number[]; short: number; tooMany?: true } {
   let left = Math.max(0, (total - bar) / 2);
   const side: number[] = [];
-  for (const p of PLATES) while (left >= p - 1e-6) { side.push(p); left -= p; }
+  for (const p of PLATES) {
+    const count = Math.floor((left + 1e-6) / p);
+    if (count > MAX_PLATES - side.length) return { side: [], short: total - bar, tooMany: true };
+    for (let i = 0; i < count; i++) side.push(p);
+    left -= count * p;
+  }
   return { side, short: Math.round((total - loaded(side, bar)) * 100) / 100 };
 }
 

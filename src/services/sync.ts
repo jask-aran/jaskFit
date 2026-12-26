@@ -27,19 +27,21 @@ function hashOf(value: unknown) { const s = JSON.stringify(value); let a = 0xdea
 type Remote = { k: string; stamp: string; value: unknown };
 
 /** Writes what came from the other phones. All at once if it fits together; if something doesn't, everything that does. */
-async function apply(list: Remote[]): Promise<Remote[]> {
+async function apply(list: Remote[], signal: AbortSignal): Promise<Remote[]> {
   if (!list.length) return [];
   const write = (some: Remote[]) => transact(current => {
+    signal.throwIfAborted();
     const add: Record<string, unknown[]> = {}, gone: Changes = {}; let settings: unknown;
     for (const r of some) { const [kind, id] = r.k.split(SEP); if (kind === "settings") { if (r.value) settings = r.value; } else if (r.value === null) (gone[DELETES[kind as typeof KINDS[number]]] ??= []).push(id); else (add[kind] ??= []).push(r.value); }
     return { changes: { ...readBackup({ version: 1, events: [], ...add, ...(settings ? { settings } : {}) }, current.settings), ...gone }, result: undefined };
   });
-  try { await write(list); return []; } catch (error) { if (list.length === 1) { console.warn("Not taken from sync yet:", list[0].k.replace(SEP, " "), error); return list; } }
-  const half = list.length >> 1; return [...await apply(list.slice(0, half)), ...await apply(list.slice(half))];
+  try { await write(list); return []; } catch (error) { signal.throwIfAborted(); if (list.length === 1) { console.warn("Not taken from sync yet:", list[0].k.replace(SEP, " "), error); return list; } }
+  const half = list.length >> 1; return [...await apply(list.slice(0, half), signal), ...await apply(list.slice(half), signal)];
 }
 
 /** One round: what's new there comes here, then what's new here goes there. Says whether anything came. */
-export async function syncOnce(key: Uint8Array, ask: Ask, files: Files): Promise<boolean> {
+export async function syncOnce(key: Uint8Array, ask: Ask, files: Files, signal: AbortSignal): Promise<boolean> {
+  signal.throwIfAborted();
   if (storeStatus().access !== "writable") throw new Error("The log isn't ready");
   let m = await readMeta(), came = false; const clock = crypt.stampClock(m.tag);
   // ---- There to here
@@ -62,23 +64,23 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files): Promise
   }
   // Foods before the recipes that use them, and what's made before what's taken from it.
   const order = (r: Remote) => (r.value === null ? 10 : 0) + ["settings", ...KINDS].indexOf(r.k.split(SEP)[0]); take2.sort((a, b) => order(a) - order(b));
-  const held = await apply(take2), stuck = new Set(held.map(r => r.k)); m.held = [...stuck]; came = take2.length > held.length;
+  const held = await apply(take2, signal), stuck = new Set(held.map(r => r.k)); m.held = [...stuck]; came = take2.length > held.length;
   // As it reads once it's saved here, so what came isn't taken for a change and sent straight back.
   let now = flat(savedLog()); for (const r of take2) if (!stuck.has(r.k)) m.records[r.k] = { s: r.stamp, h: now.has(r.k) ? hashOf(now.get(r.k)) : null };
-  await writeMeta(m);
+  await writeMeta(m, signal);
   // ---- Here to there
   const out: { k: string; value: unknown; h: string | null }[] = [];
   for (const [k, value] of now) { const h = hashOf(value); if (m.records[k]?.h !== h && !stuck.has(k)) out.push({ k, value, h }); }
   const gone = Object.entries(m.records).filter(([k, r]) => r.h !== null && !now.has(k)).map(([k]) => k), kept = Object.values(m.records).filter(r => r.h !== null).length;
   // Most of a log vanishing at once is a fault here, not someone deleting it all: it's read back instead of deleted everywhere.
-  if (gone.length > 20 && gone.length > kept / 2) { await writeMeta({ ...blank(), photos: m.photos }); throw new Error("Most of the log was missing here, so it's being read back"); }
+  if (gone.length > 20 && gone.length > kept / 2) { await writeMeta({ ...blank(), photos: m.photos }, signal); throw new Error("Most of the log was missing here, so it's being read back"); }
   for (const k of gone) out.push({ k, value: null, h: null });
   for (let i = 0; i < out.length; i += 200) {
     const some = out.slice(i, i + 200), sent = await Promise.all(some.map(async o => { const [kind, id] = o.k.split(SEP); return crypt.sealRecord(key, kind, id, clock.next(m.records[o.k]?.s), o.value); }));
     const by = new Map(sent.map((w, j) => [w.id, { ...some[j], s: w.stamp }])), r = await ask<{ accepted: { id: string }[]; rejected: { id: string; reason: string }[]; now: number }>("POST", "/v2/records", { records: sent }); clock.observe(r.now);
     for (const { id } of r.accepted) { const o = by.get(id)!; m.records[o.k] = { s: o.s, h: o.h }; }
     if (r.rejected.length) console.warn("Not taken by the server:", r.rejected.map(x => x.reason));
-    await writeMeta(m);
+    await writeMeta(m, signal);
   }
   // ---- Photos: here's go up, and any this phone hasn't got come down.
   for (const e of savedLog().events) if (e.kind === "weigh") for (const id of e.photos) {
@@ -86,8 +88,8 @@ export async function syncOnce(key: Uint8Array, ask: Ask, files: Files): Promise
     const here = await resolvePhoto(id).catch(() => undefined), name = await crypt.fileName(key, id);
     if (here instanceof Blob) await files.put(name, await crypt.sealFile(key, id, await jpegOf(here)));
     else if (typeof here === "string") continue;
-    else { const got = await files.get(name), open = got && await crypt.openFile(key, id, got); if (!open) continue; await keepPhoto(id, new Blob([open], { type: typeOf(open) })); came = true; }
-    m.photos[id] = 1; await writeMeta(m);
+    else { const got = await files.get(name), open = got && await crypt.openFile(key, id, got); if (!open) continue; signal.throwIfAborted(); await keepPhoto(id, new Blob([open], { type: typeOf(open) })); came = true; }
+    m.photos[id] = 1; await writeMeta(m, signal);
   }
   return came;
 }

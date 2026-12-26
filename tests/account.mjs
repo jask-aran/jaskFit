@@ -47,7 +47,7 @@ try {
   await a.send({ type: "CLOSE" }); await a.send({ type: "OPEN", sheet: { name: "food", foodId: "tofu" } }); await sleep(900); await a.ev(`document.querySelector('[aria-label="Delete ingredient"]').click()`); await a.yes("Delete"); await both(a, "Firm tofu", true); await both(b, "Firm tofu", true);
   const quiet = said.length; await sleep(8000); const chatter = (said.slice(quiet).match(/POST \/v2\/records/g) ?? []).length; assert.equal(chatter, 0, "with nothing changing, nothing is sent");
   // Pro, bought on one, is on both.
-  await b.page("subscription"); await b.shot("app-7-pro"); await b.press("Subscribe · $2.00 a month"); await b.yes("Pay"); await b.has("You have Pro"); await a.page("subscription"); await a.has("You have Pro");
+  await b.page("subscription"); await b.shot("app-7-pro"); await b.press("Subscribe · $2.00 a month"); await b.yes("Pay"); await b.has("Manage in Google Play"); await a.page("subscription"); await a.has("Manage in Google Play");
   // Its data started again: the other is locked, and gets back in with the new code.
   await a.page("account"); await a.press("New recovery code"); await a.yes("New code"); await a.has("Your recovery code"); const next = /(\w{4}-){4}\w{4}/.exec(await a.text())[0]; assert.notEqual(next, rescue); await a.press("I've saved it"); await a.has("Synced");
   await b.page("account"); await b.press("Sign out"); await b.yes("Sign out"); await b.has("Email"); assert.ok((await b.log()).text.includes("Rice bowl"), "the log stays"); sql("UPDATE email_codes SET created_at = 0"); said = ""; await b.type(0, email); await b.type(0, await codeFor(b)); await b.has("Let this phone in"); await b.type(0, rescue); await b.has("doesn't open"); await b.type(0, next); await b.has("Synced just now");

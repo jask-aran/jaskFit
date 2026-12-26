@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barFor, loaded, platesFor } from "../src/domain/plates.ts";
+import { MAX_PLATES, barFor, loaded, platesFor } from "../src/domain/plates.ts";
 
 test("plates for one end of the bar", () => {
   assert.deepEqual(platesFor(100, 20), { side: [25, 15], short: 0 });
@@ -9,6 +9,16 @@ test("plates for one end of the bar", () => {
   assert.deepEqual(platesFor(15, 20), { side: [], short: -5 });
   assert.deepEqual(platesFor(120, 0), { side: [25, 25, 10], short: 0 });
   assert.equal(loaded([25, 15], 20), 100);
+});
+
+test("oversized weights never expand into thousands of plates", () => {
+  const full = 20 + 2 * 25 * MAX_PLATES;
+  assert.equal(platesFor(full, 20).side.length, MAX_PLATES);
+  for (const kg of [full + 2.5, 999999, Number.MAX_SAFE_INTEGER, Infinity]) {
+    const count = platesFor(kg, 20);
+    assert.equal(count.tooMany, true);
+    assert.deepEqual(count.side, []);
+  }
 });
 
 test("which exercises take plates", () => {

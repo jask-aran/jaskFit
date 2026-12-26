@@ -129,6 +129,7 @@ input[data-fresh] { border-radius: var(--radius-inset); background: var(--fill);
 .pk { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--space-md); }
 .pk-total { grid-area: 1 / 1; display: flex; flex-direction: column; } .pk-total b { font-size: var(--text-title); font-weight: var(--weight-lift); font-variant-numeric: tabular-nums; } .pk-total small { color: var(--muted); font-size: var(--text-caption); }
 /* One end of the bar: the shaft with its own weight written on it, the collar, then the plates against it. */
+.pk [hidden] { display: none; }
 .pk-end { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; margin-inline: calc(-1 * var(--space-lg)); padding-inline-start: var(--space-lg); --bar-h: var(--space-2xl); }
 .pk-shaft { position: absolute; inset-inline: 0 30%; top: calc(50% - var(--bar-h) / 2); height: var(--bar-h); background: var(--steel); }
 .pk-bar { position: relative; align-self: stretch; width: 24%; min-width: 0; color: var(--fg); font-size: var(--text-caption); }

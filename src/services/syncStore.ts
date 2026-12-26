@@ -9,6 +9,11 @@ const db = () => new Promise<IDBDatabase>((resolve, reject) => { const q = index
 async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const d = await db(); try { return await new Promise((resolve, reject) => { const tx = d.transaction("kv", mode), q = f(tx.objectStore("kv")); tx.oncomplete = () => resolve(q.result); tx.onabort = () => reject(tx.error); }); } finally { d.close(); }
 }
-export async function readMeta(): Promise<SyncMeta> { if (!globalThis.indexedDB) return memory ??= blank(); const v = await run<SyncMeta | undefined>("readonly", s => s.get("meta")); return v?.records ? v : blank(); }
-export async function writeMeta(m: SyncMeta) { if (!globalThis.indexedDB) { memory = m; return; } await run("readwrite", s => s.put(m, "meta")); }
+export async function readMeta(): Promise<SyncMeta> { if (!globalThis.indexedDB) return structuredClone(memory ??= blank()); const v = await run<SyncMeta | undefined>("readonly", s => s.get("meta")); return v?.records ? v : blank(); }
+export async function writeMeta(m: SyncMeta, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (!globalThis.indexedDB) { memory = structuredClone(m); return; }
+  // Opening IndexedDB can finish after sign-out has already cleared the previous session.
+  await run("readwrite", s => { signal.throwIfAborted(); return s.put(m, "meta"); });
+}
 export async function dropMeta() { memory = undefined; if (globalThis.indexedDB) await run("readwrite", s => s.delete("meta") as IDBRequest<undefined>); }

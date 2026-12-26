@@ -22,10 +22,10 @@ const typedInto = (kind: string, was: string, k: string) => {
 export function NumberKeys() {
   const [on, setOn] = createSignal<HTMLInputElement>();
   // A field that says what bar it loads can be filled by plates instead. The choice stays from field to field.
-  const [plates, setPlates] = createSignal(false), [bar, setBar] = createSignal<number>(), [total, setTotal] = createSignal(0), [side, setSide] = createSignal<number[]>([]);
+  const [plates, setPlates] = createSignal(false), [bar, setBar] = createSignal<number>(), [total, setTotal] = createSignal(0), [side, setSide] = createSignal<number[]>([]), [tooMany, setTooMany] = createSignal(false);
   // The weight as typed, or last time's while nothing is typed.
-  const load = (el: HTMLInputElement) => { const b = el.dataset.load === undefined ? undefined : Number(el.dataset.load), t = Number(el.value || el.placeholder) || 0;
-    setBar(b); setTotal(t); setSide(b === undefined ? [] : platesFor(t, b).side); };
+  const load = (el: HTMLInputElement) => { const b = el.dataset.load === undefined ? undefined : Number(el.dataset.load), t = Number(el.value || el.placeholder) || 0, count = b === undefined ? undefined : platesFor(t, b);
+    setBar(b); setTotal(t); setSide(count?.side ?? []); setTooMany(!!count?.tooMany); };
   // The first key replaces what was there; delete takes its last digit off.
   let fresh = false, dirty = false;
   const settled = (el: HTMLElement) => { fresh = false; el.removeAttribute("data-fresh"); };
@@ -54,13 +54,16 @@ export function NumberKeys() {
     const guard = (e: InputEvent) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !el.matches(FIELD)) return;
       const text = e.data ?? e.dataTransfer?.getData("text") ?? "", kind = el.dataset.keys;
       if (text && !(kind === "digits" ? /^\d+$/ : kind === "signed" ? /^-?\d*\.?\d*$/ : /^\d*\.?\d*$/).test(text) || text.includes(".") && el.value.includes(".") && el.selectionStart === el.selectionEnd) e.preventDefault(); else settled(el); };
+    // Typed or pasted by a real keyboard: the plates are counted again. Our own keys have done it already.
+    const typed = (e: Event) => { const el = on(); if (el && e.target === el && el.dataset.load !== undefined && e.isTrusted) load(el); };
     const counting = () => setPlates(true);
+    document.addEventListener("input", typed);
     document.addEventListener("plates", counting); document.addEventListener("focusin", into); document.addEventListener("focusout", out); document.addEventListener("beforeinput", guard);
-    onCleanup(() => { document.removeEventListener("plates", counting); document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
+    onCleanup(() => { document.removeEventListener("input", typed); document.removeEventListener("plates", counting); document.removeEventListener("focusin", into); document.removeEventListener("focusout", out); document.removeEventListener("beforeinput", guard); });
   });
   // Made again only when plates become possible or are switched to, not at every change of bar, so the view stays put.
   const loads = createMemo(() => bar() !== undefined);
   const tool = createMemo(() => !loads() ? undefined : { label: plates() ? "Number keys" : "Plates", icon: <Dumbbell />, on: plates(), toggle: () => setPlates(!plates()),
-    head: <PlateTotal total={total()} bar={bar()!} side={side()} />, panel: <PlateKeys bar={bar()!} side={side()} onSide={onSide} onBar={onBar} /> });
+    head: <PlateTotal total={total()} bar={bar()!} side={side()} tooMany={tooMany()} />, panel: <PlateKeys bar={bar()!} side={side()} tooMany={tooMany()} onSide={onSide} onBar={onBar} /> });
   return <KeySheet tool={tool()} open={!!on()} at={on()} lit={on} keep={FIELD} signed={on()?.dataset.keys === "signed"} label="Number keys" onKey={key} onClose={() => on()?.blur()} onNext={next} nextLabel={after() ? "Next" : "Done"} />;
 }

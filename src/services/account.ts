@@ -27,22 +27,47 @@ export { code as recoveryCode };
 export const email = () => me()?.email ?? null, deviceId = () => me()?.deviceId ?? null;
 /** out; new: signed in and the first here, so the key is about to be made; locked: signed in, without the key; in. */
 export const accountIs = (): "out" | "new" | "locked" | "in" => { const m = me(); return !m ? "out" : m.key ? "in" : m.vault ? "locked" : "new"; };
-function keep(m: Kept | null) { setMe(m); try { if (m) localStorage.setItem(KEY, JSON.stringify(m)); else localStorage.removeItem(KEY); } catch { /* it lasts as long as the app is open */ } }
+// A sync round belongs to one token and one key, even while a response is in flight.
+let session = new AbortController();
+function keep(m: Kept | null) {
+  if (m?.token !== me()?.token || m?.key !== me()?.key) {
+    session.abort();
+    session = new AbortController();
+  }
+  setMe(m);
+  try { if (m) localStorage.setItem(KEY, JSON.stringify(m)); else localStorage.removeItem(KEY); } catch { /* it lasts as long as the app is open */ }
+}
 
 export class Refused extends Error { readonly status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
-async function http(method: string, path: string, body?: BodyInit, type?: string, token = me()?.token) {
-  const r = await fetch(server() + path, { method, body, headers: { ...(type ? { "content-type": type } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(path.startsWith("/v1/blobs") ? 120000 : 20000) }).catch(() => { throw new Error("The account server can't be reached"); });
+async function http(method: string, path: string, body?: BodyInit, type?: string, token = me()?.token, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  // An older phone can't join the two signals. It waits for the answer, and requests() drops it.
+  const timeout = AbortSignal.timeout(path.startsWith("/v1/blobs") ? 120000 : 20000);
+  const r = await fetch(server() + path, { method, body, headers: { ...(type ? { "content-type": type } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: signal ? AbortSignal.any?.([signal, timeout]) ?? timeout : timeout }).catch(() => { throw new Error("The account server can't be reached"); });
   if (r.ok) return r;
   const said = await r.json().catch(() => ({})) as { error?: string; message?: string };
   // Signed out from another phone, or the account is gone. The log here stays.
   if (r.status === 401 && said.error === "signed_out" && token && token === me()?.token) await forget();
   throw new Refused(r.status, said.message ?? `The account server said ${r.status}`);
 }
-const ask: Ask = async <T,>(method: string, path: string, body?: unknown) => await (await http(method, path, body === undefined ? undefined : JSON.stringify(body), body === undefined ? undefined : "application/json")).json() as T;
-const files: Files = {
-  put: async (name, bytes) => { await http("PUT", "/v1/blobs/" + name, new Blob([bytes])); },
-  get: async name => { try { return new Uint8Array(await (await http("GET", "/v1/blobs/" + name)).arrayBuffer()); } catch (e) { if (e instanceof Refused && e.status === 404) return null; throw e; } },
-};
+function requests(token?: string, signal?: AbortSignal): Ask {
+  return async <T,>(method: string, path: string, body?: unknown) => {
+    const r = await http(method, path, body === undefined ? undefined : JSON.stringify(body), body === undefined ? undefined : "application/json", token, signal);
+    const data = await r.json() as T;
+    signal?.throwIfAborted();
+    return data;
+  };
+}
+const ask = requests();
+function files(token: string, signal: AbortSignal): Files {
+  return {
+    put: async (name, bytes) => { await http("PUT", "/v1/blobs/" + name, new Blob([bytes]), undefined, token, signal); },
+    get: async name => {
+      try { return new Uint8Array(await (await http("GET", "/v1/blobs/" + name, undefined, undefined, token, signal)).arrayBuffer()); }
+      catch (e) { if (e instanceof Refused && e.status === 404) return null; throw e; }
+    },
+  };
+}
 async function forget() { live?.close(); live = undefined; keep(null); setDevices([]); setWaiting([]); setPro(null); setCode(null); setDigits(null); setSynced(null); await dropMeta(); }
 
 // ---- Signing in
@@ -62,45 +87,115 @@ export async function useGoogle() { const { token } = await Google.plugin.idToke
 const markOf = (key: Uint8Array) => crypt.fileName(key, "which key");
 const vaultOf = async (key: Uint8Array, c: string) => `|${await crypt.wrapRecovery(key, c)}|${await markOf(key)}`;
 async function makeKey() {
-  const key = crypto.getRandomValues(new Uint8Array(32)), c = crypt.newRecoveryCode(), vault = await vaultOf(key, c), r = await ask<{ stored: boolean; vault: string }>("PUT", "/v1/vault", { wrapped: vault });
+  const m = me(); if (!m) return;
+  const { signal } = session;
+  const key = crypto.getRandomValues(new Uint8Array(32)), c = crypt.newRecoveryCode(), vault = await vaultOf(key, c);
+  const r = await requests(m.token, signal)<{ stored: boolean; vault: string }>("PUT", "/v1/vault", { wrapped: vault });
   // Another phone got there first: it has the key.
   if (!r.stored) return keep({ ...me()!, vault: r.vault, key: null });
   keep({ ...me()!, vault, key: b64(key) }); setCode(c);
 }
 export const savedCode = () => { setCode(null); void sync(); };
 /** A new recovery code in place of the old one, which stops working. */
-export async function newCode() { const m = me(); if (!m?.key) return; const c = crypt.newRecoveryCode(), vault = await vaultOf(unb64(m.key), c); await ask("PUT", "/v1/vault", { wrapped: vault, replace: true }); keep({ ...me()!, vault }); setCode(c); }
-export async function openWithCode(typed: string) { const m = me(); if (!m?.vault) return false; const key = await crypt.unwrapRecovery(m.vault.split("|")[1], typed); if (!key) return false; await opened(key); return true; }
+export async function newCode() {
+  const m = me(); if (!m?.key) return;
+  const { signal } = session, c = crypt.newRecoveryCode(), vault = await vaultOf(unb64(m.key), c);
+  await requests(m.token, signal)("PUT", "/v1/vault", { wrapped: vault, replace: true });
+  keep({ ...m, vault }); setCode(c);
+}
+export async function openWithCode(typed: string) {
+  const m = me(); if (!m?.vault) return false;
+  const { signal } = session, key = await crypt.unwrapRecovery(m.vault.split("|")[1], typed);
+  if (!key || signal.aborted) return false;
+  await opened(key); return true;
+}
 async function opened(key: Uint8Array) { const m = me()!; keep({ ...m, key: b64(key), asking: null }); setDigits(null); await ask("DELETE", "/v1/keys/" + m.deviceId).catch(() => {}); void sync(); }
 /** Asks the phones that are in to let this one in. Both show the same digits. */
-export async function askToBeLetIn() { const m = me(); if (!m) return; const asking = m.asking ?? await crypt.askingKeys(); keep({ ...m, asking }); await ask("POST", "/v1/keys/request", { pub: asking.pub }); setDigits(await crypt.digitsOf(asking.pub)); }
-export async function letIn(id: string) { const w = waiting().find(x => x.deviceId === id), m = me(); if (!w || !m?.key) return; await ask("POST", "/v1/keys/" + id, { pub: w.pub, sealed: await crypt.sealKeyTo(w.pub, unb64(m.key)) }); await refresh(); }
+export async function askToBeLetIn() {
+  const m = me(); if (!m) return;
+  const { signal } = session, asking = m.asking ?? await crypt.askingKeys();
+  signal.throwIfAborted();
+  keep({ ...m, asking });
+  await requests(m.token, signal)("POST", "/v1/keys/request", { pub: asking.pub });
+  const value = await crypt.digitsOf(asking.pub);
+  if (!signal.aborted) setDigits(value);
+}
+export async function letIn(id: string) {
+  const w = waiting().find(x => x.deviceId === id), m = me(); if (!w || !m?.key) return;
+  const { signal } = session, sealed = await crypt.sealKeyTo(w.pub, unb64(m.key));
+  await requests(m.token, signal)("POST", "/v1/keys/" + id, { pub: w.pub, sealed }); await refresh();
+}
 /** Not known, or not wanted: it's signed out as well as refused. */
 export async function turnAway(id: string) { await ask("DELETE", "/v1/devices/" + id); await refresh(); }
 /** Without the code or another phone nobody can open what's there. It's emptied, and this phone's log starts it again. */
-export async function startAgain() { starting = true; try { await ask("DELETE", "/v1/data"); await dropMeta(); keep({ ...me()!, vault: null, key: null, asking: null }); setDigits(null); await makeKey(); } finally { setTimeout(() => { starting = false; }, 3000); } }
+export async function startAgain() {
+  const m = me(); if (!m) return;
+  starting = true;
+  try {
+    await requests(m.token, session.signal)("DELETE", "/v1/data");
+    keep({ ...m, vault: null, key: null, asking: null }); setDigits(null);
+    await dropMeta();
+    if (me()?.token === m.token) await makeKey();
+  } finally { setTimeout(() => { starting = false; }, 3000); }
+}
 
 // ---- Keeping up
 type Me = { deviceId: string; vault: string | null; devices: Device[]; pro?: { until: number } | null };
 export async function refresh() {
-  const got = await ask<Me>("GET", "/v1/me"), m = me(); if (!m) return;
+  const m = me(); if (!m) return;
+  const { signal } = session;
+  const got = await requests(m.token, signal)<Me>("GET", "/v1/me");
   setDevices(got.devices.map(({ id, name, lastSeen }) => ({ id, name, lastSeen }))); setPro(got.pro ?? null);
   // The data may have been started again on another phone: then this key opens nothing now.
-  if (got.vault !== m.vault) { const same = !!m.key && !!got.vault && got.vault.split("|")[2] === await markOf(unb64(m.key)); if (m.key && !same) await dropMeta(); keep({ ...m, vault: got.vault, key: same ? m.key : null }); }
+  if (got.vault !== m.vault) {
+    const same = !!m.key && !!got.vault && got.vault.split("|")[2] === await markOf(unb64(m.key));
+    signal.throwIfAborted();
+    keep({ ...m, vault: got.vault, key: same ? m.key : null });
+    if (m.key && !same) await dropMeta();
+  }
+  if (me()?.token !== m.token) return;
   if (!got.vault) await makeKey();
-  if (me()!.key) { const { requests } = await ask<{ requests: Omit<Waiting, "digits">[] }>("GET", "/v1/keys/requests"); setWaiting(await Promise.all(requests.map(async r => ({ deviceId: r.deviceId, name: r.name, pub: r.pub, digits: await crypt.digitsOf(r.pub) })))); }
-  else if (me()!.asking) { const { sealed } = await ask<{ sealed: string | null }>("GET", "/v1/keys/mine"), key = sealed && await crypt.openKeyFrom(sealed, me()!.asking!); if (key) await opened(key); else setDigits(await crypt.digitsOf(me()!.asking!.pub)); }
+  const current = me(); if (!current || current.token !== m.token) return;
+  const active = session.signal, get = requests(current.token, active);
+  if (current.key) {
+    const { requests: pending } = await get<{ requests: Omit<Waiting, "digits">[] }>("GET", "/v1/keys/requests");
+    const list = await Promise.all(pending.map(async r => ({ deviceId: r.deviceId, name: r.name, pub: r.pub, digits: await crypt.digitsOf(r.pub) })));
+    if (!active.aborted) setWaiting(list);
+  } else if (current.asking) {
+    const { sealed } = await get<{ sealed: string | null }>("GET", "/v1/keys/mine");
+    const key = sealed && await crypt.openKeyFrom(sealed, current.asking);
+    if (active.aborted) return;
+    if (key) await opened(key);
+    else { const value = await crypt.digitsOf(current.asking.pub); if (!active.aborted) setDigits(value); }
+  }
 }
 const round = retrying(async () => {
   const m = me(); if (!m?.key || code()) return;
-  try { await syncOnce(unb64(m.key), ask, files); setSynced(Date.now()); } catch (e) { if (e instanceof Refused && e.status === 401) return; throw e; }
+  const { signal } = session;
+  try {
+    await syncOnce(unb64(m.key), requests(m.token, signal), files(m.token, signal), signal);
+    if (!signal.aborted) setSynced(Date.now());
+  } catch (e) {
+    if (signal.aborted || e instanceof Refused && e.status === 401) return;
+    throw e;
+  }
 }, () => !!me()?.key);
 export const sync = () => server() ? round() : Promise.resolve();
 /** The other side emptied the data: this phone's key is no good, and what it holds stays only here until it's let in again. */
 let starting = false;
-async function cleared() { const m = me(); if (!m || starting) return; await dropMeta(); keep({ ...m, vault: null, key: null, asking: null }); await new Promise(r => setTimeout(r, 1500)); await refresh(); }
+async function cleared() {
+  const m = me(); if (!m || starting) return;
+  keep({ ...m, vault: null, key: null, asking: null });
+  await dropMeta();
+  await new Promise(r => setTimeout(r, 1500));
+  if (me()?.token === m.token) await refresh();
+}
 /** Counts what was bought on this phone for the account. */
-export async function linkPurchase(token: string) { const store = token.startsWith("dev:") ? "dev" : "play", r = await ask<{ pro: { until: number } | null }>("POST", "/v1/purchases", { store, package: isDev() ? "app.jaskfit" : "com.jaskfit.app", token }); setPro(r.pro); }
+export async function linkPurchase(token: string) {
+  const m = me(); if (!m) return;
+  const store = token.startsWith("dev:") ? "dev" : "play", r = await requests(m.token)<{ pro: { until: number } | null }>("POST", "/v1/purchases", { store, package: isDev() ? "app.jaskfit" : "com.jaskfit.app", token });
+  if (me()?.token === m.token) setPro(r.pro);
+}
 
 let live: WebSocket | undefined;
 function connect() {
