@@ -1,0 +1,10 @@
+/* What the app just said (Notice.tsx): one line in the frost, its action at the end; a drag puts it away, so no icon or
+   close. It sits above whatever is at the bottom: the dock on a page, a screen's foot buttons, or the edge. */
+.said-at { position: fixed; inset-inline: var(--space-xl); bottom: calc(var(--size-button) + var(--space-xl) + var(--space-md) + var(--safe-b)); z-index: var(--layer-feedback); pointer-events: none; }
+body:has(.sheet-host:not([data-leaving])) .said-at { bottom: calc(var(--space-xl) + var(--safe-b)); }
+body:has(.sheet-host:not([data-leaving]) .wo-foot) .said-at { bottom: calc(var(--size-button) + var(--space-lg) + var(--space-3xl) + var(--space-md) + var(--safe-b)); }
+.said { pointer-events: auto; touch-action: none; user-select: none; will-change: transform; }
+.said .ui-toast { width: 100%; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding: var(--space-md) var(--space-sm) var(--space-md) var(--space-xl); }
+.said .ui-toast > * { grid-area: auto; }
+.said :is(.ui-toast-icon, .ui-toast-close) { display: none; }
+.said .ui-toast > .ui-button[data-outline] { grid-area: auto; justify-self: end; border-color: transparent; background: none; font-weight: var(--weight-strong); color: var(--fg); }

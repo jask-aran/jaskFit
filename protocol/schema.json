@@ -1219,6 +1219,25 @@
       ]
      }
     },
+    "addTo": {
+     "takes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "enum": [
+         "Breakfast",
+         "Lunch",
+         "Snack",
+         "Dinner"
+        ]
+       }
+      },
+      "required": [
+       "name"
+      ]
+     }
+    },
     "scanInto": {
      "takes": {
       "type": "object",
@@ -2446,6 +2465,77 @@
          },
          "busy": {
           "type": "boolean"
+         },
+         "shapes": {
+          "anyOf": [
+           {
+            "type": "null"
+           },
+           {
+            "type": "object",
+            "properties": {
+             "weight": {
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
+             },
+             "eaten": {
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
+             },
+             "macros": {
+              "anyOf": [
+               {
+                "type": "null"
+               },
+               {
+                "type": "object",
+                "properties": {
+                 "p": {
+                  "type": "number"
+                 },
+                 "c": {
+                  "type": "number"
+                 },
+                 "f": {
+                  "type": "number"
+                 }
+                },
+                "required": [
+                 "p",
+                 "c",
+                 "f"
+                ],
+                "additionalProperties": false
+               }
+              ]
+             },
+             "strength": {
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
+             },
+             "logged": {
+              "type": "array",
+              "items": {
+               "type": "boolean"
+              }
+             }
+            },
+            "required": [
+             "weight",
+             "eaten",
+             "macros",
+             "strength",
+             "logged"
+            ],
+            "additionalProperties": false
+           }
+          ]
          }
         },
         "required": [
@@ -2454,7 +2544,8 @@
          "daysLeft",
          "plans",
          "pending",
-         "busy"
+         "busy",
+         "shapes"
         ],
         "additionalProperties": false
        },
@@ -13044,6 +13135,77 @@
        "busy": {
         "type": "boolean"
        },
+       "shapes": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "weight": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "eaten": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "macros": {
+            "anyOf": [
+             {
+              "type": "null"
+             },
+             {
+              "type": "object",
+              "properties": {
+               "p": {
+                "type": "number"
+               },
+               "c": {
+                "type": "number"
+               },
+               "f": {
+                "type": "number"
+               }
+              },
+              "required": [
+               "p",
+               "c",
+               "f"
+              ],
+              "additionalProperties": false
+             }
+            ]
+           },
+           "strength": {
+            "type": "array",
+            "items": {
+             "type": "number"
+            }
+           },
+           "logged": {
+            "type": "array",
+            "items": {
+             "type": "boolean"
+            }
+           }
+          },
+          "required": [
+           "weight",
+           "eaten",
+           "macros",
+           "strength",
+           "logged"
+          ],
+          "additionalProperties": false
+         }
+        ]
+       },
        "part": {
         "enum": [
          "foods",
@@ -13067,6 +13229,7 @@
        "plans",
        "pending",
        "busy",
+       "shapes",
        "part"
       ],
       "additionalProperties": false

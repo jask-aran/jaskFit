@@ -13,7 +13,7 @@ const READ = {
   events: () => live.events, foods: () => live.foods, recipes: () => live.recipes, presets: () => live.presets,
   exercises: () => live.exercises, settings: () => live.settings, loaded: () => live.loaded,
   weightTrend: d.weightTrend, energyOn: d.energyOn, trendOn: d.trendOn, catalog: d.catalog, strength: d.strength,
-  expenditure: d.expenditure, budgetDays: d.budgetDays, diary: d.diary,
+  expenditure: d.expenditure, burnOn: d.burnOn, budgetDays: d.budgetDays, diary: d.diary,
 };
 type Read = typeof READ & { date?: () => string };
 const keysOf = Object.keys(READ) as (keyof typeof READ)[];
@@ -40,7 +40,7 @@ export const state: typeof live = Object.freeze({
   get exercises() { return at("exercises")(); }, get settings() { return at("settings")(); }, get loaded() { return at("loaded")(); },
 });
 export const weightTrend = () => at("weightTrend")(), energyOn = () => at("energyOn")(), trendOn = () => at("trendOn")(), catalog = () => at("catalog")(), strength = () => at("strength")(),
-  expenditure = () => at("expenditure")(), budgetDays = () => at("budgetDays")(), diary = () => at("diary")();
+  expenditure = () => at("expenditure")(), burnOn = () => at("burnOn")(), budgetDays = () => at("budgetDays")(), diary = () => at("diary")();
 // These two read the log themselves; the diary changes whenever any of it does.
 const asOf = <T>(run: () => T) => { const page = useContext(HeldLog); if (!page) return run(); page.diary(); page.weightTrend(); return untrack(run); };
 export const activeGoal = (day?: string) => asOf(() => d.activeGoal(day));

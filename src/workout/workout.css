@@ -48,8 +48,8 @@
 @keyframes wo-fade { from { opacity: 0; } }
 .wo-restchip svg { width: var(--icon-xs); height: var(--icon-xs); } .wo-restchip[data-on] { color: var(--c-rest); }
 
-.wo-sets[data-bar] { grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-3xl) var(--size-touch) var(--size-3xl) var(--control-lg); column-gap: var(--space-sm); }
-.wo-sets { display: grid; grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--control-lg); column-gap: var(--space-sm); align-items: center; margin-top: var(--space-md); }
+.wo-sets[data-bar] { grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-3xl) var(--size-touch) var(--size-3xl) var(--tick, var(--control-lg)); column-gap: var(--space-sm); }
+.wo-sets { display: grid; grid-template-columns: var(--icon-lg) minmax(0, 1fr) var(--size-4xl) var(--size-3xl) var(--tick, var(--control-lg)); column-gap: var(--space-sm); align-items: center; margin-top: var(--space-md); }
 .wo-hd { display: contents; }
 .wo-hd > span { font-size: var(--text-caption); color: var(--muted); padding-bottom: var(--space-xs); } .wo-hd > span:nth-child(n+3) { text-align: center; white-space: nowrap; }
 /* A row spans the table on the table's own columns, so it can slide as one when swiped away. */
@@ -176,3 +176,5 @@
 .wo-sets[data-bar] .wo-in:has(+ .wo-plates) { text-align: right; padding-inline-end: var(--space-xs); }
 .wo-sets[data-bar] .wo-hd > span:nth-child(3) { text-align: right; padding-inline-end: var(--space-xs); }
 .wo-sets .wo-plates { justify-items: start; margin-inline-start: calc(-1 * var(--space-sm)); padding-inline-start: var(--space-2xs); }
+/* A finished workout: what was lifted, with nothing to press until it's being edited. */
+.wo-results .wo-sets { --tick: 0px; } .wo-results :is(.wo-tick, .wo-band) { display: none; } .wo-results .wo-in { background: none; }

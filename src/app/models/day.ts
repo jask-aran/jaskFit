@@ -1,5 +1,5 @@
 import { createMemo } from "solid-js";
-import { diary, energyOn, state, weightTrend } from "../log";
+import { burnOn, diary, state, weightTrend } from "../log";
 import { date, mealKcal, today } from "../nav";
 import { BANDS, PRESETS, addDays, bandOf, bandTime, gramsFromSplit } from "../../domain/calc";
 import { type Cook, type Meal } from "../../domain/types";
@@ -21,7 +21,7 @@ export function dayModel() {
     return last.trend - (history().find(w => w.date >= since)?.trend ?? last.trend);
   });
   // With no goal the day is measured against your maintenance (balanced split), marked as such, so there is always a reference.
-  const ref = createMemo(() => { if (dv().target) return { ...dv().target!, est: false }; const k = energyOn()(through()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced), est: true }; });
+  const ref = createMemo(() => { if (dv().target) return { ...dv().target!, est: false }; const k = burnOn()(through()); return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced), est: true }; });
   type Item = { at: number; kind: "meal"; m: Meal } | { at: number; kind: "cook"; c: Cook };
   const items = createMemo<Item[]>(() => [...dv().meals.map((m) => ({ at: m.at, kind: "meal" as const, m })), ...dv().cooks.map((c) => ({ at: c.at, kind: "cook" as const, c }))].sort((a, b) => a.at - b.at));
   const atBand = (name: string) => bandTime(date(), name);

@@ -103,8 +103,6 @@ async function onboard() {
 async function meals() {
   const { assert, until, byLabel, type, click, button, sheet, top, home, events , itemRow, lunchToday } = fixture;
   click(byLabel("Add to Lunch"));
-  await sheet("Lunch");
-  click(button("Add food"));
   await sheet("Add food");
   click(button("Custom ingredient"));
   await sheet("Custom ingredient");
@@ -192,8 +190,8 @@ async function repeatBand() {
   const { assert, until, byLabel, click, button, events, sheet, home, itemRow } = fixture;
   click(byLabel("Next day"));
   await until(() => fixture.shown(".dl-band") && !fixture.shown(".dl-row"), "Empty day");
-  click(byLabel("Add to Lunch"));
-  await sheet("Lunch");
+  click(byLabel("Add to Lunch")); await sheet("Add food");
+  window.__app.send({ type: "BACK" }); await sheet("Lunch");
   const add = await until(() => byLabel("Add Lunch fixture"), "Yesterday's lunch in the meal");
   click(add);
   await until(() => itemRow("Lunch fixture"), "Added from yesterday");
@@ -456,7 +454,7 @@ async function cookForMeal() {
   await sheet("Lunch");
   assert(guesses().length === 1 && guesses()[0].src.kind === "quick" && Math.round(guesses()[0].per.kcal) === 765, "The guess was recorded as " + JSON.stringify(guesses()));
   assert(Object.keys(log().foods).length === foods, "A guess saved a food");
-  const toastOf = await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(x => x.textContent.includes("Estimated lunch added")), "Estimate toast");
+  const toastOf = await until(() => [...document.querySelectorAll("[data-toast]")].find(x => x.textContent.includes("Estimated lunch added")), "Estimate toast");
   click([...toastOf.querySelectorAll("button")].find(b => b.textContent.trim() === "Undo")); await until(() => !guesses().length, "Undo of the guess");
   window.__app.send({ type: "CLOSE" });
   await home();
@@ -489,9 +487,9 @@ async function cookForMeal() {
   // Named, not the first one offered: before half past twelve, lunch is later than what was just thrown out.
   click(byLabel("Put back 150 g"));
   await until(() => wasted() === "75" && button("Eat"), "the portions back in the pot");
-  const eaten = () => events("meal").flatMap(m => m.items).filter(i => i.src.id === cook.id).length, had = eaten(), before = new Set(document.querySelectorAll("[data-sonner-toast]"));
+  const eaten = () => events("meal").flatMap(m => m.items).filter(i => i.src.id === cook.id).length, had = eaten(), before = new Set(document.querySelectorAll("[data-toast]"));
   click([...top().querySelectorAll('[aria-label^="Put back"]')].find(b => /portion/.test(b.getAttribute("aria-label")))); await until(() => eaten() === had - 1, "the eaten portion back in the pot");
-  const undo = await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(x => !before.has(x) && x.textContent.includes("Meal prep is back in the fridge")), "the put-back toast");
+  const undo = await until(() => [...document.querySelectorAll("[data-toast]")].find(x => !before.has(x) && x.textContent.includes("Meal prep is back in the fridge")), "the put-back toast");
   click([...undo.querySelectorAll("button")].find(b => b.textContent.trim() === "Undo")); await until(() => eaten() === had, "Undo of putting it back");
   click(byLabel("Unit: all of it")); click(button("Throw out")); await fixture.yes("Throw out"); await home();
   localStorage.setItem("fixture.meals", String(events("meal").length));
@@ -626,7 +624,8 @@ async function workoutTab() {
   // Its row starts it again, with the same exercises and numbers, without opening the old one.
   assert(/\d×\s*Bench press/.test(fixture.shown(`[aria-label="${w().name}, Today"]`).innerText), "History doesn't say what was done");
   // Opened from History, what was lifted is still written in.
-  click(fixture.shown(`[aria-label="${w().name}, Today"]`)); await until(() => top() !== document && byLabel("Set 1 weight in kg"), "the finished workout's sets");
+  click(fixture.shown(`[aria-label="${w().name}, Today"]`)); const edit = await until(() => top() !== document && button("Edit"), "the finished workout"); assert(!byLabel("Add set") && top().querySelector(".wo-sets").inert, "A finished workout can be changed before Edit");
+  click(edit); await until(() => byLabel("Set 1 weight in kg") && byLabel("Add set"), "the finished workout's sets");
   assert(byLabel("Set 1 weight in kg").value === "60" && byLabel("Set 1 reps").value === "8", "A finished workout opens with its figures blank");
   click(byLabel("Close")); await home();
   click(byLabel(`Start ${w().name} again`));
@@ -682,11 +681,11 @@ async function removeFoods() {
   const { until, byLabel, type, click, button, sheet, top, home, events } = fixture, wait = ms => new Promise(r => setTimeout(r, ms));
   await home(); window.__app.send({ type: "VIEW", view: "day" }); window.__app.send({ type: "DATE", date: "2026-01-14" }); await wait(300);
   const add = async (name, kcal) => { click(button("Add food")); await sheet("Add food"); click(button("Custom ingredient")); await sheet("Custom ingredient"); type("Name", name); type("Energy kcal", String(kcal)); click(button("Add once · " + kcal)); await sheet("Snack"); };
-  click(byLabel("Add to Snack")); await sheet("Snack"); await add("Hold one", 110); await add("Hold two", 220);
+  click(byLabel("Add to Snack")); await sheet("Add food"); window.__app.send({ type: "BACK" }); await sheet("Snack"); await add("Hold one", 110); await add("Hold two", 220);
   const names = () => events("meal").find(m => m.items.some(i => /^Hold /.test(i.name)))?.items.map(i => i.name).sort().join() ?? "none";
   const remove = async (row) => { row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     click(await until(() => [...document.querySelectorAll("[role^=menuitem]")].find(m => m.textContent.trim() === "Remove"), "Remove in its menu")); };
-  const undo = async (name) => click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes("Removed " + name))?.querySelector("button"), "Undo for " + name));
+  const undo = async (name) => click(await until(() => [...document.querySelectorAll("[data-toast]")].find(t => t.textContent.includes("Removed " + name))?.querySelector("button"), "Undo for " + name));
   await remove([...top().querySelectorAll(".kt-row")].find(r => r.textContent.includes("Hold one")));
   await until(() => names() === "Hold two", "the food removed on the meal's page");
   await undo("Hold one"); await until(() => names() === "Hold one,Hold two", "the food back in the meal, now " + names());
@@ -703,7 +702,7 @@ async function starterKitchen() {
   const before = Object.keys(log().foods).length;
   const chip = await until(() => fixture.shown(".kn-staples button"), "Staples"), name = chip.getAttribute("aria-label");
   click(chip); await until(() => Object.keys(log().foods).length === before + 1, name + " saved");
-  click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes(name.replace("Add ", "") + " added"))?.querySelector("button"), "Undo for " + name));
+  click(await until(() => [...document.querySelectorAll("[data-toast]")].find(t => t.textContent.includes(name.replace("Add ", "") + " added"))?.querySelector("button"), "Undo for " + name));
   await until(() => Object.keys(log().foods).length === before, name + " taken back");
   click(byLabel("Back")); await until(() => top() === document, "Ingredients closed");
   window.__app.send({ type: "VIEW", view: "recipes" });
@@ -721,7 +720,7 @@ async function starterKitchen() {
   const now = fixture.itemRow("Banana, cavendish, peeled, raw").getAttribute("aria-label");
   assert(byLabel("Recipe name").placeholder === "New recipe" && !button("Save").disabled, "An unnamed recipe cannot be saved");
   click(byLabel("Close")); await until(() => top() === document, "Kitchen after leaving");
-  click(await until(() => [...document.querySelectorAll("[data-sonner-toast]")].find(t => t.textContent.includes("Recipe not saved"))?.querySelector("button"), "Undo for leaving"));
+  click(await until(() => [...document.querySelectorAll("[data-toast]")].find(t => t.textContent.includes("Recipe not saved"))?.querySelector("button"), "Undo for leaving"));
   await sheet("New recipe");
   assert(fixture.itemRow("Banana, cavendish, peeled, raw")?.getAttribute("aria-label") === now, "Undo did not bring the recipe back as it was");
   assert(!Object.keys(log().recipes).length, "An unsaved recipe was stored");
@@ -739,7 +738,7 @@ async function verifyGutters() {
   const g = probe.getBoundingClientRect().width; probe.remove();
   assert(g > 0, "No --gutter");
   const W = document.documentElement.clientWidth, bad = [];
-  const exempt = el => el.closest("[data-bleed], .ui-notifications, [data-sonner-toaster]") || (() => { for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed") return true; return false; })();
+  const exempt = el => el.closest("[data-bleed], .said-at") || (() => { for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed") return true; return false; })();
   const clip = (el, r, self) => { let { left, right } = r; for (let e = self ? el : el.parentElement; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.overflowX !== "visible") { const c = e.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); } } return { left, right }; };
   const check = (where) => {
     const root = top() === document ? fixture.shown(".page") : top();

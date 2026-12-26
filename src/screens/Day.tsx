@@ -44,15 +44,15 @@ export default function Day() {
     <div class="bd-mac"><For each={MACROS}>{([n, k]) => { const t = () => d().target[k]; return <div>
       <div class="bd-mrow"><span class="lbl">{n}</span><span class="mono">{Math.round(shown[k]())}{t() ? `/${Math.round(t()!)}` : ""}g</span></div>
       <div class="bd-bar"><i style={{ transform: `scaleX(${t() ? Math.min(1, shown[k]() / t()!) : 0})`, background: `var(--${k})` }} /></div></div>; }}</For></div>
-    {/* The day, a quiet line per meal with its hours and its two ways to add, then under it each food item with
+    {/* The day, a quiet line per meal with its hours (what it comes to, once there's food in it) and its two ways to add, then under it each food item with
         a ring of where its energy comes from, its name and its kcal. Hold a food for its menu. */}
     <div class="dayscroll">
       <GoalOver over={d().goalOver} onNext={(is) => s.act("next", { is })} onGo={() => s.act("goOn")} />
       <For each={DIARY}>{(name) => { const b = () => d().meals.find((x) => x.name === name)!; return <div class="dl">
         <div class="dl-head" data-now={d().now === name ? "" : undefined}>
-          <button class="dl-band" onClick={() => s.act("openMeal", { name })} aria-label={name}><span>{name}</span><span class="mono">{RANGE[name]}</span></button>
+          <button class="dl-band" onClick={() => s.act("openMeal", { name })} aria-label={name}><span>{name}</span><Show when={b().kcal} fallback={<span class="mono">{RANGE[name]}</span>}><span class="mono dl-sum">{E(b().kcal)}</span></Show></button>
           <span class="dl-acts"><button aria-label={`Scan into ${name}`} onClick={() => s.act("scanInto", { name })}><ScanBarcode aria-hidden="true" /></button>
-            <button aria-label={`Add to ${name}`} onClick={() => s.act("openMeal", { name })}><Plus aria-hidden="true" /></button></span></div>
+            <button aria-label={`Add to ${name}`} onClick={() => s.act("addTo", { name })}><Plus aria-hidden="true" /></button></span></div>
         <Show when={b().items.length}><div class="dl-items">
           <For each={b().items}>{(e) => e.kind === "food"
             ? <DropMenu label={`${e.name} actions`} align="right" block items={() => foodMenu(e, () => s.act("changeAmount", { meal: e.meal, food: e.id }), () => s.act("remove", { meal: e.meal, food: e.id }))}

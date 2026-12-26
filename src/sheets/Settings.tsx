@@ -2,7 +2,6 @@ import * as core from "../core/settings";
 import { screen } from "../ui/screen";
 import { messageOf, toast } from "../port";
 import { back, backFromSettings, open, E, unit } from "../app/nav";
-import { Note } from "@/components/ui/state";
 import { ChevronRight } from "lucide-solid";
 import { Row } from "@/components/ui/row";
 import { Button } from "@/components/ui/controls";
@@ -46,6 +45,7 @@ const Line = (p: { label: string; children: any }) => <div class="ab-line"><span
 // Set when a goal is started, so here it only says what it is; a tap goes there.
 const Set = (p: { label: string; value: string }) => <button class="ab-line" aria-label={p.label} onClick={() => open({ name: "goals" })}><span>{p.label}</span><span class="ab-value">{p.value}<ChevronRight /></span></button>;
 const Head = (p: { children: any; first?: boolean }) => <div class="lbl" style={{ "margin-top": p.first ? "var(--space-md)" : "var(--space-2xl)" }}>{p.children}</div>;
+const Time = (p: { label: string; value: string; onChange: (at: string) => void }) => <input class="mono jf-time" type="time" aria-label={p.label} value={p.value} onChange={(e) => { if (e.currentTarget.value) p.onChange(e.currentTarget.value); }} />;
 
 // Typed numbers save when you leave the field, leave the page or put the app away.
 function numberFields(saved: () => You, save: (v: Partial<Record<"age" | "heightCm", number | null>>) => Promise<unknown>) {
@@ -109,35 +109,28 @@ function BodyFatPart() {
 // Weigh-ins: your usual wake time tells morning readings from later ones.
 function Weighing() {
   const s = screen(parts.weighing());
-  return <>
-    <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <Cell label="Usual wake time"><input class="mono jf-time" type="time" aria-label="Usual wake time" value={s.data.wakeTime} onChange={(e) => { if (e.currentTarget.value) s.act("wake", { at: e.currentTarget.value }); }} /></Cell>
-    </div>
-    <div class="rows" style={{ "margin-top": "var(--space-lg)" }}>
-      <Row label="Morning reminder" end={<Switch label="Morning reminder" checked={s.data.reminder} onChange={(on) => s.act("reminder", { on })} />} />
-    </div>
-  </>;
+  return <section class="pn-sec">
+    <Line label="Usual wake time"><Time label="Usual wake time" value={s.data.wakeTime} onChange={(at) => s.act("wake", { at })} /></Line>
+    <Line label="Morning reminder"><Switch label="Morning reminder" checked={s.data.reminder} onChange={(on) => s.act("reminder", { on })} /></Line>
+  </section>;
 }
 
 // Notifications: each kind is on unless you switch it off. They need the latest app from the site; the web update
 // alone can't show them.
 function Notifications() {
   const s = screen(parts.notifications()), d = () => s.data;
-  const row = (label: string, checked: () => boolean, change: (on: boolean) => void) => <Row label={label} end={<Switch label={label} checked={checked()} onChange={change} />} />;
+  const row = (label: string, checked: () => boolean, change: (on: boolean) => void) => <Line label={label}><Switch label={label} checked={checked()} onChange={change} /></Line>;
   return <>
-    <div class="rows" style={{ "margin-top": "var(--space-md)" }}>
+    <section class="pn-sec">
       {row("Meal reminders", () => d().meals, (on) => s.act("notify", { of: "meals", on }))}
       {row("Workout in progress", () => d().workout, (on) => s.act("notify", { of: "workout", on }))}
       {row("Morning weigh-in", () => d().weighIn, (on) => s.act("reminder", { on }))}
       {row("Budget changes", () => d().budget, (on) => s.act("notify", { of: "budget", on }))}
-    </div>
+    </section>
     <Show when={d().meals}>
-      <Head>Meal times</Head>
-      <div class="grid2" style={{ "margin-top": "var(--space-sm)" }}>
-        <For each={d().mealTimes}>{(m) => <Cell label={m.meal}>
-          <input class="mono jf-time" type="time" aria-label={`${m.meal} time`} value={m.at} onChange={(e) => { if (e.currentTarget.value) s.act("mealTime", { meal: m.meal, at: e.currentTarget.value }); }} />
-        </Cell>}</For>
-      </div>
+      <section class="pn-sec"><span class="lbl">Meal times</span>
+        <For each={d().mealTimes}>{(m) => <Line label={m.meal}><Time label={`${m.meal} time`} value={m.at} onChange={(at) => s.act("mealTime", { meal: m.meal, at })} /></Line>}</For>
+      </section>
     </Show>
   </>;
 }
@@ -145,24 +138,21 @@ function Notifications() {
 function Display() {
   const s = screen(parts.display());
   return <>
-    <div class="grid2" style={{ "margin-top": "var(--space-md)" }}>
-      <Cell label="Energy"><Seg label="Energy unit" value={s.data.energy} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Cell>
-    </div>
-    <Head>Font</Head>
-    <div class="rows"><For each={s.data.fonts}>{(f) => <Row element="button" class="jf-row" current={s.data.font === f.v} onClick={() => s.act("font", { is: f.v })} label={<span class="font-pick" data-face={f.v}>{f.label}</span>} meta={<span class="font-pick" data-face={f.v}>Fri 25 · 1,480</span>} />}</For></div>
+    <section class="pn-sec"><Line label="Energy"><Seg label="Energy unit" value={s.data.energy} onChange={(is) => s.act("unit", { is })} options={[...UNITS]} /></Line></section>
+    <section class="pn-sec"><span class="lbl">Font</span><div class="rows"><For each={s.data.fonts}>{(f) => <Row element="button" class="jf-row" current={s.data.font === f.v} onClick={() => s.act("font", { is: f.v })} label={<span class="font-pick" data-face={f.v}>{f.label}</span>} meta={<span class="font-pick" data-face={f.v}>Fri 25 · 1,480</span>} />}</For></div></section>
   </>;
 }
 
 function Exercises() {
   const s = screen(parts.exercises());
-  return <>
-    <div class="rows" style={{ "margin-top": "var(--space-md)" }}>
+  return <section class="pn-sec">
+    <div class="rows">
       <For each={s.data.exercises} fallback={<Row quiet label="None yet" detail="Type a name in Add exercise that isn't listed to add your own." />}>
         {(e) => <Row element="button" onClick={() => open({ name: "exercisePage", exercise: e.name })} label={e.name} detail={`${e.part} · ${e.gear}`}
           meta={e.sent ? "Sent for review" : "Kept on this phone"} />}
       </For>
     </div>
-  </>;
+  </section>;
 }
 
 function Data() {
@@ -173,47 +163,44 @@ function Data() {
   const copy = async (what: "export" | "exportEarlier", said: string) => { const got = await s.ask(what) as { json: string | null } | undefined; if (!got?.json) return;
     try { await navigator.clipboard.writeText(got.json); toast(said); } catch (error) { toast("Copy failed: " + messageOf(error)); } };
   return <>
-    <Note><span>{d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Back it up now and then, somewhere else.")}</span></Note>
-    <Row label="Send label photos" end={<Switch label="Send label photos" checked={d().sendsLabels} onChange={(on) => s.act("sendLabels", { on })} />} />
+    <section class="pn-sec"><p class="set-note">{d().note ?? (d().kept === "claude-db" ? "Synced to your account, private to you." : "Saved on this phone only. Back it up now and then, somewhere else.")}</p>
+    <Line label="Send label photos"><Switch label="Send label photos" checked={d().sendsLabels} onChange={(on) => s.act("sendLabels", { on })} /></Line>
     <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}>
       <Show when={canSaveFiles()} fallback={<Button variant="secondary" onClick={() => copy("export", "Copied all data as JSON")}>Copy all data</Button>}><Button variant="secondary" disabled={busy()} onClick={backUp}>Back up</Button></Show>
       <Button variant="secondary" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()} disabled={busy()}>Restore</Button><input type="file" accept="application/zip,.zip,application/json,.json,text/plain" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void hold(() => s.ask("restoreFile", { file: f })); e.currentTarget.value = ""; }} />
-    </div>
-    <Show when={d().earlier}>{(b) => <>
-      <Head>Before the last update</Head>
-      <Note><span>{`A copy of your log from ${day(b().at)}, taken before the update, is kept on this phone.`}</span></Note>
+    </div></section>
+    <Show when={d().earlier}>{(b) => <section class="pn-sec"><span class="lbl">Before the last update</span>
+      <p class="set-note">{`A copy of your log from ${day(b().at)}, taken before the update, is kept on this phone.`}</p>
       <div class="row-btns" style={{ "margin-top": "var(--space-sm)" }}><Button variant="secondary" onClick={() => copy("exportEarlier", "Copied the earlier copy of your log")}>Copy it</Button><Button variant="secondary" onClick={() => s.act("restoreEarlier")}>Restore it</Button></div>
-    </>}</Show>
+    </section>}</Show>
   </>;
 }
 
 // The development copy's own: every state the subscription can be in, without paying or waiting.
 function Testing() {
   const s = screen(parts.testing()), d = () => s.data;
-  return <div class="sub">
+  return <section class="pn-sec"><div class="sub">
     <Cell label="jaskFit Pro"><Seg label="jaskFit Pro" value={d().plan} onChange={(is) => s.act("plan", { is })} options={[{ v: "first", label: "7 days" }, { v: "last", label: "1 day" }, { v: "ended", label: "Ended" }, { v: "pro", label: "Pro" }]} /></Cell>
     <Cell label="Paying"><Seg label="Paying" value={d().payment} onChange={(is) => s.act("payment", { is })} options={[{ v: "works", label: "Works" }, { v: "fails", label: "Fails" }, { v: "waits", label: "Waits" }]} /></Cell>
     <Row element="button" onClick={() => open({ name: "settingsPart", part: "subscription" })} label="Subscribe page" end={<ChevronRight size={16} class="faint" />} />
-  </div>;
+  </div></section>;
 }
 
 const PARTS: Record<Exclude<SettingsPart, "foods">, { title: string; body: () => any }> = {
   you: { title: "About you", body: () => <AboutYou /> },
-  body: { title: "Body fat", body: () => <BodyFatPart /> },
+  body: { title: "Body fat", body: () => <section class="pn-sec"><BodyFatPart /></section> },
   weighing: { title: "Weigh-ins", body: () => <Weighing /> },
   notifications: { title: "Notifications", body: () => <Notifications /> },
   display: { title: "Display", body: () => <Display /> },
   exercises: { title: "Your exercises", body: () => <Exercises /> },
   data: { title: "Data and backup", body: () => <Data /> },
   subscription: { title: "jaskFit Pro", body: () => <Subscribe /> },
-  account: { title: "Account", body: () => <Account /> },
+  account: { title: "Account", body: () => <section class="pn-sec"><Account /></section> },
   testing: { title: "Testing", body: () => <Testing /> },
 };
 export function SettingsPartPage(p: { part: SettingsPart }) {
   if (p.part === "foods") return <Ingredients />;
-  if (p.part === "you") return <Full title={PARTS[p.part].title} onBack={back} pane><AboutYou /></Full>;
-  if (p.part === "body") return <Full title={PARTS[p.part].title} onBack={back} pane><section class="pn-sec"><BodyFatPart /></section></Full>;
-  return <Full title={PARTS[p.part].title} onBack={back}><div class="set-part">{PARTS[p.part].body()}</div></Full>;
+  return <Full title={PARTS[p.part].title} onBack={back} pane class="set-part">{PARTS[p.part].body()}</Full>;
 }
 
 // The Settings tab: your goal, then a short list of sections, each line saying how it's set now.

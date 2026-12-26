@@ -79,7 +79,7 @@ export const CONVERSATIONS = {
   },
   async "edit-a-meal"(a) {
     await start(a); const lunch = () => a.data("meal").foods;
-    await a.act("day", "scanInto", { name: "Lunch" }); await a.act("add", "scan", { on: false }); await a.act("add", "meal", { name: "Snack" }); await a.act("add", "meal", { name: "Lunch" });
+    await a.act("day", "addTo", { name: "Lunch" }); assert.equal(a.data("add").into, "Lunch"); await a.act("add", "meal", { name: "Lunch" }); await a.act("day", "scanInto", { name: "Lunch" }); await a.act("add", "scan", { on: false }); await a.act("add", "meal", { name: "Snack" }); await a.act("add", "meal", { name: "Lunch" });
     await a.act("add", "add", { id: "rice" }); await a.act("add", "add", { id: "chicken" }); await a.act("add", "search", { text: "egg" });
     assert.ok(a.data("add").common.rows.length); await a.back(); assert.equal(lunch().length, 2);
     await a.act("meal", "remove", { food: lunch()[0].id }); await a.undo(); assert.equal(lunch().length, 2);

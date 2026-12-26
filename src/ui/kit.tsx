@@ -4,7 +4,7 @@ import { messageOf } from "../port";
 import { numberField } from "./NumberKeys";
 import { send, view } from "../app/nav";
 import { periodSwipe } from "./periodSwipe";
-import { NotificationToaster, toast as ctoast } from "@/components/ui/notifications";
+export { Notices as Toast } from "./Notice";
 import { Spinner as CSpinner, Segmented, Switch as CSwitch, Input, Button } from "@/components/ui/controls";
 import { JSX, Show } from "solid-js";
 import { ChevronDown, ChevronLeft, ChevronRight, Settings, X } from "lucide-solid";
@@ -76,5 +76,3 @@ export function Sheet(p: { label: string; onClose: () => void; children: JSX.Ele
 }
 export function Spinner() { return <span role="status" aria-label="Working"><CSpinner /></span>; }
 
-// Where the app's messages (port.ts) show, as Conduit's notifications.
-export const Toast = () => <NotificationToaster />;

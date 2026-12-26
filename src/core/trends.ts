@@ -48,7 +48,7 @@ export const TREND_PARTS = Object.keys(TRENDS) as View[];
 export const trendsAt = () => { const [at, go] = createSignal<View>("home");
   return { show: () => ({ part: at(), range: range(), from: from(), locked: locked(), badge: badge() }), acts: { go: act({ to: one<View>(...TREND_PARTS) }, ({ to }) => go(to)), range: act({ to: one<Range>("1M", "3M", "6M", "1Y") }, ({ to }) => setRange(to)) } }; };
 export const trends = () => {
-  const frame = trendsAt(), at = createMemo(() => frame.show().part), part = createMemo(() => TRENDS[at()]()), offer = subscription();
+  const frame = trendsAt(), at = createMemo(() => frame.show().part), part = createMemo(() => TRENDS[at()]()), offer = subscription(true);
   // Every part's acts are named here, so the schema has them; one that isn't part of what's showing does nothing.
   const pass = (name: string, a: Act) => ({ ...a, run: (args: never) => locked() ? undefined : (part().acts as Contract["acts"])[name]?.run(args) });
   return { show: () => ({ ...frame.show(), ...(locked() ? { subscription: offer.show() } : part().show()) }),

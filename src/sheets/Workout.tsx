@@ -12,7 +12,7 @@ import { Check, GripVertical, Pause, Play, Plus, MoreHorizontal, Timer } from "l
 import { REST_CHOICES, fmtClock, fmtDur, fmtNum } from "../domain/training";
 import { close, open } from "../app/nav";
 import { Full } from "../ui/kit";
-import { DropMenu, MoreButton, type MenuItem } from "../ui/food";
+import { Chip, DropMenu, MoreButton, type MenuItem } from "../ui/food";
 import { PillButton } from "@/components/ui/pill";
 import { HOLD, SWIPE, lockDirection, release, slotFor } from "../ui/gesture";
 import { PR_LABEL } from "./ExercisePage";
@@ -91,9 +91,11 @@ const restLabel = (s: number) => s ? fmtClock(s * 1000) : "Off";
 
 // A workout: its name, clock and progress on top, then a card with each exercise and its
 // sets as rows (last time's numbers in grey, then weight and reps, then a tick). A ticked set is saved to the log as
-// you go, so there is nothing to commit; Finish ends the clock. A finished workout opens the same way, to fix a set.
+// you go, so there is nothing to commit; Finish ends the clock. A finished workout opens as its results.
 export default function Workout(p: { workoutId: string }) {
   const s = screen(training.workout({ name: "workout", ...p })), blocks = () => s.data?.blocks ?? [], live = () => s.data?.status !== "completed";
+  // A finished workout is its results; Edit brings the rest of it back.
+  const [fixing, setFixing] = createSignal(false), edits = () => live() || fixing();
   // The time is the UI's to count: how long it's run, and what's left of a rest.
   const [now, setNow] = createSignal(Date.now()), tick = setInterval(() => setNow(Date.now()), 1000);
   onCleanup(() => clearInterval(tick));
@@ -198,8 +200,8 @@ export default function Workout(p: { workoutId: string }) {
   };
 
   return <Show when={s.data} fallback={<Full title="Workout" onBack={close} close pane><span class="lbl">This workout isn't in your log any more</span></Full>}>{(x) =>
-    <Full folds={live() ? ".wo-bar" : undefined} title={live() && !x().saved ? fmtClock(ran()) : x().name} label={x().name} sub={sub()} onBack={close} down={live()} close={!live()} pane class={`wo ${live() ? "wo-live" : ""}`}
-      action={live() ? undefined : <DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} />}
+    <Full folds={live() ? ".wo-bar" : undefined} title={live() && !x().saved ? fmtClock(ran()) : x().name} label={x().name} sub={sub()} onBack={close} down={live()} close={!live()} pane class={`wo ${live() ? "wo-live" : fixing() ? "" : "wo-results"}`}
+      action={live() ? undefined : <><Chip onClick={() => setFixing(f => !f)}>{fixing() ? "Done" : "Edit"}</Chip><DropMenu label="Workout actions" items={menu} trigger={(o, isOpen) => <MoreButton onClick={o} open={isOpen} />} /></>}
       aside={<Show when={live() && x().sets.all}><div class="wo-progress" role="img" aria-label={`${x().sets.done} of ${x().sets.all} sets`}><i><b style={{ transform: `scaleX(${x().sets.done / x().sets.all})` }} /></i><span class="mono" ref={counted}>{x().sets.done}/{x().sets.all}</span></div></Show>}
       foot={live() ? <>
         <div class="wo-act">
@@ -239,16 +241,16 @@ export default function Workout(p: { workoutId: string }) {
           return <div class="wo-ex" ref={newBlock} data-held={held() ? "" : undefined} data-shift={shift() || undefined}
             style={held() ? { transform: `translateY(${lift()!.dy}px)` } : undefined}>
             <div class="wo-exh">
-              <span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span>
+              <Show when={edits()}><span class="wo-grip" aria-hidden="true" {...grip(name)}><GripVertical /></span></Show>
               <button class="wo-name" onClick={() => open({ name: "movement", exercise: b.exercise })}><b>{b.move}</b><span>{b.variant}<For each={b.records}>{(k) => <em> · {PR_LABEL[k]} PR</em>}</For></span></button>
               <span class="wo-count mono">{b.sets.filter(r => r.done).length} / {b.sets.length}</span>
-              <DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
+              <Show when={edits()}><DropMenu label={`${name} rest`} items={() => REST_CHOICES.map(secs => ({ label: restLabel(secs), on: b.restSecs === secs, run: () => s.act("restAfter", { block: name, secs }) }))}
                 trigger={(o, isOpen) => <button class="wo-restchip mono" data-on={b.restSecs || running() ? "" : undefined} data-running={running() ? "" : undefined} aria-label={`Rest for ${b.exercise}: ${restLabel(b.restSecs)}`} aria-expanded={isOpen} onClick={o}>
                   <Show when={ran()}>{(q) => <Drain until={q().until} total={q().total} />}</Show>
                   <Timer />Rest {running() ? fmtClock(restLeft()) : b.restSecs ? restLabel(b.restSecs) : "off"}</button>} />
-              <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} />
+              <DropMenu label={`${name} actions`} items={exMenu} trigger={(o, isOpen) => <button class="pn-ib" data-small aria-label={`${name} actions`} aria-expanded={isOpen} onClick={o}><MoreHorizontal /></button>} /></Show>
             </div>
-            <div class="wo-sets" data-bar={b.bar != null ? "" : undefined} role="table" aria-label={`${name} sets`}>
+            <div class="wo-sets" inert={!edits()} data-bar={b.bar != null ? "" : undefined} role="table" aria-label={`${name} sets`}>
               <div class="wo-hd" role="row"><span>Set</span><span>Previous</span><span>{b.cardio ? "min" : plain() ? "" : b.tracks === "assisted" ? "Assist kg" : b.tracks === "bodyweight" ? "+kg" : "kg"}</span><Show when={b.bar != null}><span /></Show><span>{b.cardio ? "km" : b.tracks === "time" ? "Sec" : "Reps"}</span><span /></div>
               <Index each={b.sets}>{(row, i) => {
                 let line: HTMLDivElement | undefined, mark: HTMLButtonElement | undefined;
@@ -284,10 +286,10 @@ export default function Workout(p: { workoutId: string }) {
                 </div>;
               }}</Index>
             </div>
-            <button class="wo-addset" aria-label="Add set" onClick={() => s.act("addSet", { block: name })}>+ Add set</button>
+            <Show when={edits()}><button class="wo-addset" aria-label="Add set" onClick={() => s.act("addSet", { block: name })}>+ Add set</button></Show>
           </div>;
         }}</For>
-        <Show when={!live()}><button class="pn-row pn-quiet" onClick={() => open({ name: "exercise", workoutId: x().id })}><span class="pn-lead"><Plus />Add exercise</span></button></Show>
+        <Show when={fixing()}><button class="pn-row pn-quiet" onClick={() => open({ name: "exercise", workoutId: x().id })}><span class="pn-lead"><Plus />Add exercise</span></button></Show>
         <Show when={x().recent.length}><section class="pn-sec"><span class="lbl">Recent</span><For each={x().recent}>{(r) => <button class="pn-row" aria-label={`Add ${r.exercise}`} onClick={() => { haptic("confirm"); s.act("addExercises", { names: [r.exercise] }); }}>
           <span class="fig-row"><Thumb figure={r.figure} /><span class="pn-two"><b>{r.move}</b><span class="mono">{r.variant}</span></span></span><Plus /></button>}</For></section></Show>
       </div>

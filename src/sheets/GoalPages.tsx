@@ -79,10 +79,10 @@ export function EndGoal() {
   const s = screen(core.endGoal());
   return <Show when={s.data} fallback={<Full title="End goal" onBack={back} close pane><span class="lbl">No goal is running</span></Full>}>{(r) => {
     const done = () => r().startKg !== null && r().endKg !== null ? r().endKg! - r().startKg! : undefined, whole = () => r().targetKg !== null && r().startKg !== null ? r().targetKg! - r().startKg! : undefined, last = () => r().targetDate ?? r().until;
-    return <Full title="End goal" sub={`${r().name} · week ${Math.max(1, Math.ceil(r().weeks))}${last() ? ` of ${Math.max(1, Math.ceil(daysBetween(r().from, last()!) / 7))}` : ""}`} onBack={back} close pane class="wo">
+    return <Full title="End goal" sub={`${r().name} · week ${Math.max(1, Math.ceil(r().weeks))}${last() ? ` of ${Math.max(1, Math.ceil(daysBetween(r().from, last()!) / 7))}` : ""}`} onBack={back} close pane class="wo"
+      foot={<Button variant="primary" size="lg" class="block" disabled={r().busy} onClick={() => s.act("end")}>End goal today</Button>}>
       <section class="pn-sec"><div class="pn-tiles"><Tile l="Weight" v={r().endKg !== null ? `${r().endKg!.toFixed(1)} kg` : "—"} s={done() !== undefined && whole() ? `${Math.max(0, done()! * Math.sign(whole()!)).toFixed(1)} of ${Math.abs(whole()!).toFixed(1)} kg` : undefined} />{strengthTile(r())}</div></section>
       <section class="pn-sec"><span class="lbl">After today</span><Choice label="After today" value={r().after} pick={(what) => s.act("after", { what })} options={[["maintain", "Maintain from today"], ["new", "Start a new goal"]]} /></section>
-      <section class="pn-sec"><Button variant="primary" size="lg" class="block" disabled={r().busy} onClick={() => s.act("end")}>End goal today</Button></section>
     </Full>; }}</Show>;
 }
 

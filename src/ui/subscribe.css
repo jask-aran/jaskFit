@@ -1,5 +1,5 @@
 /* What Trends costs, on its own page and in Settings. */
-.sub { display: flex; flex-direction: column; gap: var(--space-lg); padding-block: var(--space-xl); }
+.sub { display: flex; flex-direction: column; gap: var(--space-lg); }
 .sub h2 { font-size: var(--text-title); font-weight: var(--weight-lift); color: var(--fg); }
 .sub p { font-size: var(--text-control); line-height: 1.45; color: var(--fg-rest); }
 .sub button { width: 100%; }
@@ -16,5 +16,29 @@
 .sub .rows .btn, .sub .rows [data-end] button { width: auto; }
 .acct-wrong { color: var(--c-warn) !important; }
 .sub .acct-del { color: var(--c-warn); }
-.pro-mini { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-2xs); min-width: var(--control-sm); min-height: var(--size-touch); padding-inline: var(--space-2xs); border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
-.pro-mini svg { width: var(--icon-sm); height: var(--icon-sm); } .pro-mini[data-soon] { color: var(--c-warn); }
+/* Pro's mark: the colours are a wide strip sliding behind a sparkle-shaped hole, so only a transform moves. In a header it
+   runs a few times when its page comes up, then rests. */
+.pro-mark { position: relative; display: block; flex: none; width: var(--icon-sm); height: var(--icon-sm); overflow: hidden; mask: var(--mark-pro) center / contain no-repeat; }
+.pro-mark::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 800%; background: var(--pro-flow); animation: pro-flow var(--duration-flow) linear 3; }
+.tab-slot[data-off] .pro-mark::before { animation: none; }
+@keyframes pro-flow { to { transform: translateX(-50%); } }
+.pro-mini { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-xs); min-height: var(--size-touch); padding-inline: calc((var(--control) - var(--icon)) / 2); margin-inline: calc(-1 * var(--space-xs)) 0; border: 0; background: none; color: var(--fg-rest); font: inherit; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.pro-mini .pro-mark { width: var(--icon); height: var(--icon); } .pro-mini[data-soon] { color: var(--c-warn); }
+/* The page that sells it. */
+.pro-hero { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-lg); overflow: hidden; text-align: center; }
+.pro-hero .pro-mark { width: var(--size-4xl); height: var(--size-4xl); } .pro-hero .pro-mark::before { width: 400%; animation-iteration-count: infinite; }
+.pro-hero h2 { font-size: var(--text-title); font-weight: var(--weight-lift); }
+.pro-hero b { display: block; font-size: var(--text-figure); font-weight: var(--weight-lift); line-height: 1; } .pro-hero div > span { display: block; margin-top: var(--space-sm); color: var(--fg-rest); font-size: var(--text-row); }
+.pro-row { display: grid; grid-template-columns: var(--icon-lg) minmax(0, 1fr) calc(2 * var(--size-4xl)); align-items: center; gap: var(--space-lg); min-height: var(--size-field); border-bottom: var(--hairline) solid var(--line); font-size: var(--text-row); }
+.pro-row:last-child { border-bottom: 0; } .pro-row > svg { width: var(--icon-lg); height: var(--icon-lg); color: var(--tone); } .pro-row b { font-weight: var(--weight-lift); }
+.pro-draw { display: block; height: var(--space-2xl); } .pro-draw > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pro-draw polyline { fill: none; stroke: var(--tone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pro-draw > span { display: flex; align-items: flex-end; gap: var(--space-2xs); height: 100%; } .pro-draw i { flex: 1; min-width: 0; border-radius: var(--radius-inset); }
+.pro-bars i { height: max(8%, calc(100% * var(--v))); background: var(--tone); opacity: calc(0.35 + 0.65 * var(--v)); }
+.pro-draw > .pro-split { align-items: center; } .pro-split i { height: var(--space-sm); }
+.pro-draw > .pro-none { align-items: center; } .pro-none i { height: var(--hairline); background: var(--line); }
+.pro-draw > .pro-days { align-items: center; } .pro-days i { aspect-ratio: 1; background: var(--fill); } .pro-days i[data-on] { background: var(--tone); }
+.pro-draw { animation: chart-draw calc(3 * var(--duration-gentle)) var(--ease-arrive) backwards; }
+.sub .pro-buy { position: relative; isolation: isolate; overflow: hidden; border-color: transparent; background: none; color: var(--on-fg); }
+.pro-buy::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 400%; background: var(--pro-flow); animation: pro-flow calc(2 * var(--duration-flow)) linear infinite; }
+.sub .pro-terms { color: var(--muted); font-size: var(--text-caption); }

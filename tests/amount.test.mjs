@@ -147,3 +147,8 @@ test("a dish nobody weighed is given in servings, never in grams", () => {
   const pot = cookedG => ({ id: "c", kind: "cook", at: 0, name: "Rice", cookedG, serves: 4, ingredients: [rice] }), of = g => unitChoices(potEntry(pot(g), lib([pot(g)])), lib([pot(g)])).map(u => u.label);
   assert.ok(!of(300).includes("g") && of(300).includes("portion")); assert.ok(of(640).includes("g"));
 });
+
+test("part of a unit is said by weight, unless it's a half, a quarter or a third", () => {
+  const cup = (n) => amountText({ ...fromFood({ id: "l", name: "Latte", base: "ml", per: { kcal: 43, p: 3, c: 4, f: 1 }, units: [{ label: "medium", amt: 480 }] }), amt: 480 * n, unit: "medium", unitAmt: 480 }, lib());
+  assert.deepEqual([0.21, 0.5, 0.25, 1 / 3, 1.5, 2, 2.86].map(cup), ["101 ml", "0.5 mediums", "0.25 mediums", "0.33 mediums", "1.5 mediums", "2 mediums", "1,373 ml"]);
+});

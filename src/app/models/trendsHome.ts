@@ -7,7 +7,7 @@ import { KCAL_PER_KG } from "../../domain/energy";
 import { strengthLine } from "../../domain/periods";
 import { begin } from "../start";
 import { lastGoal } from "../goals";
-import { catalog, diary, energyOn, state, trendOn } from "../log";
+import { burnOn, catalog, diary, state, trendOn } from "../log";
 import { workPerSet } from "../../domain/strength";
 import { workouts } from "../../domain/workout";
 import { prsIn } from "../../domain/progress";
@@ -39,7 +39,7 @@ export function homeModel() {
   const burn = () => expenditure().on(today()), budget = () => rows().at(-1)?.budget, gap = () => budget() !== undefined && burn() ? budget()! - burn()!.kcal : undefined;
   const between = () => { const s = lastGoal(); return s ? diary().budget(s.g, s.to) : undefined; };
   // Before a weigh-in the burn is your profile's; without a full day logged, eating is today's so far.
-  const burnNow = () => burn()?.kcal ?? energyOn()(today()).kcal, fedToday = () => rows().at(-1)?.total.kcal ?? 0, off = () => avg() ? avg()!.eaten.kcal - burnNow() : undefined;
+  const burnNow = () => burnOn()(today()), fedToday = () => rows().at(-1)?.total.kcal ?? 0, off = () => avg() ? avg()!.eaten.kcal - burnNow() : undefined;
   const d7 = () => delta(weightTrend(), today(), 7), d30 = () => delta(weightTrend(), today(), 30), d365 = () => delta(weightTrend(), today(), 364);
   const week = createMemo(() => rows().slice(-7)), avg = createMemo(() => macroAverages(week().map(d => ({ total: d.total, target: d.target, logged: d.logged }))));
   // The last thirty days, each against what you burned.
@@ -58,7 +58,7 @@ export function weightCardModel() {
 
 export function energyCardModel(p: { avg: ReturnType<typeof macroAverages> }) {
   // With no full day in the last week it's today so far, against your budget, or your burn without a goal.
-  const aim = createMemo(() => { const t = rows().at(-1)?.target; if (t) return t; const k = energyOn()(today()).kcal; return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced) }; });
+  const aim = createMemo(() => { const t = rows().at(-1)?.target; if (t) return t; const k = burnOn()(today()); return { kcal: k, ...gramsFromSplit(k, PRESETS.Balanced) }; });
   const goal = () => p.avg ? p.avg.target.kcal ? p.avg.target : undefined : aim();
   return { goal };
 }

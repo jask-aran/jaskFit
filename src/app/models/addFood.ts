@@ -4,6 +4,8 @@ import { state } from "../log";
 import { matches, queryOf } from "../../domain/foodSearch";
 import { byRecent, fridge } from "../../domain/calc";
 import { amountText, potEntry } from "../../domain/amount";
+import { staples } from "../../domain/starters";
+import { FEW } from "./ingredients";
 import { excludedRecipes } from "../../domain/recipes";
 import { type Entry, type Food, type Recipe } from "../../domain/types";
 import { fromFood, fromRecipe } from "../../domain/entry";
@@ -45,8 +47,11 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean; swap?
   const foods = createMemo(() => state.foods.filter(f => !(swapping && srcId(swapping) === f.id) && has(`${f.name} ${f.brand ?? ""}`)).sort(byRecent(state.events)).map(foodRow));
   // Common foods once you type, leaving out the ones you already saved.
   const [db, setDb] = createSignal<Food[]>([]);
-  createEffect(() => { if (ql()) loadFoodDb().then(setDb).catch(() => {}); });
+  const few = forMeal && state.foods.length < FEW;
+  createEffect(() => { if (ql() || few) loadFoodDb().then(setDb).catch(() => {}); });
   const savedFoods = createMemo(() => new Set(state.foods.map(f => f.id)));
+  // With little of your own yet, some common foods to start from. They're picked once, and stay put as you add them.
+  const offered = createMemo<Food[]>((was) => was.length || !few || !db().length ? was : staples(db()).filter(f => !savedFoods().has(f.id)).slice(0, FEW - 2), []);
   const inList = createMemo<Pick[]>(() => forMeal ? [] : cookDraft.ingredients.map(inRecipe));
   // What you've put in a recipe or a pot before: what a new one is likely to need, unlike what you ate last.
   const cookedWith = createMemo(() => new Set(forMeal ? [] : [...state.recipes, ...state.events.filter(e => e.kind === "cook")].flatMap(r => r.ingredients.map(srcId))));
@@ -94,5 +99,5 @@ export function addFoodModel(p: { target: "meal" | "cook"; scan?: boolean; swap?
   // What no list has, or a barcode nobody knows: its own screen.
   const custom = (barcode?: string) => { setScan(false); open({ name: "food", barcode, name0: barcode ? undefined : q().trim() || undefined, then: p.target }); };
   const editInList = (x: Pick) => open({ name: "amount", entry: x.entry(), target: "cook", editing: true });
-  return { swapping, forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, savedFoods, inList, cookedWith, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan };
+  return { swapping, forMeal, q, setQ, scanning, mealAt, setMealAt, cookDraft, lib, ql, pots, recipes, foodRow, foods, db, savedFoods, offered, inList, cookedWith, done, quickPut, openAmount, scanned, custom, looking, barcode, setScan };
 }

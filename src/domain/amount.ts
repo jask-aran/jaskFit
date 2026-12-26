@@ -1,6 +1,6 @@
 // How much: the units an entry can be given in, and what each weighs.
 // Pure; the How much screen and the add buttons read it.
-import { DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, normalAmount, perAmt, recipeYield, weighed, withUnit } from "./entry";
+import { byWeight, DISH_PCT, SERVING, baseLabel, entryUnits, fromCook, macrosOf, normalAmount, perAmt, recipeYield, weighed, withUnit } from "./entry";
 import { cookRemaining } from "./fridge";
 import type { Cook, Entry, Event, Food, Recipe, Unit } from "./types";
 
@@ -55,14 +55,14 @@ export function amountText(e: Entry, lib: Lib) {
   const units = unitChoices(e, lib, e.amt), u = currentUnit(e, units), n = round2(e.amt / u.amt);
   if (u.label === DISH_PCT) return `${n}%`;
   if (u.label === ALL) return ALL;
-  return u.amt === 1 && e.base !== "serving" ? `${fmt(e.amt)} ${e.base}` : `${n} ${plural(u.label, n)}`;
+  return u.amt === 1 && e.base !== "serving" || byWeight(e, e.amt / u.amt) ? `${fmt(e.amt)} ${e.base}` : `${n} ${plural(u.label, n)}`;
 }
 
 /** The same for a narrow column: the count without what its label adds ("3.2 servings", "2 cups"), and what that weighs
     when it says so ("240 g"). */
 export function amountShort(e: Entry, lib: Lib): { amount: string; weighs: string | null } {
   const full = amountText(e, lib), u = currentUnit(e, unitChoices(e, lib, e.amt)), short = u.label.split(/[,(]/)[0].trim();
-  if (!short || u.label === ALL || u.label === DISH_PCT || u.amt === 1 && e.base !== "serving") return { amount: full, weighs: null };
+  if (!short || u.label === ALL || u.label === DISH_PCT || u.amt === 1 && e.base !== "serving" || byWeight(e, e.amt / u.amt)) return { amount: full, weighs: null };
   const n = round2(e.amt / u.amt), each = /\((\d+(?:\.\d+)?) ?(g|ml)\)/.exec(u.label);
   return { amount: `${n} ${plural(short, n)}`, weighs: e.base !== "serving" ? `${fmt(e.amt)} ${e.base}` : each ? `${fmt(Number(each[1]) * n)} ${each[2]}` : null };
 }

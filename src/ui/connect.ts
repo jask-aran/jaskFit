@@ -1,12 +1,12 @@
 import { confirmDialog } from "@/components/ui/decision-dialog";
 import { haptic } from "@/components/ui/haptics";
-import { toast } from "@/components/ui/notifications";
 import { connectUi } from "../port";
 import { showMark } from "./mark";
+import { say } from "./Notice";
 
-/** This UI's answer to the app's logic: Conduit's toast, its question card and the phone's haptics. */
+/** This UI's answer to the app's logic: a notice, Conduit's question card and the phone's haptics. */
 export const connect = () => connectUi({
-  say: ({ text, action, ms }) => { toast(text, { duration: ms, ...(action ? { action: { label: action.label, onClick: () => { void action.run(); } } } : {}) }); },
+  say,
   ask: (question, yes) => confirmDialog(question, { confirmLabel: yes, destructive: true }),
   // What's saved whole is also drawn (mark.ts); a finished workout lands a thud after the rise.
   feel: (kind) => {

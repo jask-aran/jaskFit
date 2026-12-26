@@ -53,9 +53,13 @@ export function qtyOf(e: Entry, units: Unit[]) {
   const rounded = Math.round(value * 100) / 100;
   return { n: rounded || (value > 0 ? Number(value.toPrecision(2)) : 0), unit };
 }
+// A count worth saying: whole ones, halves, quarters and thirds. "0.21 medium" isn't; that's read by weight instead.
+const countable = (n: number) => [4, 3].some(k => Math.abs(n * k - Math.round(n * k)) < 0.02 * k);
+export const byWeight = (e: Entry, n: number) => e.base !== "serving" && !countable(n);
 export function fmtQty(e: Entry, units: Unit[]) {
   const { n, unit } = qtyOf(e, units);
   if (unit.label === DISH_PCT) return `${n}% of recipe`;
+  if (unit.label !== baseLabel(e.base) && byWeight(e, e.amt / unit.amt)) return `${Math.round(e.amt)} ${e.base}`;
   return unit.label === baseLabel(e.base) ? `${n} ${unit.label}` : `${n} × ${unit.label}`;
 }
 

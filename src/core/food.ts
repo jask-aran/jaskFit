@@ -47,6 +47,7 @@ export const day = () => {
       meals: m.bands().map(b => ({ name: b.name, kcal: b.total, items: b.items.flatMap((i): Line[] => i.kind === "cook" ? [{ kind: "cook", id: i.c.id, name: i.c.name, portions: potServes(i.c, state.recipes) ?? null, cookedG: i.c.cookedG }] : i.m.items.map(e => ({ kind: "food", meal: i.m.id, ...foodRow(e), amount: much(e) }))) })) }),
     acts: {
       openMeal: act({ name: BAND }, ({ name }) => open({ name: "meal", at: m.atBand(name) })),
+      addTo: act({ name: BAND }, ({ name }) => { open({ name: "meal", at: m.atBand(name) }); open({ name: "add", target: "meal" }); }),
       scanInto: act({ name: BAND }, ({ name }) => { open({ name: "meal", at: m.atBand(name) }); open({ name: "add", target: "meal", scan: true }); }),
       changeAmount: act({ meal: str, food: str }, ({ meal, food }) => { const e = mealOf(meal)?.items.find(i => i.id === food); if (e) { open({ name: "meal", mealId: meal }); open({ name: "amount", entry: e, target: "meal", editing: true }); } }),
       remove: act({ meal: str, food: str }, ({ meal, food }) => { const x = mealOf(meal), e = x?.items.find(i => i.id === food); return x && e && takeOut(x, e); }),
@@ -78,11 +79,12 @@ export const meal = (s: Of<"meal">) => {
 export const add = (s: Of<"add">) => {
   const m = addFoodModel(s);
   // The bundled foods that match, leaving out the ones you've saved.
-  const common = createMemo(() => { const hit = searchCommon(m.db(), m.q(), 40, !m.forMeal); return { exact: hit.exact, rows: hit.foods.filter(f => !m.savedFoods().has(f.id)).map(f => rowOf(m.foodRow(f))) }; });
+  const common = createMemo(() => { if (!m.q().trim()) return { exact: true, rows: m.offered().map(f => rowOf(m.foodRow(f))) };
+    const hit = searchCommon(m.db(), m.q(), 40, !m.forMeal); return { exact: hit.exact, rows: hit.foods.filter(f => !m.savedFoods().has(f.id)).map(f => rowOf(m.foodRow(f))) }; });
   // What a row says is worked out once; only its tick changes after.
   const rowOf = (x: Pick) => ({ pick: x, says: { id: x.key, name: x.name, detail: x.sub ?? "", ...macros(macrosOf(x.entry())) } });
   const ticked = ({ pick, says }: ReturnType<typeof rowOf>) => ({ ...says, added: !!m.done(pick) }), rows = (of: () => Pick[]) => createMemo(() => of().map(rowOf));
-  const inRecipe = rows(m.inList), foods = rows(m.foods), recipes = rows(m.recipes), pots = createMemo(() => m.pots().map(pick => ({ pick, says: potOf(pick.pot!) })));
+  const inRecipe = rows(m.inList), foods = rows(() => { const there = new Set(m.q().trim() ? [] : m.offered().map(f => f.id)); return m.foods().filter(x => !there.has(x.key)); }), recipes = rows(m.recipes), pots = createMemo(() => m.pots().map(pick => ({ pick, says: potOf(pick.pot!) })));
   const find = (id: string): Pick | undefined => [...m.inList(), ...m.pots(), ...m.foods(), ...m.recipes()].find(x => x.key === id) ?? (f => f && m.foodRow(f))(m.db().find(f => f.id === id));
   return {
     show: () => ({ forMeal: m.forMeal, swaps: m.swapping?.name ?? null, into: m.forMeal ? m.mealAt().band : m.cookDraft.name.trim() || building(), search: m.q(), scanning: m.scanning(), looking: m.looking() ?? null,

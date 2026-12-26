@@ -1,4 +1,4 @@
-import { activeGoal, diary, energyOn, state, storeStatus, weightTrend } from "../app/log";
+import { activeGoal, burnOn, diary, state, storeStatus, weightTrend } from "../app/log";
 import { today } from "../app/nav";
 import { BUNDLE, canUpdateApp, setLabelsOn } from "../app/device";
 import { exportData } from "../store/store";
@@ -34,7 +34,7 @@ export const settings = (s: Extract<Sheet, { name: "settings" }>) => {
 };
 /** Each part of Settings. */
 export const settingsParts = {
-  you: () => { const f = bodyFatModel({ get s() { return state.settings; }, change: save }); return { show: () => ({ ...you(state.settings), burn: energyOn()(today()).kcal, weightKg: weightTrend().at(-1)?.trend ?? null, bodyFat: f.est().pct }), acts: youActs(save) }; },
+  you: () => { const f = bodyFatModel({ get s() { return state.settings; }, change: save }); return { show: () => ({ ...you(state.settings), burn: burnOn()(today()), weightKg: weightTrend().at(-1)?.trend ?? null, bodyFat: f.est().pct }), acts: youActs(save) }; },
   body: () => fat(() => state.settings, save),
   weighing: () => ({ show: () => ({ wakeTime: state.settings.wakeTime ?? "07:00", reminder: on(state.settings.weighNudge?.on) }), acts: { wake: act({ at: TIME }, ({ at }) => save({ wakeTime: at })), reminder: act({ on: bool }, v => save({ weighNudge: { ...state.settings.weighNudge, on: v.on } })) } }),
   notifications: () => { const m = notificationsModel(), KIND = one("meals", "workout", "budget"), MEAL = one("Breakfast", "Lunch", "Dinner");
@@ -43,7 +43,7 @@ export const settingsParts = {
   display: () => ({ show: () => ({ energy: state.settings.unit, font: font(), fonts: FONTS.map(f => ({ ...f })) }), acts: { unit: act({ is: one("kcal", "kJ") }, ({ is }) => save({ unit: is })), font: act({ is: one<Font>(...FONTS.map(f => f.v)) }, ({ is }) => setFont(is)) } }),
   exercises: () => { const m = exercisesModel(); return { show: () => ({ exercises: m.list().map(e => ({ name: e.name, part: partLabel(e.part), gear: e.gear ?? equipLabel(e.equip), sent: !!e.submittedAt })) }), acts: {} }; },
   foods: ingredients,
-  subscription,
+  subscription: () => subscription(true),
   account,
   /** Only in the development copy: puts the pretend subscription where you want it. */
   testing: () => ({ show: () => { const s = devShopIs(); return { on: isDev(), plan: s.plan, payment: s.payment, waiting: s.pending }; }, acts: { plan: act({ is: one<DevPlan>("first", "last", "ended", "pro") }, ({ is }) => isDev() && setDevShop({ plan: is, pending: false })), payment: act({ is: one<DevPayment>("works", "fails", "waits") }, ({ is }) => isDev() && setDevShop({ payment: is })) } }),

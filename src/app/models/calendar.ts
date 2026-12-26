@@ -2,7 +2,7 @@ import { PRESETS, addDays, dateKey, daysBetween, goalTo, goals, gramsFromSplit, 
 import type { GoalPeriod } from "../../domain/types";
 import { date, send, today } from "../nav";
 import { createMemo } from "solid-js";
-import { diary, energyOn, state } from "../log";
+import { burnOn, diary, state } from "../log";
 
 export function weekModel() {
   const from = () => weekStart(date());
@@ -41,7 +41,7 @@ export function rangeHeaderModel(p: { days: DayView[] }) {
   // Days with no goal count against maintenance, so a week or month always has a reference.
   const refOf = (d: (typeof p.days)[number]) => {
     if (d.target) return d.target;
-    const kcal = energyOn()(d.date).kcal;
+    const kcal = burnOn()(d.date);
     return { kcal, ...gramsFromSplit(kcal, PRESETS.Balanced) };
   };
   const compared = () => logged().length ? logged() : past();

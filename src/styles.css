@@ -202,7 +202,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
    lines, sets meals apart. */
 .dl + .dl { margin-top: var(--space-xl); }
 .dl-head { display: flex; align-items: center; gap: var(--space-md); height: var(--control-sm); }
-.dl-band { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-touch); text-align: left; font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .dl-band .mono { color: var(--faint); }
+.dl-band { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-md); min-height: var(--size-touch); text-align: left; font-size: var(--text-caption); font-weight: var(--weight-rest); color: var(--muted); } .dl-band .mono { color: var(--faint); } .dl-band .dl-sum { color: var(--fg-rest); }
 /* Two columns run down the page: scanning over the calories, adding over the ring. */
 .dl { --dl-col: var(--control-sm); }
 .dl-acts { flex: none; display: flex; border-radius: var(--radius-round); } 
@@ -229,7 +229,7 @@ html[data-dev-frame] .markup-toggle { position: fixed; right: auto; left: calc(5
 .bd-pic img { width: 100%; height: 100%; object-fit: cover; }
 .bd-kg { font-size: var(--text-row); display: block; line-height: 1.35; } .bd-tr { font-size: var(--text-label); color: var(--muted); display: block; }
 .bd-mac { padding: var(--space-xl) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
-.bd-mrow { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-xs); white-space: nowrap; } .bd-mrow .mono { font-size: var(--text-caption); color: var(--muted); } .bd-pane > .bd-mac .bd-mrow .mono { font-size: var(--text-label); }
+.bd-mrow { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-xs); white-space: nowrap; } .bd-mrow .mono { font-size: var(--text-caption); color: var(--muted); } .bd-mac .bd-mrow .mono { font-size: var(--text-label); }
 /* The day's two numbers and the weigh-in share a line, whatever their lengths. */
 .bd-hero .bd-kc, .bd-w { white-space: nowrap; } .bd-hero .bd-den { font-size: var(--text-caption); } .bd-hero .bd-w { flex: none; padding-inline-end: var(--space-lg); }
 .bd-bar { height: var(--track-size); border-radius: var(--radius-track); background: var(--fill-faint); margin-top: var(--space-sm); overflow: hidden; } .bd-bar i { display: block; height: 100%; border-radius: var(--radius-track); }
@@ -476,7 +476,9 @@ html[data-markup-compact] .ui-markup-layer :is(.ui-markup-notes, .ui-markup-mark
 .bd-w[data-done] .bd-pic { color: var(--c-good); background: color-mix(in oklch, var(--c-good), transparent 82%); }
 .bd-w[data-due] { border-color: var(--c-weight); background: color-mix(in oklch, var(--c-weight), transparent 82%); }
 .bd-w[data-due] .bd-pic { background: var(--c-weight); color: var(--bg); } .bd-w[data-due] .bd-kg { color: var(--c-weight); font-weight: var(--weight-lift); }
-.set-part { padding-bottom: var(--measure-2xs); }
+.set-note { margin: 0; color: var(--fg-rest); font-size: var(--text-row); line-height: var(--leading-row); } .set-part .row-btns { margin-top: var(--space-lg); } .set-part .lbl + .set-note { margin-top: var(--space-sm); }
+/* A time is a figure on its row's right edge; a tap anywhere on it opens the phone's clock. */
+.jf-time { position: relative; border: 0; padding: var(--space-sm) 0; background: none; color: var(--fg); font: inherit; font-size: var(--text-row); text-align: end; } .jf-time::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; } .jf-time::-webkit-datetime-edit, .jf-time::-webkit-datetime-edit-ampm-field { padding: 0; } .jf-time::-webkit-datetime-edit-fields-wrapper { justify-content: flex-end; }
 
 /* Room to read: rows and the sections holding them stand a step further apart. Trends uses none of these. */
 .page .pn-sec, .full .pn-sec { padding-block: var(--space-2xl); }

@@ -1,6 +1,6 @@
 import { createMemo } from "solid-js";
 import { state, putEvent, saveGoal } from "../store/store";
-import { activeGoal, catalog, diary, energyOn, expenditure, goalEnd, strength, trendOn, weightTrend } from "../store/derived";
+import { activeGoal, burnOn, catalog, diary, energyOn, expenditure, goalEnd, strength, trendOn, weightTrend } from "../store/derived";
 import { addDays, dateKey, daysBetween, goalHistory, goals, parseKey } from "../domain/calc";
 import { fitStrengthPrior, pathKg, phaseOf, review, spans, strengthLine, type Span } from "../domain/periods";
 import { workouts } from "../domain/workout";
@@ -88,7 +88,7 @@ export function planLine({ g, to }: Pick<Span, "g" | "to">) {
 
 /** Hold what you weigh from today, eating what you burn: what comes after a goal unless you set another. */
 export async function maintainFromToday(weeks = 12) {
-  const day = today(), source = goalSource(state.events, day), before = goalSpans().at(-1)?.g, burn = expenditure().liveOn(day)?.kcal ?? energyOn()(day).kcal, kg = trendOn()(day) ?? energyOn()(day).kg, index = strength().at(-1)?.index;
+  const day = today(), source = goalSource(state.events, day), before = goalSpans().at(-1)?.g, burn = burnOn()(day), kg = trendOn()(day) ?? energyOn()(day).kg, index = strength().at(-1)?.index;
   await saveGoal({ original: source, goal: { id: source.goal?.from === day ? source.goal.id : uid(), kind: "goal", at: Date.now(), from: day, kcal: Math.round(burn), split: { ...(before?.split ?? { p: 30, c: 40, f: 30 }) },
     baseline: { kg, maintenance: Math.round(burn), ...(index ? { strength: index } : {}) }, phase: "maintain", strength: { kind: "hold", bandPct: 3 }, until: addDays(day, weeks * 7) } });
 }

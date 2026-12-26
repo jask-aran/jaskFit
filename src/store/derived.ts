@@ -54,6 +54,8 @@ export const expenditure = createMemo(() => {
   const smooth = expenditureModel(inputs, state.settings, opts);
   return { live, smooth, liveOn: (d: string) => dayOf(live, d), on: (d: string) => dayOf(smooth, d) };
 });
+/** What you burn in a day, the one figure every screen gives: the model's once it has a weigh-in to go on, your profile's before. */
+export const burnOn = createMemo(() => { const x = expenditure(), e = energyOn(); return (d: string) => x.on(d)?.kcal ?? e(d).kcal; });
 export type { ExpenditureDay };
 
 // The estimate as it would read under other settings, for trying one before it's saved.
